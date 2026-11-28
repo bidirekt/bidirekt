@@ -1,0 +1,6 @@
+{
+  "composes": false,
+  "codes": [
+    "INTERFACE_KEY_MISSING_IMPLEMENTATION_TYPE"
+  ]
+}

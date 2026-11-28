@@ -1,0 +1,7 @@
+{
+  "composes": false,
+  "codes": [
+    "INVALID_FIELD_SHARING",
+    "OVERRIDE_SOURCE_HAS_OVERRIDE"
+  ]
+}

@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"github.com/bidirekt/broker/internal/contracts/contract"
+	"github.com/bidirekt/broker/internal/contracts/violation"
 	"github.com/bidirekt/broker/internal/model"
 )
 
@@ -12,6 +13,8 @@ type Declarations struct {
 	ExtensionPieces map[string][]ExtensionPiece
 	Extensions      map[string]any
 	Formats         []string
+	// Violations are what a file format refuses in the files it reads; the rules refuse the rest.
+	Violations []violation.Violation
 }
 
 // BlockDeclarations are what one block declares; its Schemas are generated, each in a namespace the protocol chooses.

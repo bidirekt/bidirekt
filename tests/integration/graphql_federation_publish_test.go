@@ -265,7 +265,9 @@ func (this *IntegrationSuite) TestGraphQLFederationPublish_AKeyNamingAFieldTheTy
 	status, body := this.publishFederatedSubgraph(sdl)
 
 	this.Equal(http.StatusBadRequest, status)
-	this.JSONEq(`{"message":"schema.graphqls:7:14: @key(fields: \"sku\") on Product names sku, which Product doesn't define"}`, body)
+	this.JSONEq(`{"message":"contract validation failed","violations":[`+
+		`{"code":"federation.key_invalid_fields","path":"Product","source":"schema.graphqls","details":{"directive":"key","fields":"sku","field":"Product.sku"}}`+
+		`]}`, body)
 	this.Equal(0, this.countRows("contracts"))
 }
 
@@ -275,7 +277,9 @@ func (this *IntegrationSuite) TestGraphQLFederationPublish_AKeyThatIsNotAFieldSe
 	status, body := this.publishFederatedSubgraph(sdl)
 
 	this.Equal(http.StatusBadRequest, status)
-	this.JSONEq(`{"message":"schema.graphqls:7:14: @key(fields: \"id {\") on Product is not a valid field set"}`, body)
+	this.JSONEq(`{"message":"contract validation failed","violations":[`+
+		`{"code":"federation.key_invalid_fields","path":"Product","source":"schema.graphqls","details":{"directive":"key","fields":"id {"}}`+
+		`]}`, body)
 	this.Equal(0, this.countRows("contracts"))
 }
 
@@ -285,6 +289,8 @@ func (this *IntegrationSuite) TestGraphQLFederationPublish_AKeyWhoseOwnDefinitio
 	status, body := this.publishFederatedSubgraph(sdl)
 
 	this.Equal(http.StatusBadRequest, status)
-	this.JSONEq(`{"message":"schema.graphqls:9:14: @key(fields: \"\") on Product is not a valid field set"}`, body)
+	this.JSONEq(`{"message":"contract validation failed","violations":[`+
+		`{"code":"federation.key_invalid_fields","path":"Product","source":"schema.graphqls","details":{"directive":"key","fields":""}}`+
+		`]}`, body)
 	this.Equal(0, this.countRows("contracts"))
 }

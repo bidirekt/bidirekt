@@ -1,6 +1,7 @@
 package graphql
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -13,7 +14,7 @@ import (
 func (this *composition) composeTypes() {
 	for _, typeName := range this.typeNames() {
 		definers := this.definersOf(typeName)
-		if this.inaccessible(typeName) || !this.agreeOnKind(typeName, definers) {
+		if this.inaccessible(typeName) || !this.agreeOnKind(typeName, definers) || !this.defineInterface(typeName, definers) {
 			continue
 		}
 
@@ -56,6 +57,27 @@ func (this *composition) agreeOnKind(typeName string, definers []subgraph) bool 
 	return agree
 }
 
+// An @interfaceObject stands for an interface, so some subgraph defines the interface itself.
+func (this *composition) defineInterface(typeName string, definers []subgraph) bool {
+	if slices.ContainsFunc(definers, func(member subgraph) bool { return !member.marks(typeName, graphqlmodel.InterfaceObjectDirective) }) {
+		return true
+	}
+
+	this.addError(typeName, "INTERFACE_OBJECT_USAGE_ERROR", fmt.Sprintf("%s marks %s @interfaceObject, but no subgraph defines the interface %s",
+		joinLabels(definers), typeName, typeName), definers...)
+
+	return false
+}
+
+func joinLabels(members []subgraph) string {
+	labels := make([]string, 0, len(members))
+	for _, member := range members {
+		labels = append(labels, member.label)
+	}
+
+	return strings.Join(labels, " and ")
+}
+
 // disagree is the error of every conflict without a rule of its own: the element, then what each subgraph declares.
 func (this *composition) disagree(coordinate, code string, one, other subgraph, oneDeclares, otherDeclares string) {
 	this.addError(coordinate, code, fmt.Sprintf("%s and %s disagree on %s: %s in %s, %s in %s",
@@ -80,11 +102,72 @@ func (this *composition) composeObject(typeName string, definers []subgraph) {
 			continue
 		}
 
-		this.checkShared(coordinate, resolvers)
-		this.composeField(schema, typeName, field, resolvers)
+		this.checkShared(coordinate, slices.Concat(toSharers(coordinate, resolvers), this.providersOf(coordinate, definers), this.abstractorsOf(typeName, field)))
+		if joined, joins := this.composeField(schema, typeName, field, resolvers); joins {
+			this.checkExternals(typeName, field, definers, resolvers, joined)
+		}
 	}
 
 	this.schemas[typeName] = schema
+}
+
+// sharer is a subgraph that resolves a field, by the coordinate it declares the field at.
+type sharer struct {
+	member     subgraph
+	coordinate string
+}
+
+func toSharers(coordinate string, members []subgraph) []sharer {
+	sharers := make([]sharer, 0, len(members))
+	for _, member := range members {
+		sharers = append(sharers, sharer{member: member, coordinate: coordinate})
+	}
+
+	return sharers
+}
+
+// A subgraph resolves an @external field a @provides selects, on the @provides' paths.
+func (this *composition) providersOf(coordinate string, definers []subgraph) []sharer {
+	providers := slices.DeleteFunc(slices.Clone(definers), func(member subgraph) bool { return !member.providesExternal(coordinate) })
+
+	return toSharers(coordinate, providers)
+}
+
+// A subgraph that marks an interface of the type @interfaceObject, without defining the type, resolves the
+// interface's field for it.
+func (this *composition) abstractorsOf(typeName, field string) []sharer {
+	var abstractors []sharer
+	for _, member := range this.subgraphs {
+		if member.definesType(typeName) {
+			continue
+		}
+
+		for _, interfaceName := range this.interfacesOf(typeName) {
+			if coordinate := interfaceName + "." + field; member.marks(interfaceName, graphqlmodel.InterfaceObjectDirective) && member.resolves(coordinate) {
+				abstractors = append(abstractors, sharer{member: member, coordinate: coordinate})
+			}
+		}
+	}
+
+	return abstractors
+}
+
+// interfacesOf are the interfaces some subgraph declares the type implements.
+func (this *composition) interfacesOf(typeName string) []string {
+	interfaces := map[string]bool{}
+	for _, member := range this.subgraphs {
+		for name := range member.schemas {
+			if member.kinds[name] == graphqlmodel.InterfaceKind && member.declaresMember(name, typeName) {
+				interfaces[name] = true
+			}
+		}
+
+		for _, implemented := range member.implements[typeName] {
+			interfaces[implemented] = true
+		}
+	}
+
+	return slices.Sorted(maps.Keys(interfaces))
 }
 
 func (this *composition) requireResolver(coordinate string, definers []subgraph) {
@@ -98,6 +181,8 @@ func (this *composition) requireResolver(coordinate string, definers []subgraph)
 // The fields of an interface join with no @shareable needed, and so do its implementations.
 func (this *composition) composeInterface(typeName string, definers []subgraph) {
 	schema := this.composeMembers(typeName, definers)
+	this.checkInterfaceObjectImplementations(typeName, definers)
+	this.checkInterfaceKeyImplementations(typeName, definers)
 
 	for _, field := range propertiesAcross(typeName, definers) {
 		coordinate := typeName + "." + field
@@ -163,18 +248,20 @@ func (this *composition) implementationsOf(interfaceName string) []string {
 	return implementations
 }
 
-func (this *composition) composeField(schema model.Schema, typeName, field string, resolvers []subgraph) {
+func (this *composition) composeField(schema model.Schema, typeName, field string, resolvers []subgraph) (typed, bool) {
 	coordinate := typeName + "." + field
 
 	joined, joins := this.joinOutputs(typeName, field, coordinate, resolvers)
 	if !joins {
-		return
+		return typed{}, false
 	}
 
 	joined.levels[0].Arguments = this.composeArguments(typeName, field, resolvers)
 	writeLevels(schema, field, joined.levels)
 	this.fields[typeName] = append(this.fields[typeName], field)
 	this.namedTypes[coordinate] = joined.named
+
+	return joined, true
 }
 
 // An object, an input or an enum left with no field or value, all @inaccessible or not shared, is no type GraphQL
@@ -233,11 +320,14 @@ func inputCode(coordinate, argumentCode, inputFieldCode string) string {
 	return inputFieldCode
 }
 
-func (this *composition) checkShared(coordinate string, resolvers []subgraph) {
-	for index, one := range resolvers {
-		for _, other := range resolvers[index+1:] {
-			if !one.shares(coordinate) || !other.shares(coordinate) {
-				this.addError(coordinate, "INVALID_FIELD_SHARING", fmt.Sprintf("%s and %s both resolve %s without @shareable%s", one.label, other.label, coordinate, this.strayOverrideOf(coordinate, one, other)), one, other)
+func (this *composition) checkShared(coordinate string, sharers []sharer) {
+	slices.SortStableFunc(sharers, func(a, b sharer) int { return cmp.Compare(a.member.name, b.member.name) })
+
+	for index, one := range sharers {
+		for _, other := range sharers[index+1:] {
+			if !one.member.shares(one.coordinate) || !other.member.shares(other.coordinate) {
+				this.addError(coordinate, "INVALID_FIELD_SHARING", fmt.Sprintf("%s and %s both resolve %s without @shareable%s",
+					one.member.label, other.member.label, coordinate, this.strayOverrideOf(coordinate, one.member, other.member)), one.member, other.member)
 			}
 		}
 	}
@@ -298,9 +388,7 @@ func (this *composition) related(one, other string) bool {
 // an interface that implements it included.
 func (this *composition) isMemberOf(typeName, supertype string) bool {
 	return slices.ContainsFunc(this.subgraphs, func(member subgraph) bool {
-		_, declared := member.schemas[supertype][model.MemberSegment(typeName)]
-
-		return declared || slices.Contains(member.implements[typeName], supertype)
+		return member.declaresMember(supertype, typeName) || slices.Contains(member.implements[typeName], supertype)
 	})
 }
 

@@ -1,0 +1,6 @@
+{
+  "composes": false,
+  "codes": [
+    "QUERY_ROOT_TYPE_INACCESSIBLE"
+  ]
+}

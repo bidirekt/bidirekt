@@ -1,0 +1,3 @@
+type Query { review: Review }
+type Review @key(fields: "id") { id: ID! author: User }
+type User { name: String @external }

@@ -1,0 +1,6 @@
+{
+  "composes": false,
+  "codes": [
+    "EXTERNAL_ARGUMENT_TYPE_MISMATCH"
+  ]
+}

@@ -62,7 +62,7 @@ func ToComposedGraph(graph string, subgraphs []*model.PersistedContract) (*model
 	composing := newComposition(graph, subgraphs)
 
 	// A step runs only when the ones before it found no error: a root that takes a type's name garbles the schemas.
-	for _, step := range []func(){composing.checkRootNames, composing.compose, composing.checkSatisfiability} {
+	for _, step := range []func(){composing.checkRootNames, composing.compose, composing.checkImplementations, composing.checkSatisfiability} {
 		if len(composing.errors) == 0 {
 			step()
 		}
@@ -78,8 +78,25 @@ func ToComposedGraph(graph string, subgraphs []*model.PersistedContract) (*model
 func (this *composition) compose() {
 	this.takeOverrides()
 	this.composeTypes()
+	this.checkQueryRoot()
 	this.addInterfaceObjectFields()
 	this.checkReferences()
+}
+
+// A graph is queried: some subgraph declares the query root, and it stays in the graph. A graph without subgraphs,
+// one nothing is deployed in yet, is the empty graph, which a check compares as a provider that has no field.
+func (this *composition) checkQueryRoot() {
+	if len(this.subgraphs) > 0 && !slices.ContainsFunc(this.subgraphs, func(member subgraph) bool { return member.roots.Query != "" }) {
+		this.addError("", "NO_QUERIES", fmt.Sprintf("%s has no query: no subgraph declares one, not %s", this.graph, joinLabels(this.subgraphs)), this.subgraphs...)
+
+		return
+	}
+
+	for _, member := range this.subgraphs {
+		if member.marks("Query", graphqlmodel.InaccessibleDirective) && member.roots.Query != "" {
+			this.addError("Query", "QUERY_ROOT_TYPE_INACCESSIBLE", fmt.Sprintf("%s marks its query root %s @inaccessible", member.label, member.roots.Query), member)
+		}
+	}
 }
 
 // A root the SDL names otherwise next to a type of its own with the root's default name would join that type.
@@ -187,7 +204,39 @@ func (this *composition) takeOverride(member subgraph, coordinate, from string) 
 		return
 	}
 
+	if collision, colliding := this.overrideCollision(member, origin, coordinate); colliding {
+		this.addError(coordinate, "OVERRIDE_COLLISION_WITH_ANOTHER_DIRECTIVE", collision, member, origin)
+
+		return
+	}
+
 	origin.overridden[coordinate] = true
+}
+
+// A field taken over keeps no @provides behind, nor is it @external where it is taken to; one the origin resolves
+// through an @interfaceObject, for every implementation, can't be taken over for one of them. The field then stays
+// with its origin too.
+func (this *composition) overrideCollision(member, origin subgraph, coordinate string) (string, bool) {
+	typeName, field, _ := strings.Cut(coordinate, ".")
+
+	switch {
+	case origin.kinds[coordinate] == graphqlmodel.FieldKind && origin.marks(coordinate, graphqlmodel.ProvidesDirective):
+		return fmt.Sprintf("%s overrides %s from %s, which marks it @provides", member.label, coordinate, origin.label), true
+	case origin.kinds[coordinate] == graphqlmodel.FieldKind && member.marks(coordinate, graphqlmodel.ExternalDirective):
+		return fmt.Sprintf("%s overrides %s, which it marks @external", member.label, coordinate), true
+	}
+
+	if origin.definesType(typeName) {
+		return "", false
+	}
+
+	for _, interfaceName := range this.interfacesOf(typeName) {
+		if origin.marks(interfaceName, graphqlmodel.InterfaceObjectDirective) && origin.kinds[interfaceName+"."+field] == graphqlmodel.FieldKind {
+			return fmt.Sprintf("%s overrides %s from %s, which resolves it for every implementation of %s through @interfaceObject", member.label, coordinate, origin.label, interfaceName), true
+		}
+	}
+
+	return "", false
 }
 
 func (this *composition) addError(coordinate, code, message string, subgraphs ...subgraph) {

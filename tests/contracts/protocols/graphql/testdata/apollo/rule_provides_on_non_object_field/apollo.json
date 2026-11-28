@@ -1,0 +1,6 @@
+{
+  "composes": false,
+  "codes": [
+    "PROVIDES_ON_NON_OBJECT_FIELD"
+  ]
+}

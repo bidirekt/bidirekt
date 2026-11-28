@@ -1,0 +1,6 @@
+{
+  "composes": false,
+  "codes": [
+    "OVERRIDE_ON_INTERFACE"
+  ]
+}

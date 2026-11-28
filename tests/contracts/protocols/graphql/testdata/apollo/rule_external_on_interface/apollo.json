@@ -1,0 +1,7 @@
+{
+  "composes": false,
+  "codes": [
+    "EXTERNAL_ON_INTERFACE",
+    "EXTERNAL_UNUSED"
+  ]
+}

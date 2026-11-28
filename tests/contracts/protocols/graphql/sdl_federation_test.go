@@ -12,6 +12,7 @@ import (
 	"github.com/bidirekt/broker/internal/contracts/contract"
 	"github.com/bidirekt/broker/internal/contracts/protocol"
 	graphqlcontracts "github.com/bidirekt/broker/internal/contracts/protocols/graphql"
+	"github.com/bidirekt/broker/internal/contracts/violation"
 	"github.com/bidirekt/broker/internal/model"
 	graphqlmodel "github.com/bidirekt/broker/internal/model/protocols/graphql"
 )
@@ -187,10 +188,15 @@ type Product @primaryKey(fields: "sku") {
   upc: String! @shareable
 }
 `
-	_, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
+	declarations, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
 
-	require.Error(t, err)
-	assert.Equal(t, `schema.graphqls:3:14: @primaryKey(fields: "sku") on Product names sku, which Product doesn't define`, err.Error())
+	require.NoError(t, err)
+	assert.Equal(t, []violation.Violation{{
+		ErrorCode: "federation.key_invalid_fields",
+		Path:      "Product",
+		Source:    "schema.graphqls",
+		Details:   map[string]any{"directive": "key", "fields": "sku", "field": "Product.sku"},
+	}}, declarations.Violations)
 }
 
 func TestSDLFormat_Federation_ADirectiveNotImportedIsUndefined(t *testing.T) {
@@ -247,43 +253,61 @@ func TestSDLFormat_Federation_AnImportOfALaterVersion_IsRead(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestSDLFormat_Federation_AKeyNamingAFieldTheTypeLacksIsAnError(t *testing.T) {
+func TestSDLFormat_Federation_AKeyNamingAFieldTheTypeLacks_IsRefused(t *testing.T) {
 	sdl := "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ntype Query {\n  product: Product\n}\n\ntype Product @key(fields: \"sku\") {\n  upc: String!\n}\n"
 
-	_, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
+	declarations, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
 
-	require.Error(t, err)
-	assert.Equal(t, `schema.graphqls:7:14: @key(fields: "sku") on Product names sku, which Product doesn't define`, err.Error())
+	require.NoError(t, err)
+	assert.Equal(t, []violation.Violation{{
+		ErrorCode: "federation.key_invalid_fields",
+		Path:      "Product",
+		Source:    "schema.graphqls",
+		Details:   map[string]any{"directive": "key", "fields": "sku", "field": "Product.sku"},
+	}}, declarations.Violations)
 }
 
-func TestSDLFormat_Federation_AKeyNamingANestedFieldItsTypeLacksIsAnError(t *testing.T) {
+func TestSDLFormat_Federation_AKeyNamingANestedFieldItsTypeLacks_IsRefused(t *testing.T) {
 	sdl := "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ntype Product @key(fields: \"variant { sku }\") {\n  variant: Variant!\n}\n\ntype Variant {\n  id: ID!\n}\n"
 
-	_, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
+	declarations, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
 
-	require.Error(t, err)
-	assert.Equal(t, `schema.graphqls:3:14: @key(fields: "variant { sku }") on Product names sku, which Variant doesn't define`, err.Error())
+	require.NoError(t, err)
+	assert.Equal(t, []violation.Violation{{
+		ErrorCode: "federation.key_invalid_fields",
+		Path:      "Product",
+		Source:    "schema.graphqls",
+		Details:   map[string]any{"directive": "key", "fields": "variant { sku }", "field": "Variant.sku"},
+	}}, declarations.Violations)
 }
 
-func TestSDLFormat_Federation_AKeyThatIsNotAFieldSetIsAnError(t *testing.T) {
+func TestSDLFormat_Federation_AKeyThatIsNotAFieldSet_IsRefused(t *testing.T) {
 	for _, fields := range []string{"id {", "", "... on Product { id }"} {
 		sdl := "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ntype Product @key(fields: \"" + fields + "\") {\n  id: ID!\n}\n"
 
-		_, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
+		declarations, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
 
-		require.Error(t, err, fields)
-		assert.Equal(t, `schema.graphqls:3:14: @key(fields: "`+fields+`") on Product is not a valid field set`, err.Error(), fields)
+		require.NoError(t, err, fields)
+		assert.Equal(t, []violation.Violation{{
+			ErrorCode: "federation.key_invalid_fields",
+			Path:      "Product",
+			Source:    "schema.graphqls",
+			Details:   map[string]any{"directive": "key", "fields": fields},
+		}}, declarations.Violations, fields)
 	}
 }
 
-func TestSDLFormat_Federation_TheFirstBadKeyInFileOrderIsTheError(t *testing.T) {
-	_, err := readFederatedSDL(
+func TestSDLFormat_Federation_EveryBadKey_IsRefusedInItsOwnFile(t *testing.T) {
+	declarations, err := readFederatedSDL(
 		model.ContractFile{Source: "a.graphqls", Content: "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ntype Zebra @key(fields: \"stripes\") {\n  id: ID!\n}\n"},
 		model.ContractFile{Source: "b.graphqls", Content: "type Aardvark @key(fields: \"snout\") {\n  id: ID!\n}\n"},
 	)
 
-	require.Error(t, err)
-	assert.Equal(t, `a.graphqls:3:12: @key(fields: "stripes") on Zebra names stripes, which Zebra doesn't define`, err.Error())
+	require.NoError(t, err)
+	assert.Equal(t, []violation.Violation{
+		{ErrorCode: "federation.key_invalid_fields", Path: "Aardvark", Source: "b.graphqls", Details: map[string]any{"directive": "key", "fields": "snout", "field": "Aardvark.snout"}},
+		{ErrorCode: "federation.key_invalid_fields", Path: "Zebra", Source: "a.graphqls", Details: map[string]any{"directive": "key", "fields": "stripes", "field": "Zebra.stripes"}},
+	}, declarations.Violations)
 }
 
 func TestSDLFormat_Federation_TheLinkOfOneFileServesTheOthers(t *testing.T) {
@@ -303,13 +327,18 @@ func TestSDLFormat_Federation_WithoutALinkAFederationDirectiveIsUndefined(t *tes
 	assert.Equal(t, `schema.graphqls:1:15: Undefined directive key.`, err.Error())
 }
 
-func TestSDLFormat_Federation_AKeyWhoseOwnDefinitionLacksFieldsIsNotAFieldSet(t *testing.T) {
+func TestSDLFormat_Federation_AKeyWhoseOwnDefinitionLacksFields_IsRefusedAsNoFieldSet(t *testing.T) {
 	sdl := "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ndirective @key repeatable on OBJECT | INTERFACE\n\ntype Query {\n  product: Product\n}\n\ntype Product @key {\n  id: ID!\n}\n"
 
-	_, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
+	declarations, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
 
-	require.Error(t, err)
-	assert.Equal(t, `schema.graphqls:9:14: @key(fields: "") on Product is not a valid field set`, err.Error())
+	require.NoError(t, err)
+	assert.Equal(t, []violation.Violation{{
+		ErrorCode: "federation.key_invalid_fields",
+		Path:      "Product",
+		Source:    "schema.graphqls",
+		Details:   map[string]any{"directive": "key", "fields": ""},
+	}}, declarations.Violations)
 }
 
 const federationJVMProductsSDL = `schema @link(url: "https://specs.apollo.dev/link/v1.0") @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "FieldSet"]) {

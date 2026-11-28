@@ -1,0 +1,5 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "@external", "@override", "@inaccessible", "@interfaceObject", "@provides", "@requires", "@tag"])
+type Query { media: Media }
+interface Media { featured: Product @provides(fields: "name") }
+type Book implements Media @key(fields: "id") { id: ID! featured: Product }
+type Product @key(fields: "id") { id: ID! name: String @external }

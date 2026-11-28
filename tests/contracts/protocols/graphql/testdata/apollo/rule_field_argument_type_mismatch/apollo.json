@@ -1,0 +1,6 @@
+{
+  "composes": false,
+  "codes": [
+    "FIELD_ARGUMENT_TYPE_MISMATCH"
+  ]
+}

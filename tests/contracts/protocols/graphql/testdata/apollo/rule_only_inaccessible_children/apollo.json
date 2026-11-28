@@ -1,0 +1,6 @@
+{
+  "composes": false,
+  "codes": [
+    "ONLY_INACCESSIBLE_CHILDREN"
+  ]
+}

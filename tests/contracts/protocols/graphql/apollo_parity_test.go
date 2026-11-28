@@ -71,6 +71,16 @@ func knownDivergences(t *testing.T) []string {
 	return strings.Fields(string(content))
 }
 
+// A subgraph rule's violation is coded with its Apollo code under federation.: federation.key_invalid_fields.
+func toApolloCode(violationCode string) string {
+	rule, isFederationRule := strings.CutPrefix(violationCode, "federation.")
+	if !isFederationRule {
+		return violationCode
+	}
+
+	return strings.ToUpper(rule)
+}
+
 func readApolloResult(t *testing.T, set string) apolloResult {
 	t.Helper()
 
@@ -112,8 +122,8 @@ func composeApolloSet(t *testing.T, set string) parityResult {
 		}
 
 		for _, refused := range violations {
-			result.codes = append(result.codes, refused.ErrorCode)
-			result.reasons = append(result.reasons, source+": "+refused.ErrorCode)
+			result.codes = append(result.codes, toApolloCode(refused.ErrorCode))
+			result.reasons = append(result.reasons, source+": "+refused.ErrorCode+" at "+refused.Path)
 		}
 
 		if len(violations) == 0 {

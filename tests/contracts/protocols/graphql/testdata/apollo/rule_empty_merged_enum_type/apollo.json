@@ -1,0 +1,6 @@
+{
+  "composes": false,
+  "codes": [
+    "EMPTY_MERGED_ENUM_TYPE"
+  ]
+}

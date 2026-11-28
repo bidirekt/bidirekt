@@ -1,0 +1,6 @@
+{
+  "composes": false,
+  "codes": [
+    "KEY_FIELDS_SELECT_INVALID_TYPE"
+  ]
+}

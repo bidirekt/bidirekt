@@ -1,0 +1,7 @@
+{
+  "composes": false,
+  "codes": [
+    "EXTERNAL_UNUSED",
+    "PROVIDES_INVALID_FIELDS_TYPE"
+  ]
+}

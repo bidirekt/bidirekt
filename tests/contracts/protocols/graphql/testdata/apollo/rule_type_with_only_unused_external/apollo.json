@@ -1,0 +1,6 @@
+{
+  "composes": false,
+  "codes": [
+    "TYPE_WITH_ONLY_UNUSED_EXTERNAL"
+  ]
+}

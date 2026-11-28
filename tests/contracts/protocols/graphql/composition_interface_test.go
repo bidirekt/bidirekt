@@ -165,7 +165,7 @@ type Book implements Media @key(fields: "id") {
 type Movie implements Media @key(fields: "id") {
   id: ID!
   title: String!
-  reviews: [String!]
+  rating: Int
 }
 `
 
@@ -193,7 +193,8 @@ type Media @key(fields: "id") @interfaceObject {
 		"":          {Type: "object"},
 		"id":        {Type: "string", Scalar: "ID"},
 		"title":     {Type: "string"},
-		"reviews":   {Type: "array", Nullable: true},
+		"rating":    {Type: "integer", Nullable: true},
+		"reviews":   {Type: "array"},
 		"reviews[]": {Type: "string"},
 	}, schemas["Movie"])
 }
@@ -209,5 +210,8 @@ type Media @key(fields: "id", resolvable: false) @interfaceObject {
 `),
 	})
 
-	assert.Equal(t, []graphqlcontracts.CompositionError{{Code: "SATISFIABILITY_ERROR", Message: "query media.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Book"}}, errors)
+	assert.Equal(t, []graphqlcontracts.CompositionError{
+		{Code: "SATISFIABILITY_ERROR", Message: "query media.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Book"},
+		{Code: "SATISFIABILITY_ERROR", Message: "query media.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Movie"},
+	}, errors)
 }

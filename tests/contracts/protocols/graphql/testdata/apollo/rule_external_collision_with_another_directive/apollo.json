@@ -1,0 +1,6 @@
+{
+  "composes": false,
+  "codes": [
+    "EXTERNAL_COLLISION_WITH_ANOTHER_DIRECTIVE"
+  ]
+}

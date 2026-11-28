@@ -1,0 +1,6 @@
+{
+  "composes": false,
+  "codes": [
+    "PROVIDES_DIRECTIVE_IN_FIELDS_ARG"
+  ]
+}

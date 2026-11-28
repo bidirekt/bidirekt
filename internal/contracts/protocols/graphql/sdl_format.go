@@ -59,11 +59,10 @@ func (this SDLFormat) ToDeclarations(files []model.ContractFile, yaml protocol.D
 		}
 	}
 
-	if err := federation.checkKeys(schema, sources); err != nil {
-		return protocol.Declarations{}, err
-	}
+	declarations := toDeclarations(schema, federation)
+	declarations.Violations = federation.toSubgraphViolations(schema, sources)
 
-	return toDeclarations(schema, federation), nil
+	return declarations, nil
 }
 
 // gqlparser takes the extension of a type no file defines as its definition; graphql-js refuses it.

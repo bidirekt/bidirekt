@@ -1,6 +1,7 @@
 package graphql
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -14,8 +15,8 @@ import (
 // subgraph is a member of a graph as the composition reads it: its schemas, the kind and named type of each
 // coordinate, the interfaces each interface implements, its federation directives, the coordinates its @key field
 // sets name, the fields another subgraph takes over with @override, the from of each @override that names no member
-// of the graph, the field set each @provides selects, its roots, the roots it names otherwise while a type of its own
-// takes their default name, and whether it is a Federation 1 subgraph.
+// of the graph, the field set each @provides selects and the coordinates they select, its roots, the roots it names
+// otherwise while a type of its own takes their default name, and whether it is a Federation 1 subgraph.
 type subgraph struct {
 	name           string
 	label          string
@@ -28,6 +29,7 @@ type subgraph struct {
 	overridden     map[string]bool
 	strayOverrides map[string]string
 	provides       map[string]ast.SelectionSet
+	provided       map[string]bool
 	roots          graphqlmodel.Roots
 	usedRoots      []rootType
 	federation1    bool
@@ -57,6 +59,7 @@ func toSubgraph(contract *model.PersistedContract) subgraph {
 		overridden:     map[string]bool{},
 		strayOverrides: map[string]string{},
 		provides:       map[string]ast.SelectionSet{},
+		provided:       map[string]bool{},
 		roots:          extension.Roots,
 		usedRoots:      toUsedRoots(extension),
 		federation1:    extension.Federation1,
@@ -84,6 +87,10 @@ func toSubgraph(contract *model.PersistedContract) subgraph {
 		if directive.Directive == graphqlmodel.ProvidesDirective {
 			member.provides[directive.Coordinate], _ = parseSelections(directive.Fields)
 		}
+	}
+
+	for coordinate, selections := range member.provides {
+		member.addProvided(member.namedTypes[coordinate], selections)
 	}
 
 	// An @interfaceObject is the interface, seen from a subgraph that doesn't know its implementations.
@@ -182,6 +189,35 @@ func (this subgraph) addKeyFields(typeName string, selections ast.SelectionSet) 
 	}
 }
 
+// A field a @provides selects on an interface is provided on each of its implementations too.
+func (this subgraph) addProvided(typeName string, selections ast.SelectionSet) {
+	for _, selection := range selections {
+		switch selection := selection.(type) {
+		case *ast.Field:
+			coordinate := typeName + "." + selection.Name
+			this.provided[coordinate] = true
+
+			for path := range this.schemas[typeName] {
+				if model.IsMemberSegment(path) {
+					this.provided[model.MemberKey(path)+"."+selection.Name] = true
+				}
+			}
+
+			this.addProvided(this.namedTypes[coordinate], selection.SelectionSet)
+		case *ast.InlineFragment:
+			this.addProvided(cmp.Or(selection.TypeCondition, typeName), selection.SelectionSet)
+		}
+	}
+}
+
+// declaresMember tells whether the subgraph declares the type a member of the union, or an implementation of the
+// interface.
+func (this subgraph) declaresMember(abstract, typeName string) bool {
+	_, declares := this.schemas[abstract][model.MemberSegment(typeName)]
+
+	return declares
+}
+
 func (this subgraph) marks(coordinate, directive string) bool {
 	return slices.ContainsFunc(this.directives[coordinate], func(kept graphqlmodel.Directive) bool {
 		return kept.Directive == directive
@@ -198,10 +234,15 @@ func (this subgraph) resolves(coordinate string) bool {
 	return this.kinds[coordinate] == graphqlmodel.FieldKind && !this.marks(coordinate, graphqlmodel.ExternalDirective) && !this.overridden[coordinate]
 }
 
-// A field counts as @shareable when it says so, when a @key of the subgraph names it, or when the subgraph is a
-// Federation 1 one, whose fields Apollo's upgrade all marks @shareable.
+// A field counts as @shareable when it says so, when a @key of the subgraph names it, when it is an @external a
+// @provides selects, or when the subgraph is a Federation 1 one, whose fields Apollo's upgrade all marks @shareable.
 func (this subgraph) shares(coordinate string) bool {
-	return this.federation1 || this.marks(coordinate, graphqlmodel.ShareableDirective) || this.keyFields[coordinate]
+	return this.federation1 || this.marks(coordinate, graphqlmodel.ShareableDirective) || this.keyFields[coordinate] || this.providesExternal(coordinate)
+}
+
+// An @external field a @provides selects is resolved by the subgraph on the @provides' paths.
+func (this subgraph) providesExternal(coordinate string) bool {
+	return this.marks(coordinate, graphqlmodel.ExternalDirective) && this.provided[coordinate] && !this.overridden[coordinate]
 }
 
 // typed is the type of a field or an argument: its model fields from the outermost list down to the named type.
@@ -212,19 +253,21 @@ type typed struct {
 
 // The levels of a property are the property and each of its list items: "reviews", "reviews[]", …
 func (this subgraph) typedAt(schemaName, property, coordinate string) (typed, bool) {
-	schema := this.schemas[schemaName]
+	levels := levelsAt(this.schemas[schemaName], property)
 
+	return typed{levels: levels, named: this.namedTypes[coordinate]}, len(levels) > 0
+}
+
+func levelsAt(schema model.Schema, property string) []model.Field {
 	var levels []model.Field
 	for path := property; ; path += model.ItemsSegment {
 		level, declared := schema[path]
 		if !declared {
-			break
+			return levels
 		}
 
 		levels = append(levels, level)
 	}
-
-	return typed{levels: levels, named: this.namedTypes[coordinate]}, len(levels) > 0
 }
 
 func (this typed) sameShape(other typed) bool {

@@ -1,0 +1,4 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@inaccessible"])
+type Query { animal: Animal }
+interface Animal { name(locale: String): String }
+type Dog implements Animal { name(locale: String @inaccessible): String }

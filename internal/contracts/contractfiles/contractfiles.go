@@ -137,7 +137,7 @@ func (this *Interpreter) toCheckedDeclarations(files []model.ContractFile) (prot
 	extensions, mergeViolations := this.registry.MergeExtensions(declarations.ExtensionPieces)
 	declarations.Extensions = extensions
 
-	violations := append(mergeViolations, validator.Validate(declarations, this.registry.Rules()...)...)
+	violations := slices.Concat(declarations.Violations, mergeViolations, validator.Validate(declarations, this.registry.Rules()...))
 
 	return declarations, violation.SortedByLocation(violations), nil
 }
@@ -174,6 +174,7 @@ func (this *Interpreter) toFragmentsAndFormatFiles(files []model.ContractFile) (
 func joinDeclarations(declarations, joined protocol.Declarations) protocol.Declarations {
 	declarations.Resources = append(declarations.Resources, joined.Resources...)
 	declarations.Formats = append(declarations.Formats, joined.Formats...)
+	declarations.Violations = append(declarations.Violations, joined.Violations...)
 
 	for _, schema := range joined.Schemas {
 		declarations.AddSchema(schema)
