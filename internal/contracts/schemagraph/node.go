@@ -175,6 +175,27 @@ func (this Node) Child(segment string) Node {
 	return child
 }
 
+// Provided is the child a node gives at segment though no schema declares it, with field's type at each of its shapes.
+func (this Node) Provided(segment string, field model.Field) Node {
+	provided := Node{graph: this.graph, join: this.join}
+
+	for _, parent := range this.declarations {
+		site := Site{Namespace: parent.shape.Namespace, Schema: parent.shape.Schema, Path: model.ChildPath(parent.shape.Path, segment)}
+		provided.declarations = append(provided.declarations, declaration{
+			source:    parent.source,
+			site:      site,
+			shape:     site,
+			fieldType: field.Type,
+			members:   field.Members,
+			scalar:    field.Scalar,
+			optional:  field.Optional,
+			nullable:  field.Nullable,
+		})
+	}
+
+	return provided
+}
+
 func (this Node) Declaring(segment string) Node {
 	declaring := Node{graph: this.graph, join: this.join}
 	for _, declaration := range this.declarations {

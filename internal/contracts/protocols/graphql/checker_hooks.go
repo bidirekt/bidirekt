@@ -39,10 +39,33 @@ var bodyReadings = map[model.BodyRole]compatibility_checker.BodyReading{
 			Optional:          model.ReasonPropertyOptionalInProviderRequiredInConsumer,
 			Nullable:          model.ReasonPropertyNullableInProviderNotNullableInConsumer,
 			OptionalMustExist: true,
-			ImplicitFields:    []string{"__typename"},
+			ProvidedFields:    providedTypename,
 		},
 		Join: schemagraph.Readers,
 	},
+}
+
+// An object gives its own name as __typename, a union or an interface the names of its members; a graph's types
+// come composed, so its @inaccessible members are gone.
+func providedTypename(producer schemagraph.Node) map[string]model.Field {
+	var names []string
+
+	switch producer.Type() {
+	case model.ObjectType:
+		if producer.ShapeName() != "" {
+			names = []string{producer.ShapeName()}
+		}
+	case model.UnionType:
+		names = memberKeys(producer)
+	}
+
+	if len(names) == 0 {
+		return nil
+	}
+
+	slices.Sort(names)
+
+	return map[string]model.Field{typenameField: {Type: model.EnumType, Members: names}}
 }
 
 func (this Plugin) BodyReading(body model.BodyRole) compatibility_checker.BodyReading {

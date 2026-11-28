@@ -81,7 +81,7 @@ func acceptsType(reader, producer schemagraph.Node, rules ReadingRules) bool {
 
 	return (reader.Type() == model.NumberType && (producer.Type() == model.IntegerType || producer.Type() == model.FloatType)) ||
 		(reader.Type() == model.StringType && producer.Type() == model.EnumType) ||
-		(reader.Type() == model.ObjectType && producer.Type() == model.UnionType && (declaresFields(producer) || readsOnly(reader, rules.ImplicitFields))) ||
+		(reader.Type() == model.ObjectType && producer.Type() == model.UnionType && (declaresFields(producer) || readsOnlyProvided(reader, producer, rules))) ||
 		slices.Contains(rules.Widenings, Widening{Reader: schemaTypeOf(reader), Producer: schemaTypeOf(producer)})
 }
 
@@ -90,10 +90,16 @@ func declaresFields(union schemagraph.Node) bool {
 	return slices.ContainsFunc(union.Segments(), func(segment string) bool { return !model.IsMemberSegment(segment) })
 }
 
-func readsOnly(reader schemagraph.Node, fields []string) bool {
+// A reader of only what the union gives for what it is, as its type name, reads every member alike.
+func readsOnlyProvided(reader, union schemagraph.Node, rules ReadingRules) bool {
+	provided := rules.providedFields(union)
 	segments := reader.Segments()
 
-	return len(segments) > 0 && !slices.ContainsFunc(segments, func(segment string) bool { return !slices.Contains(fields, segment) })
+	return len(segments) > 0 && !slices.ContainsFunc(segments, func(segment string) bool {
+		_, isProvided := provided[segment]
+
+		return !isProvided
+	})
 }
 
 func schemaTypeOf(node schemagraph.Node) SchemaType {

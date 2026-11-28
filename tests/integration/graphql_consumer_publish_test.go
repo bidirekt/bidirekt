@@ -180,6 +180,57 @@ schemas:
 `,
 			violation: `{"code":"operation.name_syntax","path":"consumes;petstore_api;graphql;query;pets(first: 10)","source":"web.yaml","details":{"name":"pets(first: 10)"}}`,
 		},
+		{
+			name: "typename as a string",
+			contract: `consumes:
+  petstore_api:
+    graphql:
+      query:
+        pet: {returns: Pet}
+schemas:
+  Pet:
+    type: object
+    properties:
+      __typename: {type: string}
+      name: {type: string}
+`,
+			violation: `{"code":"schema.typename_not_enum","path":"schemas;Pet;properties;__typename","source":"web.yaml","details":{"type":"string"}}`,
+		},
+		{
+			name: "typename by ref to an object",
+			contract: `consumes:
+  petstore_api:
+    graphql:
+      query:
+        pet: {returns: Pet}
+schemas:
+  Pet:
+    type: object
+    properties:
+      __typename: {ref: PetName}
+      name: {type: string}
+  PetName: {type: object, properties: {name: {type: string}}}
+`,
+			violation: `{"code":"schema.typename_not_enum","path":"schemas;Pet;properties;__typename","source":"web.yaml","details":{"type":"object"}}`,
+		},
+		{
+			name: "typename in REST",
+			contract: `consumes:
+  petstore_api:
+    rest:
+      /pets:
+        get:
+          responses:
+            200: Pet
+schemas:
+  Pet:
+    type: object
+    properties:
+      __typename: {type: enum, members: [Pet]}
+      name: {type: string}
+`,
+			violation: `{"code":"schema.typename_not_allowed","path":"schemas;Pet;properties;__typename","source":"web.yaml","details":{"protocol":"rest"}}`,
+		},
 	}
 
 	for _, tc := range cases {
