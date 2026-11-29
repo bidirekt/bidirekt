@@ -232,10 +232,7 @@ schemas:
 	}}`)
 }
 
-func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerReadingTypenames_IsDeployable() {
-	this.deployReadingProvider(readingProviderSDL)
-
-	this.assertReadingResults("petstore_web", `consumes:
+const readingTypenamesContract = `consumes:
   petstore_api:
     graphql:
       query:
@@ -247,11 +244,17 @@ schemas:
   Pet:
     type: object
     properties:
-      __typename: {type: string}
+      __typename: {ref: PetTypename}
       id: {type: string}
+  PetTypename: {type: enum, members: [Pet]}
   MaybeSearchResult: {ref: SearchResult, nullable: true}
-  SearchResult: {type: object, properties: {__typename: {type: string}}}
-`, true, `{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`)
+  SearchResult: {type: object, properties: {__typename: {type: enum, members: [Person, Pet]}}}
+`
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerReadingTypenames_IsDeployable() {
+	this.deployReadingProvider(readingProviderSDL)
+
+	this.assertReadingResults("petstore_web", readingTypenamesContract, true, `{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`)
 
 	this.assertReadingResults("petstore_admin", `consumes:
   petstore_api:
@@ -264,8 +267,56 @@ schemas:
   Pet:
     type: object
     properties:
-      __typename: {type: string}
+      __typename: {type: enum, members: [Pet]}
       id: {type: string}
+`, true, `{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`)
+}
+
+const readingProviderWithRenamedPetSDL = `type Animal {
+  id: ID!
+}
+
+type Person {
+  id: ID!
+}
+
+union SearchResult = Person
+
+type Query {
+  pet(id: ID!): Animal
+  search: SearchResult
+}
+`
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerReadingTheTypenameOfARenamedOrDroppedType_Breaks() {
+	this.deployReadingProvider(readingProviderWithRenamedPetSDL)
+
+	this.assertReadingResults("petstore_web", readingTypenamesContract, false, `{"petstore_api": {
+		"deployable": false,
+		"participantVersion": "1.0.0",
+		"operations": {"query": {
+			"pet": {"returns": [
+				{"reason": "property_member_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$.__typename", "member": "Pet", "consumerField": "Pet.__typename", "providerField": "Animal.__typename"}}
+			]},
+			"search": {"returns": [
+				{"reason": "property_member_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$.__typename", "member": "Pet", "consumerField": "SearchResult.__typename", "providerField": "SearchResult.__typename"}}
+			]}
+		}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerNotReadingTypenames_KeepsPassingARename() {
+	this.deployReadingProvider(readingProviderWithRenamedPetSDL)
+
+	this.assertReadingResults("petstore_web", `consumes:
+  petstore_api:
+    graphql:
+      query:
+        pet: {arguments: PetArgs, returns: MaybePet}
+schemas:
+  PetArgs: {type: object, properties: {id: {type: string}}}
+  MaybePet: {ref: Pet, nullable: true}
+  Pet: {type: object, properties: {id: {type: string}}}
 `, true, `{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`)
 }
 
@@ -359,7 +410,7 @@ schemas:
   Node:
     type: union
     properties:
-      __typename: {type: string}
+      __typename: {type: enum, members: [Pet, User]}
       id: {type: string}
     members:
       User: {ref: UserName}

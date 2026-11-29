@@ -275,3 +275,66 @@ schemas:
   ReviewsArgs: {type: integer}
 `))
 }
+
+func typenameConsumer(typename, schemas string) string {
+	return "consumes:\n  petstore_api:\n    graphql:\n      query:\n        pet: {returns: Pet}\n" +
+		"schemas:\n  Pet:\n    type: object\n    properties:\n      __typename: " + typename + "\n      name: {type: string}\n" + schemas
+}
+
+func TestRules_ATypenameThatIsNotAnEnum_IsRefusedWithTheTypeItNames(t *testing.T) {
+	cases := map[string]struct {
+		typename string
+		schemas  string
+		typeName string
+	}{
+		"a string":          {typename: "{type: string}", typeName: "string"},
+		"an object":         {typename: "{type: object, properties: {name: {type: string}}}", typeName: "object"},
+		"a ref to a string": {typename: "{ref: PetName}", schemas: "  PetName: {type: string}\n", typeName: "string"},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, []violation.Violation{{
+				ErrorCode: "schema.typename_not_enum",
+				Path:      "schemas;Pet;properties;__typename",
+				Source:    "petstore_web.yaml",
+				Details:   map[string]any{"type": tc.typeName},
+			}}, argumentsViolations(t, typenameConsumer(tc.typename, tc.schemas)))
+		})
+	}
+}
+
+func TestRules_ATypenameThatIsAnEnum_IsAllowedInPlaceOrByRef(t *testing.T) {
+	cases := map[string]struct{ typename, schemas string }{
+		"in place": {typename: "{type: enum, members: [Pet]}"},
+		"by ref":   {typename: "{ref: PetTypename}", schemas: "  PetTypename: {type: enum, members: [Pet]}\n"},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			assert.Empty(t, argumentsViolations(t, typenameConsumer(tc.typename, tc.schemas)))
+		})
+	}
+}
+
+func TestRules_ATypenameAnotherProtocolReaches_IsRefusedWhereWritten(t *testing.T) {
+	assert.Equal(t, []violation.Violation{{
+		ErrorCode: "schema.typename_not_allowed",
+		Path:      "schemas;Pet;properties;__typename",
+		Source:    "petstore_web.yaml",
+		Details:   map[string]any{"protocol": "rest"},
+	}}, argumentsViolations(t, `consumes:
+  petstore_api:
+    rest:
+      /pets:
+        get:
+          responses:
+            200: Pet
+schemas:
+  Pet:
+    type: object
+    properties:
+      __typename: {type: enum, members: [Pet]}
+      name: {type: string}
+`))
+}

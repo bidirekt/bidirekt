@@ -299,35 +299,122 @@ func TestGraphQLReading_AnIntegerSentToAString_IsATypeMismatch(t *testing.T) {
 	})
 }
 
-func TestGraphQLReading_TheTypenameOfAnObject_IsAlwaysProvided(t *testing.T) {
-	assertReadingBreaks(t, readingPetSDL, "pet", graphqlmodel.ReturnsInteraction, model.Schemas{
-		"PetRead": {"": {Type: "object", Nullable: true}, "__typename": {Type: "string"}, "id": {Type: "string"}},
-	}, "PetRead", nil)
+const readingRenamedPetSDL = `type Animal {
+  id: ID!
 }
 
-func TestGraphQLReading_TheTypenameOfAUnion_IsAlwaysProvided(t *testing.T) {
+type Query {
+  pet(id: ID!, weight: Float, name: String): Animal
+}
+`
+
+const readingSearchWithoutOwnerSDL = `type Pet {
+  id: ID!
+}
+
+type Owner {
+  id: ID!
+}
+
+union SearchResult = Pet
+
+type Query {
+  search: SearchResult
+  owner: Owner
+}
+`
+
+func readingPetTypename(typename model.Field) model.Schemas {
+	return model.Schemas{
+		"PetRead":     {"": {Type: "object", Nullable: true}, "__typename": typename, "id": {Type: "string"}},
+		"PetTypename": {"": {Type: "enum", Members: []string{"Pet"}}},
+	}
+}
+
+func TestGraphQLReading_TheTypenameOfAnObject_IsItsName(t *testing.T) {
+	assertReadingBreaks(t, readingPetSDL, "pet", graphqlmodel.ReturnsInteraction, readingPetTypename(model.Field{Type: "enum", Members: []string{"Pet"}}), "PetRead", nil)
+}
+
+func TestGraphQLReading_TheTypenameOfARenamedObject_IsAMemberMissingInTheProvider(t *testing.T) {
+	assertReadingBreaks(t, readingRenamedPetSDL, "pet", graphqlmodel.ReturnsInteraction, readingPetTypename(model.Field{Type: "enum", Members: []string{"Pet"}}), "PetRead", []readingBreak{
+		{model.ReasonPropertyMemberMissingInProvider, map[string]string{
+			"property":      "$.__typename",
+			"member":        "Pet",
+			"consumerName":  readingConsumerName,
+			"providerName":  readingProviderName,
+			"consumerField": "PetRead.__typename",
+			"providerField": "Animal.__typename",
+		}},
+	})
+}
+
+func TestGraphQLReading_ATypenameByRefToAnEnum_ComparesAsTheEnumInPlace(t *testing.T) {
+	for _, sdl := range []string{readingPetSDL, readingRenamedPetSDL} {
+		inPlace, _ := readingResources(t, sdl, "pet", graphqlmodel.ReturnsInteraction, readingPetTypename(model.Field{Type: "enum", Members: []string{"Pet"}}), "PetRead")
+		byRef, provider := readingResources(t, sdl, "pet", graphqlmodel.ReturnsInteraction, readingPetTypename(model.Field{Ref: "PetTypename"}), "PetRead")
+		counterparts := model.ResourceCounterparts{
+			Providers:           map[string]model.PersistedResource{provider.ProviderHash: provider},
+			RegisteredProviders: map[string]model.RegisteredProvider{readingProviderName: {DeployedVersion: null.StringFrom("1.0.0")}},
+		}
+
+		assert.Equal(t, readingBreaksCheckedFrom(inPlace, counterparts, readingProviderName), readingBreaksCheckedFrom(byRef, counterparts, readingProviderName))
+	}
+}
+
+var readingSearchTypename = model.Schemas{
+	"SearchRead": {"": {Type: "object", Nullable: true}, "__typename": {Type: "enum", Members: []string{"Owner", "Pet"}}},
+}
+
+func TestGraphQLReading_TheTypenameOfAUnion_IsTheNamesOfItsMembers(t *testing.T) {
+	assertReadingBreaks(t, readingSearchSDL, "search", graphqlmodel.ReturnsInteraction, readingSearchTypename, "SearchRead", nil)
+}
+
+func TestGraphQLReading_TheTypenameOfAUnionThatDropsAMember_IsAMemberMissingInTheProvider(t *testing.T) {
+	assertReadingBreaks(t, readingSearchWithoutOwnerSDL, "search", graphqlmodel.ReturnsInteraction, readingSearchTypename, "SearchRead", []readingBreak{
+		{model.ReasonPropertyMemberMissingInProvider, map[string]string{
+			"property":      "$.__typename",
+			"member":        "Owner",
+			"consumerName":  readingConsumerName,
+			"providerName":  readingProviderName,
+			"consumerField": "SearchRead.__typename",
+			"providerField": "SearchResult.__typename",
+		}},
+	})
+}
+
+func TestGraphQLReading_AnObjectReadingMoreThanTheTypenameOfAUnionWithoutFields_IsATypeMismatch(t *testing.T) {
 	assertReadingBreaks(t, readingSearchSDL, "search", graphqlmodel.ReturnsInteraction, model.Schemas{
-		"SearchRead": {"": {Type: "object", Nullable: true}, "__typename": {Type: "string"}},
-	}, "SearchRead", nil)
+		"SearchRead": {"": {Type: "object", Nullable: true}, "__typename": {Type: "enum", Members: []string{"Owner", "Pet"}}, "id": {Type: "string"}},
+	}, "SearchRead", []readingBreak{
+		{model.ReasonPropertyTypeMismatch, map[string]string{
+			"property":             "$",
+			"consumerName":         readingConsumerName,
+			"providerName":         readingProviderName,
+			"consumerPropertyType": "SearchRead",
+			"providerPropertyType": "SearchResult",
+			"consumerField":        "Query.search",
+			"providerField":        "Query.search",
+		}},
+	})
 }
 
-func TestGraphQLReading_TheTypenameOfAUnionMember_IsAlwaysProvided(t *testing.T) {
+func TestGraphQLReading_TheTypenameOfAUnionMember_IsTheMembersName(t *testing.T) {
 	assertReadingBreaks(t, readingSearchSDL, "search", graphqlmodel.ReturnsInteraction, model.Schemas{
 		"SearchRead": {"": {Type: "union", Nullable: true}, "(Pet)": {Ref: "PetRead"}},
-		"PetRead":    {"": {Type: "object"}, "__typename": {Type: "string"}, "id": {Type: "string"}},
+		"PetRead":    {"": {Type: "object"}, "__typename": {Type: "enum", Members: []string{"Pet"}}, "id": {Type: "string"}},
 	}, "SearchRead", nil)
 }
 
 func TestGraphQLReading_ATypenameSentAsAnArgument_Breaks(t *testing.T) {
 	assertReadingBreaks(t, readingPetSDL, "pet", graphqlmodel.ArgumentsInteraction, model.Schemas{
-		"PetArgs": {"": {Type: "object"}, "id": {Type: "string"}, "__typename": {Type: "string"}},
+		"PetArgs": {"": {Type: "object"}, "id": {Type: "string"}, "__typename": {Type: "enum", Members: []string{"Pet"}}},
 	}, "PetArgs", []readingBreak{
 		{model.ReasonPropertyMissingInProvider, map[string]string{
 			"property":      "$",
 			"argument":      "__typename",
 			"consumerName":  readingConsumerName,
 			"providerName":  readingProviderName,
-			"propertyType":  "String!",
+			"propertyType":  "enum (Pet)!",
 			"consumerField": "Query.pet(__typename:)",
 		}},
 	})
@@ -457,11 +544,34 @@ func TestGraphQLReading_AnImplementationThatNoLongerImplementsTheInterface_IsAMe
 	})
 }
 
-func TestGraphQLReading_TheTypenameReadOnAnInterfaceWithItsImplementations_IsAlwaysProvided(t *testing.T) {
-	assertReadingBreaks(t, readingMixedNodeSDL, "node", graphqlmodel.ReturnsInteraction, model.Schemas{
-		"Node":     {"": {Type: "union", Nullable: true}, "__typename": {Type: "string"}, "id": {Type: "string"}, "(User)": {Ref: "UserName"}},
-		"UserName": {"": {Type: "object"}, "name": {Type: "string", Nullable: true}},
-	}, "Node", nil)
+var readingNodeTypename = model.Schemas{
+	"Node":     {"": {Type: "union", Nullable: true}, "__typename": {Type: "enum", Members: []string{"Pet", "User"}}, "id": {Type: "string"}, "(User)": {Ref: "UserName"}},
+	"UserName": {"": {Type: "object"}, "name": {Type: "string", Nullable: true}},
+}
+
+func TestGraphQLReading_TheTypenameReadOnAnInterface_IsTheNamesOfItsImplementations(t *testing.T) {
+	assertReadingBreaks(t, readingMixedNodeSDL, "node", graphqlmodel.ReturnsInteraction, readingNodeTypename, "Node", nil)
+}
+
+func TestGraphQLReading_TheTypenameReadOnAnInterface_BreaksOnAnImplementationItLoses(t *testing.T) {
+	assertReadingBreaks(t, readingMixedUserOutsideNodeSDL, "node", graphqlmodel.ReturnsInteraction, readingNodeTypename, "Node", []readingBreak{
+		{model.ReasonPropertyMemberMissingInProvider, map[string]string{
+			"property":      "$",
+			"member":        "User",
+			"consumerName":  readingConsumerName,
+			"providerName":  readingProviderName,
+			"consumerField": "Query.node",
+			"providerField": "Query.node",
+		}},
+		{model.ReasonPropertyMemberMissingInProvider, map[string]string{
+			"property":      "$.__typename",
+			"member":        "User",
+			"consumerName":  readingConsumerName,
+			"providerName":  readingProviderName,
+			"consumerField": "Node.__typename",
+			"providerField": "Node.__typename",
+		}},
+	})
 }
 
 const readingListArgumentsSDL = `type Pet {

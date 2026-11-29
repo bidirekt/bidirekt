@@ -169,6 +169,63 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AConsumerOfAGraph_IsComp
 	}}`)
 }
 
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AConsumerReadingTheTypenameOfAnEntityInTwoSubgraphs_IsComparedWithTheComposedType() {
+	this.setUpGraphCheck("petstore_api", "petstore_reviews", "petstore_web")
+	this.deployGraphCheckSubgraphs("production")
+
+	this.assertWebGraphCheck(`consumes:
+  petstore_graph:
+    graphql:
+      query:
+        pet: {arguments: PetArgs, returns: MaybePet}
+schemas:
+  PetArgs: {type: object, properties: {id: {type: string}}}
+  MaybePet: {ref: Pet, nullable: true}
+  Pet:
+    type: object
+    properties:
+      __typename: {type: enum, members: [Pet]}
+      reviews: {type: array, items: {type: string}}
+`, "production", true, `{"petstore_graph": {"deployable": true, "members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"}}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AConsumerReadingTheTypenameOfAnInaccessibleMember_Breaks() {
+	this.setUpGraphCheck("petstore_api", "petstore_web")
+	this.publishForGraphCheck("petstore_api", "1.4.0", contractFragment{"graph.yaml", graphCheckGraphYAML}, contractFragment{"api.graphqls", `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@inaccessible"])
+
+type Query {
+  search: SearchResult
+}
+
+union SearchResult = Pet | Owner
+
+type Pet {
+  id: ID!
+}
+
+type Owner @inaccessible {
+  id: ID!
+}
+`})
+	this.deployForGraphCheck("petstore_api", "1.4.0", "production")
+
+	this.assertWebGraphCheck(`consumes:
+  petstore_graph:
+    graphql:
+      query:
+        search: {returns: MaybeSearchResult}
+schemas:
+  MaybeSearchResult: {ref: SearchResult, nullable: true}
+  SearchResult: {type: object, properties: {__typename: {type: enum, members: [Owner, Pet]}}}
+`, "production", false, `{"petstore_graph": {
+		"deployable": false,
+		"members": {"petstore_api": "1.4.0"},
+		"operations": {"query": {"search": {"returns": [
+			{"reason": "property_member_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.__typename", "member": "Owner", "consumerField": "SearchResult.__typename", "providerField": "SearchResult.__typename"}}
+		]}}}
+	}}`)
+}
+
 func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphWhoseSchemaNamesItsQueryRoot_GivesTheGraphItsQueries() {
 	this.setUpGraphCheck("petstore_api", "petstore_reviews", "petstore_web")
 	this.publishForGraphCheck("petstore_api", "1.4.0", contractFragment{"graph.yaml", graphCheckGraphYAML}, contractFragment{"api.graphqls", graphCheckLink + `

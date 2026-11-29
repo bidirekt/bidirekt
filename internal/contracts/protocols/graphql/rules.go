@@ -11,8 +11,11 @@ import (
 )
 
 func (this Plugin) Rules() []protocol.Rule {
-	return []protocol.Rule{graphQLKeysOutsideGraphQL, argumentsNotObject, graphWithoutSchema, federationWithoutGraph}
+	return []protocol.Rule{graphQLKeysOutsideGraphQL, argumentsNotObject, typenameNotEnum, graphWithoutSchema, federationWithoutGraph}
 }
+
+// The field a consumer reads a type's name by; it names the types it reads, as an enum.
+const typenameField = "__typename"
 
 func graphQLKeysOutsideGraphQL(declarations protocol.Declarations) []violation.Violation {
 	var violations []violation.Violation
@@ -29,9 +32,64 @@ func graphQLKeysOutsideGraphQL(declarations protocol.Declarations) []violation.V
 		if reached.unionProperties {
 			violations = append(violations, unionPropertiesNotAllowed(reached))
 		}
+
+		if reached.typename != nil {
+			violations = append(violations, reached.violation("schema.typename_not_allowed", typenamePath))
+		}
 	}
 
 	return violations
+}
+
+const typenamePath = "properties;" + typenameField
+
+// A type name is read as one of the names the consumer knows, so __typename is an enum, written in place or by ref.
+// An undeclared ref is left to the unresolved ref rules.
+func typenameNotEnum(declarations protocol.Declarations) []violation.Violation {
+	var violations []violation.Violation
+
+	for _, reached := range schemasWithGraphQLKeys(declarations, func(reachedBy model.Protocol) bool { return reachedBy == graphqlmodel.Protocol }) {
+		if reached.typename == nil {
+			continue
+		}
+
+		if typeName, declared := resolvedType(declarations.Catalog[reached.namespace], *reached.typename); declared && typeName != model.EnumType {
+			violations = append(violations, violation.Violation{
+				ErrorCode: "schema.typename_not_enum",
+				Path:      reached.documentPath + ";" + typenamePath,
+				Source:    reached.source,
+				Details:   map[string]any{"type": typeName},
+			})
+		}
+	}
+
+	return violations
+}
+
+func resolvedType(catalog contract.SchemasMap, schema contract.Schema) (string, bool) {
+	end, _, ends := endOfRefs(catalog, schema)
+
+	return end.Type, ends
+}
+
+// endOfRefs follows the refs from a schema to the schema they end on; nullable tells whether a link on the way, the
+// schema itself included, is nullable. Refs that reach an undeclared name or loop end nowhere.
+func endOfRefs(catalog contract.SchemasMap, schema contract.Schema) (end contract.Schema, nullable, ends bool) {
+	nullable = schema.Nullable
+	followed := map[string]bool{}
+
+	for schema.IsRef() {
+		target, declared := catalog[schema.Ref]
+		if !declared || followed[schema.Ref] {
+			return contract.Schema{}, false, false
+		}
+
+		followed[schema.Ref] = true
+		schema = target
+		nullable = nullable || schema.Nullable
+	}
+
+	return schema, nullable, true
 }
 
 // Outside GraphQL a union reads no fields of its own, so it is refused as the core grammar refuses a key of another type.
@@ -74,36 +132,23 @@ func argumentsNotObject(declarations protocol.Declarations) []violation.Violatio
 // The refs from name end on the schema of the arguments; a nullable link anywhere on the way makes them nullable.
 // An undeclared name is left to the unresolved ref rules.
 func toArgumentsRefusal(catalog contract.SchemasMap, name string) (map[string]any, bool) {
-	nullable := false
-	followed := map[string]bool{}
-
-	for current := name; !followed[current]; {
-		schema, declared := catalog[current]
-		if !declared {
-			return nil, false
-		}
-
-		followed[current] = true
-		nullable = nullable || schema.Nullable
-
-		if schema.IsRef() {
-			current = schema.Ref
-
-			continue
-		}
-
-		if schema.Type != model.ObjectType {
-			return map[string]any{"schema": name, "reason": "not_object", "type": schema.Type}, true
-		}
-
-		if nullable {
-			return map[string]any{"schema": name, "reason": "nullable"}, true
-		}
-
+	schema, declared := catalog[name]
+	if !declared {
 		return nil, false
 	}
 
-	return nil, false
+	end, nullable, ends := endOfRefs(catalog, schema)
+
+	switch {
+	case !ends:
+		return nil, false
+	case end.Type != model.ObjectType:
+		return map[string]any{"schema": name, "reason": "not_object", "type": end.Type}, true
+	case nullable:
+		return map[string]any{"schema": name, "reason": "nullable"}, true
+	default:
+		return nil, false
+	}
 }
 
 func argumentsNotObjectViolation(path, source string, details map[string]any) violation.Violation {
@@ -118,6 +163,7 @@ type reachedSchema struct {
 	scalar          bool
 	arguments       string
 	unionProperties bool
+	typename        *contract.Schema
 	protocol        model.Protocol
 }
 
@@ -171,7 +217,13 @@ func (this *graphQLKeysWalk) visit(namespace, name string, reachedBy model.Proto
 // Children is not used: it sorts and copies every child, and this walk runs on every contract, of every protocol.
 func (this *graphQLKeysWalk) walk(schema contract.Schema, namespace, source string, documentPath []string, reachedBy model.Protocol) {
 	unionProperties := schema.IsUnion() && schema.Properties != nil
-	if schema.Type == model.ScalarType || schema.Arguments != "" || unionProperties {
+
+	var typename *contract.Schema
+	if property, declared := schema.Properties[typenameField]; declared {
+		typename = &property
+	}
+
+	if schema.Type == model.ScalarType || schema.Arguments != "" || unionProperties || typename != nil {
 		this.reached = append(this.reached, reachedSchema{
 			source:          source,
 			namespace:       namespace,
@@ -179,6 +231,7 @@ func (this *graphQLKeysWalk) walk(schema contract.Schema, namespace, source stri
 			scalar:          schema.Type == model.ScalarType,
 			arguments:       schema.Arguments,
 			unionProperties: unionProperties,
+			typename:        typename,
 			protocol:        reachedBy,
 		})
 	}

@@ -8,6 +8,7 @@ import (
 )
 
 // Unknown is the break of a field only the producer declares; left empty, the reader ignores the field.
+// ProvidedFields are the fields a producer gives for what it is, though it never declares them.
 type ReadingRules struct {
 	ReaderIsConsumer  bool
 	Missing           model.BreakingReason
@@ -17,7 +18,15 @@ type ReadingRules struct {
 	OptionalMustExist bool
 	SingleToList      bool
 	Widenings         []Widening
-	ImplicitFields    []string
+	ProvidedFields    func(producer schemagraph.Node) map[string]model.Field
+}
+
+func (this ReadingRules) providedFields(producer schemagraph.Node) map[string]model.Field {
+	if this.ProvidedFields == nil {
+		return nil
+	}
+
+	return this.ProvidedFields(producer)
 }
 
 type SchemaType struct{ Type, Scalar string }
@@ -138,12 +147,19 @@ func (this *bodyComparison) compareRead(reader, producer schemagraph.Node, path 
 
 // The fields read on a union are the ones it declares itself, like an interface's; its members are compared apart.
 func (this *bodyComparison) compareFields(reader, producer schemagraph.Node, path string) {
+	provided := this.rules.providedFields(producer)
+
 	for _, segment := range reader.Segments() {
-		if model.IsMemberSegment(segment) || (slices.Contains(this.rules.ImplicitFields, segment) && !producer.Child(segment).Exists()) {
+		if model.IsMemberSegment(segment) {
 			continue
 		}
 
-		this.compareRead(reader.Child(segment), producer.Child(segment), model.ChildPath(path, segment))
+		produced := producer.Child(segment)
+		if field, isProvided := provided[segment]; isProvided {
+			produced = producer.Provided(segment, field)
+		}
+
+		this.compareRead(reader.Child(segment), produced, model.ChildPath(path, segment))
 	}
 }
 
