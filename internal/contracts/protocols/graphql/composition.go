@@ -79,8 +79,8 @@ func (this *composition) compose() {
 func (this *composition) checkRootNames() {
 	for _, member := range this.subgraphs {
 		for _, root := range member.usedRoots {
-			this.addError(root.typeName, fmt.Sprintf("%s has a type named %s, but its %s root is %s (ROOT_%s_USED)",
-				member.label, root.typeName, root.operation, root.of(member.roots), strings.ToUpper(root.operation)), member)
+			this.addError(root.typeName, fmt.Sprintf("%s has a type named %s, but its %s root is %s",
+				member.label, root.typeName, root.operation, root.of(member.roots)), member)
 		}
 	}
 }
