@@ -62,8 +62,7 @@ func (this *composition) disagree(coordinate string, one, other subgraph, oneDec
 		one.label, other.label, coordinate, oneDeclares, one.name, otherDeclares, other.name), one, other)
 }
 
-// The fields of an object join; a field no subgraph resolves, only declares @external, is an error unless it is
-// @inaccessible.
+// The fields of an object join; a field no subgraph resolves, only declares @external, is out of the graph.
 func (this *composition) composeObject(typeName string, definers []subgraph) {
 	schema := model.Schema{"": {Type: model.ObjectType}}
 
@@ -75,24 +74,13 @@ func (this *composition) composeObject(typeName string, definers []subgraph) {
 		}
 
 		if len(resolvers) == 0 {
-			this.requireResolver(coordinate, definers)
-
 			continue
 		}
 
-		this.checkShared(coordinate, resolvers)
 		this.composeField(schema, typeName, field, resolvers)
 	}
 
 	this.schemas[typeName] = schema
-}
-
-func (this *composition) requireResolver(coordinate string, definers []subgraph) {
-	for _, member := range definers {
-		if member.marks(coordinate, graphqlmodel.ExternalDirective) {
-			this.addError(coordinate, fmt.Sprintf("%s marks %s @external, but no subgraph resolves it", member.label, coordinate), member)
-		}
-	}
 }
 
 // The fields of an interface join with no @shareable needed, and so do its implementations.
@@ -198,32 +186,6 @@ func (this *composition) checkNotEmpty(typeName, kind string, definers []subgrap
 	}
 
 	this.addError(typeName, fmt.Sprintf("%s has no %s left in the graph of %s", typeName, element, strings.Join(labels, " and ")), definers...)
-}
-
-func (this *composition) checkShared(coordinate string, resolvers []subgraph) {
-	for index, one := range resolvers {
-		for _, other := range resolvers[index+1:] {
-			if !one.shares(coordinate) || !other.shares(coordinate) {
-				this.addError(coordinate, fmt.Sprintf("%s and %s both resolve %s without @shareable%s", one.label, other.label, coordinate, this.strayOverrideOf(coordinate, one, other)), one, other)
-			}
-		}
-	}
-}
-
-// Apollo ignores an @override whose from names no member, often a misspelled one, so the field stays shared.
-func (this *composition) strayOverrideOf(coordinate string, pair ...subgraph) string {
-	for _, member := range pair {
-		if from, stray := member.strayOverrides[coordinate]; stray {
-			names := make([]string, 0, len(this.subgraphs))
-			for _, each := range this.subgraphs {
-				names = append(names, each.name)
-			}
-
-			return fmt.Sprintf(": the @override(from: %q) of %s names no member of %s, whose members are %s", from, member.label, this.graph, strings.Join(names, " and "))
-		}
-	}
-
-	return ""
 }
 
 // Outputs join when they have the same list depth and the same type, or when one is a member or an implementation of

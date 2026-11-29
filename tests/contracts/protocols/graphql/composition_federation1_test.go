@@ -73,13 +73,3 @@ func TestToComposedGraph_TwoFederation1SubgraphsResolvingTheSameField_Compose(t 
 		"reviews[]": {Type: "string"},
 	}, composed.Schemas["graphql"]["Pet"])
 }
-
-func TestToComposedGraph_AFederation1SubgraphAndAFederation2OneResolvingTheSameField_FailWithoutShareableInTheFederation2One(t *testing.T) {
-	_, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
-		federation1Member(t, "petstore_api", "1.4.0", `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
-`+composedFederation1APISDL),
-		federation1Member(t, "petstore_reviews", "2.0.0", composedFederation1ReviewsSDL),
-	})
-
-	assert.Equal(t, []string{"petstore_api 1.4.0 and petstore_reviews 2.0.0 both resolve Pet.name without @shareable"}, errors)
-}

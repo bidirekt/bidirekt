@@ -1,7 +1,6 @@
 package graphql
 
 import (
-	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -79,7 +78,7 @@ func (this *composition) checkSatisfiability() {
 		case graphqlmodel.ObjectKind:
 			queue = append(queue, this.reachFields(current, unresolved)...)
 		case graphqlmodel.InterfaceKind, graphqlmodel.UnionKind:
-			queue = append(queue, this.reachMembers(current, unresolved)...)
+			queue = append(queue, this.reachMembers(current)...)
 		}
 	}
 }
@@ -118,7 +117,7 @@ func (this *composition) reachFields(current reach, unresolved map[string]bool) 
 // A subgraph returns, for a union or an interface, only the members it declares, or the member itself when its field
 // returns that member, not the union or the interface the graph joins the field in. A member that a subgraph at the
 // union or the interface never returns isn't walked, unless that subgraph marks the interface @interfaceObject.
-func (this *composition) reachMembers(current reach, unresolved map[string]bool) []reach {
+func (this *composition) reachMembers(current reach) []reach {
 	members := map[string][]subgraph{}
 	for _, segment := range slices.Sorted(maps.Keys(this.schemas[current.typeName])) {
 		if !model.IsMemberSegment(segment) {
@@ -130,10 +129,6 @@ func (this *composition) reachMembers(current reach, unresolved map[string]bool)
 
 			return !declares && current.own[member.name] != model.MemberKey(segment)
 		})
-	}
-
-	if this.sharesNoMember(current, members, unresolved) {
-		return nil
 	}
 
 	var next []reach
@@ -149,46 +144,6 @@ func (this *composition) reachMembers(current reach, unresolved map[string]bool)
 	}
 
 	return next
-}
-
-// sharesNoMember reports a shared field whose subgraphs, when at least two of them return the union or the interface
-// itself, have no member they all return: a shared field resolves the same way in every subgraph. A subgraph whose
-// field returns a member counts with that member; one that marks the interface @interfaceObject doesn't count.
-func (this *composition) sharesNoMember(current reach, members map[string][]subgraph, unresolved map[string]bool) bool {
-	var labels, sharing, returned []string
-	common := slices.Sorted(maps.Keys(members))
-	abstract := 0
-
-	for _, member := range current.at {
-		own := current.own[member.name]
-		returns := slices.DeleteFunc(slices.Sorted(maps.Keys(members)), func(typeName string) bool { return !containsSubgraph(members[typeName], member) })
-		returnsAbstract := member.kinds[own] == graphqlmodel.UnionKind || member.kinds[own] == graphqlmodel.InterfaceKind
-
-		if member.marks(own, graphqlmodel.InterfaceObjectDirective) || (!returnsAbstract && len(returns) == 0) {
-			continue
-		}
-
-		if returnsAbstract {
-			abstract++
-		}
-
-		common = slices.DeleteFunc(common, func(typeName string) bool { return !slices.Contains(returns, typeName) })
-		labels = append(labels, member.label)
-		sharing = append(sharing, fmt.Sprintf("%s in %s", cmp.Or(strings.Join(returns, " and "), "no type"), member.label))
-		returned = append(returned, returns...)
-	}
-
-	if abstract < 2 || len(common) > 0 || len(returned) == 0 {
-		return false
-	}
-
-	if !unresolved[current.coordinate] {
-		unresolved[current.coordinate] = true
-		this.addError(current.coordinate, fmt.Sprintf("%s %s can't be resolved: %s share no type of %s: %s",
-			current.operation, strings.Join(current.path, "."), strings.Join(labels, " and "), current.typeName, strings.Join(sharing, ", ")), current.at...)
-	}
-
-	return true
 }
 
 // enteredFrom grows the subgraphs at a type by the jumps its resolvable @keys allow: a subgraph is entered when one

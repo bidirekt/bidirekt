@@ -53,8 +53,8 @@ type Order @key(fields: "id") {
 }
 
 type Money @shareable {
-  amount: Int!
-  currency: String!
+  amount: String!
+  currency: Int!
 }
 `
 
@@ -220,7 +220,7 @@ func (this *IntegrationSuite) TestShowGraph_AGraphThatDoesNotCompose_ListsEveryE
 	this.Contains(production, showGraphMemberRow("petstore_api", "1.4.0"))
 	this.Contains(production, showGraphMemberRow("petstore_orders", "1.0.0"))
 	this.Contains(production, `<ul class="list errors">
-    <li>petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.amount without @shareable</li><li>petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.currency without @shareable</li>
+    <li>petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!</li><li>petstore_api 1.4.0 resolves Money.currency as String!, but petstore_orders 1.0.0 as Int!</li>
   </ul>`)
 }
 

@@ -12,25 +12,21 @@ import (
 )
 
 // subgraph is a member of a graph as the composition reads it: its schemas, the kind and named type of each
-// coordinate, the interfaces each interface implements, its federation directives, the coordinates its @key field
-// sets name, the fields another subgraph takes over with @override, the from of each @override that names no member
-// of the graph, the field set each @provides selects, its roots, the roots it names otherwise while a type of its own
-// takes their default name, and whether it is a Federation 1 subgraph.
+// coordinate, the interfaces each interface implements, its federation directives, the fields another subgraph takes
+// over with @override, the field set each @provides selects, its roots, and the roots it names otherwise while a type
+// of its own takes their default name.
 type subgraph struct {
-	name           string
-	label          string
-	schemas        model.Schemas
-	kinds          map[string]string
-	namedTypes     map[string]string
-	implements     map[string][]string
-	directives     map[string][]graphqlmodel.Directive
-	keyFields      map[string]bool
-	overridden     map[string]bool
-	strayOverrides map[string]string
-	provides       map[string]ast.SelectionSet
-	roots          graphqlmodel.Roots
-	usedRoots      []rootType
-	federation1    bool
+	name       string
+	label      string
+	schemas    model.Schemas
+	kinds      map[string]string
+	namedTypes map[string]string
+	implements map[string][]string
+	directives map[string][]graphqlmodel.Directive
+	overridden map[string]bool
+	provides   map[string]ast.SelectionSet
+	roots      graphqlmodel.Roots
+	usedRoots  []rootType
 }
 
 func toMemberLabel(contract *model.PersistedContract) string {
@@ -46,20 +42,17 @@ func toSubgraph(contract *model.PersistedContract) subgraph {
 	roots := toRootNames(extension.Roots)
 
 	member := subgraph{
-		name:           contract.ParticipantName,
-		label:          toMemberLabel(contract),
-		schemas:        roots.toSchemas(contract.Schemas[graphqlmodel.Namespace]),
-		kinds:          make(map[string]string, len(extension.Types)),
-		namedTypes:     make(map[string]string, len(extension.Types)),
-		implements:     map[string][]string{},
-		directives:     map[string][]graphqlmodel.Directive{},
-		keyFields:      map[string]bool{},
-		overridden:     map[string]bool{},
-		strayOverrides: map[string]string{},
-		provides:       map[string]ast.SelectionSet{},
-		roots:          extension.Roots,
-		usedRoots:      toUsedRoots(extension),
-		federation1:    extension.Federation1,
+		name:       contract.ParticipantName,
+		label:      toMemberLabel(contract),
+		schemas:    roots.toSchemas(contract.Schemas[graphqlmodel.Namespace]),
+		kinds:      make(map[string]string, len(extension.Types)),
+		namedTypes: make(map[string]string, len(extension.Types)),
+		implements: map[string][]string{},
+		directives: map[string][]graphqlmodel.Directive{},
+		overridden: map[string]bool{},
+		provides:   map[string]ast.SelectionSet{},
+		roots:      extension.Roots,
+		usedRoots:  toUsedRoots(extension),
 	}
 
 	for _, info := range extension.Types {
@@ -75,11 +68,6 @@ func toSubgraph(contract *model.PersistedContract) subgraph {
 	for _, directive := range extension.Directives {
 		directive.Coordinate = roots.toCoordinate(directive.Coordinate)
 		member.directives[directive.Coordinate] = append(member.directives[directive.Coordinate], directive)
-
-		if directive.Directive == graphqlmodel.KeyDirective {
-			selections, _ := parseFieldSet(directive.Fields)
-			member.addKeyFields(directive.Coordinate, selections)
-		}
 
 		if directive.Directive == graphqlmodel.ProvidesDirective {
 			member.provides[directive.Coordinate], _ = parseSelections(directive.Fields)
@@ -173,15 +161,6 @@ func (this rootNames) toSchemas(schemas model.Schemas) model.Schemas {
 	return renamed
 }
 
-func (this subgraph) addKeyFields(typeName string, selections ast.SelectionSet) {
-	for _, selection := range selections {
-		field := selection.(*ast.Field)
-		coordinate := typeName + "." + field.Name
-		this.keyFields[coordinate] = true
-		this.addKeyFields(this.namedTypes[coordinate], field.SelectionSet)
-	}
-}
-
 func (this subgraph) marks(coordinate, directive string) bool {
 	return slices.ContainsFunc(this.directives[coordinate], func(kept graphqlmodel.Directive) bool {
 		return kept.Directive == directive
@@ -198,10 +177,15 @@ func (this subgraph) resolves(coordinate string) bool {
 	return this.kinds[coordinate] == graphqlmodel.FieldKind && !this.marks(coordinate, graphqlmodel.ExternalDirective) && !this.overridden[coordinate]
 }
 
-// A field counts as @shareable when it says so, when a @key of the subgraph names it, or when the subgraph is a
-// Federation 1 one, whose fields Apollo's upgrade all marks @shareable.
-func (this subgraph) shares(coordinate string) bool {
-	return this.federation1 || this.marks(coordinate, graphqlmodel.ShareableDirective) || this.keyFields[coordinate]
+// overrideFrom names the subgraph a field's @override takes it from; none when the field has no @override.
+func (this subgraph) overrideFrom(coordinate string) string {
+	for _, directive := range this.directives[coordinate] {
+		if directive.Directive == graphqlmodel.OverrideDirective {
+			return directive.From
+		}
+	}
+
+	return ""
 }
 
 // typed is the type of a field or an argument: its model fields from the outermost list down to the named type.

@@ -145,42 +145,41 @@ func ownerOf(coordinate string) string {
 	return owner
 }
 
-// takeOverrides leaves each field a subgraph takes over with @override to that subgraph alone. An @override from a
-// subgraph that is not a member is ignored, as in Apollo: the field stays with every member that resolves it.
+// takeOverrides leaves each field a subgraph takes over with @override to the subgraph at the end of the chain of
+// overrides. An @override from a subgraph that is not a member, or one that leads back to its own subgraph, takes
+// nothing over: the field stays with every member that resolves it.
 func (this *composition) takeOverrides() {
 	for _, member := range this.subgraphs {
 		for _, coordinate := range slices.Sorted(maps.Keys(member.directives)) {
-			for _, directive := range member.directives[coordinate] {
-				if directive.Directive == graphqlmodel.OverrideDirective {
-					this.takeOverride(member, coordinate, directive.From)
-				}
+			origin, found := this.subgraphByName(member.overrideFrom(coordinate))
+			if found && !this.overridesBackTo(origin, coordinate, member.name) {
+				origin.overridden[coordinate] = true
 			}
 		}
 	}
 }
 
-func (this *composition) takeOverride(member subgraph, coordinate, from string) {
-	if from == member.name {
-		this.addError(coordinate, fmt.Sprintf("%s overrides %s from itself", member.label, coordinate), member)
+// overridesBackTo tells whether the chain of overrides of a field from a subgraph leads to the named one.
+func (this *composition) overridesBackTo(from subgraph, coordinate, name string) bool {
+	followed := map[string]bool{}
+	for current, found := from, true; found && !followed[current.name]; current, found = this.subgraphByName(current.overrideFrom(coordinate)) {
+		if current.name == name {
+			return true
+		}
 
-		return
+		followed[current.name] = true
 	}
 
-	index := slices.IndexFunc(this.subgraphs, func(other subgraph) bool { return other.name == from })
+	return false
+}
+
+func (this *composition) subgraphByName(name string) (subgraph, bool) {
+	index := slices.IndexFunc(this.subgraphs, func(member subgraph) bool { return member.name == name })
 	if index < 0 {
-		member.strayOverrides[coordinate] = from
-
-		return
+		return subgraph{}, false
 	}
 
-	origin := this.subgraphs[index]
-	if origin.marks(coordinate, graphqlmodel.OverrideDirective) {
-		this.addError(coordinate, fmt.Sprintf("%s overrides %s from %s, which overrides it too", member.label, coordinate, origin.name), member, origin)
-
-		return
-	}
-
-	origin.overridden[coordinate] = true
+	return this.subgraphs[index], true
 }
 
 func (this *composition) addError(coordinate, message string, subgraphs ...subgraph) {

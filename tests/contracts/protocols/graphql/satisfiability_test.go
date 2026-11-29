@@ -522,8 +522,8 @@ type Movie @shareable {
 	assert.Empty(t, errors)
 }
 
-func TestToComposedGraph_ASharedUnionWhoseSubgraphsReturnNoMemberInCommon_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_ASharedUnionWhoseSubgraphsReturnNoMemberInCommon_ComposesWithEveryMember(t *testing.T) {
+	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		satisfiabilityMember(t, "petstore_api", "1.4.0", `
 type Query {
   result: Result @shareable
@@ -557,9 +557,10 @@ type Movie @shareable {
   name: String
 }
 `),
-	)
+	})
+	require.Empty(t, errors)
 
-	assert.Equal(t, []string{"query result can't be resolved: petstore_api 1.4.0 and petstore_reviews 2.0.0 share no type of Result: Book in petstore_api 1.4.0, Movie in petstore_reviews 2.0.0"}, errors)
+	assert.Equal(t, model.Schema{"": {Type: "union"}, "(Book)": {Ref: "Book"}, "(Movie)": {Ref: "Movie"}}, composed.Schemas["graphql"]["Result"])
 }
 
 func TestToComposedGraph_FieldsOfMembersOnlyOneSubgraphAtASharedUnionReturns_Compose(t *testing.T) {

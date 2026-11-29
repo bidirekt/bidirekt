@@ -138,15 +138,15 @@ func TestToSection_AGraphThatDoesNotCompose_RendersEveryCauseAndLinksTheDeployed
 	checked := breakreport.CheckedCounterpart{Participant: "petstore_web", Environment: "production", Counterpart: breakreport.Counterpart{Name: "petstore_graph"}}
 	tree := []byte(`{"query": {"pet": {"returns": [{"reason": "provider_graph_not_composable", "role": "consumer", "details": {
 		"graph": "petstore_graph",
-		"cause": "petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.amount without @shareable",
-		"causes": "petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.amount without @shareable\npetstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.currency without @shareable"
+		"cause": "petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!",
+		"causes": "petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!\npetstore_api 1.4.0 resolves Money.currency as String!, but petstore_orders 1.0.0 as Int!"
 	}}]}}}`)
 
 	section, err := graphqlbreakreport.New().ToSection(checked, tree)
 	require.NoError(t, err)
 
 	page := renderOperations(t, section)
-	assert.Contains(t, page, `<ul class="op-causes"><li>petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.amount without @shareable</li><li>petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.currency without @shareable</li></ul>`)
+	assert.Contains(t, page, `<ul class="op-causes"><li>petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!</li><li>petstore_api 1.4.0 resolves Money.currency as String!, but petstore_orders 1.0.0 as Int!</li></ul>`)
 	assert.Contains(t, page, `<p class="op-see">Deployed graph: <a href="/graphs/petstore_graph">/graphs/petstore_graph</a></p>`)
 	assert.NotContains(t, page, "See ")
 }
@@ -187,7 +187,7 @@ func TestToSection_AGraphBreakWithoutCauses_ShowsItsOnlyCause(t *testing.T) {
 	checked := breakreport.CheckedCounterpart{Participant: "petstore_web", Environment: "production", Counterpart: breakreport.Counterpart{Name: "petstore_graph"}}
 	tree := []byte(`{"query": {"pet": {"returns": [{"reason": "provider_graph_not_composable", "role": "consumer", "details": {
 		"graph": "petstore_graph",
-		"cause": "petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.amount without @shareable"
+		"cause": "petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!"
 	}}]}}}`)
 
 	section, err := graphqlbreakreport.New().ToSection(checked, tree)
@@ -195,7 +195,7 @@ func TestToSection_AGraphBreakWithoutCauses_ShowsItsOnlyCause(t *testing.T) {
 
 	broken := section.Display.(graphqlbreakreport.Operations).Operations[0].Breaks[0]
 	assert.Equal(t, "petstore_web calls query pet, but petstore_graph can't be built in production", broken.Sentence.String())
-	assert.Equal(t, []string{"petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.amount without @shareable"}, broken.Causes)
+	assert.Equal(t, []string{"petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!"}, broken.Causes)
 }
 
 func renderOperations(t *testing.T, section breakreport.Section) string {

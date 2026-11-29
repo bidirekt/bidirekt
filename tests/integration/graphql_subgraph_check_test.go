@@ -356,7 +356,7 @@ type Review {
 
 type Pet @key(fields: "id") {
   id: ID!
-  name: String!
+  name: Int!
   reviews: [String!]!
 }
 `},
@@ -368,7 +368,7 @@ type Pet @key(fields: "id") {
 			"deployable": false,
 			"participantVersion": "3.0.0",
 			"operations": {"query": {"pet": {"returns": [
-				{"reason": "provider_graph_not_composable", "role": "provider", "details": {"graph": "petstore_graph", "cause": "petstore_api 1.4.0 and petstore_reviews ` + label + ` both resolve Pet.name without @shareable", "causes": "petstore_api 1.4.0 and petstore_reviews ` + label + ` both resolve Pet.name without @shareable"}}
+				{"reason": "provider_graph_not_composable", "role": "provider", "details": {"graph": "petstore_graph", "cause": "petstore_api 1.4.0 resolves Pet.name as String!, but petstore_reviews ` + label + ` as Int!", "causes": "petstore_api 1.4.0 resolves Pet.name as String!, but petstore_reviews ` + label + ` as Int!"}}
 			]}}}
 		}}`
 	}
@@ -434,7 +434,7 @@ type Order @key(fields: "id") {
 }
 
 type Money @shareable {
-  amount: Int!
+  amount: String!
 }
 `})
 	this.publishForSubgraphCheck("petstore_web", "3.0.0", contractFragment{"web.yaml", `consumes:
