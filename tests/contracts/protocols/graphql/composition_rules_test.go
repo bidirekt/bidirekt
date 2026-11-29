@@ -2,6 +2,7 @@ package graphql_test
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -14,7 +15,7 @@ import (
 	graphqlmodel "github.com/bidirekt/broker/internal/model/protocols/graphql"
 )
 
-const rulesLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "@inaccessible", "@external"])
+const rulesLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "@inaccessible", "@external", "@override", "@interfaceObject"])
 `
 
 var rulesGraph = protocol.Declarations{ExtensionPieces: map[string][]protocol.ExtensionPiece{
@@ -94,10 +95,34 @@ func TestToComposedGraph_AnOptionalInputFieldThatIsInaccessible_Composes(t *test
 	assert.Empty(t, rulesErrors(rulesMember(t, "petstore_api", "1.4.0", fmt.Sprintf(rulesInputFieldSDL, "String"))))
 }
 
+func rulesComposed(t *testing.T, subgraphs ...*model.PersistedContract) *model.PersistedContract {
+	t.Helper()
+
+	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+	require.Empty(t, errors)
+
+	return composed
+}
+
+func rulesRootFields(composed *model.PersistedContract) []string {
+	var fields []string
+	for _, resource := range composed.Resources {
+		if identity := resource.Identity.(graphqlmodel.Identity); identity.Interaction == graphqlmodel.ReturnsInteraction {
+			fields = append(fields, identity.Field)
+		}
+	}
+
+	slices.Sort(fields)
+
+	return fields
+}
+
+var rulesEmptyArguments = model.Schema{"": {Type: "object"}}
+
 const rulesReferenceSDL = `
 type Query {
   pet: Pet
-  pets(filter: PetFilter): [Pet!]!
+  pets(filter: PetFilter%s): [Pet!]!
 }
 
 type Pet {
@@ -114,32 +139,190 @@ input PetFilter %s {
 }
 `
 
-func TestToComposedGraph_AVisibleFieldOrArgumentWhoseTypeIsInaccessible_Fails(t *testing.T) {
-	errors := rulesErrors(rulesMember(t, "petstore_api", "1.4.0", fmt.Sprintf(rulesReferenceSDL, "", "@inaccessible")))
+func TestToComposedGraph_AFieldOrOptionalArgumentWhoseTypeIsInaccessible_LeavesTheGraph(t *testing.T) {
+	composed := rulesComposed(t, rulesMember(t, "petstore_api", "1.4.0", fmt.Sprintf(rulesReferenceSDL, "", "", "@inaccessible")))
 
-	assert.Equal(t, []string{
-		"petstore_api 1.4.0 declares Pet.audit as Audit, which is @inaccessible",
-		"petstore_api 1.4.0 declares Query.pets(filter:) as PetFilter, which is @inaccessible",
-	}, errors)
+	schemas := composed.Schemas["graphql"]
+	assert.Equal(t, model.Schema{"": {Type: "object"}, "id": {Type: "string", Scalar: "ID"}}, schemas["Pet"])
+	assert.Empty(t, schemas["Query"]["pets"].Arguments)
+	assert.Equal(t, rulesEmptyArguments, schemas["Query:pets:arguments"])
+	assert.Equal(t, []string{"pet", "pets"}, rulesRootFields(composed))
+}
+
+func TestToComposedGraph_ARequiredArgumentWhoseTypeIsInaccessible_Fails(t *testing.T) {
+	errors := rulesErrors(rulesMember(t, "petstore_api", "1.4.0", fmt.Sprintf(rulesReferenceSDL, "!", " @inaccessible", "@inaccessible")))
+
+	assert.Equal(t, []string{"petstore_api 1.4.0 requires Query.pets(filter:), whose type PetFilter is @inaccessible"}, errors)
 }
 
 func TestToComposedGraph_AnInaccessibleTypeOnlyInaccessibleElementsUse_Composes(t *testing.T) {
-	assert.Empty(t, rulesErrors(rulesMember(t, "petstore_api", "1.4.0", fmt.Sprintf(rulesReferenceSDL, " @inaccessible", ""))))
+	assert.Empty(t, rulesErrors(rulesMember(t, "petstore_api", "1.4.0", fmt.Sprintf(rulesReferenceSDL, "", " @inaccessible", ""))))
 }
 
-func TestToComposedGraph_AnObjectWhoseFieldsAreAllInaccessible_Fails(t *testing.T) {
-	errors := rulesErrors(rulesMember(t, "petstore_api", "1.4.0", "type Query {\n  audit: Audit\n}\n\ntype Audit {\n  entries: Int @inaccessible\n}\n"))
-
-	assert.Equal(t, []string{"Audit has no field left in the graph of petstore_api 1.4.0"}, errors)
+const rulesEmptiedSDL = `
+type Query {
+  pet: Pet
+  owner: Owner
+  search: Search
 }
 
-func TestToComposedGraph_AnInputTheSubgraphsShareNoFieldOf_Fails(t *testing.T) {
+type Pet {
+  audit: Audit
+}
+
+type Audit {
+  entries: Int @inaccessible
+}
+
+type Owner {
+  id: ID!
+}
+
+union Search = Pet | Owner
+`
+
+func TestToComposedGraph_AnObjectLeftWithNoField_LeavesTheGraphWithEveryFieldOfItsTypeInTurn(t *testing.T) {
+	composed := rulesComposed(t, rulesMember(t, "petstore_api", "1.4.0", rulesEmptiedSDL))
+
+	schemas := composed.Schemas["graphql"]
+	assert.NotContains(t, schemas, "Audit")
+	assert.NotContains(t, schemas, "Pet")
+	assert.Equal(t, model.Schema{"": {Type: "union"}, "(Owner)": {Ref: "Owner"}}, schemas["Search"])
+	assert.Equal(t, []string{"owner", "search"}, rulesRootFields(composed))
+}
+
+func TestToComposedGraph_AUnionOrAnInterfaceLeftWithNoMember_LeavesTheGraphWithEveryFieldOfItsType(t *testing.T) {
+	cases := map[string]string{
+		"a union":      "union Search = Pet",
+		"an interface": "interface Search {\n  id: ID\n}\n\nextend type Pet implements Search",
+	}
+
+	for title, search := range cases {
+		t.Run(title, func(t *testing.T) {
+			composed := rulesComposed(t, rulesMember(t, "petstore_api", "1.4.0", `
+type Query {
+  owner: Owner
+  search: Search
+}
+
+type Pet {
+  id: ID @inaccessible
+}
+
+type Owner {
+  id: ID!
+}
+
+`+search+`
+`))
+
+			assert.NotContains(t, composed.Schemas["graphql"], "Search")
+			assert.Equal(t, []string{"owner"}, rulesRootFields(composed))
+		})
+	}
+}
+
+func TestToComposedGraph_AnInterfaceNoSubgraphImplements_LeavesTheGraphWithEveryFieldOfItsType(t *testing.T) {
+	composed := rulesComposed(t, rulesMember(t, "petstore_api", "1.4.0", `
+type Query {
+  node: Node
+  pet: Pet
+}
+
+interface Node {
+  id: ID!
+}
+
+type Pet {
+  id: ID!
+}
+`))
+
+	assert.NotContains(t, composed.Schemas["graphql"], "Node")
+	assert.Equal(t, []string{"pet"}, rulesRootFields(composed))
+}
+
+const rulesInputFieldTypeSDL = `
+type Query {
+  pets(filter: PetFilter): [Pet!]!
+}
+
+type Pet {
+  id: ID!
+}
+
+input PetFilter {
+  name: String
+  owner: OwnerFilter%s
+}
+
+input OwnerFilter @inaccessible {
+  name: String
+}
+`
+
+func TestToComposedGraph_AnOptionalInputFieldWhoseTypeIsInaccessible_LeavesTheGraph(t *testing.T) {
+	composed := rulesComposed(t, rulesMember(t, "petstore_api", "1.4.0", fmt.Sprintf(rulesInputFieldTypeSDL, "")))
+
+	assert.Equal(t, model.Schema{"": {Type: "object"}, "name": {Type: "string", Nullable: true, Optional: true}}, composed.Schemas["graphql"]["PetFilter"])
+}
+
+func TestToComposedGraph_ARequiredInputFieldWhoseTypeIsInaccessible_Fails(t *testing.T) {
+	errors := rulesErrors(rulesMember(t, "petstore_api", "1.4.0", fmt.Sprintf(rulesInputFieldTypeSDL, "!")))
+
+	assert.Equal(t, []string{"petstore_api 1.4.0 requires PetFilter.owner, whose type OwnerFilter is @inaccessible"}, errors)
+}
+
+func TestToComposedGraph_AnArgumentRequiredOnlyWhereTheFieldIsOverridden_LeavesTheGraph(t *testing.T) {
+	composed := rulesComposed(t,
+		rulesMember(t, "petstore_api", "1.4.0", "type Query {\n  pet: Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  name(filter: Secret!): String\n}\n\ninput Secret @inaccessible {\n  code: String\n}\n"),
+		rulesMember(t, "petstore_reviews", "2.0.0", "type Pet @key(fields: \"id\") {\n  id: ID!\n  name(filter: Secret): String @override(from: \"petstore_api\")\n}\n\ninput Secret @inaccessible {\n  code: String\n}\n"),
+	)
+
+	schemas := composed.Schemas["graphql"]
+	require.Contains(t, schemas["Pet"], "name")
+	assert.Empty(t, schemas["Pet"]["name"].Arguments)
+	assert.NotContains(t, schemas, "Pet:name:arguments")
+}
+
+func TestToComposedGraph_AnArgumentLeavingAnInterfaceObjectField_LeavesEveryImplementationWithoutIt(t *testing.T) {
+	composed := rulesComposed(t,
+		rulesMember(t, "petstore_api", "1.4.0", "type Query {\n  media: [Media!]!\n}\n\ninterface Media @key(fields: \"id\") {\n  id: ID!\n}\n\ntype Book implements Media @key(fields: \"id\") {\n  id: ID!\n}\n"),
+		rulesMember(t, "petstore_reviews", "2.0.0", "type Media @key(fields: \"id\") @interfaceObject {\n  id: ID!\n  reviews(filter: Secret): [String!]!\n}\n\ninput Secret @inaccessible {\n  code: String\n}\n"),
+	)
+
+	schemas := composed.Schemas["graphql"]
+	require.Contains(t, schemas["Book"], "reviews")
+	assert.Empty(t, schemas["Media"]["reviews"].Arguments)
+	assert.Empty(t, schemas["Book"]["reviews"].Arguments)
+	assert.NotContains(t, schemas, "Media:reviews:arguments")
+}
+
+func TestToComposedGraph_AnInputWhoseFieldTheSubgraphsTypeApart_FailsOnlyOnThatField(t *testing.T) {
 	errors := rulesErrors(
+		rulesMember(t, "petstore_api", "1.4.0", "type Query {\n  pets(filter: PetFilter!): Int\n}\n\ninput PetFilter {\n  name: String\n}\n"),
+		rulesMember(t, "petstore_reviews", "2.0.0", "type Query {\n  pets(filter: PetFilter!): Int\n}\n\ninput PetFilter {\n  name: Int\n}\n"),
+	)
+
+	assert.Equal(t, []string{"petstore_api 1.4.0 and petstore_reviews 2.0.0 disagree on PetFilter.name: String in petstore_api, Int in petstore_reviews"}, errors)
+}
+
+func TestToComposedGraph_AnInputTheSubgraphsShareNoFieldOf_LeavesTheGraphWithTheArgument(t *testing.T) {
+	composed := rulesComposed(t,
 		rulesMember(t, "petstore_api", "1.4.0", "type Query {\n  pets(filter: PetFilter): Int @shareable\n}\n\ninput PetFilter {\n  name: String\n}\n"),
 		rulesMember(t, "petstore_reviews", "2.0.0", "type Query {\n  pets(filter: PetFilter): Int @shareable\n}\n\ninput PetFilter {\n  rating: Int\n}\n"),
 	)
 
-	assert.Equal(t, []string{"PetFilter has no field left in the graph of petstore_api 1.4.0 and petstore_reviews 2.0.0"}, errors)
+	schemas := composed.Schemas["graphql"]
+	assert.NotContains(t, schemas, "PetFilter")
+	assert.Equal(t, rulesEmptyArguments, schemas["Query:pets:arguments"])
+	assert.Equal(t, []string{"pets"}, rulesRootFields(composed))
+}
+
+func TestToComposedGraph_ARequiredArgumentWhoseInputHasNoFieldLeft_Fails(t *testing.T) {
+	errors := rulesErrors(rulesMember(t, "petstore_api", "1.4.0", "type Query {\n  pets(filter: PetFilter!): Int\n}\n\ninput PetFilter {\n  name: String @inaccessible\n}\n"))
+
+	assert.Equal(t, []string{"petstore_api 1.4.0 requires Query.pets(filter:), whose type PetFilter has nothing left in the graph"}, errors)
 }
 
 const rulesEnumSDL = `
@@ -152,13 +335,15 @@ enum Size {
 }
 `
 
-func TestToComposedGraph_AnInputEnumTheSubgraphsShareNoValueOf_Fails(t *testing.T) {
-	errors := rulesErrors(
+func TestToComposedGraph_AnInputEnumTheSubgraphsShareNoValueOf_LeavesTheGraphWithTheArgument(t *testing.T) {
+	composed := rulesComposed(t,
 		rulesMember(t, "petstore_api", "1.4.0", fmt.Sprintf(rulesEnumSDL, "SMALL")),
 		rulesMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(rulesEnumSDL, "LARGE")),
 	)
 
-	assert.Equal(t, []string{"Size has no value left in the graph of petstore_api 1.4.0 and petstore_reviews 2.0.0"}, errors)
+	schemas := composed.Schemas["graphql"]
+	assert.NotContains(t, schemas, "Size")
+	assert.Equal(t, rulesEmptyArguments, schemas["Query:pets:arguments"])
 }
 
 func TestToComposedGraph_AnInputEnumTheSubgraphsShareAValueOf_Composes(t *testing.T) {

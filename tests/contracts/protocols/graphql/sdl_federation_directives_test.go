@@ -57,10 +57,8 @@ func TestSDLFormat_Federation_TheDirectivesThatCount_AreKeptSortedWithANormalize
 
 	assert.Equal(t, []graphqlmodel.Directive{
 		{Coordinate: "Owner", Directive: "key", Fields: "id", Resolvable: false},
-		{Coordinate: "Owner.id", Directive: "shareable", Resolvable: true},
 		{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
 		{Coordinate: "Pet", Directive: "key", Fields: "name owner { id }", Resolvable: true},
-		{Coordinate: "Pet.name", Directive: "shareable", Resolvable: true},
 		{Coordinate: "Pet.shippingCost", Directive: "requires", Fields: "weight", Resolvable: true},
 		{Coordinate: "Pet.weight", Directive: "external", Resolvable: true},
 		{Coordinate: "Query.pet(id:)", Directive: "inaccessible", Resolvable: true},
@@ -120,7 +118,7 @@ type Query {
 
 type Pet @primaryKey(fields: "id") {
   id: ID!
-  name: String! @fed__shareable
+  name: String! @fed__inaccessible
 }
 `
 
@@ -128,88 +126,29 @@ type Pet @primaryKey(fields: "id") {
 
 	assert.Equal(t, []graphqlmodel.Directive{
 		{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
-		{Coordinate: "Pet.name", Directive: "shareable", Resolvable: true},
+		{Coordinate: "Pet.name", Directive: "inaccessible", Resolvable: true},
 	}, merged.Directives)
 }
 
-func TestSDLFormat_Federation_TheShareableOfAType_SharesOnlyTheFieldsOfItsOwnDeclaration(t *testing.T) {
-	sdl := directivesLink + `
-type Query {
-  price: Money
-}
-
-type Money @shareable {
-  amount: Int
-}
-
-extend type Money {
-  currency: String
-}
-`
-
-	merged := mergedDirectives(t, model.ContractFile{Source: "schema.graphqls", Content: sdl})
-
-	assert.Equal(t, []graphqlmodel.Directive{{Coordinate: "Money.amount", Directive: "shareable", Resolvable: true}}, merged.Directives)
-}
-
-func TestSDLFormat_Federation_AShareableTypeAndAShareableExtensionOfIt_ShareEachTheirOwnFields(t *testing.T) {
-	sdl := directivesLink + `
-type Query {
-  owner: Owner
-}
-
-type Owner @shareable {
-  id: ID!
-}
-
-extend type Owner @shareable {
-  name: String
-}
-`
-
-	merged := mergedDirectives(t, model.ContractFile{Source: "schema.graphqls", Content: sdl})
-
-	assert.Equal(t, []graphqlmodel.Directive{
-		{Coordinate: "Owner.id", Directive: "shareable", Resolvable: true},
-		{Coordinate: "Owner.name", Directive: "shareable", Resolvable: true},
-	}, merged.Directives)
-}
-
-func TestSDLFormat_Federation_AShareableFieldOfAShareableType_IsKeptOnce(t *testing.T) {
-	sdl := directivesLink + `
-type Query {
-  owner: Owner
-}
-
-type Owner @shareable {
-  id: ID! @shareable
-}
-`
-
-	merged := mergedDirectives(t, model.ContractFile{Source: "schema.graphqls", Content: sdl})
-
-	assert.Equal(t, []graphqlmodel.Directive{{Coordinate: "Owner.id", Directive: "shareable", Resolvable: true}}, merged.Directives)
-}
-
-func TestSDLFormat_Federation_ARenamedShareableOnAType_SharesOnlyTheFieldsOfItsOwnDeclaration(t *testing.T) {
+func TestSDLFormat_Federation_AShareableOnATypeOrAField_IsAcceptedAndNotKept(t *testing.T) {
 	sdl := `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", as: "fed", import: [{name: "@shareable", as: "@shared"}])
 
 type Query {
-  price: Money
+  price: Money @shared
 }
 
 type Money @shared {
-  amount: Int
+  amount: Int @shared
 }
 
-extend type Money {
+extend type Money @shared {
   currency: String
 }
 `
 
 	merged := mergedDirectives(t, model.ContractFile{Source: "schema.graphqls", Content: sdl})
 
-	assert.Equal(t, []graphqlmodel.Directive{{Coordinate: "Money.amount", Directive: "shareable", Resolvable: true}}, merged.Directives)
+	assert.Empty(t, merged.Directives)
 }
 
 func TestSDLFormat_Federation_TheFileOfTheLink_IsTheLinkSource(t *testing.T) {

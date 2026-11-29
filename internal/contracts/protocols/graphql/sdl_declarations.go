@@ -56,10 +56,6 @@ func toDeclarations(schema *ast.Schema, federation federation) protocol.Declarat
 		converted.pieceOf(federation.linkSource).LinkSource = federation.linkSource
 	}
 
-	if federation.federation1Source != "" {
-		converted.pieceOf(federation.federation1Source).Federation1 = true
-	}
-
 	for _, name := range slices.Sorted(maps.Keys(schema.Types)) {
 		definition := schema.Types[name]
 		if definition.BuiltIn || federation.definesType(name) {
@@ -85,7 +81,7 @@ func toDeclarations(schema *ast.Schema, federation federation) protocol.Declarat
 func (this *sdlDeclarations) addDefinition(definition *ast.Definition) {
 	this.addSchema(definition.Position, definition.Name, this.toDefinitionSchema(definition))
 	this.addTypeInfo(definition.Position, definition.Name, definitionKinds[definition.Kind], "")
-	this.addDirectives(definition.Name, this.without(definition.Directives, graphqlmodel.ShareableDirective, graphqlmodel.ExternalDirective))
+	this.addDirectives(definition.Name, this.withoutExternal(definition.Directives))
 
 	for _, value := range definition.EnumValues {
 		this.addDirectives(definition.Name+"."+value.Name, value.Directives)
@@ -98,15 +94,11 @@ func (this *sdlDeclarations) addDefinition(definition *ast.Definition) {
 	for _, field := range this.declaredFields(definition) {
 		coordinate := definition.Name + "." + field.Name
 		this.addTypeInfo(field.Position, coordinate, graphqlmodel.FieldKind, field.Type.Name())
-		this.addDirectives(coordinate, this.without(field.Directives, graphqlmodel.ExternalDirective))
+		this.addDirectives(coordinate, this.withoutExternal(field.Directives))
 
 		if this.externalFields[coordinate] {
 			piece := this.pieceOf(field.Position.Src.Name)
 			piece.Directives = append(piece.Directives, graphqlmodel.Directive{Coordinate: coordinate, Directive: graphqlmodel.ExternalDirective, Resolvable: true})
-		}
-
-		if shareable := this.federation.sharedByTheType[coordinate]; shareable != nil {
-			this.addDirectives(coordinate, ast.DirectiveList{shareable})
 		}
 
 		arguments := this.clientArguments(field)
@@ -228,12 +220,12 @@ func (this *sdlDeclarations) addDirectives(coordinate string, directives ast.Dir
 	}
 }
 
-// A type's @shareable is kept on the fields of the declaration it is written on, and an @external on each field it
-// makes external; neither stays on the type, which gqlparser merges with its extensions.
-func (this *sdlDeclarations) without(directives ast.DirectiveList, dropped ...string) ast.DirectiveList {
+// A type's @external is kept on each field it makes external, never on the type, which gqlparser merges with its
+// extensions.
+func (this *sdlDeclarations) withoutExternal(directives ast.DirectiveList) ast.DirectiveList {
 	var kept ast.DirectiveList
 	for _, directive := range directives {
-		if counted, counts := this.directives[directive.Name]; !counts || !slices.Contains(dropped, counted) {
+		if this.directives[directive.Name] != graphqlmodel.ExternalDirective {
 			kept = append(kept, directive)
 		}
 	}

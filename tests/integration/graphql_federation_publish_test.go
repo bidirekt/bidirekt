@@ -126,7 +126,7 @@ type Pet @key(fields: "id") {
 	this.Equal(2, this.countRows("graphql_resources"))
 }
 
-func (this *IntegrationSuite) TestGraphQLFederationPublish_AFederation1SubgraphIsPublishedAndMarked() {
+func (this *IntegrationSuite) TestGraphQLFederationPublish_AFederation1SubgraphIsPublishedInItsGraph() {
 	sdl := `extend type Query {
   topReviews: [Review!]!
 }
@@ -145,11 +145,8 @@ extend type Pet @key(fields: "id") {
 	this.Require().Equal(http.StatusOK, status, body)
 
 	var graph string
-	var federation1 bool
-	this.Require().NoError(this.Pool.QueryRow(context.Background(),
-		`SELECT graph_name, federation1 FROM graphql_graph_members`).Scan(&graph, &federation1))
+	this.Require().NoError(this.Pool.QueryRow(context.Background(), `SELECT graph_name FROM graphql_graph_members`).Scan(&graph))
 	this.Equal("petstore_graph", graph)
-	this.True(federation1)
 	this.Equal(1, this.countRows("graphql_federation_directives"))
 }
 
@@ -192,15 +189,6 @@ type Review {
 	this.Equal(http.StatusOK, status, body)
 	this.Equal(1, this.countRows("contracts"))
 	this.Equal(0, this.countRows("graphql_resources"))
-}
-
-func (this *IntegrationSuite) TestGraphQLFederationPublish_AFederation2SubgraphIsNotMarkedFederation1() {
-	status, body := this.publishFederatedSubgraph(federationPublishSubgraphSDL)
-	this.Require().Equal(http.StatusOK, status, body)
-
-	var federation1 bool
-	this.Require().NoError(this.Pool.QueryRow(context.Background(), `SELECT federation1 FROM graphql_graph_members`).Scan(&federation1))
-	this.False(federation1)
 }
 
 func (this *IntegrationSuite) TestGraphQLFederationPublish_TheFederationDefinitionsALibraryPrintsAreNotPublished() {

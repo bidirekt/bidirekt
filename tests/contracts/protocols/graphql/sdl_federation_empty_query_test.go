@@ -174,7 +174,7 @@ extend type Product @key(fields: "id") {
   reviews: [Review!]!
 }
 `,
-			checksum: "9785ed4725426431a8e6b3e8ce661f59774e4dc6f7493d36e7b437354d64a581",
+			checksum: "961086885d8eb88c407679919db7d6548ee7da2b86aecbfbb93a67edc241e6e1",
 		},
 	}
 

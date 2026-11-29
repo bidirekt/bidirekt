@@ -36,9 +36,7 @@ func (this *composition) composeTypes() {
 			this.schemas[typeName] = definers[0].schemas[typeName]
 		}
 
-		if len(this.errors) == errorsBefore {
-			this.checkNotEmpty(typeName, kind, definers)
-		}
+		this.failed[typeName] = len(this.errors) > errorsBefore
 	}
 }
 
@@ -67,13 +65,8 @@ func (this *composition) composeObject(typeName string, definers []subgraph) {
 	schema := model.Schema{"": {Type: model.ObjectType}}
 
 	for _, field := range propertiesAcross(typeName, definers) {
-		coordinate := typeName + "." + field
-		resolvers := slices.DeleteFunc(slices.Clone(definers), func(member subgraph) bool { return !member.resolves(coordinate) })
-		if this.inaccessible(coordinate) {
-			continue
-		}
-
-		if len(resolvers) == 0 {
+		resolvers := this.composersOf(typeName, field)
+		if this.inaccessible(typeName+"."+field) || len(resolvers) == 0 {
 			continue
 		}
 
@@ -88,10 +81,8 @@ func (this *composition) composeInterface(typeName string, definers []subgraph) 
 	schema := this.composeMembers(typeName, definers)
 
 	for _, field := range propertiesAcross(typeName, definers) {
-		coordinate := typeName + "." + field
-		declarers := slices.DeleteFunc(slices.Clone(definers), func(member subgraph) bool { return member.kinds[coordinate] != graphqlmodel.FieldKind })
-		if !this.inaccessible(coordinate) {
-			this.composeField(schema, typeName, field, declarers)
+		if !this.inaccessible(typeName + "." + field) {
+			this.composeField(schema, typeName, field, this.composersOf(typeName, field))
 		}
 	}
 
@@ -140,6 +131,22 @@ func (this *composition) addInterfaceObjectField(implementation, interfaceName, 
 	this.interfaceObjectResolvers[coordinate] = resolvers
 }
 
+// composersOf are the subgraphs whose declarations compose a field and its arguments, or an input field: an object's
+// field from the subgraphs that resolve it, an interface's from the ones that declare it, an input's from its definers.
+func (this *composition) composersOf(owner, field string) []subgraph {
+	coordinate := owner + "." + field
+	definers := this.definersOf(owner)
+
+	switch this.kinds[owner] {
+	case graphqlmodel.ObjectKind:
+		return slices.DeleteFunc(definers, func(member subgraph) bool { return !member.resolves(coordinate) })
+	case graphqlmodel.InterfaceKind:
+		return slices.DeleteFunc(definers, func(member subgraph) bool { return member.kinds[coordinate] != graphqlmodel.FieldKind })
+	default:
+		return definers
+	}
+}
+
 func (this *composition) implementationsOf(interfaceName string) []string {
 	var implementations []string
 	for _, segment := range slices.Sorted(maps.Keys(this.schemas[interfaceName])) {
@@ -163,29 +170,6 @@ func (this *composition) composeField(schema model.Schema, typeName, field strin
 	writeLevels(schema, field, joined.levels)
 	this.fields[typeName] = append(this.fields[typeName], field)
 	this.namedTypes[coordinate] = joined.named
-}
-
-// An object, an input or an enum left with no field or value, all @inaccessible or not shared, is no type GraphQL
-// allows.
-func (this *composition) checkNotEmpty(typeName, kind string, definers []subgraph) {
-	schema := this.schemas[typeName]
-
-	var element string
-	switch {
-	case (kind == graphqlmodel.ObjectKind || kind == graphqlmodel.InputKind) && len(propertiesOf(schema)) == 0:
-		element = "field"
-	case kind == graphqlmodel.EnumKind && len(schema[""].Members) == 0:
-		element = "value"
-	default:
-		return
-	}
-
-	labels := make([]string, 0, len(definers))
-	for _, member := range definers {
-		labels = append(labels, member.label)
-	}
-
-	this.addError(typeName, fmt.Sprintf("%s has no %s left in the graph of %s", typeName, element, strings.Join(labels, " and ")), definers...)
 }
 
 // Outputs join when they have the same list depth and the same type, or when one is a member or an implementation of
@@ -265,7 +249,7 @@ func (this *composition) intersectInputs(schemaName string, coordinateOf func(st
 		}
 
 		if this.inaccessible(coordinate) {
-			this.requireAccessible(coordinate, definers, declared)
+			this.canLeave(coordinate, definers, declared, "which is @inaccessible")
 
 			continue
 		}
@@ -285,13 +269,17 @@ func (this *composition) intersectInputs(schemaName string, coordinateOf func(st
 	return schema
 }
 
-// An argument or input field the client must send can't be left out of the graph.
-func (this *composition) requireAccessible(coordinate string, definers []subgraph, declared []typed) {
-	for index, member := range definers {
+// An argument or input field the client must send can't leave the graph: each subgraph that requires it is an error.
+func (this *composition) canLeave(coordinate string, members []subgraph, declared []typed, why string) bool {
+	leaves := true
+	for index, member := range members {
 		if len(declared[index].levels) > 0 && !declared[index].levels[0].Optional {
-			this.addError(coordinate, fmt.Sprintf("%s requires %s, which is @inaccessible", member.label, coordinate), member)
+			this.addError(coordinate, fmt.Sprintf("%s requires %s, %s", member.label, coordinate, why), member)
+			leaves = false
 		}
 	}
+
+	return leaves
 }
 
 func (this *composition) requireDeclared(coordinate string, definers []subgraph, declared []typed, missing []subgraph) {
@@ -382,19 +370,123 @@ func (this *composition) composeEnum(typeName string, definers []subgraph) {
 	this.schemas[typeName] = model.Schema{"": {Type: model.EnumType, Members: composed}}
 }
 
-// A field, argument or input field left in the graph can't have a type that is out of it.
-func (this *composition) checkReferences() {
-	for _, coordinate := range slices.Sorted(maps.Keys(this.namedTypes)) {
-		named := this.namedTypes[coordinate]
-		if !this.inaccessible(named) {
-			continue
-		}
+// An element whose type is out of the graph, @inaccessible or left with nothing, leaves the graph too, and may leave
+// the type it belongs to with nothing: removal repeats until no other element leaves. An object, an input or an enum
+// with no field or value left, or a union or an interface with no member left, is out of the graph.
+func (this *composition) removeOutOfGraph() {
+	emptied := map[string]bool{}
 
-		for _, member := range this.subgraphs {
-			if member.namedTypes[coordinate] == named {
-				this.addError(coordinate, fmt.Sprintf("%s declares %s as %s, which is @inaccessible", member.label, coordinate, named), member)
+	for leaving := true; leaving; {
+		leaving = false
+
+		for _, coordinate := range slices.Sorted(maps.Keys(this.namedTypes)) {
+			named, still := this.namedTypes[coordinate]
+			if still && (emptied[named] || this.inaccessible(named)) {
+				this.removeTyped(coordinate, named, emptied[named])
+				leaving = true
 			}
 		}
+
+		for _, typeName := range slices.Sorted(maps.Keys(this.kinds)) {
+			if this.hasNothingLeft(typeName) {
+				this.removeType(typeName)
+				emptied[typeName] = true
+				leaving = true
+			}
+		}
+	}
+}
+
+func (this *composition) removeTyped(coordinate, named string, emptied bool) {
+	delete(this.namedTypes, coordinate)
+
+	fieldCoordinate, argument, isArgument := strings.Cut(coordinate, "(")
+	owner, field, _ := strings.Cut(fieldCoordinate, ".")
+
+	switch {
+	case isArgument:
+		arguments := argumentsSchemaName(owner, field)
+		if this.removeInput(this.composersOf(owner, field), arguments, strings.TrimSuffix(argument, ":)"), coordinate, named, emptied) && len(this.schemas[arguments]) == 1 {
+			this.removeArguments(arguments)
+		}
+	case this.kinds[owner] == graphqlmodel.InputKind:
+		this.removeInput(this.composersOf(owner, field), owner, field, coordinate, named, emptied)
+	default:
+		this.removeField(owner, field)
+	}
+}
+
+func (this *composition) removeInput(composers []subgraph, schemaName, property, coordinate, named string, emptied bool) bool {
+	out := "is @inaccessible"
+	if emptied {
+		out = "has nothing left in the graph"
+	}
+
+	declared := make([]typed, len(composers))
+	for index, member := range composers {
+		if typedThere, declares := member.typedAt(schemaName, property, coordinate); declares && typedThere.named == named {
+			declared[index] = typedThere
+		}
+	}
+
+	removed := this.canLeave(coordinate, composers, declared, fmt.Sprintf("whose type %s %s", named, out))
+	if removed {
+		deleteLevels(this.schemas[schemaName], property)
+	}
+
+	return removed
+}
+
+// An implementation's copy of an @interfaceObject field shares the interface field's arguments schema.
+func (this *composition) removeArguments(arguments string) {
+	delete(this.schemas, arguments)
+
+	for _, schema := range this.schemas {
+		for path, level := range schema {
+			if level.Arguments == arguments {
+				level.Arguments = ""
+				schema[path] = level
+			}
+		}
+	}
+}
+
+func (this *composition) removeField(owner, field string) {
+	coordinate := owner + "." + field
+
+	deleteLevels(this.schemas[owner], field)
+	this.fields[owner] = slices.DeleteFunc(this.fields[owner], func(name string) bool { return name == field })
+	delete(this.schemas, argumentsSchemaName(owner, field))
+	delete(this.interfaceObjectResolvers, coordinate)
+	maps.DeleteFunc(this.namedTypes, func(typed, _ string) bool { return strings.HasPrefix(typed, coordinate+"(") })
+}
+
+// A type whose composition failed has its error as the cause: it isn't left with nothing.
+func (this *composition) hasNothingLeft(typeName string) bool {
+	if this.failed[typeName] {
+		return false
+	}
+
+	switch this.kinds[typeName] {
+	case graphqlmodel.ObjectKind, graphqlmodel.InputKind:
+		return len(propertiesOf(this.schemas[typeName])) == 0
+	case graphqlmodel.EnumKind:
+		return len(this.schemas[typeName][""].Members) == 0
+	case graphqlmodel.UnionKind, graphqlmodel.InterfaceKind:
+		return !slices.ContainsFunc(slices.Collect(maps.Keys(this.schemas[typeName])), model.IsMemberSegment)
+	default:
+		return false
+	}
+}
+
+// A type out of the graph is no member of a union, nor an implementation of an interface.
+func (this *composition) removeType(typeName string) {
+	delete(this.kinds, typeName)
+	delete(this.schemas, typeName)
+	delete(this.fields, typeName)
+
+	for _, schema := range this.schemas {
+		delete(schema, model.MemberSegment(typeName))
 	}
 }
 
@@ -414,5 +506,15 @@ func writeLevels(schema model.Schema, property string, levels []model.Field) {
 	for _, level := range levels {
 		schema[path] = level
 		path += model.ItemsSegment
+	}
+}
+
+func deleteLevels(schema model.Schema, property string) {
+	for path := property; ; path += model.ItemsSegment {
+		if _, declared := schema[path]; !declared {
+			return
+		}
+
+		delete(schema, path)
 	}
 }
