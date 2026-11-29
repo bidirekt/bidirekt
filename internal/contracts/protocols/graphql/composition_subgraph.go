@@ -2,6 +2,7 @@ package graphql
 
 import (
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -13,8 +14,9 @@ import (
 
 // subgraph is a member of a graph as the composition reads it: its schemas, the kind and named type of each
 // coordinate, the interfaces each interface implements, its federation directives, the fields another subgraph takes
-// over with @override, the field set each @provides selects, its roots, and the roots it names otherwise while a type
-// of its own takes their default name.
+// over with @override, the field set each @provides and each @requires selects, the contexts each type sets and the
+// ones each field's arguments read, its roots, and the roots it names otherwise while a type of its own takes their
+// default name.
 type subgraph struct {
 	name       string
 	label      string
@@ -25,6 +27,9 @@ type subgraph struct {
 	directives map[string][]graphqlmodel.Directive
 	overridden map[string]bool
 	provides   map[string]ast.SelectionSet
+	requires   map[string]ast.SelectionSet
+	contexts   map[string][]string
+	contextual map[string][]contextRead
 	roots      graphqlmodel.Roots
 	usedRoots  []rootType
 }
@@ -51,6 +56,9 @@ func toSubgraph(contract *model.PersistedContract) subgraph {
 		directives: map[string][]graphqlmodel.Directive{},
 		overridden: map[string]bool{},
 		provides:   map[string]ast.SelectionSet{},
+		requires:   map[string]ast.SelectionSet{},
+		contexts:   map[string][]string{},
+		contextual: map[string][]contextRead{},
 		roots:      extension.Roots,
 		usedRoots:  toUsedRoots(extension),
 	}
@@ -72,6 +80,20 @@ func toSubgraph(contract *model.PersistedContract) subgraph {
 		if directive.Directive == graphqlmodel.ProvidesDirective {
 			member.provides[directive.Coordinate], _ = parseSelections(directive.Fields)
 		}
+
+		if directive.Directive == graphqlmodel.RequiresDirective {
+			member.requires[directive.Coordinate], _ = parseSelections(directive.Fields)
+		}
+
+		if directive.Directive == graphqlmodel.ContextDirective {
+			member.contexts[directive.Coordinate] = append(member.contexts[directive.Coordinate], directive.ContextName)
+		}
+
+		if reference := contextReference.FindStringSubmatch(directive.ContextField); directive.Directive == graphqlmodel.FromContextDirective && reference != nil {
+			field, _, _ := strings.Cut(directive.Coordinate, "(")
+			selections, _ := parseSelections(strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(reference[2]), "{"), "}"))
+			member.contextual[field] = append(member.contextual[field], contextRead{name: reference[1], field: directive.ContextField, selections: selections})
+		}
 	}
 
 	// An @interfaceObject is the interface, seen from a subgraph that doesn't know its implementations.
@@ -82,6 +104,15 @@ func toSubgraph(contract *model.PersistedContract) subgraph {
 	}
 
 	return member
+}
+
+// A @fromContext reads a context by its name, after a $, and selects from the type that sets it: "$userContext { name }".
+var contextReference = regexp.MustCompile(`^[\s,]*\$[\s,]*([A-Za-z_]\w*)([\s\S]*)$`)
+
+type contextRead struct {
+	name       string
+	field      string
+	selections ast.SelectionSet
 }
 
 func toUsedRoots(extension graphqlmodel.Extension) []rootType {
@@ -162,9 +193,18 @@ func (this rootNames) toSchemas(schemas model.Schemas) model.Schemas {
 }
 
 func (this subgraph) marks(coordinate, directive string) bool {
-	return slices.ContainsFunc(this.directives[coordinate], func(kept graphqlmodel.Directive) bool {
-		return kept.Directive == directive
-	})
+	_, marked := this.directiveOf(coordinate, directive)
+
+	return marked
+}
+
+func (this subgraph) directiveOf(coordinate, directive string) (graphqlmodel.Directive, bool) {
+	index := slices.IndexFunc(this.directives[coordinate], func(kept graphqlmodel.Directive) bool { return kept.Directive == directive })
+	if index < 0 {
+		return graphqlmodel.Directive{}, false
+	}
+
+	return this.directives[coordinate][index], true
 }
 
 func (this subgraph) definesType(typeName string) bool {
@@ -177,15 +217,11 @@ func (this subgraph) resolves(coordinate string) bool {
 	return this.kinds[coordinate] == graphqlmodel.FieldKind && !this.marks(coordinate, graphqlmodel.ExternalDirective) && !this.overridden[coordinate]
 }
 
-// overrideFrom names the subgraph a field's @override takes it from; none when the field has no @override.
-func (this subgraph) overrideFrom(coordinate string) string {
-	for _, directive := range this.directives[coordinate] {
-		if directive.Directive == graphqlmodel.OverrideDirective {
-			return directive.From
-		}
-	}
+// overrideFromOf names the subgraph a field's @override takes it from; none when the field has no @override.
+func (this subgraph) overrideFromOf(coordinate string) string {
+	override, _ := this.directiveOf(coordinate, graphqlmodel.OverrideDirective)
 
-	return ""
+	return override.From
 }
 
 // typed is the type of a field or an argument: its model fields from the outermost list down to the named type.

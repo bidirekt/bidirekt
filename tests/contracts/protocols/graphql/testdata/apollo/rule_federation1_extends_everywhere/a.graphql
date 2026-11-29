@@ -1,0 +1,2 @@
+type Query { user: User }
+type User @key(fields: "id") @extends { id: ID! @external name: String }

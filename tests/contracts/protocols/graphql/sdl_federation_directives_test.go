@@ -61,6 +61,7 @@ func TestSDLFormat_Federation_TheDirectivesThatCount_AreKeptSortedWithANormalize
 		{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
 		{Coordinate: "Pet", Directive: "key", Fields: "name owner { id }", Resolvable: true},
 		{Coordinate: "Pet.name", Directive: "shareable", Resolvable: true},
+		{Coordinate: "Pet.shippingCost", Directive: "requires", Fields: "weight", Resolvable: true},
 		{Coordinate: "Pet.weight", Directive: "external", Resolvable: true},
 		{Coordinate: "Query.pet(id:)", Directive: "inaccessible", Resolvable: true},
 		{Coordinate: "Status.AVAILABLE", Directive: "inaccessible", Resolvable: true},
@@ -333,7 +334,7 @@ type Book implements Item @key(fields: "id") {
 	}, merged.Directives)
 }
 
-func TestSDLFormat_Federation_TheLabelOfAnOverride_IsReadAndDropped(t *testing.T) {
+func TestSDLFormat_Federation_TheLabelOfAnOverride_IsKept(t *testing.T) {
 	overriding := func(arguments string) []graphqlmodel.Directive {
 		return mergedDirectives(t, model.ContractFile{Source: "schema.graphqls", Content: `extend schema @link(url: "https://specs.apollo.dev/federation/v2.7", import: ["@override"])
 
@@ -344,7 +345,7 @@ type Query {
 	}
 
 	assert.Equal(t,
-		[]graphqlmodel.Directive{{Coordinate: "Query.rating", Directive: "override", From: "petstore_api", Resolvable: true}},
+		[]graphqlmodel.Directive{{Coordinate: "Query.rating", Directive: "override", From: "petstore_api", Label: "percent(50)", Resolvable: true}},
 		overriding(`from: "petstore_api", label: "percent(50)"`),
 	)
 }

@@ -50,11 +50,12 @@ const (
 
 	insertDirectivesQuery = `
 		INSERT INTO graphql_federation_directives
-			(contract_id, coordinate, directive, fields, override_from, resolvable)
+			(contract_id, coordinate, directive, fields, override_from, override_label, context_name, context_field, resolvable)
 		SELECT
-			$1, coordinate, directive, fields, override_from, resolvable
+			$1, coordinate, directive, fields, override_from, override_label, context_name, context_field, resolvable
 		FROM
-			unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::boolean[]) AS kept (coordinate, directive, fields, override_from, resolvable)
+			unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::boolean[])
+				AS kept (coordinate, directive, fields, override_from, override_label, context_name, context_field, resolvable)
 	`
 
 	loadTypeInfoQuery = `
@@ -113,13 +114,16 @@ const (
 			directive,
 			fields,
 			override_from,
+			override_label,
+			context_name,
+			context_field,
 			resolvable
 		FROM
 			graphql_federation_directives
 		WHERE
 			contract_id = ANY($1)
 		ORDER BY
-			contract_id, coordinate COLLATE "C", directive COLLATE "C", fields COLLATE "C"
+			contract_id, coordinate COLLATE "C", directive COLLATE "C", fields COLLATE "C", context_name COLLATE "C"
 	`
 )
 
@@ -229,6 +233,9 @@ func (this Plugin) insertDirectives(ctx context.Context, q repository.Querier, c
 	names := make([]string, 0, len(directives))
 	fieldSets := make([]string, 0, len(directives))
 	froms := make([]string, 0, len(directives))
+	labels := make([]string, 0, len(directives))
+	contextNames := make([]string, 0, len(directives))
+	contextFields := make([]string, 0, len(directives))
 	resolvables := make([]bool, 0, len(directives))
 
 	for _, directive := range directives {
@@ -236,10 +243,13 @@ func (this Plugin) insertDirectives(ctx context.Context, q repository.Querier, c
 		names = append(names, directive.Directive)
 		fieldSets = append(fieldSets, directive.Fields)
 		froms = append(froms, directive.From)
+		labels = append(labels, directive.Label)
+		contextNames = append(contextNames, directive.ContextName)
+		contextFields = append(contextFields, directive.ContextField)
 		resolvables = append(resolvables, directive.Resolvable)
 	}
 
-	if _, err := q.Exec(ctx, insertDirectivesQuery, contractID, coordinates, names, fieldSets, froms, resolvables); err != nil {
+	if _, err := q.Exec(ctx, insertDirectivesQuery, contractID, coordinates, names, fieldSets, froms, labels, contextNames, contextFields, resolvables); err != nil {
 		panic(fmt.Errorf("error inserting graphql federation directives: %w", err))
 	}
 }
@@ -380,7 +390,7 @@ func (this Plugin) loadDirectives(ctx context.Context, q repository.Querier, con
 		var contractID int64
 		var directive graphqlmodel.Directive
 
-		if err := rows.Scan(&contractID, &directive.Coordinate, &directive.Directive, &directive.Fields, &directive.From, &directive.Resolvable); err != nil {
+		if err := rows.Scan(&contractID, &directive.Coordinate, &directive.Directive, &directive.Fields, &directive.From, &directive.Label, &directive.ContextName, &directive.ContextField, &directive.Resolvable); err != nil {
 			panic(fmt.Errorf("error scanning graphql federation directive: %w", err))
 		}
 

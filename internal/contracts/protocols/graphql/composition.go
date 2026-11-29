@@ -147,12 +147,14 @@ func ownerOf(coordinate string) string {
 
 // takeOverrides leaves each field a subgraph takes over with @override to the subgraph at the end of the chain of
 // overrides. An @override from a subgraph that is not a member, or one that leads back to its own subgraph, takes
-// nothing over: the field stays with every member that resolves it.
+// nothing over: the field stays with every member that resolves it. Nor does an @override with a label: while the
+// label moves the field over, both subgraphs serve it.
 func (this *composition) takeOverrides() {
 	for _, member := range this.subgraphs {
 		for _, coordinate := range slices.Sorted(maps.Keys(member.directives)) {
-			origin, found := this.subgraphByName(member.overrideFrom(coordinate))
-			if found && !this.overridesBackTo(origin, coordinate, member.name) {
+			override, overrides := member.directiveOf(coordinate, graphqlmodel.OverrideDirective)
+			origin, found := this.subgraphByName(override.From)
+			if overrides && found && override.Label == "" && !this.overridesBackTo(origin, coordinate, member.name) {
 				origin.overridden[coordinate] = true
 			}
 		}
@@ -162,7 +164,7 @@ func (this *composition) takeOverrides() {
 // overridesBackTo tells whether the chain of overrides of a field from a subgraph leads to the named one.
 func (this *composition) overridesBackTo(from subgraph, coordinate, name string) bool {
 	followed := map[string]bool{}
-	for current, found := from, true; found && !followed[current.name]; current, found = this.subgraphByName(current.overrideFrom(coordinate)) {
+	for current, found := from, true; found && !followed[current.name]; current, found = this.subgraphByName(current.overrideFromOf(coordinate)) {
 		if current.name == name {
 			return true
 		}

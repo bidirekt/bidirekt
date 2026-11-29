@@ -1,0 +1,3 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", { name: "@shareable", as: "@sharedField" }])
+type Query { pet: Pet @sharedField }
+type Pet @key(fields: "id") { id: ID! }

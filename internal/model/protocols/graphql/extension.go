@@ -18,7 +18,10 @@ const (
 	ExternalDirective        = "external"
 	OverrideDirective        = "override"
 	ProvidesDirective        = "provides"
+	RequiresDirective        = "requires"
 	InterfaceObjectDirective = "interfaceObject"
+	ContextDirective         = "context"
+	FromContextDirective     = "fromContext"
 )
 
 // Extension is what the SDL keeps that the schemas lose: whether a type is an input, the GraphQL name of a
@@ -58,12 +61,16 @@ type Implementation struct {
 	Implements string `json:"implements"`
 }
 
-// Directive is a federation directive that counts in the composition; Fields is the field set of a @key or a
-// @provides, From the subgraph an @override takes the field from.
+// Directive is a federation directive that counts in the composition; Fields is the field set of a @key, a @provides
+// or a @requires, From the subgraph an @override takes the field from, Label the label that makes the @override
+// progressive, ContextName the name of a @context, and ContextField what a @fromContext reads: $userContext { name }.
 type Directive struct {
-	Coordinate string `json:"coordinate"`
-	Directive  string `json:"directive"`
-	Fields     string `json:"fields,omitempty"`
-	From       string `json:"from,omitempty"`
-	Resolvable bool   `json:"resolvable"`
+	Coordinate   string `json:"coordinate"`
+	Directive    string `json:"directive"`
+	Fields       string `json:"fields,omitempty"`
+	From         string `json:"from,omitempty"`
+	Label        string `json:"label,omitempty"`
+	ContextName  string `json:"contextName,omitempty"`
+	ContextField string `json:"contextField,omitempty"`
+	Resolvable   bool   `json:"resolvable"`
 }

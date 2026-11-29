@@ -119,6 +119,12 @@ func (this *sdlDeclarations) addDefinition(definition *ast.Definition) {
 		if len(arguments) > 0 {
 			this.addSchema(field.Position, argumentsSchemaName(definition.Name, field.Name), this.toArgumentsSchema(arguments))
 		}
+
+		for _, argument := range field.Arguments {
+			if !slices.Contains(arguments, argument) {
+				this.addDirectives(coordinate+"("+argument.Name+":)", argument.Directives)
+			}
+		}
 	}
 }
 
@@ -182,8 +188,7 @@ func (this *sdlDeclarations) addTypeInfo(position *ast.Position, coordinate, kin
 	piece.Types = append(piece.Types, graphqlmodel.TypeInfo{Coordinate: coordinate, Kind: kind, NamedType: namedType})
 }
 
-// Only the directives the composition counts are kept; the others, and the label of an @override, are read and
-// ignored.
+// Only the directives the composition counts are kept; the others are read and ignored.
 func (this *sdlDeclarations) addDirectives(coordinate string, directives ast.DirectiveList) {
 	for _, directive := range directives {
 		counted, counts := this.directives[directive.Name]
@@ -198,11 +203,23 @@ func (this *sdlDeclarations) addDirectives(coordinate string, directives ast.Dir
 			if resolvable := directive.Arguments.ForName("resolvable"); resolvable != nil {
 				kept.Resolvable = resolvable.Value.Raw != "false"
 			}
-		case graphqlmodel.ProvidesDirective:
+		case graphqlmodel.ProvidesDirective, graphqlmodel.RequiresDirective:
 			kept.Fields = toNormalizedFieldSet(fieldsOf(directive).Raw)
 		case graphqlmodel.OverrideDirective:
 			if from := directive.Arguments.ForName("from"); from != nil {
 				kept.From = from.Value.Raw
+			}
+
+			if label := directive.Arguments.ForName("label"); label != nil {
+				kept.Label = label.Value.Raw
+			}
+		case graphqlmodel.ContextDirective:
+			if name := directive.Arguments.ForName("name"); name != nil {
+				kept.ContextName = name.Value.Raw
+			}
+		case graphqlmodel.FromContextDirective:
+			if field := directive.Arguments.ForName("field"); field != nil {
+				kept.ContextField = field.Value.Raw
 			}
 		}
 

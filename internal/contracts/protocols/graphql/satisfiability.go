@@ -1,6 +1,7 @@
 package graphql
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -13,15 +14,24 @@ import (
 )
 
 // reach is a type a query gets to, with the subgraphs that can be at it: the ones that resolved the field leading
-// there, each with what the @provides on the path select from it below, and the type it declares the field returns.
+// there, each with what the @provides on the path select from it below, and the type it declares the field returns;
+// and the contexts the types above it set, each by the nearest type that sets it.
 type reach struct {
 	typeName   string
 	at         []subgraph
 	provided   map[string]ast.SelectionSet
 	own        map[string]string
+	contexts   []contextSet
 	coordinate string
 	operation  string
 	path       []string
+}
+
+// contextSet is a context a type above sets in a subgraph: only that subgraph's @fromContext reads it.
+type contextSet struct {
+	subgraph string
+	name     string
+	typeName string
 }
 
 func (this reach) key() string {
@@ -30,7 +40,70 @@ func (this reach) key() string {
 		names = append(names, strings.TrimSpace(member.name+" "+this.own[member.name]+" "+formatSelections(this.provided[member.name])))
 	}
 
-	return this.typeName + " " + strings.Join(names, " ")
+	contexts := make([]string, 0, len(this.contexts))
+	for _, set := range this.contexts {
+		contexts = append(contexts, set.subgraph+"/"+set.name+"/"+set.typeName)
+	}
+
+	return this.typeName + " " + strings.Join(names, " ") + " " + strings.Join(contexts, " ")
+}
+
+// withContextsOf adds the contexts the subgraphs set on the type the query is at, for what is below it: a context set
+// again takes the place of the one set further up.
+func (this reach) withContextsOf(members []subgraph) reach {
+	contexts := slices.Clone(this.contexts)
+	for _, member := range members {
+		for _, name := range member.contexts[this.typeName] {
+			contexts = slices.DeleteFunc(contexts, func(set contextSet) bool { return set.subgraph == member.name && set.name == name })
+			contexts = append(contexts, contextSet{subgraph: member.name, name: name, typeName: this.typeName})
+		}
+	}
+
+	slices.SortFunc(contexts, func(a, b contextSet) int {
+		return cmp.Or(cmp.Compare(a.subgraph, b.subgraph), cmp.Compare(a.name, b.name))
+	})
+	this.contexts = contexts
+
+	return this
+}
+
+func (this reach) contextSetFor(member subgraph, read contextRead) (contextSet, bool) {
+	index := slices.IndexFunc(this.contexts, func(set contextSet) bool { return set.subgraph == member.name && set.name == read.name })
+	if index < 0 {
+		return contextSet{}, false
+	}
+
+	return this.contexts[index], true
+}
+
+// A field whose arguments a subgraph fills from contexts is resolved there only below types that subgraph sets them on.
+func (this reach) setsContextsOf(member subgraph, coordinate string) bool {
+	return !slices.ContainsFunc(member.contextual[coordinate], func(read contextRead) bool {
+		_, set := this.contextSetFor(member, read)
+
+		return !set
+	})
+}
+
+func (this subgraph) contextNamesOf(coordinate string) []string {
+	names := make([]string, 0, len(this.contextual[coordinate]))
+	for _, read := range this.contextual[coordinate] {
+		names = append(names, read.name)
+	}
+
+	return names
+}
+
+// unreachedContextOf is the context read of a field whose selection the subgraph can't get from the type that sets it.
+func (this *composition) unreachedContextOf(current reach, member subgraph, coordinate string) (contextRead, contextSet, bool) {
+	for _, read := range member.contextual[coordinate] {
+		set, _ := current.contextSetFor(member, read)
+		if !this.resolvable(reach{typeName: set.typeName, at: []subgraph{member}, provided: map[string]ast.SelectionSet{}, own: map[string]string{}}, read.selections) {
+			return read, set, true
+		}
+	}
+
+	return contextRead{}, contextSet{}, false
 }
 
 // below is the reach of a field the subgraphs at resolve: they provide below it what the path's @provides select
@@ -46,7 +119,7 @@ func (this reach) below(field, coordinate, typeName string, at []subgraph) reach
 		}
 	}
 
-	return reach{typeName: typeName, at: at, provided: provided, own: own, coordinate: coordinate, operation: this.operation, path: append(slices.Clone(this.path), field)}
+	return reach{typeName: typeName, at: at, provided: provided, own: own, contexts: this.contexts, coordinate: coordinate, operation: this.operation, path: append(slices.Clone(this.path), field)}
 }
 
 // checkSatisfiability walks every query the graph allows, from the root fields down, and reports once each field a
@@ -85,6 +158,7 @@ func (this *composition) checkSatisfiability() {
 
 func (this *composition) reachFields(current reach, unresolved map[string]bool) []reach {
 	entered := this.enteredFrom(current)
+	above := current.withContextsOf(entered)
 
 	var next []reach
 	for _, field := range this.fields[current.typeName] {
@@ -98,20 +172,119 @@ func (this *composition) reachFields(current reach, unresolved map[string]bool) 
 			}
 		}
 
-		if len(reachable) > 0 {
-			next = append(next, current.below(field, coordinate, this.namedTypes[coordinate], reachable))
+		requiresMet := slices.DeleteFunc(slices.Clone(reachable), func(member subgraph) bool { return !this.meetsRequires(current, member, coordinate) })
+		contextsSet := slices.DeleteFunc(slices.Clone(requiresMet), func(member subgraph) bool { return !current.setsContextsOf(member, coordinate) })
+		satisfied := slices.DeleteFunc(slices.Clone(contextsSet), func(member subgraph) bool {
+			_, _, unreached := this.unreachedContextOf(current, member, coordinate)
+
+			return unreached
+		})
+
+		unreached := slices.DeleteFunc(labelledSidesOf(coordinate, resolvers), func(member subgraph) bool { return containsSubgraph(satisfied, member) })
+		if len(satisfied) > 0 && len(unreached) == 0 {
+			next = append(next, above.below(field, coordinate, this.namedTypes[coordinate], satisfied))
 
 			continue
 		}
 
-		if !unresolved[coordinate] {
-			unresolved[coordinate] = true
-			this.addError(coordinate, fmt.Sprintf("%s %s.%s can't be resolved: no resolvable @key leads from %s to %s on %s",
-				current.operation, strings.Join(current.path, "."), field, current.at[0].label, resolvers[0].label, current.typeName), current.at[0], resolvers[0])
+		if unresolved[coordinate] {
+			continue
+		}
+
+		unresolved[coordinate] = true
+		missed := resolvers[0]
+		for _, stage := range [][]subgraph{reachable, requiresMet, contextsSet} {
+			if len(stage) > 0 {
+				missed = stage[0]
+			}
+		}
+
+		if len(unreached) > 0 {
+			missed = unreached[0]
+		}
+
+		at := fmt.Sprintf("%s %s.%s can't be resolved:", current.operation, strings.Join(current.path, "."), field)
+		switch {
+		case containsSubgraph(contextsSet, missed):
+			read, set, _ := this.unreachedContextOf(current, missed, coordinate)
+			this.addError(coordinate, fmt.Sprintf("%s no resolvable @key leads from %s to what its @fromContext(field: %q) selects on %s",
+				at, missed.label, read.field, set.typeName), missed)
+		case containsSubgraph(requiresMet, missed):
+			this.addError(coordinate, fmt.Sprintf("%s %s fills an argument of %s from the context %s, which no type above it in the query sets",
+				at, missed.label, coordinate, strings.Join(missed.contextNamesOf(coordinate), " and ")), missed)
+		case containsSubgraph(reachable, missed):
+			requires, _ := missed.directiveOf(coordinate, graphqlmodel.RequiresDirective)
+			this.addError(coordinate, fmt.Sprintf("%s no resolvable @key leads from %s to what its @requires(fields: %q) selects on %s",
+				at, missed.label, requires.Fields, current.typeName), missed)
+		default:
+			this.addError(coordinate, fmt.Sprintf("%s no resolvable @key leads from %s to %s on %s", at, current.at[0].label, missed.label, current.typeName), current.at[0], missed)
 		}
 	}
 
 	return next
+}
+
+// While a labelled @override moves a field over, both its subgraphs serve it: the query must reach each of them.
+func labelledSidesOf(coordinate string, resolvers []subgraph) []subgraph {
+	var sides []subgraph
+	for _, member := range resolvers {
+		override, overrides := member.directiveOf(coordinate, graphqlmodel.OverrideDirective)
+		origin := slices.IndexFunc(resolvers, func(other subgraph) bool { return other.name == override.From })
+		if overrides && override.Label != "" && origin >= 0 {
+			sides = append(sides, member, resolvers[origin])
+		}
+	}
+
+	return sides
+}
+
+// A subgraph resolves a field it marks @requires once it gets what the @requires selects: from itself, or from the
+// subgraphs its position at the type leads to by resolvable @keys.
+func (this *composition) meetsRequires(current reach, member subgraph, coordinate string) bool {
+	selections, requires := member.requires[coordinate]
+	if !requires {
+		return true
+	}
+
+	provided := map[string]ast.SelectionSet{}
+	if selected, onPath := current.provided[member.name]; onPath {
+		provided[member.name] = selected
+	}
+
+	return this.resolvable(reach{typeName: current.typeName, at: []subgraph{member}, provided: provided, own: map[string]string{}}, selections)
+}
+
+func (this *composition) resolvable(from reach, selections ast.SelectionSet) bool {
+	entered := this.enteredFrom(from)
+
+	for _, selection := range selections {
+		switch selection := selection.(type) {
+		case *ast.Field:
+			if selection.Name == "__typename" {
+				continue
+			}
+
+			coordinate := from.typeName + "." + selection.Name
+			resolvers := slices.DeleteFunc(slices.Clone(entered), func(member subgraph) bool {
+				return !member.resolves(coordinate) && !member.providesOnPath(from.provided[member.name], from.typeName, selection.Name)
+			})
+
+			if len(resolvers) == 0 {
+				return false
+			}
+
+			if len(selection.SelectionSet) > 0 && !this.resolvable(from.below(selection.Name, coordinate, this.namedTypes[coordinate], resolvers), selection.SelectionSet) {
+				return false
+			}
+		case *ast.InlineFragment:
+			at := reach{typeName: cmp.Or(selection.TypeCondition, from.typeName), at: from.at, provided: from.provided, own: from.own}
+			if !this.resolvable(at, selection.SelectionSet) {
+				return false
+			}
+		}
+	}
+
+	return true
 }
 
 // A subgraph returns, for a union or an interface, only the members it declares, or the member itself when its field
@@ -139,7 +312,7 @@ func (this *composition) reachMembers(current reach) []reach {
 		})
 
 		if len(at) > 0 && !neverReturns {
-			next = append(next, reach{typeName: typeName, at: at, provided: current.provided, operation: current.operation, path: current.path})
+			next = append(next, reach{typeName: typeName, at: at, provided: current.provided, contexts: current.withContextsOf(current.at).contexts, operation: current.operation, path: current.path})
 		}
 	}
 

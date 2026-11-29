@@ -301,6 +301,12 @@ func (this *composition) requireDeclared(coordinate string, definers []subgraph,
 		}
 
 		for _, lacking := range missing {
+			if lacking.marks(coordinate, graphqlmodel.FromContextDirective) {
+				this.addError(coordinate, fmt.Sprintf("%s requires %s, which %s fills from a context with @fromContext", member.label, coordinate, lacking.label), member, lacking)
+
+				continue
+			}
+
 			this.addError(coordinate, fmt.Sprintf("%s requires %s, which %s doesn't declare", member.label, coordinate, lacking.label), member, lacking)
 		}
 	}
