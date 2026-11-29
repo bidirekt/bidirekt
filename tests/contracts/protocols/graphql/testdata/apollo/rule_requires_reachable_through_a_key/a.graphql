@@ -1,0 +1,3 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "@external", "@override", "@inaccessible", "@interfaceObject", "@provides", "@requires", "@tag"])
+type Query { p: Product }
+type Product @key(fields: "id", resolvable: false) { id: ID! weight: Int @external shipping: Int @requires(fields: "weight") }

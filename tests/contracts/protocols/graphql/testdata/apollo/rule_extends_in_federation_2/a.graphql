@@ -1,0 +1,3 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@extends"])
+type Query { product: Product }
+type Product @key(fields: "id") @extends { id: ID! name: String }

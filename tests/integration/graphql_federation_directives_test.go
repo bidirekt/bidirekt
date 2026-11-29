@@ -60,6 +60,7 @@ var directivesStored = []graphqlmodel.Directive{
 	{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
 	{Coordinate: "Pet", Directive: "key", Fields: "name owner { id }", Resolvable: true},
 	{Coordinate: "Pet.name", Directive: "shareable", Resolvable: true},
+	{Coordinate: "Pet.shippingCost", Directive: "requires", Fields: "weight", Resolvable: true},
 	{Coordinate: "Pet.weight", Directive: "external", Resolvable: true},
 }
 
@@ -143,7 +144,7 @@ func (this *IntegrationSuite) createDirectivesParticipant() {
 
 func (this *IntegrationSuite) storedDirectives() []graphqlmodel.Directive {
 	rows, err := this.Pool.Query(context.Background(), `
-		SELECT coordinate, directive, fields, override_from, resolvable
+		SELECT coordinate, directive, fields, override_from, override_label, context_name, context_field, resolvable
 		FROM graphql_federation_directives
 		ORDER BY contract_id, coordinate COLLATE "C", directive, fields COLLATE "C"`)
 	this.Require().NoError(err)
@@ -152,7 +153,7 @@ func (this *IntegrationSuite) storedDirectives() []graphqlmodel.Directive {
 	var directives []graphqlmodel.Directive
 	for rows.Next() {
 		var directive graphqlmodel.Directive
-		this.Require().NoError(rows.Scan(&directive.Coordinate, &directive.Directive, &directive.Fields, &directive.From, &directive.Resolvable))
+		this.Require().NoError(rows.Scan(&directive.Coordinate, &directive.Directive, &directive.Fields, &directive.From, &directive.Label, &directive.ContextName, &directive.ContextField, &directive.Resolvable))
 		directives = append(directives, directive)
 	}
 	this.Require().NoError(rows.Err())
@@ -384,6 +385,63 @@ type Pet @key(fields: "id") {
 		{Coordinate: "Pet.rating", Directive: "override", From: "petstore_api", Resolvable: true},
 		{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
 		{Coordinate: "Pet.rating", Directive: "override", From: "petstore_orders", Resolvable: true},
+	}, this.storedDirectives())
+}
+
+func (this *IntegrationSuite) TestGraphQLFederationDirectives_AnOverrideLabel_IsStoredAndCountsInTheChecksum() {
+	this.createDirectivesParticipant()
+	overridingWith := func(arguments string) string {
+		return `extend schema @link(url: "https://specs.apollo.dev/federation/v2.7", import: ["@key", "@override"])
+
+type Query {
+  pet: Pet
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+  rating: Int @override(` + arguments + `)
+}
+`
+	}
+
+	this.publishDirectivesSubgraph("1", contractFragment{"graph.yaml", directivesGraphYAML}, contractFragment{"schema.graphqls", overridingWith(`from: "petstore_orders"`)})
+	this.publishDirectivesSubgraph("2", contractFragment{"graph.yaml", directivesGraphYAML}, contractFragment{"schema.graphqls", overridingWith(`from: "petstore_orders", label: "percent(25)"`)})
+
+	this.Equal(2, this.countRows("contracts"))
+	this.Equal([]graphqlmodel.Directive{
+		{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
+		{Coordinate: "Pet.rating", Directive: "override", From: "petstore_orders", Resolvable: true},
+		{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
+		{Coordinate: "Pet.rating", Directive: "override", From: "petstore_orders", Label: "percent(25)", Resolvable: true},
+	}, this.storedDirectives())
+}
+
+func (this *IntegrationSuite) TestGraphQLFederationDirectives_TheContextsAndWhatTheArgumentsReadFromThem_AreStored() {
+	this.createDirectivesParticipant()
+	this.publishDirectivesSubgraph("1", contractFragment{"graph.yaml", directivesGraphYAML}, contractFragment{"schema.graphqls", `extend schema @link(url: "https://specs.apollo.dev/federation/v2.8", import: ["@key", "@context", "@fromContext"])
+
+type Query {
+  owner: Owner
+}
+
+type Owner @key(fields: "id") @context(name: "owner") @context(name: "person") {
+  id: ID!
+  name: String!
+  pet: Pet
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+  greeting(name: String @fromContext(field: "$owner { name }")): String
+}
+`})
+
+	this.Equal([]graphqlmodel.Directive{
+		{Coordinate: "Owner", Directive: "context", ContextName: "owner", Resolvable: true},
+		{Coordinate: "Owner", Directive: "context", ContextName: "person", Resolvable: true},
+		{Coordinate: "Owner", Directive: "key", Fields: "id", Resolvable: true},
+		{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
+		{Coordinate: "Pet.greeting(name:)", Directive: "fromContext", ContextField: "$owner { name }", Resolvable: true},
 	}, this.storedDirectives())
 }
 

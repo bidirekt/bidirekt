@@ -1,0 +1,6 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.8", import: ["@key", "@shareable", "@external", "@override", "@inaccessible", "@interfaceObject", "@provides", "@requires", "@tag", "@context", "@fromContext"])
+type Query { node: Node }
+interface Node { id: ID! }
+type User implements Node @key(fields: "id") @context(name: "owner") { id: ID! name: String! product: Product }
+type Admin implements Node @key(fields: "id") @context(name: "owner") { id: ID! login: String! product: Product }
+type Product @key(fields: "id") { id: ID! greeting(name: String @fromContext(field: "$owner ... on User { name } ... on Admin { login }")): String }

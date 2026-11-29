@@ -1,0 +1,2 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.8", import: ["@key", "@shareable", "@external", "@override", "@inaccessible", "@interfaceObject", "@provides", "@requires", "@tag", "@context", "@fromContext"])
+type Product @key(fields: "id") { id: ID! greeting(name: String): String @shareable }

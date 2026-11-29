@@ -67,6 +67,9 @@ func compareDirectives(a, b graphqlmodel.Directive) int {
 		cmp.Compare(a.Directive, b.Directive),
 		cmp.Compare(a.Fields, b.Fields),
 		cmp.Compare(a.From, b.From),
+		cmp.Compare(a.Label, b.Label),
+		cmp.Compare(a.ContextName, b.ContextName),
+		cmp.Compare(a.ContextField, b.ContextField),
 	)
 }
 

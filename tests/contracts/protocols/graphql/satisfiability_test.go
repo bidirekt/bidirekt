@@ -854,3 +854,115 @@ func TestToComposedGraph_ANestedKeyFieldThatIsExternalWithoutAProvides_CannotBeR
 
 	assert.Equal(t, []string{"query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"}, errors)
 }
+
+const requiresLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@external", "@requires"])
+`
+
+func TestToComposedGraph_ARequiresWhatAKeyLeadsTo_Composes(t *testing.T) {
+	errors := satisfiabilityErrors(
+		satisfiabilityMember(t, "petstore_shipping", "2.0.0", requiresLink+`
+type Query {
+  pet: Pet
+}
+
+type Pet @key(fields: "id", resolvable: false) {
+  id: ID!
+  weight: Int @external
+  shippingCost: Int @requires(fields: "weight")
+}
+`),
+		satisfiabilityMember(t, "petstore_api", "1.4.0", `
+type Pet @key(fields: "id") {
+  id: ID!
+  weight: Int
+}
+`),
+	)
+
+	assert.Empty(t, errors)
+}
+
+func TestToComposedGraph_ARequiresOfAFieldNoKeyLeadsTo_CannotBeResolved(t *testing.T) {
+	errors := satisfiabilityErrors(
+		satisfiabilityMember(t, "petstore_shipping", "2.0.0", requiresLink+`
+type Pet @key(fields: "id") {
+  id: ID!
+  dimensions: Dimensions @external
+  shippingCost: Int @requires(fields: "dimensions { weight }")
+}
+
+type Dimensions {
+  weight: Int @external
+}
+`),
+		satisfiabilityMember(t, "petstore_api", "1.4.0", `
+type Query {
+  pet: Pet
+}
+
+type Pet @key(fields: "id", resolvable: false) {
+  id: ID!
+  dimensions: Dimensions
+}
+
+type Dimensions {
+  weight: Int
+}
+`),
+	)
+
+	assert.Equal(t, []string{`query pet.shippingCost can't be resolved: no resolvable @key leads from petstore_shipping 2.0.0 to what its @requires(fields: "dimensions { weight }") selects on Pet`}, errors)
+}
+
+const labelledOverrideLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.8", import: ["@external", "@requires", "@override", "@fromContext"])
+`
+
+const labelledOverrideAPISDL = `
+type Query {
+  pet: Pet
+}
+
+type Pet @key(fields: "id", resolvable: false) {
+  id: ID!
+  weight: Int
+  cost: Int
+}
+`
+
+func TestToComposedGraph_ALabelledOverrideWhoseSideRequiresWhatNoKeyLeadsTo_CannotBeResolved(t *testing.T) {
+	errors := satisfiabilityErrors(
+		satisfiabilityMember(t, "petstore_shipping", "2.0.0", labelledOverrideLink+`
+type Pet @key(fields: "id") {
+  id: ID!
+  weight: Int @external
+  cost: Int @requires(fields: "weight") @override(from: "petstore_api", label: "percent(50)")
+}
+`),
+		satisfiabilityMember(t, "petstore_api", "1.4.0", labelledOverrideAPISDL),
+	)
+
+	assert.Equal(t, []string{`query pet.cost can't be resolved: no resolvable @key leads from petstore_shipping 2.0.0 to what its @requires(fields: "weight") selects on Pet`}, errors)
+}
+
+func TestToComposedGraph_ALabelledOverrideWhoseSideReadsAContextNoTypeAboveSets_CannotBeResolved(t *testing.T) {
+	errors := satisfiabilityErrors(
+		satisfiabilityMember(t, "petstore_shipping", "2.0.0", labelledOverrideLink+`
+type Pet @key(fields: "id") {
+  id: ID!
+  cost(code: String @fromContext(field: "$owner { code }")): Int @override(from: "petstore_api", label: "percent(50)")
+}
+`),
+		satisfiabilityMember(t, "petstore_api", "1.4.0", `
+type Query {
+  pet: Pet
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+  cost: Int
+}
+`),
+	)
+
+	assert.Equal(t, []string{"query pet.cost can't be resolved: petstore_shipping 2.0.0 fills an argument of Pet.cost from the context owner, which no type above it in the query sets"}, errors)
+}

@@ -280,7 +280,7 @@ func (this *PluginSuite) TestLoadContractExtensionsReturnsWhatWasInsertedForTheR
 func (this *PluginSuite) TestADirectiveThatDoesNotCountIsNeverStored() {
 	this.Panics(func() {
 		this.plugin.InsertContractExtension(context.Background(), this.pool, restContractID, graphqlmodel.Extension{
-			Directives: []graphqlmodel.Directive{{Coordinate: "Pet.weight", Directive: "requires", Resolvable: true}},
+			Directives: []graphqlmodel.Directive{{Coordinate: "Pet.weight", Directive: "tag", Resolvable: true}},
 		})
 	})
 }

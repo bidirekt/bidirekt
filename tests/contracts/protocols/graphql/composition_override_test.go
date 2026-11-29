@@ -193,11 +193,64 @@ func TestToComposedGraph_TheOverrideExampleOfApollosDocsFromItsSubgraphName_Take
 	assert.Equal(t, model.Schema{"": {Type: "object"}, "id": {Type: "string", Scalar: "ID"}, "amount": {Type: "integer"}}, composed.Schemas["graphql"]["Bill"])
 }
 
-func TestToComposedGraph_AProgressiveOverride_TakesTheWholeField(t *testing.T) {
+func TestToComposedGraph_ALabelledOverrideWithASideNoKeyLeadsTo_DoesNotCompose(t *testing.T) {
+	cases := map[string]struct {
+		apiRating     string
+		reviewsRating string
+	}{
+		"the overriding side": {apiRating: "", reviewsRating: ` @override(from: "petstore_api", label: "percent(50)")`},
+		"the overridden side": {apiRating: ` @override(from: "petstore_reviews", label: "percent(50)")`, reviewsRating: ""},
+	}
+
+	for title, tc := range cases {
+		t.Run(title, func(t *testing.T) {
+			errors := overrideErrors(
+				overrideMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  rating: Int"+tc.apiRating+"\n}\n"),
+				overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, ", resolvable: false", tc.reviewsRating)),
+			)
+
+			assert.Equal(t, []string{"query pet.rating can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"}, errors)
+		})
+	}
+}
+
+func TestToComposedGraph_AnOverrideWithoutALabelFromASubgraphNoKeyLeadsTo_Composes(t *testing.T) {
 	errors := overrideErrors(
-		overrideMember(t, "petstore_api", "1.4.0", overrideAPISDL),
-		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, ", resolvable: false", ` @override(from: "petstore_api", label: "percent(50)")`)),
+		overrideMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  rating: Int @override(from: \"petstore_reviews\")\n}\n"),
+		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, ", resolvable: false", "")),
 	)
 
-	assert.Equal(t, []string{"query pet.rating can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"}, errors)
+	assert.Empty(t, errors)
+}
+
+const overrideNameSDL = "type Pet @key(fields: \"id\") {\n  id: ID!\n  name: %s\n}\n"
+
+func TestToComposedGraph_AnOverride_TypesTheFieldAsTheOverriderOrBothSidesByItsLabel(t *testing.T) {
+	cases := map[string]struct {
+		override string
+		name     model.Field
+	}{
+		"without a label": {override: `@override(from: "petstore_api")`, name: model.Field{Type: "string"}},
+		"with a label":    {override: `@override(from: "petstore_api", label: "percent(50)")`, name: model.Field{Type: "string", Nullable: true}},
+	}
+
+	for title, tc := range cases {
+		t.Run(title, func(t *testing.T) {
+			pet := overrideComposedPet(t,
+				overrideMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\n"+fmt.Sprintf(overrideNameSDL, "String")),
+				overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideNameSDL, "String! "+tc.override)),
+			)
+
+			assert.Equal(t, tc.name, pet["name"])
+		})
+	}
+}
+
+func TestToComposedGraph_ALabelledOverrideToAnotherType_DoesNotCompose(t *testing.T) {
+	errors := overrideErrors(
+		overrideMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\n"+fmt.Sprintf(overrideNameSDL, "String")),
+		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideNameSDL, `Int @override(from: "petstore_api", label: "percent(50)")`)),
+	)
+
+	assert.Equal(t, []string{"petstore_api 1.4.0 resolves Pet.name as String, but petstore_reviews 2.0.0 as Int"}, errors)
 }
