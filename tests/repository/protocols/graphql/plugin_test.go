@@ -57,7 +57,7 @@ var federatedExtension = graphqlmodel.Extension{
 		{Coordinate: "Owner", Directive: "key", Fields: "id", Resolvable: false},
 		{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
 		{Coordinate: "Pet", Directive: "key", Fields: "name owner { id }", Resolvable: true},
-		{Coordinate: "Pet.name", Directive: "shareable", Resolvable: true},
+		{Coordinate: "Pet.name", Directive: "inaccessible", Resolvable: true},
 		{Coordinate: "Pet.rating", Directive: "override", From: "petstore_reviews", Resolvable: true},
 	},
 	Types: []graphqlmodel.TypeInfo{
@@ -207,7 +207,7 @@ func (this *PluginSuite) TestInsertContractExtensionStoresARowPerDirectiveAndPer
 		{Coordinate: "Owner", Directive: "key", Fields: "id", Resolvable: false},
 		{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
 		{Coordinate: "Pet", Directive: "key", Fields: "name owner { id }", Resolvable: true},
-		{Coordinate: "Pet.name", Directive: "shareable", Fields: "", Resolvable: true},
+		{Coordinate: "Pet.name", Directive: "inaccessible", Fields: "", Resolvable: true},
 		{Coordinate: "Pet.rating", Directive: "override", From: "petstore_reviews", Resolvable: true},
 	}, directives)
 	this.Equal(7, typeInfoRows)

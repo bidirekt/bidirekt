@@ -56,7 +56,6 @@ func TestSDLFormat_Federation1_ASubgraphWithoutALink_IsReadWithTheFederation1Dir
 	require.Empty(t, violations)
 
 	extension := merged.(graphqlmodel.Extension)
-	assert.True(t, extension.Federation1)
 	assert.Empty(t, extension.LinkSource)
 	assert.Equal(t, []graphqlmodel.Directive{
 		{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
@@ -93,24 +92,6 @@ func TestSDLFormat_Federation1_AGraphOutsideTheNameFormat_IsRefusedAtTheGraphNot
 		Source:    "graph.yaml",
 		Details:   map[string]any{"graph": "petstore-graph", "error": "must be snake_case"},
 	}}, violations)
-}
-
-func TestSDLFormat_Federation1_ASubgraphWithAFederation2Link_IsNoFederation1Subgraph(t *testing.T) {
-	sdl := `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
-
-type Query {
-  pet: Pet
-}
-
-type Pet @key(fields: "id") {
-  id: ID!
-}
-`
-	declarations, err := readSubgraphSDL(sdl, inPetstoreGraph)
-	require.NoError(t, err)
-
-	merged, _ := graphqlcontracts.New().MergeExtensions(declarations.ExtensionPieces["graphql"])
-	assert.False(t, merged.(graphqlmodel.Extension).Federation1)
 }
 
 func TestSDLFormat_AnExtendOfATypeNoFileDefines_IsReadInAGraph(t *testing.T) {

@@ -914,6 +914,51 @@ type Dimensions {
 	assert.Equal(t, []string{`query pet.shippingCost can't be resolved: no resolvable @key leads from petstore_shipping 2.0.0 to what its @requires(fields: "dimensions { weight }") selects on Pet`}, errors)
 }
 
+const requiresInaccessibleLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@external", "@requires", "@inaccessible"])
+`
+
+func TestToComposedGraph_ARequiresThroughAFieldThatLeftTheGraph_ComposesWithTheRequiringField(t *testing.T) {
+	cases := map[string]struct{ dimensions, weight string }{
+		"its type @inaccessible":      {dimensions: " @inaccessible", weight: ""},
+		"its type left with no field": {dimensions: "", weight: " @inaccessible"},
+	}
+
+	for title, tc := range cases {
+		t.Run(title, func(t *testing.T) {
+			composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+				satisfiabilityMember(t, "petstore_shipping", "2.0.0", requiresInaccessibleLink+`
+type Pet @key(fields: "id") {
+  id: ID!
+  dimensions: Dimensions @external
+  shippingCost: Int @requires(fields: "dimensions { weight }")
+}
+
+type Dimensions`+tc.dimensions+` {
+  weight: Int @external`+tc.weight+`
+}
+`),
+				satisfiabilityMember(t, "petstore_api", "1.4.0", requiresInaccessibleLink+`
+type Query {
+  pet: Pet
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+  dimensions: Dimensions
+}
+
+type Dimensions`+tc.dimensions+` {
+  weight: Int`+tc.weight+`
+}
+`),
+			})
+			require.Empty(t, errors)
+
+			assert.Equal(t, model.Schema{"": {Type: "object"}, "id": {Type: "string", Scalar: "ID"}, "shippingCost": {Type: "integer", Nullable: true}}, composed.Schemas["graphql"]["Pet"])
+		})
+	}
+}
+
 const labelledOverrideLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.8", import: ["@external", "@requires", "@override", "@fromContext"])
 `
 

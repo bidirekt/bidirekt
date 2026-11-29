@@ -71,15 +71,13 @@ type specLink struct {
 
 // federation is what the @links of an SDL bring: the definitions to read it with, the federation links (or the
 // Federation 1 definitions of a subgraph without one) and the links to other specs, the file of the first federation
-// link, and what only the documents tell: by field coordinate, the @shareable of the type declaration that declares
-// the field, and the @keys written on an extend type.
+// link, and what only the documents tell: the @keys written on an extend type.
 type federation struct {
 	links             []specLink
 	otherLinks        []specLink
 	definitions       *ast.Source
 	linkSource        string
 	federation1Source string
-	sharedByTheType   map[string]*ast.Directive
 	keysOnExtension   map[string]bool
 }
 
@@ -146,7 +144,6 @@ func toFederation(sources []*ast.Source, inGraph bool) (federation, error) {
 		addServiceField(definitions, documents, defined)
 	}
 
-	found.sharedByTheType = toSharedByTheType(documents, found.localNamesOf("@"+graphqlmodel.ShareableDirective))
 	found.keysOnExtension = toKeysOnExtension(documents, found.localNamesOf("@"+graphqlmodel.KeyDirective))
 
 	var text bytes.Buffer
@@ -198,27 +195,6 @@ func declaresField(documents []*ast.SchemaDocument, typeName, field string) bool
 			return declaration.Name == typeName && declaration.Fields.ForName(field) != nil
 		})
 	})
-}
-
-// gqlparser merges a type with its extensions, so only the documents tell which declaration a field and a @shareable
-// come from.
-func toSharedByTheType(documents []*ast.SchemaDocument, shareableNames []string) map[string]*ast.Directive {
-	shared := map[string]*ast.Directive{}
-	for _, document := range documents {
-		for _, declaration := range slices.Concat(document.Definitions, document.Extensions) {
-			for _, directive := range declaration.Directives {
-				if !slices.Contains(shareableNames, directive.Name) {
-					continue
-				}
-
-				for _, field := range declaration.Fields {
-					shared[declaration.Name+"."+field.Name] = directive
-				}
-			}
-		}
-	}
-
-	return shared
 }
 
 func schemaDirectives(document *ast.SchemaDocument) ast.DirectiveList {
@@ -488,7 +464,7 @@ func errorAtDirective(directive *ast.Directive, message string, args ...any) err
 // countedDirectives maps the local name of each directive the composition counts to its federation name.
 func (this federation) countedDirectives() map[string]string {
 	counted := map[string]string{}
-	for _, directive := range []string{graphqlmodel.KeyDirective, graphqlmodel.ShareableDirective, graphqlmodel.InaccessibleDirective, graphqlmodel.ExternalDirective, graphqlmodel.OverrideDirective, graphqlmodel.ProvidesDirective, graphqlmodel.RequiresDirective, graphqlmodel.InterfaceObjectDirective, graphqlmodel.ContextDirective, graphqlmodel.FromContextDirective} {
+	for _, directive := range []string{graphqlmodel.KeyDirective, graphqlmodel.InaccessibleDirective, graphqlmodel.ExternalDirective, graphqlmodel.OverrideDirective, graphqlmodel.ProvidesDirective, graphqlmodel.RequiresDirective, graphqlmodel.InterfaceObjectDirective, graphqlmodel.ContextDirective, graphqlmodel.FromContextDirective} {
 		for _, name := range this.localNamesOf("@" + directive) {
 			counted[name] = directive
 		}

@@ -273,7 +273,7 @@ func (this *composition) resolvable(from reach, selections ast.SelectionSet) boo
 				return false
 			}
 
-			if len(selection.SelectionSet) > 0 && !this.resolvable(from.below(selection.Name, coordinate, this.namedTypes[coordinate], resolvers), selection.SelectionSet) {
+			if len(selection.SelectionSet) > 0 && !this.resolvable(from.below(selection.Name, coordinate, cmp.Or(this.namedTypes[coordinate], resolvers[0].namedTypes[coordinate]), resolvers), selection.SelectionSet) {
 				return false
 			}
 		case *ast.InlineFragment:

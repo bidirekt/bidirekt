@@ -625,6 +625,38 @@ schemas:
 	}}`)
 }
 
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AnArgumentLeavingAnInterfaceObjectField_LeavesTheConsumerOfAnImplementationNotSendingItDeployable() {
+	this.setUpGraphCheck("petstore_api", "petstore_reviews", "petstore_web")
+	this.publishForGraphCheck("petstore_api", "1.4.0", contractFragment{"graph.yaml", graphCheckGraphYAML}, contractFragment{"api.graphqls", graphCheckLink + interfaceObjectAPISDL})
+	this.publishForGraphCheck("petstore_reviews", "2.0.0", contractFragment{"graph.yaml", graphCheckGraphYAML}, contractFragment{"reviews.graphqls", `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@interfaceObject", "@inaccessible"])
+
+type Animal @key(fields: "id") @interfaceObject {
+  id: ID!
+  reviews(filter: ReviewFilter): [String!]!
+}
+
+input ReviewFilter @inaccessible {
+  stars: Int
+}
+`})
+	this.deployForGraphCheck("petstore_api", "1.4.0", "production")
+	this.deployForGraphCheck("petstore_reviews", "2.0.0", "production")
+
+	this.assertWebGraphCheck(`consumes:
+  petstore_graph:
+    graphql:
+      query:
+        animals: {returns: Animals}
+schemas:
+  Animals: {type: array, items: {ref: Animal}}
+  Animal: {type: union, members: {Dog: {ref: Dog}}}
+  Dog: {type: object, properties: {name: {type: string}, reviews: {type: array, items: {type: string}}}}
+`, "production", true, `{"petstore_graph": {
+		"deployable": true,
+		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"}
+	}}`)
+}
+
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphConsumerOfTheIntrospectionFields_IsDeployableAndNeverStoresThem() {
 	this.setUpGraphCheck("petstore_api", "petstore_reviews", "petstore_web")
 	this.deployGraphCheckSubgraphs("production")
@@ -787,7 +819,7 @@ schemas:
 	}}`)
 }
 
-const graphCheckAuthoringLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "@override", "@external"])
+const graphCheckAuthoringLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "@override", "@external", "@inaccessible"])
 `
 
 const graphCheckWebReadingAgeAsInteger = `consumes:
@@ -856,6 +888,167 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AFieldOnlyExternalWherev
 		"operations": {"query": {"pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.age", "propertyType": "Int!", "consumerField": "Pet.age"}}
 		]}}}
+	}}`)
+}
+
+const graphCheckWebReadingAgeAsNullableInteger = `consumes:
+  petstore_graph:
+    graphql:
+      query:
+        pet: {arguments: PetArgs, returns: MaybePet}
+schemas:
+  PetArgs: {type: object, properties: {id: {type: string}}}
+  MaybePet: {ref: Pet, nullable: true}
+  Pet: {type: object, properties: {age: {type: integer, nullable: true}}}
+`
+
+const graphCheckPetWithAnInaccessibleAudit = "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int\n  audit: Audit\n}\n\ntype Audit @inaccessible {\n  entries: Int\n}\n"
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AFieldWhoseTypeIsInaccessible_IsMissingForTheConsumerThatReadsIt() {
+	this.setUpGraphCheck("petstore_api", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", graphCheckPetWithAnInaccessibleAudit)
+
+	this.assertWebGraphCheck(`consumes:
+  petstore_graph:
+    graphql:
+      query:
+        pet: {arguments: PetArgs, returns: MaybePet}
+schemas:
+  PetArgs: {type: object, properties: {id: {type: string}}}
+  MaybePet: {ref: Pet, nullable: true}
+  Pet: {type: object, properties: {audit: {ref: Audit}}}
+  Audit: {type: object, nullable: true, properties: {entries: {type: integer, nullable: true}}}
+`, "production", false, `{"petstore_graph": {
+		"deployable": false,
+		"members": {"petstore_api": "1.4.0"},
+		"operations": {"query": {"pet": {"returns": [
+			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.audit", "propertyType": "Audit", "consumerField": "Pet.audit"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AFieldWhoseTypeIsInaccessible_LeavesTheConsumerOfTheOtherFieldsDeployable() {
+	this.setUpGraphCheck("petstore_api", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", graphCheckPetWithAnInaccessibleAudit)
+
+	this.assertWebGraphCheck(graphCheckWebReadingAgeAsNullableInteger, "production", true, `{"petstore_graph": {
+		"deployable": true,
+		"members": {"petstore_api": "1.4.0"}
+	}}`)
+}
+
+const graphCheckPetWithAnEmptiedAudit = "type Query {\n  pet(id: ID!): Pet\n  report: Report\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int\n  audit: Audit\n}\n\ntype Report {\n  audit: Audit\n}\n\ntype Audit {\n  entries: Int @inaccessible\n}\n"
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_ATypeLeftWithNoField_IsMissingWithEveryFieldOfItsTypeForTheConsumerThatReadsThem() {
+	this.setUpGraphCheck("petstore_api", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", graphCheckPetWithAnEmptiedAudit)
+
+	this.assertWebGraphCheck(`consumes:
+  petstore_graph:
+    graphql:
+      query:
+        pet: {arguments: PetArgs, returns: MaybePet}
+        report: {returns: MaybeReport}
+schemas:
+  PetArgs: {type: object, properties: {id: {type: string}}}
+  MaybePet: {ref: Pet, nullable: true}
+  Pet: {type: object, properties: {audit: {ref: Audit}}}
+  MaybeReport: {ref: Report, nullable: true}
+  Report: {type: object, properties: {audit: {ref: Audit}}}
+  Audit: {type: object, nullable: true, properties: {entries: {type: integer, nullable: true}}}
+`, "production", false, `{"petstore_graph": {
+		"deployable": false,
+		"members": {"petstore_api": "1.4.0"},
+		"operations": {"query": {
+			"pet": {"returns": [
+				{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.audit", "propertyType": "Audit", "consumerField": "Pet.audit"}}
+			]},
+			"report": {"returns": [
+				{"reason": "provider_resource_not_found", "role": "consumer"}
+			]}
+		}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_ATypeLeftWithNoField_LeavesTheConsumerOfTheOtherFieldsDeployable() {
+	this.setUpGraphCheck("petstore_api", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", graphCheckPetWithAnEmptiedAudit)
+
+	this.assertWebGraphCheck(graphCheckWebReadingAgeAsNullableInteger, "production", true, `{"petstore_graph": {
+		"deployable": true,
+		"members": {"petstore_api": "1.4.0"}
+	}}`)
+}
+
+const graphCheckSearchOfAnEmptiedCat = "type Query {\n  pet(id: ID!): Pet\n  search: Search\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int\n}\n\ntype Cat {\n  audit: Audit\n}\n\ntype Audit {\n  entries: Int @inaccessible\n}\n\nunion Search = Cat\n"
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AUnionLeftWithNoMember_IsMissingForTheConsumerThatReadsIt() {
+	this.setUpGraphCheck("petstore_api", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", graphCheckSearchOfAnEmptiedCat)
+
+	this.assertWebGraphCheck(`consumes:
+  petstore_graph:
+    graphql:
+      query:
+        search: {returns: MaybeSearchResult}
+schemas:
+  MaybeSearchResult: {ref: SearchResult, nullable: true}
+  SearchResult: {type: object, properties: {__typename: {type: enum, members: [Cat]}}}
+`, "production", false, `{"petstore_graph": {
+		"deployable": false,
+		"members": {"petstore_api": "1.4.0"},
+		"operations": {"query": {"search": {"returns": [
+			{"reason": "provider_resource_not_found", "role": "consumer"}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AUnionLeftWithNoMember_LeavesTheConsumerOfTheOtherFieldsDeployable() {
+	this.setUpGraphCheck("petstore_api", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", graphCheckSearchOfAnEmptiedCat)
+
+	this.assertWebGraphCheck(graphCheckWebReadingAgeAsNullableInteger, "production", true, `{"petstore_graph": {
+		"deployable": true,
+		"members": {"petstore_api": "1.4.0"}
+	}}`)
+}
+
+const graphCheckPetsFilteredByAnInaccessibleInput = "type Query {\n  pets(filter: PetFilter): [Pet!]!\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int\n}\n\ninput PetFilter @inaccessible {\n  name: String\n}\n"
+
+func graphCheckWebReadingPets(arguments string) string {
+	return `consumes:
+  petstore_graph:
+    graphql:
+      query:
+        pets: {` + arguments + `returns: Pets}
+schemas:
+  PetsArgs: {type: object, properties: {filter: {ref: PetFilter, nullable: true}}}
+  PetFilter: {type: object, properties: {name: {type: string, nullable: true}}}
+  Pets: {type: array, items: {ref: Pet}}
+  Pet: {type: object, properties: {age: {type: integer, nullable: true}}}
+`
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AnOptionalArgumentWhoseTypeIsInaccessible_IsMissingForTheConsumerThatSendsIt() {
+	this.setUpGraphCheck("petstore_api", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", graphCheckPetsFilteredByAnInaccessibleInput)
+
+	this.assertWebGraphCheck(graphCheckWebReadingPets("arguments: PetsArgs, "), "production", false, `{"petstore_graph": {
+		"deployable": false,
+		"members": {"petstore_api": "1.4.0"},
+		"operations": {"query": {"pets": {"arguments": [
+			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$", "argument": "filter", "propertyType": "PetFilter", "consumerField": "Query.pets(filter:)"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AnOptionalArgumentWhoseTypeIsInaccessible_LeavesTheConsumerNotSendingItDeployable() {
+	this.setUpGraphCheck("petstore_api", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", graphCheckPetsFilteredByAnInaccessibleInput)
+
+	this.assertWebGraphCheck(graphCheckWebReadingPets(""), "production", true, `{"petstore_graph": {
+		"deployable": true,
+		"members": {"petstore_api": "1.4.0"}
 	}}`)
 }
 

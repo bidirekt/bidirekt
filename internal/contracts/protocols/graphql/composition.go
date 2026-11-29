@@ -34,6 +34,7 @@ type composition struct {
 	fields                   map[string][]string
 	namedTypes               map[string]string
 	interfaceObjectResolvers map[string][]subgraph
+	failed                   map[string]bool
 	errors                   []compositionError
 }
 
@@ -72,7 +73,7 @@ func (this *composition) compose() {
 	this.takeOverrides()
 	this.composeTypes()
 	this.addInterfaceObjectFields()
-	this.checkReferences()
+	this.removeOutOfGraph()
 }
 
 // A root the SDL names otherwise next to a type of its own with the root's default name would join that type.
@@ -111,6 +112,7 @@ func newComposition(graph string, contracts []*model.PersistedContract) *composi
 		fields:                   map[string][]string{},
 		namedTypes:               map[string]string{},
 		interfaceObjectResolvers: map[string][]subgraph{},
+		failed:                   map[string]bool{},
 	}
 }
 

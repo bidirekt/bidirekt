@@ -59,7 +59,6 @@ var directivesStored = []graphqlmodel.Directive{
 	{Coordinate: "Owner", Directive: "key", Fields: "id", Resolvable: false},
 	{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
 	{Coordinate: "Pet", Directive: "key", Fields: "name owner { id }", Resolvable: true},
-	{Coordinate: "Pet.name", Directive: "shareable", Resolvable: true},
 	{Coordinate: "Pet.shippingCost", Directive: "requires", Fields: "weight", Resolvable: true},
 	{Coordinate: "Pet.weight", Directive: "external", Resolvable: true},
 }
@@ -335,7 +334,7 @@ func (this *IntegrationSuite) TestGraphQLFederationDirectives_AKeyRepeatedWithAn
 	this.Equal([]graphqlmodel.Directive{{Coordinate: "Owner", Directive: "key", Fields: "id", Resolvable: true}}, this.storedDirectives())
 }
 
-func (this *IntegrationSuite) TestGraphQLFederationDirectives_TheShareableOfAType_IsStoredOnItsFieldsAndKeepsTheContractInAnyOrder() {
+func (this *IntegrationSuite) TestGraphQLFederationDirectives_AShareable_IsNotStoredAndKeepsTheContractWhereverItIsWritten() {
 	this.createDirectivesParticipant()
 	moneyWith := func(directives, amount string) string {
 		return directivesLinkSDL + "\ntype Query {\n  price: Money\n}\n\ntype Money " + directives + " {\n  id: ID!\n  " + amount + "\n}\n\nextend type Money {\n  currency: String\n}\n"
@@ -352,11 +351,7 @@ func (this *IntegrationSuite) TestGraphQLFederationDirectives_TheShareableOfATyp
 
 	this.Equal(1, this.countRows("contracts"))
 	this.Equal(2, this.countRows("contract_versions"))
-	this.Equal([]graphqlmodel.Directive{
-		{Coordinate: "Money", Directive: "key", Fields: "id", Resolvable: true},
-		{Coordinate: "Money.amount", Directive: "shareable", Resolvable: true},
-		{Coordinate: "Money.id", Directive: "shareable", Resolvable: true},
-	}, this.storedDirectives())
+	this.Equal([]graphqlmodel.Directive{{Coordinate: "Money", Directive: "key", Fields: "id", Resolvable: true}}, this.storedDirectives())
 }
 
 func (this *IntegrationSuite) TestGraphQLFederationDirectives_AnOverride_IsStoredWithItsFromAndCountsInTheChecksum() {
