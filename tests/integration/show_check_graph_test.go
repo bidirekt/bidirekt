@@ -129,8 +129,8 @@ type Order @key(fields: "id") {
 }
 
 type Money @shareable {
-  amount: Int!
-  currency: String!
+  amount: String!
+  currency: Int!
 }
 `})
 	this.publishForGraphPage("petstore_web", "3.0.0", contractFragment{"web.yaml", graphPageWebContract})
@@ -140,7 +140,7 @@ type Money @shareable {
 	body := this.checkPageForGraphPage("petstore_web", "3.0.0")
 
 	this.Contains(body, `<b class="name">petstore_web</b> calls <code>query pet</code>, but <b class="name">petstore_graph</b> can&#39;t be built in <b class="name">production</b></span></p>`)
-	this.Contains(body, `<ul class="op-causes"><li>petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.amount without @shareable</li><li>petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.currency without @shareable</li></ul>`)
+	this.Contains(body, `<ul class="op-causes"><li>petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!</li><li>petstore_api 1.4.0 resolves Money.currency as String!, but petstore_orders 1.0.0 as Int!</li></ul>`)
 	this.Contains(body, `<div class="fix other only"><span class="side">Fix in <b>petstore_graph subgraphs</b></span><span>make it compose</span></div>`)
 	this.Contains(body, graphPageGraphLink)
 	this.NotContains(body, `provider_graph_not_composable`)
@@ -160,12 +160,12 @@ func (this *IntegrationSuite) TestShowCheck_ASubgraphBreakingAConsumerOfItsGraph
 
 func (this *IntegrationSuite) TestShowCheck_ASubgraphThatMakesItsGraphFailToCompose_SaysSoAndLinksTheGraph() {
 	this.deployGraphPageSubgraphsAndWeb()
-	this.publishForGraphPage("petstore_reviews", "2.1.0", graphPageGraphFile(), contractFragment{"reviews.graphqls", graphPageReviewsSDL("  name: String!\n  rating: Int!\n")})
+	this.publishForGraphPage("petstore_reviews", "2.1.0", graphPageGraphFile(), contractFragment{"reviews.graphqls", graphPageReviewsSDL("  name: Int!\n  rating: Int!\n")})
 
 	body := this.checkPageForGraphPage("petstore_reviews", "2.1.0")
 
 	this.Contains(body, `<b class="name">petstore_reviews</b> (via petstore_graph) makes <b class="name">petstore_graph</b> fail to compose in <b class="name">production</b>, and <b class="name">petstore_web</b> calls <code>query pet</code></span></p>`)
-	this.Contains(body, `<ul class="op-causes"><li>petstore_api 1.4.0 and petstore_reviews 2.1.0 both resolve Pet.name without @shareable</li></ul>`)
+	this.Contains(body, `<ul class="op-causes"><li>petstore_api 1.4.0 resolves Pet.name as String!, but petstore_reviews 2.1.0 as Int!</li></ul>`)
 	this.Contains(body, `<div class="fix self only"><span class="side">Fix in <b>petstore_reviews</b></span><span>make petstore_graph compose</span></div>`)
 	this.Contains(body, graphPageGraphLink)
 	this.NotContains(body, `provider_graph_not_composable`)

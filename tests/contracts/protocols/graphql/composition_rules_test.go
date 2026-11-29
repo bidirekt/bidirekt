@@ -175,21 +175,14 @@ type Pet @key(fields: "id") {
 }
 `
 
-func TestToComposedGraph_AFieldOnlyExternalWhereverItIsDeclared_Fails(t *testing.T) {
-	errors := rulesErrors(
-		rulesMember(t, "petstore_api", "1.4.0", "type Query {\n  pet: Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n}\n"),
-		rulesMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(rulesExternalSDL, "")),
-	)
+func TestToComposedGraph_AFieldOnlyExternalWhereverItIsDeclared_LeavesTheGraph(t *testing.T) {
+	for _, inaccessible := range []string{"", " @inaccessible"} {
+		composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+			rulesMember(t, "petstore_api", "1.4.0", "type Query {\n  pet: Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n}\n"),
+			rulesMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(rulesExternalSDL, inaccessible)),
+		})
+		require.Empty(t, errors, inaccessible)
 
-	assert.Equal(t, []string{"petstore_reviews 2.0.0 marks Pet.weight @external, but no subgraph resolves it"}, errors)
-}
-
-func TestToComposedGraph_AFieldOnlyExternalThatIsInaccessible_LeavesTheGraph(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
-		rulesMember(t, "petstore_api", "1.4.0", "type Query {\n  pet: Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n}\n"),
-		rulesMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(rulesExternalSDL, " @inaccessible")),
-	})
-	require.Empty(t, errors)
-
-	assert.Equal(t, model.Schema{"": {Type: "object"}, "id": {Type: "string", Scalar: "ID"}}, composed.Schemas["graphql"]["Pet"])
+		assert.Equal(t, model.Schema{"": {Type: "object"}, "id": {Type: "string", Scalar: "ID"}}, composed.Schemas["graphql"]["Pet"], inaccessible)
+	}
 }

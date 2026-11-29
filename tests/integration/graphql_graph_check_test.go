@@ -341,15 +341,15 @@ type Order @key(fields: "id") {
 }
 
 type Money @shareable {
-  amount: Int!
-  currency: String!
+  amount: String!
+  currency: Int!
 }
 `})
 	this.deployForGraphCheck("petstore_api", "1.4.0", "production")
 	this.deployForGraphCheck("petstore_reviews", "2.0.0", "production")
 	this.deployForGraphCheck("petstore_orders", "1.0.0", "production")
 
-	notComposable := `{"reason": "provider_graph_not_composable", "role": "consumer", "details": {"graph": "petstore_graph", "cause": "petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.amount without @shareable", "causes": "petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.amount without @shareable\npetstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.currency without @shareable"}}`
+	notComposable := `{"reason": "provider_graph_not_composable", "role": "consumer", "details": {"graph": "petstore_graph", "cause": "petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!", "causes": "petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!\npetstore_api 1.4.0 resolves Money.currency as String!, but petstore_orders 1.0.0 as Int!"}}`
 
 	this.assertWebGraphCheck(`consumes:
   petstore_graph:
@@ -387,7 +387,7 @@ type Order @key(fields: "id") {
 }
 
 type Money @shareable {
-  amount: Int!
+  amount: String!
 }
 `})
 	this.deployForGraphCheck("petstore_orders", "candidate", "production")
@@ -425,7 +425,7 @@ type Money {
 		"deployable": false,
 		"members": {"petstore_api": "", "petstore_orders": "candidate"},
 		"operations": {"query": {"order": {"returns": [
-			{"reason": "provider_graph_not_composable", "role": "consumer", "details": {"graph": "petstore_graph", "cause": "petstore_api (local candidate) and petstore_orders candidate both resolve Money.amount without @shareable", "causes": "petstore_api (local candidate) and petstore_orders candidate both resolve Money.amount without @shareable"}}
+			{"reason": "provider_graph_not_composable", "role": "consumer", "details": {"graph": "petstore_graph", "cause": "petstore_api (local candidate) resolves Money.amount as Int!, but petstore_orders candidate as String!", "causes": "petstore_api (local candidate) resolves Money.amount as Int!, but petstore_orders candidate as String!"}}
 		]}}}
 	}}`, string(validate.Results))
 }
@@ -724,6 +724,112 @@ schemas:
   MaybePet: {ref: Pet, nullable: true}
   Pet: {type: object, properties: {friend: {ref: Friend}}}
   Friend: {type: object, nullable: true, properties: {id: {type: string}}}
+`, "production", true, `{"petstore_graph": {
+		"deployable": true,
+		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"}
+	}}`)
+}
+
+const graphCheckAuthoringLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "@override", "@external"])
+`
+
+const graphCheckWebReadingAgeAsInteger = `consumes:
+  petstore_graph:
+    graphql:
+      query:
+        pet: {arguments: PetArgs, returns: MaybePet}
+schemas:
+  PetArgs: {type: object, properties: {id: {type: string}}}
+  MaybePet: {ref: Pet, nullable: true}
+  Pet: {type: object, properties: {age: {type: integer}}}
+`
+
+func (this *IntegrationSuite) publishAndDeployForGraphCheck(participant, version, sdl string) {
+	this.publishForGraphCheck(participant, version, contractFragment{"graph.yaml", graphCheckGraphYAML}, contractFragment{participant + ".graphqls", graphCheckAuthoringLink + sdl})
+	this.deployForGraphCheck(participant, version, "production")
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphOverridingItsOwnField_KeepsTheFieldForTheConsumer() {
+	this.setUpGraphCheck("petstore_api", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int @override(from: \"petstore_api\")\n}\n")
+
+	this.assertWebGraphCheck(graphCheckWebReadingAgeAsText, "production", false, `{"petstore_graph": {
+		"deployable": false,
+		"members": {"petstore_api": "1.4.0"},
+		"operations": {"query": {"pet": {"returns": [
+			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.age", "consumerPropertyType": "String", "providerPropertyType": "Int", "consumerField": "Pet.age", "providerField": "Pet.age"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_TwoSubgraphsOverridingAFieldFromEachOther_GiveTheConsumerTheJoinedType() {
+	this.setUpGraphCheck("petstore_api", "petstore_reviews", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int @override(from: \"petstore_reviews\")\n}\n")
+	this.publishAndDeployForGraphCheck("petstore_reviews", "2.0.0", "type Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int! @override(from: \"petstore_api\")\n}\n")
+
+	this.assertWebGraphCheck(graphCheckWebReadingAgeAsInteger, "production", false, `{"petstore_graph": {
+		"deployable": false,
+		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
+		"operations": {"query": {"pet": {"returns": [
+			{"reason": "property_nullable_in_provider_not_nullable_in_consumer", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.age", "propertyType": "Int!", "consumerField": "Pet.age", "providerField": "Pet.age"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AChainOfOverrides_GivesTheConsumerTheTypeOfItsLastSubgraph() {
+	this.setUpGraphCheck("petstore_api", "petstore_reviews", "petstore_ratings", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int\n}\n")
+	this.publishAndDeployForGraphCheck("petstore_reviews", "2.0.0", "type Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int @override(from: \"petstore_api\")\n}\n")
+	this.publishAndDeployForGraphCheck("petstore_ratings", "1.0.0", "type Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int! @override(from: \"petstore_reviews\")\n}\n")
+
+	this.assertWebGraphCheck(graphCheckWebReadingAgeAsInteger, "production", true, `{"petstore_graph": {
+		"deployable": true,
+		"members": {"petstore_api": "1.4.0", "petstore_ratings": "1.0.0", "petstore_reviews": "2.0.0"}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AFieldOnlyExternalWhereverItIsDeclared_IsMissingForTheConsumerThatReadsIt() {
+	this.setUpGraphCheck("petstore_api", "petstore_reviews", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n}\n")
+	this.publishAndDeployForGraphCheck("petstore_reviews", "2.0.0", "type Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int @external\n}\n")
+
+	this.assertWebGraphCheck(graphCheckWebReadingAgeAsInteger, "production", false, `{"petstore_graph": {
+		"deployable": false,
+		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
+		"operations": {"query": {"pet": {"returns": [
+			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.age", "propertyType": "Int!", "consumerField": "Pet.age"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AFieldTwoSubgraphsResolveWithoutShareable_GivesTheConsumerTheJoinedType() {
+	this.setUpGraphCheck("petstore_api", "petstore_reviews", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int!\n}\n")
+	this.publishAndDeployForGraphCheck("petstore_reviews", "2.0.0", "type Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int\n}\n")
+
+	this.assertWebGraphCheck(graphCheckWebReadingAgeAsInteger, "production", false, `{"petstore_graph": {
+		"deployable": false,
+		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
+		"operations": {"query": {"pet": {"returns": [
+			{"reason": "property_nullable_in_provider_not_nullable_in_consumer", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.age", "propertyType": "Int!", "consumerField": "Pet.age", "providerField": "Pet.age"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_ASharedUnionWhoseSubgraphsReturnNoMemberInCommon_ServesTheConsumerOfAMember() {
+	this.setUpGraphCheck("petstore_api", "petstore_reviews", "petstore_web")
+	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", "type Query {\n  result: Result @shareable\n}\n\nunion Result = Book\n\ntype Book @shareable {\n  title: String\n}\n\ntype Movie @shareable {\n  name: String\n}\n")
+	this.publishAndDeployForGraphCheck("petstore_reviews", "2.0.0", "type Query {\n  result: Result @shareable\n}\n\nunion Result = Movie\n\ntype Book @shareable {\n  title: String\n}\n\ntype Movie @shareable {\n  name: String\n}\n")
+
+	this.assertWebGraphCheck(`consumes:
+  petstore_graph:
+    graphql:
+      query:
+        result: {returns: MaybeResult}
+schemas:
+  MaybeResult: {ref: Result, nullable: true}
+  Result: {type: union, members: {Book: {ref: Book}}}
+  Book: {type: object, properties: {title: {type: string, nullable: true}}}
 `, "production", true, `{"petstore_graph": {
 		"deployable": true,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"}

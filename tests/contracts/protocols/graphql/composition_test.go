@@ -97,13 +97,13 @@ func TestToComposedGraph_AFieldTwoSubgraphsResolve_ComposesWhenBothMarkItShareab
 	assert.Equal(t, model.Schema{"": {Type: "object"}, "amount": {Type: "integer"}}, schemas["Money"])
 }
 
-func TestToComposedGraph_AFieldTwoSubgraphsResolve_FailsWithoutShareable(t *testing.T) {
-	errors := compositionErrors(
-		compositionMember(t, "petstore_api", "1.4.0", fmt.Sprintf(moneyAPISDL, "")),
-		compositionMember(t, "petstore_orders", "1.0.0", fmt.Sprintf(moneyOrdersSDL, "@shareable")),
+func TestToComposedGraph_AFieldTwoSubgraphsResolveWithoutShareable_ComposesWithTheJoinedType(t *testing.T) {
+	schemas := composedSchemas(t,
+		compositionMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  name: String!\n}\n"),
+		compositionMember(t, "petstore_reviews", "2.0.0", "type Pet @key(fields: \"id\") {\n  id: ID!\n  name: String\n}\n"),
 	)
 
-	assert.Equal(t, []string{"petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.amount without @shareable"}, errors)
+	assert.Equal(t, model.Schema{"": {Type: "object"}, "id": {Type: "string", Scalar: "ID"}, "name": {Type: "string", Nullable: true}}, schemas["Pet"])
 }
 
 const moneyOrdersWithCurrencySDL = `
@@ -121,32 +121,6 @@ type Money @shareable {
   currency: String!
 }
 `
-
-func TestToComposedGraph_AShareableTypeExtendedWithoutShareable_FailsOnTheFieldsOfTheExtension(t *testing.T) {
-	errors := compositionErrors(
-		compositionMember(t, "petstore_api", "1.4.0", `
-type Query {
-  pet(id: ID!): Pet
-}
-
-type Pet @key(fields: "id") {
-  id: ID!
-  price: Money!
-}
-
-type Money @shareable {
-  amount: Int!
-}
-
-extend type Money {
-  currency: String!
-}
-`),
-		compositionMember(t, "petstore_orders", "1.0.0", moneyOrdersWithCurrencySDL),
-	)
-
-	assert.Equal(t, []string{"petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.currency without @shareable"}, errors)
-}
 
 func TestToComposedGraph_AShareableTypeDeclaredOnce_SharesAllItsFields(t *testing.T) {
 	schemas := composedSchemas(t,
@@ -439,12 +413,12 @@ func TestToComposedGraph_AnArgumentOfAnotherType_DisagreesWithTheGenericText(t *
 func TestToComposedGraph_SeveralErrors_AreOrderedByCoordinateThenBySubgraph(t *testing.T) {
 	errors := compositionErrors(
 		compositionMember(t, "petstore_reviews", "2.0.0", "type Query {\n  pets: [Pet!]! @shareable\n}\n\ninterface Pet {\n  id: ID!\n}\n"),
-		compositionMember(t, "petstore_orders", "1.0.0", fmt.Sprintf(moneyOrdersSDL, "")),
+		compositionMember(t, "petstore_orders", "1.0.0", "type Query {\n  order(id: ID!): Order\n}\n\ntype Order @key(fields: \"id\") {\n  id: ID!\n  total: Money!\n}\n\ntype Money {\n  amount: String!\n}\n"),
 		compositionMember(t, "petstore_api", "1.4.0", "type Query {\n  pets(limit: Int!): [Pet!]! @shareable\n}\n\ntype Pet {\n  id: ID!\n  price: Money!\n}\n\ntype Money {\n  amount: Int!\n}\n"),
 	)
 
 	assert.Equal(t, []string{
-		"petstore_api 1.4.0 and petstore_orders 1.0.0 both resolve Money.amount without @shareable",
+		"petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!",
 		"petstore_api 1.4.0 and petstore_reviews 2.0.0 disagree on Pet: object in petstore_api, interface in petstore_reviews",
 		"petstore_api 1.4.0 requires Query.pets(limit:), which petstore_reviews 2.0.0 doesn't declare",
 	}, errors)
@@ -544,15 +518,14 @@ func TestToComposedGraph_AQueryRootThatIsAlsoTheMutationRoot_GivesQueries(t *tes
 
 func TestToComposedGraph_ErrorsOnOneCoordinate_AreOrderedBySubgraph(t *testing.T) {
 	errors := compositionErrors(
-		compositionMember(t, "petstore_reviews", "2.0.0", "type Review {\n  price: Money!\n}\n\ntype Money {\n  amount: Int!\n}\n"),
+		compositionMember(t, "petstore_reviews", "2.0.0", "type Review {\n  price: Money!\n}\n\ntype Money {\n  amount: Boolean!\n}\n"),
 		compositionMember(t, "petstore_orders", "1.0.0", "type Query {\n  order(id: ID!): Order\n}\n\ntype Order @key(fields: \"id\") {\n  id: ID!\n  total: Money!\n}\n\ntype Money @shareable {\n  amount: String!\n}\n"),
 		compositionMember(t, "petstore_api", "1.4.0", fmt.Sprintf(moneyAPISDL, "@shareable")),
 	)
 
 	assert.Equal(t, []string{
 		"petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!",
-		"petstore_api 1.4.0 and petstore_reviews 2.0.0 both resolve Money.amount without @shareable",
-		"petstore_orders 1.0.0 and petstore_reviews 2.0.0 both resolve Money.amount without @shareable",
+		"petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_reviews 2.0.0 as Boolean!",
 	}, errors)
 }
 

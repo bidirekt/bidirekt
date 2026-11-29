@@ -101,33 +101,60 @@ func TestToComposedGraph_ARootFieldTakenOverWithOverride_StartsItsQueriesInTheSu
 	assert.Equal(t, []string{"query pet.name can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet"}, errors)
 }
 
-func TestToComposedGraph_AnOverrideFromItsOwnSubgraph_FailsTheComposition(t *testing.T) {
-	errors := overrideErrors(
+func overrideComposedPet(t *testing.T, subgraphs ...*model.PersistedContract) model.Schema {
+	t.Helper()
+
+	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+	require.Empty(t, errors)
+
+	return composed.Schemas["graphql"]["Pet"]
+}
+
+func TestToComposedGraph_AnOverrideFromItsOwnSubgraph_IsIgnoredAndTheFieldStaysWithIt(t *testing.T) {
+	pet := overrideComposedPet(t,
 		overrideMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n}\n"),
-		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, "", ` @override(from: "petstore_reviews")`)),
+		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, "", `! @override(from: "petstore_reviews")`)),
 	)
 
-	assert.Equal(t, []string{"petstore_reviews 2.0.0 overrides Pet.rating from itself"}, errors)
+	assert.Equal(t, model.Field{Type: "integer"}, pet["rating"])
 }
 
-func TestToComposedGraph_AnOverrideFromASubgraphThatOverridesTheFieldToo_FailsTheComposition(t *testing.T) {
-	errors := overrideErrors(
-		overrideMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  rating: Int @shareable @override(from: \"petstore_orders\")\n}\n"),
-		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, "", ` @shareable @override(from: "petstore_api")`)),
+func TestToComposedGraph_TwoSubgraphsOverridingAFieldFromEachOther_ShareItWithTheJoinedType(t *testing.T) {
+	pet := overrideComposedPet(t,
+		overrideMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  rating: Int @override(from: \"petstore_reviews\")\n}\n"),
+		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, "", `! @override(from: "petstore_api")`)),
 	)
 
-	assert.Equal(t, []string{"petstore_reviews 2.0.0 overrides Pet.rating from petstore_api, which overrides it too"}, errors)
+	assert.Equal(t, model.Field{Type: "integer", Nullable: true}, pet["rating"])
 }
 
-func TestToComposedGraph_AnOverrideFromASubgraphOutOfTheGraph_IsIgnoredAndTheSharedFieldFailsWithTheMembers(t *testing.T) {
-	errors := overrideErrors(
+func TestToComposedGraph_AChainOfOverrides_LeavesTheFieldToItsLastSubgraph(t *testing.T) {
+	pet := overrideComposedPet(t,
 		overrideMember(t, "petstore_api", "1.4.0", overrideAPISDL),
-		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, "", ` @override(from: "petstore_legacy")`)),
+		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, "", ` @override(from: "petstore_api")`)),
+		overrideMember(t, "petstore_ratings", "1.0.0", "type Pet @key(fields: \"id\") {\n  id: ID!\n  rating: Int! @override(from: \"petstore_reviews\")\n}\n"),
 	)
 
-	assert.Equal(t, []string{
-		`petstore_api 1.4.0 and petstore_reviews 2.0.0 both resolve Pet.rating without @shareable: the @override(from: "petstore_legacy") of petstore_reviews 2.0.0 names no member of petstore_graph, whose members are petstore_api and petstore_reviews`,
-	}, errors)
+	assert.Equal(t, model.Field{Type: "integer"}, pet["rating"])
+}
+
+func TestToComposedGraph_AnOverrideIntoACycleOfOverrides_TakesTheFieldFromTheOverriddenSubgraphOnly(t *testing.T) {
+	pet := overrideComposedPet(t,
+		overrideMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  rating: Int! @override(from: \"petstore_reviews\")\n}\n"),
+		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, "", ` @override(from: "petstore_ratings")`)),
+		overrideMember(t, "petstore_ratings", "1.0.0", "type Pet @key(fields: \"id\") {\n  id: ID!\n  rating: Int! @override(from: \"petstore_reviews\")\n}\n"),
+	)
+
+	assert.Equal(t, model.Field{Type: "integer"}, pet["rating"])
+}
+
+func TestToComposedGraph_AnOverrideFromASubgraphOutOfTheGraph_IsIgnoredAndTheMembersShareTheFieldWithTheJoinedType(t *testing.T) {
+	pet := overrideComposedPet(t,
+		overrideMember(t, "petstore_api", "1.4.0", overrideAPISDL),
+		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, "", `! @override(from: "petstore_legacy")`)),
+	)
+
+	assert.Equal(t, model.Field{Type: "integer", Nullable: true}, pet["rating"])
 }
 
 func TestToComposedGraph_TheSoleResolverOfAField_ComposesWithOrWithoutAnOverrideFromASubgraphOutOfTheGraph(t *testing.T) {
@@ -159,12 +186,11 @@ func TestToComposedGraph_TheOverrideExampleOfApollosDocsFromTheParticipantName_C
 	assert.Equal(t, model.Schema{"": {Type: "object"}, "id": {Type: "string", Scalar: "ID"}, "amount": {Type: "integer"}}, composed.Schemas["graphql"]["Bill"])
 }
 
-func TestToComposedGraph_TheOverrideExampleOfApollosDocsFromItsSubgraphName_FailsWithTheMembers(t *testing.T) {
-	errors := overrideErrors(overridePaymentsAndBilling(t, "Payments")...)
+func TestToComposedGraph_TheOverrideExampleOfApollosDocsFromItsSubgraphName_TakesNothingOver(t *testing.T) {
+	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", overridePaymentsAndBilling(t, "Payments"))
+	require.Empty(t, errors)
 
-	assert.Equal(t, []string{
-		`petstore_billing 1.0.0 and petstore_payments 1.0.0 both resolve Bill.amount without @shareable: the @override(from: "Payments") of petstore_billing 1.0.0 names no member of petstore_graph, whose members are petstore_billing and petstore_payments`,
-	}, errors)
+	assert.Equal(t, model.Schema{"": {Type: "object"}, "id": {Type: "string", Scalar: "ID"}, "amount": {Type: "integer"}}, composed.Schemas["graphql"]["Bill"])
 }
 
 func TestToComposedGraph_AProgressiveOverride_TakesTheWholeField(t *testing.T) {
