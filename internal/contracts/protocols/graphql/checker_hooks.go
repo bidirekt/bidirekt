@@ -28,6 +28,7 @@ var bodyReadings = map[model.BodyRole]compatibility_checker.BodyReading{
 				{Reader: compatibility_checker.SchemaType{Type: model.FloatType}, Producer: compatibility_checker.SchemaType{Type: model.NumberType}},
 				{Reader: compatibility_checker.SchemaType{Type: model.StringType, Scalar: "ID"}, Producer: compatibility_checker.SchemaType{Type: model.IntegerType}},
 			},
+			DeclaredName: declaredName,
 		},
 		Join:           schemagraph.Senders,
 		FieldArguments: true,
@@ -40,6 +41,7 @@ var bodyReadings = map[model.BodyRole]compatibility_checker.BodyReading{
 			Nullable:          model.ReasonPropertyNullableInProviderNotNullableInConsumer,
 			OptionalMustExist: true,
 			ProvidedFields:    providedTypename,
+			DeclaredName:      declaredName,
 		},
 		Join: schemagraph.Readers,
 	},
@@ -66,6 +68,24 @@ func providedTypename(producer schemagraph.Node) map[string]model.Field {
 	slices.Sort(names)
 
 	return map[string]model.Field{typenameField: {Type: model.EnumType, Members: names}}
+}
+
+// The kinds a declared type name may name: a scalar names a custom scalar or a built-in one.
+var declaredNameKinds = map[string][]string{
+	model.ScalarType: {model.ScalarType, model.StringType, model.IntegerType, model.FloatType, model.BooleanType},
+	model.ObjectType: {model.ObjectType},
+	model.EnumType:   {model.EnumType},
+}
+
+// A client's operation declares each variable by its type's name, and the consumer may declare the name of the type
+// it sends or reads; where it does, only a provider type of that name and kind is the one it uses.
+func declaredName(consumer, provider schemagraph.Node) (accepted, declared bool) {
+	kinds, named := declaredNameKinds[consumer.Type()]
+	if !named || consumer.Scalar() == "" {
+		return false, false
+	}
+
+	return slices.Contains(kinds, provider.Type()) && namedTypeOf(provider) == consumer.Scalar(), true
 }
 
 func (this Plugin) BodyReading(body model.BodyRole) compatibility_checker.BodyReading {
@@ -157,12 +177,8 @@ func graphqlTypeName(node schemagraph.Node, writing map[string]bool) string {
 	case node.Type() == model.ArrayType:
 		writing[shape] = true
 		name = "[" + graphqlTypeName(node.Child(model.ItemsSegment), writing) + "]"
-	case node.Scalar() != "":
-		name = node.Scalar()
-	case builtInScalarNames[node.Type()] != "":
-		name = builtInScalarNames[node.Type()]
-	case slices.Contains(namedShapeTypes, node.Type()) && node.ShapeName() != "":
-		name = node.ShapeName()
+	case namedTypeOf(node) != "":
+		name = namedTypeOf(node)
 	case node.Type() == model.EnumType:
 		name = model.EnumType + " (" + strings.Join(node.Members(), " | ") + ")"
 	case node.Type() == model.UnionType:
@@ -177,6 +193,21 @@ func graphqlTypeName(node schemagraph.Node, writing map[string]bool) string {
 	}
 
 	return name
+}
+
+// namedTypeOf is the GraphQL type name a node has: its scalar or declared name, a built-in scalar's, or its schema's;
+// "" for a shape no name names.
+func namedTypeOf(node schemagraph.Node) string {
+	switch {
+	case node.Scalar() != "":
+		return node.Scalar()
+	case builtInScalarNames[node.Type()] != "":
+		return builtInScalarNames[node.Type()]
+	case slices.Contains(namedShapeTypes, node.Type()):
+		return node.ShapeName()
+	default:
+		return ""
+	}
 }
 
 func memberKeys(union schemagraph.Node) []string {

@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	scalarNameKey = "name"
-	argumentsKey  = "arguments"
+	typeNameKey  = "name"
+	argumentsKey = "arguments"
 )
 
 func (this Plugin) SchemaVocabulary() descriptor.Vocabulary {
@@ -16,9 +16,11 @@ func (this Plugin) SchemaVocabulary() descriptor.Vocabulary {
 		Types: []descriptor.TypeVocabulary{
 			{
 				Name:  model.ScalarType,
-				Keys:  descriptor.Keys{scalarNameKey: func(descriptor.Vocabulary) descriptor.Node { return descriptor.String() }},
+				Keys:  descriptor.Keys{typeNameKey: func(descriptor.Vocabulary) descriptor.Node { return descriptor.String() }},
 				Rules: []descriptor.Rule{scalarRequiresName},
 			},
+			{Name: model.ObjectType, Takes: []string{typeNameKey}},
+			{Name: model.EnumType, Takes: []string{typeNameKey}},
 			{Name: model.UnionType, Takes: []string{"properties"}},
 		},
 		PropertyKeys: descriptor.Keys{argumentsKey: func(descriptor.Vocabulary) descriptor.Node { return descriptor.SchemaRef }},
@@ -26,7 +28,7 @@ func (this Plugin) SchemaVocabulary() descriptor.Vocabulary {
 }
 
 func scalarRequiresName(present descriptor.PresentFields) *violation.Violation {
-	if present["ref"] != nil || present["type"] != model.ScalarType || (present[scalarNameKey] != nil && present[scalarNameKey] != "") {
+	if present["ref"] != nil || present["type"] != model.ScalarType || (present[typeNameKey] != nil && present[typeNameKey] != "") {
 		return nil
 	}
 

@@ -2,6 +2,7 @@ package compatibility_checker_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/bidirekt/broker/internal/contracts/compatibility_checker"
@@ -809,4 +810,153 @@ func TestGraphQLReading_AFloatOutputChangedToInt_KeepsTheConsumerReadingANumberO
 			}, "PetRead", nil)
 		})
 	}
+}
+
+const readingDeclaredNamesSDL = `scalar DateTime
+
+input PetFilter {
+  name: String
+  bornAfter: DateTime
+  ids: [ID!]
+}
+
+enum PetStatus {
+  AVAILABLE
+  SOLD
+}
+
+type Pet {
+  id: ID!
+  status: PetStatus!
+}
+
+type Query {
+  pet(id: ID!): Pet
+  pets(filter: PetFilter!, status: PetStatus, first: Int): [Pet!]!
+}
+`
+
+var readingPetsArgumentsNamingTheirTypes = model.Schemas{
+	"PetsArgs": {
+		"":                 {Type: "object"},
+		"filter":           {Type: "object", Scalar: "PetFilter"},
+		"filter.name":      {Type: "scalar", Scalar: "String"},
+		"filter.bornAfter": {Type: "scalar", Scalar: "DateTime"},
+		"filter.ids":       {Type: "array"},
+		"filter.ids[]":     {Type: "scalar", Scalar: "ID"},
+		"status":           {Type: "enum", Scalar: "PetStatus", Members: []string{"SOLD"}},
+		"first":            {Type: "scalar", Scalar: "Int"},
+	},
+}
+
+var readingPetNamingItsTypes = model.Schemas{
+	"PetRead": {"": {Type: "object", Scalar: "Pet", Nullable: true}, "id": {Type: "scalar", Scalar: "ID"}, "status": {Type: "enum", Scalar: "PetStatus", Members: []string{"SOLD"}}},
+}
+
+func TestGraphQLReading_AnIDDeclaredAsTheIDScalar_IsCompatibleSentAndRead(t *testing.T) {
+	t.Run("sent", func(t *testing.T) {
+		assertReadingBreaks(t, readingDeclaredNamesSDL, "pet", graphqlmodel.ArgumentsInteraction, model.Schemas{
+			"PetArgs": {"": {Type: "object"}, "id": {Type: "scalar", Scalar: "ID"}},
+		}, "PetArgs", nil)
+	})
+
+	t.Run("read", func(t *testing.T) {
+		assertReadingBreaks(t, readingDeclaredNamesSDL, "pet", graphqlmodel.ReturnsInteraction, model.Schemas{
+			"PetRead": {"": {Type: "object", Nullable: true}, "id": {Type: "scalar", Scalar: "ID"}},
+		}, "PetRead", nil)
+	})
+}
+
+func TestGraphQLReading_TypeNamesTheProviderHas_AreCompatibleSentAndRead(t *testing.T) {
+	t.Run("sent", func(t *testing.T) {
+		assertReadingBreaks(t, readingDeclaredNamesSDL, "pets", graphqlmodel.ArgumentsInteraction, readingPetsArgumentsNamingTheirTypes, "PetsArgs", nil)
+	})
+
+	t.Run("read", func(t *testing.T) {
+		assertReadingBreaks(t, readingDeclaredNamesSDL, "pet", graphqlmodel.ReturnsInteraction, readingPetNamingItsTypes, "PetRead", nil)
+	})
+}
+
+func readingArgumentTypeMismatch(argument, consumerType, providerType, consumerField, providerField string) readingBreak {
+	return readingBreak{model.ReasonPropertyTypeMismatch, map[string]string{
+		"property":             "$",
+		"argument":             argument,
+		"consumerName":         readingConsumerName,
+		"providerName":         readingProviderName,
+		"consumerPropertyType": consumerType,
+		"providerPropertyType": providerType,
+		"consumerField":        consumerField,
+		"providerField":        providerField,
+	}}
+}
+
+func TestGraphQLReading_ADeclaredTypeNameTheProviderRenamedWithTheSameShape_IsATypeMismatch(t *testing.T) {
+	cases := map[string]struct {
+		renamed  *strings.Replacer
+		expected readingBreak
+	}{
+		"a built-in scalar": {strings.NewReplacer("first: Int", "first: Float"),
+			readingArgumentTypeMismatch("first", "Int!", "Float", "Query.pets(first:)", "Query.pets(first:)")},
+		"a custom scalar of a nested input field": {strings.NewReplacer("scalar DateTime", "scalar Instant", "bornAfter: DateTime", "bornAfter: Instant"),
+			readingArgumentTypeMismatch("filter.bornAfter", "DateTime!", "Instant", "Query.pets(filter:).bornAfter", "PetFilter.bornAfter")},
+		"an input object": {strings.NewReplacer("PetFilter", "PetQuery"),
+			readingArgumentTypeMismatch("filter", "PetFilter!", "PetQuery!", "Query.pets(filter:)", "Query.pets(filter:)")},
+		"an enum": {strings.NewReplacer("PetStatus", "Status"),
+			readingArgumentTypeMismatch("status", "PetStatus!", "Status", "Query.pets(status:)", "Query.pets(status:)")},
+		"list items": {strings.NewReplacer("ids: [ID!]", "ids: [String!]"),
+			readingArgumentTypeMismatch("filter.ids[]", "ID!", "String!", "Query.pets(filter:).ids[]", "PetFilter.ids[]")},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			sdl := tc.renamed.Replace(readingDeclaredNamesSDL)
+			require.NotEqual(t, readingDeclaredNamesSDL, sdl)
+
+			assertReadingBreaks(t, sdl, "pets", graphqlmodel.ArgumentsInteraction, readingPetsArgumentsNamingTheirTypes, "PetsArgs", []readingBreak{tc.expected})
+		})
+	}
+}
+
+func TestGraphQLReading_AReadObjectWhoseDeclaredNameTheProviderRenamed_IsATypeMismatch(t *testing.T) {
+	assertReadingBreaks(t, strings.NewReplacer("type Pet {", "type Animal {", "): Pet\n", "): Animal\n", "[Pet!]!", "[Animal!]!").Replace(readingDeclaredNamesSDL), "pet", graphqlmodel.ReturnsInteraction, readingPetNamingItsTypes, "PetRead", []readingBreak{
+		{model.ReasonPropertyTypeMismatch, map[string]string{
+			"property":             "$",
+			"consumerName":         readingConsumerName,
+			"providerName":         readingProviderName,
+			"consumerPropertyType": "Pet",
+			"providerPropertyType": "Animal",
+			"consumerField":        "Query.pet",
+			"providerField":        "Query.pet",
+		}},
+	})
+}
+
+func TestGraphQLReading_ADeclaredScalarNameOfAnotherKind_IsATypeMismatch(t *testing.T) {
+	assertReadingBreaks(t, readingDeclaredNamesSDL, "pets", graphqlmodel.ArgumentsInteraction, model.Schemas{
+		"PetsArgs": {"": {Type: "object"}, "filter": {Type: "scalar", Scalar: "PetFilter"}},
+	}, "PetsArgs", []readingBreak{
+		readingArgumentTypeMismatch("filter", "PetFilter!", "PetFilter!", "Query.pets(filter:)", "Query.pets(filter:)"),
+	})
+}
+
+func TestGraphQLReading_SchemasWithoutDeclaredNames_SurviveASameShapeRename(t *testing.T) {
+	renamed := strings.NewReplacer("PetFilter", "PetQuery", "PetStatus", "Status", "type Pet {", "type Animal {", "[Pet!]!", "[Animal!]!", "): Pet\n", "): Animal\n").
+		Replace(readingDeclaredNamesSDL)
+
+	t.Run("sent", func(t *testing.T) {
+		assertReadingBreaks(t, renamed, "pets", graphqlmodel.ArgumentsInteraction, model.Schemas{
+			"PetsArgs": {
+				"":            {Type: "object"},
+				"filter":      {Type: "object"},
+				"filter.name": {Type: "string"},
+				"status":      {Type: "enum", Members: []string{"SOLD"}},
+			},
+		}, "PetsArgs", nil)
+	})
+
+	t.Run("read", func(t *testing.T) {
+		assertReadingBreaks(t, renamed, "pet", graphqlmodel.ReturnsInteraction, model.Schemas{
+			"PetRead": {"": {Type: "object", Nullable: true}, "id": {Type: "string"}, "status": {Type: "enum", Members: []string{"SOLD"}}},
+		}, "PetRead", nil)
+	})
 }

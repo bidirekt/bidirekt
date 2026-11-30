@@ -20,10 +20,6 @@ type GraphLoader interface {
 	DeployedGraph(ctx context.Context, environmentID, participantID int64) string
 }
 
-type DeploymentLoader interface {
-	CurrentDeploymentInEnv(ctx context.Context, participantID, environmentID int64) (version string, contractID int64, deployed bool)
-}
-
 type ContractLoader interface {
 	GetContractByIDAndVersion(ctx context.Context, contractID int64, version string) *model.PersistedContract
 }
@@ -32,13 +28,12 @@ type ContractLoader interface {
 // from what is deployed in the environment.
 type CheckerHooks struct {
 	Plugin
-	graphs      GraphLoader
-	deployments DeploymentLoader
-	contracts   ContractLoader
+	graphs    GraphLoader
+	contracts ContractLoader
 }
 
-func NewCheckerHooks(graphs GraphLoader, deployments DeploymentLoader, contracts ContractLoader) CheckerHooks {
-	return CheckerHooks{graphs: graphs, deployments: deployments, contracts: contracts}
+func NewCheckerHooks(graphs GraphLoader, contracts ContractLoader) CheckerHooks {
+	return CheckerHooks{graphs: graphs, contracts: contracts}
 }
 
 func (this CheckerHooks) ExtraCounterparts(
@@ -62,8 +57,6 @@ func (this CheckerHooks) ExtraCounterparts(
 	for _, graph := range this.affectedGraphs(ctx, contract, environment) {
 		pairs.Pairs = append(pairs.Pairs, this.toGraphConsumerPairs(ctx, graphs, graph)...)
 	}
-
-	pairs.Pairs = append(pairs.Pairs, this.toNamedTypeChangePairs(ctx, contract, environment)...)
 
 	return pairs
 }
@@ -151,15 +144,13 @@ func (this CheckerHooks) toGraphConsumerPairs(ctx context.Context, graphs *graph
 			}
 
 			if base.contract != nil {
-				details := map[string]string{graphqlmodel.GraphKey: graph}
 				pairs = append(pairs, compatibility_checker.ExtraPair{
 					Resources:   consumedFrom(consumer, graph),
 					Contract:    candidate.contract,
 					Counterpart: counterpart,
 					Base:        base.contract,
-					Details:     details,
+					Details:     map[string]string{graphqlmodel.GraphKey: graph},
 				})
-				pairs = append(pairs, toNamedTypeBreakPairs(consumedFrom(consumer, graph), base.contract, candidate.contract, toNamedTypeChanges(base.contract, candidate.contract), counterpart, details)...)
 			}
 		}
 	}
