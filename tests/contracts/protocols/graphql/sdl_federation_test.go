@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bidirekt/broker/internal/contracts/contract"
+	"github.com/bidirekt/broker/internal/contracts/contractfiles"
 	"github.com/bidirekt/broker/internal/contracts/protocol"
 	graphqlcontracts "github.com/bidirekt/broker/internal/contracts/protocols/graphql"
 	"github.com/bidirekt/broker/internal/model"
@@ -183,14 +184,13 @@ type Product @fed__key(fields: "upc") {
 func TestSDLFormat_Federation_ARenamedImportIsUsedByItsNewName(t *testing.T) {
 	sdl := `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: [{name: "@key", as: "@primaryKey"}, "@shareable"])
 
-type Product @primaryKey(fields: "sku") {
+type Product @primaryKey(fields: "upc") {
   upc: String! @shareable
 }
 `
-	_, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
+	merged := mergedFederationExtension(t, model.ContractFile{Source: "schema.graphqls", Content: sdl})
 
-	require.Error(t, err)
-	assert.Equal(t, `schema.graphqls:3:14: @primaryKey(fields: "sku") on Product names sku, which Product doesn't define`, err.Error())
+	assert.Equal(t, []graphqlmodel.Directive{{Coordinate: "Product", Directive: "key", Fields: "upc", Resolvable: true}}, merged.Directives)
 }
 
 func TestSDLFormat_Federation_ADirectiveNotImportedIsUndefined(t *testing.T) {
@@ -247,43 +247,53 @@ func TestSDLFormat_Federation_AnImportOfALaterVersion_IsRead(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestSDLFormat_Federation_AKeyNamingAFieldTheTypeLacksIsAnError(t *testing.T) {
-	sdl := "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ntype Query {\n  product: Product\n}\n\ntype Product @key(fields: \"sku\") {\n  upc: String!\n}\n"
-
-	_, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
-
-	require.Error(t, err)
-	assert.Equal(t, `schema.graphqls:7:14: @key(fields: "sku") on Product names sku, which Product doesn't define`, err.Error())
-}
-
-func TestSDLFormat_Federation_AKeyNamingANestedFieldItsTypeLacksIsAnError(t *testing.T) {
-	sdl := "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ntype Product @key(fields: \"variant { sku }\") {\n  variant: Variant!\n}\n\ntype Variant {\n  id: ID!\n}\n"
-
-	_, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
-
-	require.Error(t, err)
-	assert.Equal(t, `schema.graphqls:3:14: @key(fields: "variant { sku }") on Product names sku, which Variant doesn't define`, err.Error())
-}
-
-func TestSDLFormat_Federation_AKeyThatIsNotAFieldSetIsAnError(t *testing.T) {
-	for _, fields := range []string{"id {", "", "... on Product { id }"} {
-		sdl := "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ntype Product @key(fields: \"" + fields + "\") {\n  id: ID!\n}\n"
-
-		_, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
-
-		require.Error(t, err, fields)
-		assert.Equal(t, `schema.graphqls:3:14: @key(fields: "`+fields+`") on Product is not a valid field set`, err.Error(), fields)
+func TestSDLFormat_Federation_AnInvalidKey_IsAcceptedAndKept(t *testing.T) {
+	cases := []struct {
+		name     string
+		sdl      string
+		expected graphqlmodel.Directive
+	}{
+		{
+			name:     "a field the type lacks",
+			sdl:      "type Query {\n  product: Product\n}\n\ntype Product @key(fields: \"sku\") {\n  upc: String!\n}\n",
+			expected: graphqlmodel.Directive{Coordinate: "Product", Directive: "key", Fields: "sku", Resolvable: true},
+		},
+		{
+			name:     "a nested field its type lacks",
+			sdl:      "type Product @key(fields: \"variant { sku }\") {\n  variant: Variant!\n}\n\ntype Variant {\n  id: ID!\n}\n",
+			expected: graphqlmodel.Directive{Coordinate: "Product", Directive: "key", Fields: "variant { sku }", Resolvable: true},
+		},
+		{
+			name:     "an unclosed selection",
+			sdl:      "type Product @key(fields: \"id {\") {\n  id: ID!\n}\n",
+			expected: graphqlmodel.Directive{Coordinate: "Product", Directive: "key", Fields: "id {", Resolvable: true},
+		},
+		{
+			name:     "an empty field set",
+			sdl:      "type Product @key(fields: \"\") {\n  id: ID!\n}\n",
+			expected: graphqlmodel.Directive{Coordinate: "Product", Directive: "key", Fields: "", Resolvable: true},
+		},
+		{
+			name:     "an inline fragment",
+			sdl:      "type Product @key(fields: \"... on Product { id }\") {\n  id: ID!\n}\n",
+			expected: graphqlmodel.Directive{Coordinate: "Product", Directive: "key", Fields: "... on Product { id }", Resolvable: true},
+		},
+		{
+			name:     "its own definition lacks fields",
+			sdl:      "directive @key repeatable on OBJECT | INTERFACE\n\ntype Query {\n  product: Product\n}\n\ntype Product @key {\n  id: ID!\n}\n",
+			expected: graphqlmodel.Directive{Coordinate: "Product", Directive: "key", Fields: "", Resolvable: true},
+		},
 	}
-}
 
-func TestSDLFormat_Federation_TheFirstBadKeyInFileOrderIsTheError(t *testing.T) {
-	_, err := readFederatedSDL(
-		model.ContractFile{Source: "a.graphqls", Content: "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ntype Zebra @key(fields: \"stripes\") {\n  id: ID!\n}\n"},
-		model.ContractFile{Source: "b.graphqls", Content: "type Aardvark @key(fields: \"snout\") {\n  id: ID!\n}\n"},
-	)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sdl := "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\n" + tc.sdl
 
-	require.Error(t, err)
-	assert.Equal(t, `a.graphqls:3:12: @key(fields: "stripes") on Zebra names stripes, which Zebra doesn't define`, err.Error())
+			merged := mergedFederationExtension(t, model.ContractFile{Source: "schema.graphqls", Content: sdl})
+
+			assert.Equal(t, []graphqlmodel.Directive{tc.expected}, merged.Directives)
+		})
+	}
 }
 
 func TestSDLFormat_Federation_TheLinkOfOneFileServesTheOthers(t *testing.T) {
@@ -296,20 +306,10 @@ func TestSDLFormat_Federation_TheLinkOfOneFileServesTheOthers(t *testing.T) {
 	assert.Len(t, declarations.Resources, 2)
 }
 
-func TestSDLFormat_Federation_WithoutALinkAFederationDirectiveIsUndefined(t *testing.T) {
-	_, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: "type Product @key(fields: \"upc\") {\n  upc: String!\n}\n"})
+func TestSDLFormat_Federation_WithoutALink_AKeyMakesAFederation1Subgraph(t *testing.T) {
+	merged := mergedFederationExtension(t, model.ContractFile{Source: "schema.graphqls", Content: "type Query {\n  product: Product\n}\n\ntype Product @key(fields: \"upc\") {\n  upc: String!\n}\n"})
 
-	require.Error(t, err)
-	assert.Equal(t, `schema.graphqls:1:15: Undefined directive key.`, err.Error())
-}
-
-func TestSDLFormat_Federation_AKeyWhoseOwnDefinitionLacksFieldsIsNotAFieldSet(t *testing.T) {
-	sdl := "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ndirective @key repeatable on OBJECT | INTERFACE\n\ntype Query {\n  product: Product\n}\n\ntype Product @key {\n  id: ID!\n}\n"
-
-	_, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: sdl})
-
-	require.Error(t, err)
-	assert.Equal(t, `schema.graphqls:9:14: @key(fields: "") on Product is not a valid field set`, err.Error())
+	assert.Equal(t, []graphqlmodel.Directive{{Coordinate: "Product", Directive: "key", Fields: "upc", Resolvable: true}}, merged.Directives)
 }
 
 const federationJVMProductsSDL = `schema @link(url: "https://specs.apollo.dev/link/v1.0") @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "FieldSet"]) {
@@ -419,4 +419,138 @@ func TestSDLFormat_Federation_AnArgumentMarkedFromContext_IsNoArgumentOfTheClien
 	assert.Equal(t, []string{"style"}, slices.Sorted(maps.Keys(federatedSchema(t, declarations, "Owner:greeting:arguments").Properties)))
 	assert.Empty(t, federatedSchema(t, declarations, "Owner").Properties["nickname"].Arguments)
 	assert.NotContains(t, federatedSchemaNamesOf(declarations), "Owner:nickname:arguments")
+}
+
+func TestSDLFormat_AFederatedSDLWithoutAGraph_IsPublishedWithTheDeclarationsOfAGraphMember(t *testing.T) {
+	cases := map[string]struct {
+		sdl       string
+		schemas   []string
+		resources []string
+	}{
+		"federation 2": {
+			sdl: `extend schema @link(url: "https://specs.apollo.dev/federation/v2.8", import: ["@key", "@external", "@requires", "@context", "@fromContext"])
+
+type Query {
+  product(upc: String!, locale: String @fromContext(field: "$shop { locale }")): Product
+}
+
+type Product @key(fields: "upc") @context(name: "shop") {
+  upc: String!
+  locale: String
+  weight: Int @external
+  shippingCost: Int @requires(fields: "weight")
+}
+`,
+			schemas:   []string{"Product", "Query", "Query:product:arguments", "Query:product:returns"},
+			resources: []string{"provides;graphql;query;product;arguments", "provides;graphql;query;product;returns"},
+		},
+		"federation 1": {
+			sdl: `extend type Query {
+  topReviews: [Review!]!
+}
+
+type Review @key(fields: "id") {
+  id: ID!
+  pet: Pet @provides(fields: "name")
+}
+
+extend type Pet @key(fields: "id") {
+  id: ID! @external
+  name: String @external
+}
+`,
+			schemas:   []string{"Pet", "Query", "Review", "Query:topReviews:arguments", "Query:topReviews:returns"},
+			resources: []string{"provides;graphql;query;topReviews;arguments", "provides;graphql;query;topReviews;returns"},
+		},
+		"federation 1 printed by federation-jvm": {
+			sdl: `directive @key(fields: _FieldSet!) repeatable on OBJECT | INTERFACE
+
+directive @external on FIELD_DEFINITION
+
+directive @extends on OBJECT | INTERFACE
+
+scalar _FieldSet
+
+scalar _Any
+
+type _Service {
+  sdl: String
+}
+
+union _Entity = Product
+
+type Query {
+  _entities(representations: [_Any!]!): [_Entity]!
+  _service: _Service
+  product: Product
+}
+
+type Product @key(fields: "upc") @extends {
+  upc: String! @external
+  name: String
+}
+`,
+			schemas:   []string{"Product", "Query", "Query:product:arguments", "Query:product:returns"},
+			resources: []string{"provides;graphql;query;product;arguments", "provides;graphql;query;product;returns"},
+		},
+	}
+
+	interpreter := contractfiles.NewInterpreter(
+		protocol.NewRegistry([]protocol.Protocol{graphqlcontracts.New()}),
+		[]contractfiles.FileFormat{graphqlcontracts.NewSDLFormat()},
+	)
+	inGraph := protocol.Declarations{ExtensionPieces: map[string][]protocol.ExtensionPiece{
+		"graphql": {{Source: "graph.yaml", Value: graphqlmodel.Extension{Graph: "petstore_graph", GraphSource: "graph.yaml"}}},
+	}}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			files := []model.ContractFile{{Source: "schema.graphqls", Content: tc.sdl}}
+
+			_, violations, readErr := interpreter.ToViolations(files)
+			require.NoError(t, readErr)
+			assert.Empty(t, violations)
+
+			alone, err := graphqlcontracts.NewSDLFormat().ToDeclarations(files, protocol.Declarations{})
+			require.NoError(t, err)
+
+			member, err := graphqlcontracts.NewSDLFormat().ToDeclarations(files, inGraph)
+			require.NoError(t, err)
+
+			assert.ElementsMatch(t, tc.schemas, federatedSchemaNamesOf(alone))
+			assert.Equal(t, member.Schemas, alone.Schemas)
+
+			var resources []string
+			for _, resource := range alone.Resources {
+				resources = append(resources, resource.Path.String())
+			}
+
+			assert.ElementsMatch(t, tc.resources, resources)
+			assert.Equal(t, member.Resources, alone.Resources)
+		})
+	}
+}
+
+func TestSDLFormat_APlainSDLThatDefinesItsOwnKey_IsPublishedWithItsOwnDeclarations(t *testing.T) {
+	interpreter := contractfiles.NewInterpreter(
+		protocol.NewRegistry([]protocol.Protocol{graphqlcontracts.New()}),
+		[]contractfiles.FileFormat{graphqlcontracts.NewSDLFormat()},
+	)
+	files := []model.ContractFile{{Source: "schema.graphqls", Content: "directive @key(name: String) on OBJECT\n\ntype Query {\n  pet: Pet\n}\n\ntype Pet @key(name: \"pet\") {\n  id: ID\n}\n"}}
+
+	_, violations, readErr := interpreter.ToViolations(files)
+	require.NoError(t, readErr)
+	assert.Empty(t, violations)
+
+	declarations, err := graphqlcontracts.NewSDLFormat().ToDeclarations(files, protocol.Declarations{})
+	require.NoError(t, err)
+
+	assert.ElementsMatch(t, []string{"Pet", "Query", "Query:pet:arguments", "Query:pet:returns"}, federatedSchemaNamesOf(declarations))
+	assert.Len(t, declarations.Resources, 2)
+}
+
+func TestSDLFormat_WithoutALink_ATagAloneIsNoFederation(t *testing.T) {
+	_, err := readFederatedSDL(model.ContractFile{Source: "schema.graphqls", Content: "type Query {\n  pet: Int @tag(name: \"public\")\n}\n"})
+
+	assert.EqualError(t, err, "schema.graphqls:2:13: Undefined directive tag.")
 }

@@ -82,8 +82,8 @@ type federation struct {
 }
 
 // A source that does not parse is left to LoadSchema, which reports it in its own words. A definition the SDL
-// already declares, as federation-jvm prints them, is the SDL's own and never injected again. A subgraph without a
-// federation @link is a Federation 1 subgraph.
+// already declares, as federation-jvm prints them, is the SDL's own and never injected again. An SDL without a
+// federation @link is a Federation 1 subgraph when it declares its graph or uses a Federation 1 directive.
 func toFederation(sources []*ast.Source, inGraph bool) (federation, error) {
 	var found federation
 	definitions := &ast.SchemaDocument{}
@@ -125,7 +125,7 @@ func toFederation(sources []*ast.Source, inGraph bool) (federation, error) {
 		}
 	}
 
-	if len(found.links) == 0 && inGraph && len(sources) > 0 {
+	if len(found.links) == 0 && (inGraph || usesFederation1(documents)) && len(sources) > 0 {
 		found.links = []specLink{federation1Link}
 		found.federation1Source = sources[0].Name
 		addUndefined(definitions, parseEmbedded(federation1Definitions), defined)
@@ -596,4 +596,13 @@ func (this federation) toExternalFields(schema *ast.Schema) map[string]bool {
 	}
 
 	return external
+}
+
+// @tag alone doesn't make a Federation 1 subgraph: plain schemas use it too.
+var federation1Directives = []string{"key", "external", "requires", "provides", "extends"}
+
+func usesFederation1(documents []*ast.SchemaDocument) bool {
+	return slices.ContainsFunc(directiveUses(documents), func(directive *ast.Directive) bool {
+		return slices.Contains(federation1Directives, directive.Name)
+	})
 }

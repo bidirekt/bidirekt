@@ -113,16 +113,6 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 			violation: `{"code":"graph.without_schema","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore_graph"}}`,
 		},
 		{
-			name:      "a federated SDL without a graph",
-			fragments: []contractFragment{{"schema.graphqls", subgraphSDL}},
-			violation: `{"code":"graph.required_by_federation","path":"","source":"schema.graphqls","details":{}}`,
-		},
-		{
-			name:      "a federated SDL extending a Query no file defines, without a graph",
-			fragments: []contractFragment{{"schema.graphqls", subgraphExtendingQuerySDL}},
-			violation: `{"code":"graph.required_by_federation","path":"","source":"schema.graphqls","details":{}}`,
-		},
-		{
 			name: "a graph outside the participant name format",
 			fragments: []contractFragment{
 				{"graph.yaml", "provides:\n  graphql:\n    graph: Petstore-Graph\n"},
@@ -176,6 +166,19 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 	}
 
 	this.Equal(0, this.countRows("contracts"))
+	this.Equal(0, this.countRows("graphql_graph_members"))
+}
+
+func (this *IntegrationSuite) TestGraphQLSubgraphGraph_AFederatedSDLWithoutAGraph_IsPublishedOutsideAnyGraph() {
+	this.createSubgraphParticipant("petstore_api")
+
+	for version, sdl := range map[string]string{"1": subgraphSDL, "2": subgraphExtendingQuerySDL, "3": subgraphFederation1SDL} {
+		status, body := this.publishSubgraph(version, contractFragment{"schema.graphqls", sdl})
+
+		this.Equal(http.StatusOK, status, version+": "+body)
+	}
+
+	this.Equal(3, this.countRows("contracts"))
 	this.Equal(0, this.countRows("graphql_graph_members"))
 }
 

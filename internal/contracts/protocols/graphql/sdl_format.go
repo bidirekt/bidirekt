@@ -6,7 +6,6 @@ import (
 
 	"github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
-	"github.com/vektah/gqlparser/v2/gqlerror"
 	"github.com/vektah/gqlparser/v2/lexer"
 	"github.com/vektah/gqlparser/v2/parser"
 
@@ -27,8 +26,8 @@ func (this SDLFormat) Extensions() []string {
 	return []string{".graphql", ".graphqls", ".gql"}
 }
 
-// All the files are one schema: a type defined in one file may be used or extended in another. A subgraph, an SDL
-// that links federation or whose YAML declares its graph, may also extend a type only another subgraph defines.
+// All the files are one schema: a type defined in one file may be used or extended in another. An extension of a type
+// no file defines is its definition, as gqlparser reads it.
 func (this SDLFormat) ToDeclarations(files []model.ContractFile, yaml protocol.Declarations) (protocol.Declarations, error) {
 	sources := make([]*ast.Source, 0, len(files))
 
@@ -53,38 +52,7 @@ func (this SDLFormat) ToDeclarations(files []model.ContractFile, yaml protocol.D
 		return protocol.Declarations{}, err
 	}
 
-	if !inGraph && !federation.federated() {
-		if err := checkExtendedTypesDefined(sources); err != nil {
-			return protocol.Declarations{}, err
-		}
-	}
-
-	if err := federation.checkKeys(schema, sources); err != nil {
-		return protocol.Declarations{}, err
-	}
-
 	return toDeclarations(schema, federation), nil
-}
-
-// gqlparser takes the extension of a type no file defines as its definition; graphql-js refuses it.
-func checkExtendedTypesDefined(sources []*ast.Source) error {
-	document, err := parser.ParseSchemas(sources...)
-	if err != nil {
-		return err
-	}
-
-	defined := map[string]bool{}
-	for _, definition := range document.Definitions {
-		defined[definition.Name] = true
-	}
-
-	for _, extension := range document.Extensions {
-		if !defined[extension.Name] {
-			return gqlerror.ErrorPosf(extension.Position, "Cannot extend type %q because it is not defined.", extension.Name)
-		}
-	}
-
-	return nil
 }
 
 func declaresGraph(yaml protocol.Declarations) bool {

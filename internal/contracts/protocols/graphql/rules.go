@@ -11,7 +11,7 @@ import (
 )
 
 func (this Plugin) Rules() []protocol.Rule {
-	return []protocol.Rule{graphQLKeysOutsideGraphQL, argumentsNotObject, typenameNotEnum, graphWithoutSchema, federationWithoutGraph}
+	return []protocol.Rule{graphQLKeysOutsideGraphQL, argumentsNotObject, typenameNotEnum, graphWithoutSchema}
 }
 
 // The field a consumer reads a type's name by; it names the types it reads, as an enum.

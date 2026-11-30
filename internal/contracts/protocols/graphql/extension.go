@@ -36,7 +36,6 @@ func (this Plugin) MergeExtensions(pieces []protocol.ExtensionPiece) (any, []vio
 		merged.Implementations = append(merged.Implementations, extension.Implementations...)
 		merged.Directives = append(merged.Directives, extension.Directives...)
 
-		merged.LinkSource = cmp.Or(merged.LinkSource, extension.LinkSource)
 		merged.Roots.Query = cmp.Or(merged.Roots.Query, extension.Roots.Query)
 		merged.Roots.Mutation = cmp.Or(merged.Roots.Mutation, extension.Roots.Mutation)
 	}

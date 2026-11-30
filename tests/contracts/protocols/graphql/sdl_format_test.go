@@ -418,13 +418,89 @@ func TestSDLFormat_AnInvalidSDL_IsAReadErrorWithTheParserText(t *testing.T) {
 	assert.EqualError(t, readErr, "schema.graphqls:6:10: Undefined type Owner.")
 }
 
-func TestSDLFormat_AnExtendOfATypeNoFileDefines_IsAReadErrorWithTheGraphQLJSText(t *testing.T) {
-	_, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+func TestSDLFormat_AnExtendOfATypeNoFileDefines_IsItsDefinition(t *testing.T) {
+	declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
 		{Source: "pet.graphqls", Content: "type Pet {\n  id: ID!\n}\n"},
 		{Source: "query.graphqls", Content: "extend type Query {\n  pets: [Pet!]!\n}\n"},
 	}, protocol.Declarations{})
+	require.NoError(t, readErr)
 
-	assert.EqualError(t, readErr, `query.graphqls:1:13: Cannot extend type "Query" because it is not defined.`)
+	assert.Equal(t, contract.Schema{Type: "array", Items: &contract.Schema{Ref: "Pet"}}, sdlSchema(t, declarations, "Query:pets:returns"))
+}
+
+var graphDeclaration = protocol.Declarations{ExtensionPieces: map[string][]protocol.ExtensionPiece{
+	"graphql": {{Source: "graph.yaml", Value: graphqlmodel.Extension{Graph: "petstore_graph", GraphSource: "graph.yaml"}}},
+}}
+
+func TestSDLFormat_AnExtendOfEveryKindNoFileDefines_IsTheCompleteType_WithAndWithoutAGraph(t *testing.T) {
+	cases := []struct {
+		name     string
+		sdl      string
+		typeName string
+		expected contract.Schema
+	}{
+		{
+			name:     "two extensions of an object merge",
+			sdl:      "extend type Query {\n  pet: Pet\n}\n\nextend type Query {\n  pets: [Pet!]!\n}\n\nextend type Pet {\n  id: ID!\n}\n",
+			typeName: "Query",
+			expected: contract.Schema{Type: "object", Properties: map[string]contract.Schema{
+				"pet":  {Ref: "Pet", Nullable: true},
+				"pets": {Type: "array", Items: &contract.Schema{Ref: "Pet"}},
+			}},
+		},
+		{
+			name:     "enum",
+			sdl:      "type Query {\n  status: Status\n}\n\nextend enum Status {\n  AVAILABLE\n}\n",
+			typeName: "Status",
+			expected: contract.Schema{Type: "enum", Members: []string{"AVAILABLE"}},
+		},
+		{
+			name:     "union",
+			sdl:      "type Query {\n  search: Search\n}\n\ntype Pet {\n  id: ID!\n}\n\nextend union Search = Pet\n",
+			typeName: "Search",
+			expected: contract.Schema{Type: "union", UnionMembers: map[string]contract.Schema{"Pet": {Ref: "Pet"}}},
+		},
+		{
+			name:     "input",
+			sdl:      "type Query {\n  pet(input: PetInput): ID\n}\n\nextend input PetInput {\n  id: ID!\n}\n",
+			typeName: "PetInput",
+			expected: contract.Schema{Type: "object", Properties: map[string]contract.Schema{"id": {Type: "string", Scalar: "ID"}}},
+		},
+		{
+			name:     "interface",
+			sdl:      "type Query {\n  node: Node\n}\n\ntype Pet implements Node {\n  id: ID!\n}\n\nextend interface Node {\n  id: ID!\n}\n",
+			typeName: "Node",
+			expected: contract.Schema{Type: "union", Properties: map[string]contract.Schema{"id": {Type: "string", Scalar: "ID"}}, UnionMembers: map[string]contract.Schema{"Pet": {Ref: "Pet"}}},
+		},
+		{
+			name:     "scalar with a directive",
+			sdl:      "directive @format on SCALAR\n\ntype Query {\n  at: DateTime\n}\n\nextend scalar DateTime @format\n",
+			typeName: "DateTime",
+			expected: contract.Schema{Type: "scalar", Scalar: "DateTime"},
+		},
+	}
+
+	for _, graph := range []struct {
+		name string
+		yaml protocol.Declarations
+	}{{"without a graph", protocol.Declarations{}}, {"with a graph", graphDeclaration}} {
+		for _, tc := range cases {
+			t.Run(tc.name+" "+graph.name, func(t *testing.T) {
+				declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphqls", Content: tc.sdl}}, graph.yaml)
+				require.NoError(t, readErr)
+
+				assert.Equal(t, tc.expected, sdlSchema(t, declarations, tc.typeName))
+			})
+		}
+	}
+}
+
+func TestSDLFormat_AnExtendOfAScalarWithoutADirective_IsAParseError(t *testing.T) {
+	_, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+		{Source: "schema.graphqls", Content: "type Query {\n  at: DateTime\n}\n\nextend scalar DateTime\n"},
+	}, protocol.Declarations{})
+
+	assert.EqualError(t, readErr, "schema.graphqls:6:1: Unexpected <EOF>")
 }
 
 const federatedExtendingQuerySDL = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])
@@ -438,7 +514,7 @@ type Pet @key(fields: "id") {
 }
 `
 
-func TestSDLFormat_AFederatedSDLExtendingATypeNoFileDefines_WithoutAGraph_IsRefusedForTheMissingGraph(t *testing.T) {
+func TestSDLFormat_AFederatedSDLExtendingATypeNoFileDefines_WithoutAGraph_IsAccepted(t *testing.T) {
 	interpreter := contractfiles.NewInterpreter(
 		protocol.NewRegistry([]protocol.Protocol{graphqlcontracts.New()}),
 		[]contractfiles.FileFormat{graphqlcontracts.NewSDLFormat()},
@@ -447,12 +523,7 @@ func TestSDLFormat_AFederatedSDLExtendingATypeNoFileDefines_WithoutAGraph_IsRefu
 	_, violations, readErr := interpreter.ToViolations([]model.ContractFile{{Source: "schema.graphqls", Content: federatedExtendingQuerySDL}})
 
 	require.NoError(t, readErr)
-	assert.Equal(t, []violation.Violation{{
-		ErrorCode: "graph.required_by_federation",
-		Path:      "",
-		Source:    "schema.graphqls",
-		Details:   map[string]any{},
-	}}, violations)
+	assert.Empty(t, violations)
 }
 
 func TestSDLFormat_AFederatedSDLExtendingATypeNoFileDefines_WithAGraphOutsideTheNameFormat_IsRefusedAtTheGraph(t *testing.T) {

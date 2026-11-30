@@ -151,20 +151,10 @@ extend type Money @shared {
 	assert.Empty(t, merged.Directives)
 }
 
-func TestSDLFormat_Federation_TheFileOfTheLink_IsTheLinkSource(t *testing.T) {
-	merged := mergedDirectives(t,
-		model.ContractFile{Source: "b.graphqls", Content: directivesLink},
-		model.ContractFile{Source: "a.graphqls", Content: directivesSDL[len(directivesLink):]},
-	)
-
-	assert.Equal(t, "b.graphqls", merged.LinkSource)
-}
-
-func TestSDLFormat_WithoutALink_KeepsNoDirectiveAndNoLinkSource(t *testing.T) {
+func TestSDLFormat_WithoutALink_KeepsNoDirective(t *testing.T) {
 	merged := mergedDirectives(t, model.ContractFile{Source: "schema.graphqls", Content: "type Query {\n  pet: Pet\n}\n\ntype Pet {\n  id: ID!\n}\n"})
 
 	assert.Empty(t, merged.Directives)
-	assert.Empty(t, merged.LinkSource)
 }
 
 func TestSDLFormat_Federation_AnSDLThatDeclaresTheFederationDefinitions_KeepsTheSameDirectives(t *testing.T) {

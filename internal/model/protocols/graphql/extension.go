@@ -26,8 +26,8 @@ const (
 // Extension is what the SDL keeps that the schemas lose: whether a type is an input, the GraphQL name of a
 // field's or argument's type (ID and String both become string), the interfaces each interface implements, the types
 // whose fields are the queries and the mutations, the federation directives that compose a graph, and the graph the
-// subgraph belongs to. GraphSource and LinkSource name the files the graph and the federation @link came from; like
-// every source, they stay out of the checksum and are never stored.
+// subgraph belongs to. GraphSource names the file the graph came from; like every source, it stays out of the checksum
+// and is never stored.
 type Extension struct {
 	Graph           string           `json:"graph,omitempty"`
 	Directives      []Directive      `json:"directives,omitempty"`
@@ -35,7 +35,6 @@ type Extension struct {
 	Implementations []Implementation `json:"implementations,omitempty"`
 	Roots           Roots            `json:"roots,omitzero"`
 	GraphSource     string           `json:"-"`
-	LinkSource      string           `json:"-"`
 }
 
 // Roots names the type each operation reads its fields from: Query and Mutation unless `schema { … }` says otherwise.

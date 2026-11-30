@@ -80,8 +80,7 @@ func TestMergeExtensions_TwoGraphs_ConflictAtTheSecondFile(t *testing.T) {
 
 func TestMergeExtensions_TheSourcesStayOutOfTheJSON(t *testing.T) {
 	merged, _ := graphqlcontracts.New().MergeExtensions([]protocol.ExtensionPiece{
-		{Source: "graph.yaml", Value: graphqlmodel.Extension{Graph: "petstore_graph"}},
-		{Source: "schema.graphqls", Value: graphqlmodel.Extension{LinkSource: "schema.graphqls"}},
+		{Source: "graph.yaml", Value: graphqlmodel.Extension{Graph: "petstore_graph", GraphSource: "graph.yaml"}},
 	})
 
 	encoded, err := json.Marshal(merged)

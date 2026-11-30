@@ -103,19 +103,14 @@ type Product @key(fields: "id") {
 	assert.Empty(t, declarations.Resources)
 }
 
-func TestSDLFormat_Federation1_AnEmptyQueryRootInAGraph_IsReadWithNoQueryResource(t *testing.T) {
-	declarations, err := readEmptyQuerySDL(federationJVMEntitiesOnlySubgraphSDL, inReviewsGraph)
-	require.NoError(t, err)
+func TestSDLFormat_Federation1_AnEmptyQueryRoot_IsReadWithNoQueryResource_WithAndWithoutAGraph(t *testing.T) {
+	for name, yaml := range map[string]protocol.Declarations{"with a graph": inReviewsGraph, "without a graph": {}} {
+		declarations, err := readEmptyQuerySDL(federationJVMEntitiesOnlySubgraphSDL, yaml)
+		require.NoError(t, err, name)
 
-	assert.ElementsMatch(t, []string{"Product", "Query", "Review"}, emptyQuerySchemaNames(declarations))
-	assert.Empty(t, declarations.Resources)
-}
-
-func TestSDLFormat_Federation1_AnEmptyQueryRootWithoutAGraph_IsAReadError(t *testing.T) {
-	_, err := readEmptyQuerySDL(federationJVMEntitiesOnlySubgraphSDL, protocol.Declarations{})
-
-	require.Error(t, err)
-	assert.Equal(t, `schema.graphql:5:15: Undefined directive extends.`, err.Error())
+		assert.ElementsMatch(t, []string{"Product", "Query", "Review"}, emptyQuerySchemaNames(declarations), name)
+		assert.Empty(t, declarations.Resources, name)
+	}
 }
 
 func TestSDLFormat_WithoutFederation_AnEmptyQueryRoot_IsAReadError(t *testing.T) {

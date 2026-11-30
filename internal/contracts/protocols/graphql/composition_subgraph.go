@@ -27,7 +27,7 @@ type subgraph struct {
 	directives map[string][]graphqlmodel.Directive
 	overridden map[string]bool
 	provides   map[string]ast.SelectionSet
-	requires   map[string]ast.SelectionSet
+	requires   map[string]fieldSet
 	contexts   map[string][]string
 	contextual map[string][]contextRead
 	roots      graphqlmodel.Roots
@@ -56,7 +56,7 @@ func toSubgraph(contract *model.PersistedContract) subgraph {
 		directives: map[string][]graphqlmodel.Directive{},
 		overridden: map[string]bool{},
 		provides:   map[string]ast.SelectionSet{},
-		requires:   map[string]ast.SelectionSet{},
+		requires:   map[string]fieldSet{},
 		contexts:   map[string][]string{},
 		contextual: map[string][]contextRead{},
 		roots:      extension.Roots,
@@ -82,7 +82,7 @@ func toSubgraph(contract *model.PersistedContract) subgraph {
 		}
 
 		if directive.Directive == graphqlmodel.RequiresDirective {
-			member.requires[directive.Coordinate], _ = parseSelections(directive.Fields)
+			member.requires[directive.Coordinate] = toRequiredFieldSet(directive.Fields)
 		}
 
 		if directive.Directive == graphqlmodel.ContextDirective {
@@ -91,8 +91,7 @@ func toSubgraph(contract *model.PersistedContract) subgraph {
 
 		if reference := contextReference.FindStringSubmatch(directive.ContextField); directive.Directive == graphqlmodel.FromContextDirective && reference != nil {
 			field, _, _ := strings.Cut(directive.Coordinate, "(")
-			selections, _ := parseSelections(strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(reference[2]), "{"), "}"))
-			member.contextual[field] = append(member.contextual[field], contextRead{name: reference[1], field: directive.ContextField, selections: selections})
+			member.contextual[field] = append(member.contextual[field], contextRead{name: reference[1], field: directive.ContextField, selects: toRequiredFieldSet(unwrapped(reference[2]))})
 		}
 	}
 
@@ -110,9 +109,31 @@ func toSubgraph(contract *model.PersistedContract) subgraph {
 var contextReference = regexp.MustCompile(`^[\s,]*\$[\s,]*([A-Za-z_]\w*)([\s\S]*)$`)
 
 type contextRead struct {
-	name       string
-	field      string
+	name    string
+	field   string
+	selects fieldSet
+}
+
+// fieldSet is what a @requires or a @fromContext selects; one that doesn't parse is never met.
+type fieldSet struct {
 	selections ast.SelectionSet
+	parsed     bool
+}
+
+// The selection after the context's name is either wrapped in braces, "{ name }", or a list of inline fragments.
+func unwrapped(selection string) string {
+	trimmed := strings.TrimSpace(selection)
+	if strings.HasPrefix(trimmed, "{") && strings.HasSuffix(trimmed, "}") {
+		return trimmed[1 : len(trimmed)-1]
+	}
+
+	return trimmed
+}
+
+func toRequiredFieldSet(raw string) fieldSet {
+	selections, parsed := parseSelections(raw)
+
+	return fieldSet{selections: selections, parsed: parsed}
 }
 
 func toUsedRoots(extension graphqlmodel.Extension) []rootType {
