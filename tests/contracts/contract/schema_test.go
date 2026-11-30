@@ -18,19 +18,19 @@ func schemaDocument(t *testing.T, source string) contract.Document {
 	return document
 }
 
-func TestSchemaFromDocument_Primitivo(t *testing.T) {
+func TestSchemaFromDocument_Primitive(t *testing.T) {
 	schema := contract.SchemaFromDocument(schemaDocument(t, `type: string
-description: nome do pet
+description: pet name
 `))
 
-	assert.Equal(t, contract.Schema{Type: "string", Description: "nome do pet"}, schema)
+	assert.Equal(t, contract.Schema{Type: "string", Description: "pet name"}, schema)
 	assert.True(t, schema.IsPrimitive())
 	assert.False(t, schema.IsObject())
 	assert.False(t, schema.IsArray())
 	assert.False(t, schema.IsRef())
 }
 
-func TestSchemaFromDocument_CadaTipoPrimitivo(t *testing.T) {
+func TestSchemaFromDocument_EveryPrimitiveType(t *testing.T) {
 	for _, primitive := range []string{"string", "integer", "float", "number", "boolean"} {
 		t.Run(primitive, func(t *testing.T) {
 			schema := contract.SchemaFromDocument(contract.Document{"type": primitive})
@@ -40,7 +40,7 @@ func TestSchemaFromDocument_CadaTipoPrimitivo(t *testing.T) {
 	}
 }
 
-func TestSchemaFromDocument_TipoDesconhecidoNaoEhNada(t *testing.T) {
+func TestSchemaFromDocument_UnknownTypeIsNothing(t *testing.T) {
 	schema := contract.SchemaFromDocument(contract.Document{"type": "auid"})
 
 	assert.Equal(t, contract.Schema{Type: "auid"}, schema)
@@ -50,14 +50,14 @@ func TestSchemaFromDocument_TipoDesconhecidoNaoEhNada(t *testing.T) {
 	assert.False(t, schema.IsRef())
 }
 
-func TestSchemaFromDocument_TypeQueNaoEhStringEhIgnorado(t *testing.T) {
+func TestSchemaFromDocument_TypeThatIsNotAStringIsIgnored(t *testing.T) {
 	schema := contract.SchemaFromDocument(schemaDocument(t, `type: 42
 `))
 
 	assert.Equal(t, contract.Schema{}, schema)
 }
 
-func TestSchemaFromDocument_ObjetoComProperties(t *testing.T) {
+func TestSchemaFromDocument_ObjectWithProperties(t *testing.T) {
 	schema := contract.SchemaFromDocument(schemaDocument(t, `type: object
 properties:
   id:
@@ -91,7 +91,7 @@ func TestSchemaFromDocument_PropertiesWithoutTypeIsNotAnObject(t *testing.T) {
 	assert.False(t, schema.IsArray())
 }
 
-func TestSchemaFromDocument_PropriedadeQueNaoEhMapaViraSchemaZero(t *testing.T) {
+func TestSchemaFromDocument_PropertyThatIsNotAMappingBecomesAZeroSchema(t *testing.T) {
 	schema := contract.SchemaFromDocument(schemaDocument(t, `type: object
 properties:
   id: string
@@ -108,7 +108,7 @@ properties: id
 	assert.Equal(t, contract.Schema{Type: "object"}, schema)
 }
 
-func TestSchemaFromDocument_ArrayComItems(t *testing.T) {
+func TestSchemaFromDocument_ArrayWithItems(t *testing.T) {
 	schema := contract.SchemaFromDocument(schemaDocument(t, `type: array
 items:
   type: integer
@@ -121,7 +121,7 @@ items:
 	assert.False(t, schema.IsRef())
 }
 
-func TestSchemaFromDocument_ArrayComItemsVazio(t *testing.T) {
+func TestSchemaFromDocument_ArrayWithEmptyItems(t *testing.T) {
 	schema := contract.SchemaFromDocument(schemaDocument(t, `type: array
 items: {}
 `))
@@ -131,7 +131,7 @@ items: {}
 	assert.True(t, schema.IsArray())
 }
 
-func TestSchemaFromDocument_ArraySemItems(t *testing.T) {
+func TestSchemaFromDocument_ArrayWithoutItems(t *testing.T) {
 	schema := contract.SchemaFromDocument(schemaDocument(t, `type: array
 `))
 
@@ -139,7 +139,7 @@ func TestSchemaFromDocument_ArraySemItems(t *testing.T) {
 	assert.True(t, schema.IsArray())
 }
 
-func TestSchemaFromDocument_ItemsQueNaoEhMapaEhIgnorado(t *testing.T) {
+func TestSchemaFromDocument_ItemsThatIsNotAMappingIsIgnored(t *testing.T) {
 	schema := contract.SchemaFromDocument(schemaDocument(t, `type: array
 items: string
 `))
@@ -215,7 +215,7 @@ properties:
 	}, schema)
 }
 
-func TestSchemaFromDocument_DocumentoNilOuVazioDaSchemaZero(t *testing.T) {
+func TestSchemaFromDocument_NilOrEmptyDocumentGivesAZeroSchema(t *testing.T) {
 	assert.Equal(t, contract.Schema{}, contract.SchemaFromDocument(nil))
 	assert.Equal(t, contract.Schema{}, contract.SchemaFromDocument(contract.Document{}))
 
