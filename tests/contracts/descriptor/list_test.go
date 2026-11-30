@@ -68,3 +68,28 @@ func TestList_NullAndEmptyListPass(t *testing.T) {
 	assert.Empty(t, descriptor.Validate(subject, listDocument(t, "values: ~\n"), "api.yaml"))
 	assert.Empty(t, descriptor.Validate(subject, listDocument(t, "values: []\n"), "api.yaml"))
 }
+
+func TestOneOrList_OneValueFollowsTheItemNode(t *testing.T) {
+	subject := descriptor.Object(descriptor.Fields{"value": descriptor.OneOrList(descriptor.String())})
+
+	assert.Empty(t, descriptor.Validate(subject, listDocument(t, "value: a\n"), "api.yaml"))
+	assert.Empty(t, descriptor.Validate(subject, listDocument(t, "value: ~\n"), "api.yaml"))
+
+	violations := descriptor.Validate(subject, listDocument(t, "value: {a: b}\n"), "api.yaml")
+
+	require.Len(t, violations, 1)
+	assert.Equal(t, "value", violations[0].Path)
+	assert.Equal(t, map[string]any{"expected": "string", "got": "mapping"}, violations[0].Details)
+}
+
+func TestOneOrList_AListFollowsTheItemNodeAtEachIndex(t *testing.T) {
+	subject := descriptor.Object(descriptor.Fields{"value": descriptor.OneOrList(descriptor.String())})
+
+	assert.Empty(t, descriptor.Validate(subject, listDocument(t, "value: [a, ~, b]\n"), "api.yaml"))
+
+	violations := descriptor.Validate(subject, listDocument(t, "value: [a, {b: c}]\n"), "api.yaml")
+
+	require.Len(t, violations, 1)
+	assert.Equal(t, "value;1", violations[0].Path)
+	assert.Equal(t, map[string]any{"expected": "string", "got": "mapping"}, violations[0].Details)
+}

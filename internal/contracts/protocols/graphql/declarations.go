@@ -36,16 +36,20 @@ func (this Plugin) ToDeclarations(block protocol.Block) protocol.BlockDeclaratio
 			arguments := graphqlmodel.Identity{Operation: operation, Field: field, Interaction: graphqlmodel.ArgumentsInteraction}
 			argumentsPath := fieldPath.Append(graphqlmodel.ArgumentsInteraction)
 
-			if argumentsRef := declared[graphqlmodel.ArgumentsInteraction]; argumentsRef != nil {
-				declarations.Resources = append(declarations.Resources, block.ToResourceDeclaration(argumentsPath, model.Input, arguments, argumentsRef))
-			} else {
-				declarations.Resources = append(declarations.Resources, toEmptyArgumentsDeclaration(block, argumentsPath, arguments))
-				lacksArguments = true
+			for _, argumentsRef := range schemaRefs(declared[graphqlmodel.ArgumentsInteraction]) {
+				if argumentsRef != nil {
+					declarations.Resources = append(declarations.Resources, block.ToResourceDeclaration(argumentsPath, model.Input, arguments, argumentsRef))
+				} else {
+					declarations.Resources = append(declarations.Resources, toEmptyArgumentsDeclaration(block, argumentsPath, arguments))
+					lacksArguments = true
+				}
 			}
 
 			returns := graphqlmodel.Identity{Operation: operation, Field: field, Interaction: graphqlmodel.ReturnsInteraction}
-			declarations.Resources = append(declarations.Resources,
-				block.ToResourceDeclaration(fieldPath.Append(graphqlmodel.ReturnsInteraction), model.Output, returns, declared[graphqlmodel.ReturnsInteraction]))
+			for _, returnsRef := range schemaRefs(declared[graphqlmodel.ReturnsInteraction]) {
+				declarations.Resources = append(declarations.Resources,
+					block.ToResourceDeclaration(fieldPath.Append(graphqlmodel.ReturnsInteraction), model.Output, returns, returnsRef))
+			}
 		}
 	}
 
@@ -59,6 +63,20 @@ func (this Plugin) ToDeclarations(block protocol.Block) protocol.BlockDeclaratio
 	}
 
 	return declarations
+}
+
+// A list joins several readings of one field exactly as the same declarations in separate files do; an empty list is a single `~`.
+func schemaRefs(value any) []any {
+	refs, isList := value.([]any)
+	if !isList {
+		return []any{value}
+	}
+
+	if len(refs) == 0 {
+		return []any{nil}
+	}
+
+	return refs
 }
 
 // The GraphQL library of the provider's server serves the introspection fields, not its contract, so they are never compared.

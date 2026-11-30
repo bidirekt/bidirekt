@@ -32,3 +32,20 @@ func (this listNode) validate(value any, path string) []violation.Violation {
 
 	return violations
 }
+
+// OneOrList takes a single item or a sequence of items, for a key that usually holds one value.
+func OneOrList(item Node) Node {
+	return oneOrListNode{item: item}
+}
+
+type oneOrListNode struct {
+	item Node
+}
+
+func (this oneOrListNode) validate(value any, path string) []violation.Violation {
+	if _, isSequence := value.([]any); isSequence {
+		return List(this.item).validate(value, path)
+	}
+
+	return this.item.validate(value, path)
+}

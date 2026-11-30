@@ -111,6 +111,31 @@ func TestToDeclarations_SeveralFieldsWithoutArguments_GenerateOneEmptyArgumentsP
 	}, described)
 }
 
+func TestToDeclarations_EachListEntry_IsItsOwnDeclarationAtTheFieldPath(t *testing.T) {
+	block := consumedGraphQLBlock(contract.Document{
+		"query":    map[string]any{"pet": map[string]any{"arguments": []any{nil, "PetArgs"}, "returns": []any{"PetId", "PetName"}}},
+		"mutation": map[string]any{"adoptPet": map[string]any{"arguments": []any{}, "returns": []any{"Pet"}}},
+	})
+
+	declarations := graphqlcontracts.New().ToDeclarations(block)
+
+	var described []string
+	for _, declaration := range declarations.Resources {
+		described = append(described, declaration.Path.String()+" "+declaration.Namespace+" "+declaration.SchemaName)
+	}
+
+	assert.Equal(t, []string{
+		"consumes;petstore_api;graphql;query;pet;arguments graphql_generated EmptyArguments",
+		"consumes;petstore_api;graphql;query;pet;arguments yaml PetArgs",
+		"consumes;petstore_api;graphql;query;pet;returns yaml PetId",
+		"consumes;petstore_api;graphql;query;pet;returns yaml PetName",
+		"consumes;petstore_api;graphql;mutation;adoptPet;arguments graphql_generated EmptyArguments",
+		"consumes;petstore_api;graphql;mutation;adoptPet;returns yaml Pet",
+	}, described)
+	require.Len(t, declarations.Schemas, 1)
+	assert.Equal(t, "EmptyArguments", declarations.Schemas[0].Name)
+}
+
 func TestToDeclarations_TheHashParts_AreTheProvidedOnes(t *testing.T) {
 	block := consumedGraphQLBlock(contract.Document{"mutation": map[string]any{"adoptPet": map[string]any{"arguments": "AdoptArgs", "returns": "Pet"}}})
 
