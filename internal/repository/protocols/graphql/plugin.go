@@ -13,8 +13,10 @@ const (
 	insertQuery = `
 		INSERT INTO graphql_resources
 			(resource_id, protocol, operation, field, interaction)
-		VALUES
-			($1, 'graphql', $2, $3, $4)
+		SELECT
+			resource_id, 'graphql', operation, field, interaction
+		FROM
+			unnest($1::bigint[], $2::text[], $3::text[], $4::text[]) AS identity (resource_id, operation, field, interaction)
 	`
 
 	loadIdentitiesQuery = `
@@ -40,10 +42,21 @@ func (this Plugin) Protocol() model.Protocol {
 	return graphqlmodel.Protocol
 }
 
-func (this Plugin) Insert(ctx context.Context, q repository.Querier, resourceID int64, identity model.ResourceIdentity) {
-	graphqlIdentity := identity.(graphqlmodel.Identity)
+func (this Plugin) Insert(ctx context.Context, q repository.Querier, identities map[int64]model.ResourceIdentity) {
+	resourceIDs := make([]int64, 0, len(identities))
+	operations := make([]string, 0, len(identities))
+	fields := make([]string, 0, len(identities))
+	interactions := make([]string, 0, len(identities))
 
-	if _, err := q.Exec(ctx, insertQuery, resourceID, graphqlIdentity.Operation, graphqlIdentity.Field, graphqlIdentity.Interaction); err != nil {
+	for resourceID, identity := range identities {
+		graphqlIdentity := identity.(graphqlmodel.Identity)
+		resourceIDs = append(resourceIDs, resourceID)
+		operations = append(operations, graphqlIdentity.Operation)
+		fields = append(fields, graphqlIdentity.Field)
+		interactions = append(interactions, graphqlIdentity.Interaction)
+	}
+
+	if _, err := q.Exec(ctx, insertQuery, resourceIDs, operations, fields, interactions); err != nil {
 		panic(fmt.Errorf("error inserting graphql resource: %w", err))
 	}
 }

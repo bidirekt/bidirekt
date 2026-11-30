@@ -120,9 +120,11 @@ func (this *PluginSuite) SetupSuite() {
 	this.Require().NoError(err)
 
 	this.plugin = graphqlrepository.New()
-	this.plugin.Insert(ctx, pool, petArgumentsID, graphqlmodel.Identity{Operation: "query", Field: "pet", Interaction: "arguments"})
-	this.plugin.Insert(ctx, pool, petReturnsID, graphqlmodel.Identity{Operation: "query", Field: "pet", Interaction: "returns"})
-	this.plugin.Insert(ctx, pool, adoptPetID, graphqlmodel.Identity{Operation: "mutation", Field: "adoptPet", Interaction: "returns"})
+	this.plugin.Insert(ctx, pool, map[int64]model.ResourceIdentity{
+		petArgumentsID: graphqlmodel.Identity{Operation: "query", Field: "pet", Interaction: "arguments"},
+		petReturnsID:   graphqlmodel.Identity{Operation: "query", Field: "pet", Interaction: "returns"},
+		adoptPetID:     graphqlmodel.Identity{Operation: "mutation", Field: "adoptPet", Interaction: "returns"},
+	})
 	this.plugin.InsertContractExtension(ctx, pool, federatedContractID, federatedExtension)
 	this.plugin.InsertContractExtension(ctx, pool, plainContractID, plainExtension)
 }
@@ -168,13 +170,13 @@ func (this *PluginSuite) TestLoadIdentitiesReturnsOnlyTheRequestedResources() {
 
 func (this *PluginSuite) TestARESTResourceIsNeverAGraphQLRow() {
 	this.Panics(func() {
-		this.plugin.Insert(context.Background(), this.pool, restResourceID, graphqlmodel.Identity{Operation: "query", Field: "pets", Interaction: "returns"})
+		this.plugin.Insert(context.Background(), this.pool, map[int64]model.ResourceIdentity{restResourceID: graphqlmodel.Identity{Operation: "query", Field: "pets", Interaction: "returns"}})
 	})
 }
 
 func (this *PluginSuite) TestASubscriptionIsNeverAGraphQLRow() {
 	this.Panics(func() {
-		this.plugin.Insert(context.Background(), this.pool, petAddedID, graphqlmodel.Identity{Operation: "subscription", Field: "petAdded", Interaction: "returns"})
+		this.plugin.Insert(context.Background(), this.pool, map[int64]model.ResourceIdentity{petAddedID: graphqlmodel.Identity{Operation: "subscription", Field: "petAdded", Interaction: "returns"}})
 	})
 }
 
