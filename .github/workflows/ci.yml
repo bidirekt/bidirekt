@@ -52,6 +52,14 @@ jobs:
         with:
           name: coverage
           path: coverage.out
+      - name: Require 90% total coverage
+        env:
+          COVERAGE: ${{ steps.coverage.outputs.total }}
+        run: |
+          if ! awk -v c="$COVERAGE" 'BEGIN { exit !(c >= 90) }'; then
+            echo "::error::Total coverage $COVERAGE% is below 90%"
+            exit 1
+          fi
 
   coverage-badge:
     needs: test
