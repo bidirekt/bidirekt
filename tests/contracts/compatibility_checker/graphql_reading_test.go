@@ -382,6 +382,13 @@ func TestGraphQLReading_TheTypenameOfAUnionThatDropsAMember_IsAMemberMissingInTh
 	})
 }
 
+func TestGraphQLReading_ATypenameReadAsAString_SurvivesARenameAndAUnionLosingAMember(t *testing.T) {
+	assertReadingBreaks(t, readingRenamedPetSDL, "pet", graphqlmodel.ReturnsInteraction, readingPetTypename(model.Field{Type: "string"}), "PetRead", nil)
+	assertReadingBreaks(t, readingSearchWithoutOwnerSDL, "search", graphqlmodel.ReturnsInteraction, model.Schemas{
+		"SearchRead": {"": {Type: "object", Nullable: true}, "__typename": {Type: "string"}},
+	}, "SearchRead", nil)
+}
+
 func TestGraphQLReading_AnObjectReadingMoreThanTheTypenameOfAUnionWithoutFields_IsATypeMismatch(t *testing.T) {
 	assertReadingBreaks(t, readingSearchSDL, "search", graphqlmodel.ReturnsInteraction, model.Schemas{
 		"SearchRead": {"": {Type: "object", Nullable: true}, "__typename": {Type: "enum", Members: []string{"Owner", "Pet"}}, "id": {Type: "string"}},

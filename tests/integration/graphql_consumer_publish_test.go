@@ -181,22 +181,6 @@ schemas:
 			violation: `{"code":"operation.name_syntax","path":"consumes;petstore_api;graphql;query;pets(first: 10)","source":"web.yaml","details":{"name":"pets(first: 10)"}}`,
 		},
 		{
-			name: "typename as a string",
-			contract: `consumes:
-  petstore_api:
-    graphql:
-      query:
-        pet: {returns: Pet}
-schemas:
-  Pet:
-    type: object
-    properties:
-      __typename: {type: string}
-      name: {type: string}
-`,
-			violation: `{"code":"schema.typename_not_enum","path":"schemas;Pet;properties;__typename","source":"web.yaml","details":{"type":"string"}}`,
-		},
-		{
 			name: "typename by ref to an object",
 			contract: `consumes:
   petstore_api:
@@ -211,7 +195,7 @@ schemas:
       name: {type: string}
   PetName: {type: object, properties: {name: {type: string}}}
 `,
-			violation: `{"code":"schema.typename_not_enum","path":"schemas;Pet;properties;__typename","source":"web.yaml","details":{"type":"object"}}`,
+			violation: `{"code":"schema.typename_not_string_or_enum","path":"schemas;Pet;properties;__typename","source":"web.yaml","details":{"type":"object"}}`,
 		},
 		{
 			name: "typename in REST",
@@ -242,6 +226,26 @@ schemas:
 
 	this.Equal(0, this.countRows("contracts"))
 	this.Equal(0, this.countRows("schemas"))
+}
+
+func (this *IntegrationSuite) TestPublishGraphQLConsumer_ATypenameAsAString_Publishes() {
+	this.createConsumerPublishParticipant()
+
+	status, body := this.publishConsumer(contractFragment{"web.yaml", `consumes:
+  petstore_api:
+    graphql:
+      query:
+        pet: {returns: Pet}
+schemas:
+  Pet:
+    type: object
+    properties:
+      __typename: {type: string}
+      name: {type: string}
+`})
+
+	this.Require().Equal(http.StatusOK, status, body)
+	this.Equal(1, this.countRows("contracts"))
 }
 
 func (this *IntegrationSuite) TestPublishGraphQLConsumer_AFieldWithoutArguments_SendsTheGeneratedEmptyArguments() {

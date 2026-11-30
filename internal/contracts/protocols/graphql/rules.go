@@ -11,10 +11,10 @@ import (
 )
 
 func (this Plugin) Rules() []protocol.Rule {
-	return []protocol.Rule{graphQLKeysOutsideGraphQL, argumentsNotObject, typenameNotEnum, graphWithoutSchema}
+	return []protocol.Rule{graphQLKeysOutsideGraphQL, argumentsNotObject, typenameNotStringOrEnum, graphWithoutSchema}
 }
 
-// The field a consumer reads a type's name by; it names the types it reads, as an enum.
+// The field a consumer reads a type's name by; it names the types it reads as an enum, or reads any name as a string.
 const typenameField = "__typename"
 
 func graphQLKeysOutsideGraphQL(declarations protocol.Declarations) []violation.Violation {
@@ -43,9 +43,9 @@ func graphQLKeysOutsideGraphQL(declarations protocol.Declarations) []violation.V
 
 const typenamePath = "properties;" + typenameField
 
-// A type name is read as one of the names the consumer knows, so __typename is an enum, written in place or by ref.
+// A type name is read as one of the names the consumer knows, an enum, or as any name, a string; written in place or by ref.
 // An undeclared ref is left to the unresolved ref rules.
-func typenameNotEnum(declarations protocol.Declarations) []violation.Violation {
+func typenameNotStringOrEnum(declarations protocol.Declarations) []violation.Violation {
 	var violations []violation.Violation
 
 	for _, reached := range schemasWithGraphQLKeys(declarations, func(reachedBy model.Protocol) bool { return reachedBy == graphqlmodel.Protocol }) {
@@ -53,9 +53,9 @@ func typenameNotEnum(declarations protocol.Declarations) []violation.Violation {
 			continue
 		}
 
-		if typeName, declared := resolvedType(declarations.Catalog[reached.namespace], *reached.typename); declared && typeName != model.EnumType {
+		if typeName, declared := resolvedType(declarations.Catalog[reached.namespace], *reached.typename); declared && typeName != model.EnumType && typeName != model.StringType {
 			violations = append(violations, violation.Violation{
-				ErrorCode: "schema.typename_not_enum",
+				ErrorCode: "schema.typename_not_string_or_enum",
 				Path:      reached.documentPath + ";" + typenamePath,
 				Source:    reached.source,
 				Details:   map[string]any{"type": typeName},
