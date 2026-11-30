@@ -44,9 +44,18 @@ func overrideMember(t *testing.T, name, version, sdl string) *model.PersistedCon
 }
 
 func overrideErrors(subgraphs ...*model.PersistedContract) []string {
-	_, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+	_, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
 
 	return errors
+}
+
+func overrideLeftOut(t *testing.T, subgraphs ...*model.PersistedContract) []graphqlcontracts.LeftOut {
+	t.Helper()
+
+	_, leftOut, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+	require.Empty(t, errors)
+
+	return leftOut
 }
 
 const overrideAPISDL = `
@@ -69,7 +78,7 @@ type Pet @key(fields: "id"%s) {
 `
 
 func TestToComposedGraph_AFieldTakenOverWithOverride_ComposesWithoutShareable(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		overrideMember(t, "petstore_api", "1.4.0", overrideAPISDL),
 		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, "", ` @override(from: "petstore_api")`)),
 	})
@@ -84,27 +93,31 @@ func TestToComposedGraph_AFieldTakenOverWithOverride_ComposesWithoutShareable(t 
 }
 
 func TestToComposedGraph_AFieldTakenOverWithOverride_IsResolvedOnlyByTheSubgraphThatTakesIt(t *testing.T) {
-	errors := overrideErrors(
+	leftOut := overrideLeftOut(t,
 		overrideMember(t, "petstore_api", "1.4.0", overrideAPISDL),
 		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, ", resolvable: false", ` @override(from: "petstore_api")`)),
 	)
 
-	assert.Equal(t, []string{"query pet.rating can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.pet", Coordinate: "Pet.rating", Cause: "query pet.rating can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"},
+	}, leftOut)
 }
 
 func TestToComposedGraph_ARootFieldTakenOverWithOverride_StartsItsQueriesInTheSubgraphThatTakesIt(t *testing.T) {
-	errors := overrideErrors(
+	leftOut := overrideLeftOut(t,
 		overrideMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\", resolvable: false) {\n  id: ID!\n  name: String!\n}\n"),
 		overrideMember(t, "petstore_reviews", "2.0.0", "type Query {\n  pet(id: ID!): Pet @override(from: \"petstore_api\")\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n}\n"),
 	)
 
-	assert.Equal(t, []string{"query pet.name can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet"}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.pet", Coordinate: "Pet.name", Cause: "query pet.name can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet"},
+	}, leftOut)
 }
 
 func overrideComposedPet(t *testing.T, subgraphs ...*model.PersistedContract) model.Schema {
 	t.Helper()
 
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
 	require.Empty(t, errors)
 
 	return composed.Schemas["graphql"]["Pet"]
@@ -159,7 +172,7 @@ func TestToComposedGraph_AnOverrideFromASubgraphOutOfTheGraph_IsIgnoredAndTheMem
 
 func TestToComposedGraph_TheSoleResolverOfAField_ComposesWithOrWithoutAnOverrideFromASubgraphOutOfTheGraph(t *testing.T) {
 	for _, override := range []string{"", ` @override(from: "petstore_legacy")`} {
-		_, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+		_, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 			overrideMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n}\n"),
 			overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, "", override)),
 		})
@@ -180,20 +193,20 @@ func overridePaymentsAndBilling(t *testing.T, from string) []*model.PersistedCon
 }
 
 func TestToComposedGraph_TheOverrideExampleOfApollosDocsFromTheParticipantName_Composes(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", overridePaymentsAndBilling(t, "petstore_payments"))
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", overridePaymentsAndBilling(t, "petstore_payments"))
 	require.Empty(t, errors)
 
 	assert.Equal(t, model.Schema{"": {Type: "object"}, "id": {Type: "string", Scalar: "ID"}, "amount": {Type: "integer"}}, composed.Schemas["graphql"]["Bill"])
 }
 
 func TestToComposedGraph_TheOverrideExampleOfApollosDocsFromItsSubgraphName_TakesNothingOver(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", overridePaymentsAndBilling(t, "Payments"))
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", overridePaymentsAndBilling(t, "Payments"))
 	require.Empty(t, errors)
 
 	assert.Equal(t, model.Schema{"": {Type: "object"}, "id": {Type: "string", Scalar: "ID"}, "amount": {Type: "integer"}}, composed.Schemas["graphql"]["Bill"])
 }
 
-func TestToComposedGraph_ALabelledOverrideWithASideNoKeyLeadsTo_DoesNotCompose(t *testing.T) {
+func TestToComposedGraph_ALabelledOverrideWithASideNoKeyLeadsTo_IsLeftOutOfItsRootField(t *testing.T) {
 	cases := map[string]struct {
 		apiRating     string
 		reviewsRating string
@@ -204,23 +217,25 @@ func TestToComposedGraph_ALabelledOverrideWithASideNoKeyLeadsTo_DoesNotCompose(t
 
 	for title, tc := range cases {
 		t.Run(title, func(t *testing.T) {
-			errors := overrideErrors(
+			leftOut := overrideLeftOut(t,
 				overrideMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  rating: Int"+tc.apiRating+"\n}\n"),
 				overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, ", resolvable: false", tc.reviewsRating)),
 			)
 
-			assert.Equal(t, []string{"query pet.rating can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"}, errors)
+			assert.Equal(t, []graphqlcontracts.LeftOut{
+				{RootField: "Query.pet", Coordinate: "Pet.rating", Cause: "query pet.rating can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"},
+			}, leftOut)
 		})
 	}
 }
 
 func TestToComposedGraph_AnOverrideWithoutALabelFromASubgraphNoKeyLeadsTo_Composes(t *testing.T) {
-	errors := overrideErrors(
+	leftOut := overrideLeftOut(t,
 		overrideMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  rating: Int @override(from: \"petstore_reviews\")\n}\n"),
 		overrideMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(overrideReviewsSDL, ", resolvable: false", "")),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
 const overrideNameSDL = "type Pet @key(fields: \"id\") {\n  id: ID!\n  name: %s\n}\n"

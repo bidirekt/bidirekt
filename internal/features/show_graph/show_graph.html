@@ -28,6 +28,12 @@
       {{end}}
     </tbody>
   </table></div>
+  {{if .LeftOut}}
+  <div class="sheet-head"><h3 class="h2">Left out of the graph</h3></div>
+  <ul class="list errors">
+    {{range .LeftOut}}<li><span class="mono">{{.Coordinate}}</span><span class="muted">through {{.RootField}}</span><span>{{.Cause}}</span></li>{{end}}
+  </ul>
+  {{end}}
   {{if .Errors}}
   <ul class="list errors">
     {{range .Errors}}<li>{{.}}</li>{{end}}

@@ -59,7 +59,7 @@ extend type Pet @key(fields: "id") {
 `
 
 func TestToComposedGraph_TwoFederation1SubgraphsResolvingTheSameField_Compose(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		federation1Member(t, "petstore_api", "1.4.0", composedFederation1APISDL),
 		federation1Member(t, "petstore_reviews", "2.0.0", composedFederation1ReviewsSDL),
 	})

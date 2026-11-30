@@ -35,7 +35,16 @@ type composition struct {
 	namedTypes               map[string]string
 	interfaceObjectResolvers map[string][]subgraph
 	failed                   map[string]bool
+	leftOut                  map[string]map[string]string
 	errors                   []compositionError
+}
+
+// LeftOut is a field the graph can't serve through a root field: that root field returns it without the field, and
+// every other root field keeps it.
+type LeftOut struct {
+	RootField  string
+	Coordinate string
+	Cause      string
 }
 
 type enumUse struct {
@@ -50,9 +59,9 @@ type compositionError struct {
 }
 
 // ToComposedGraph composes a graph from its subgraphs by the Federation 2 rules. The graph is an in-memory
-// contract whose resources are hashed under the graph's name; when it does not compose, the errors come instead,
-// ordered by coordinate and then by subgraph.
-func ToComposedGraph(graph string, subgraphs []*model.PersistedContract) (*model.PersistedContract, []string) {
+// contract whose resources are hashed under the graph's name, with the fields it leaves out of each root field; when
+// it does not compose, the errors come instead, ordered by coordinate and then by subgraph.
+func ToComposedGraph(graph string, subgraphs []*model.PersistedContract) (*model.PersistedContract, []LeftOut, []string) {
 	composing := newComposition(graph, subgraphs)
 
 	// A step runs only when the ones before it found no error: a root that takes a type's name garbles the schemas.
@@ -63,10 +72,10 @@ func ToComposedGraph(graph string, subgraphs []*model.PersistedContract) (*model
 	}
 
 	if len(composing.errors) > 0 {
-		return nil, composing.sortedErrors()
+		return nil, nil, composing.sortedErrors()
 	}
 
-	return composing.toContract(graph), nil
+	return composing.toContract(graph), composing.sortedLeftOut(), nil
 }
 
 func (this *composition) compose() {
@@ -113,6 +122,7 @@ func newComposition(graph string, contracts []*model.PersistedContract) *composi
 		namedTypes:               map[string]string{},
 		interfaceObjectResolvers: map[string][]subgraph{},
 		failed:                   map[string]bool{},
+		leftOut:                  map[string]map[string]string{},
 	}
 }
 
@@ -208,6 +218,17 @@ func (this *composition) sortedErrors() []string {
 	return messages
 }
 
+func (this *composition) sortedLeftOut() []LeftOut {
+	var leftOut []LeftOut
+	for _, rootField := range slices.Sorted(maps.Keys(this.leftOut)) {
+		for _, coordinate := range slices.Sorted(maps.Keys(this.leftOut[rootField])) {
+			leftOut = append(leftOut, LeftOut{RootField: rootField, Coordinate: coordinate, Cause: this.leftOut[rootField][coordinate]})
+		}
+	}
+
+	return leftOut
+}
+
 // An element any subgraph marks @inaccessible is out of the graph.
 func (this *composition) inaccessible(coordinate string) bool {
 	return slices.ContainsFunc(this.subgraphs, func(member subgraph) bool {
@@ -225,6 +246,12 @@ func (this *composition) toContract(graph string) *model.PersistedContract {
 
 	for _, root := range this.roots() {
 		for _, field := range this.fields[root.typeName] {
+			rootField := root.typeName + "." + field
+			leftOut := this.leftOut[rootField]
+			if _, out := leftOut[rootField]; out {
+				continue
+			}
+
 			arguments := argumentsSchemaName(root.typeName, field)
 			if _, taken := this.schemas[arguments]; !taken {
 				this.schemas[arguments] = model.Schema{"": {Type: model.ObjectType}}
@@ -233,12 +260,29 @@ func (this *composition) toContract(graph string) *model.PersistedContract {
 			returns := returnsSchemaName(root.typeName, field)
 			this.schemas[returns] = toReturnsSchema(this.schemas[root.typeName], field)
 
-			addComposedResource(contract, graphqlmodel.Identity{Operation: root.operation, Field: field, Interaction: graphqlmodel.ArgumentsInteraction}, model.Input, arguments)
-			addComposedResource(contract, graphqlmodel.Identity{Operation: root.operation, Field: field, Interaction: graphqlmodel.ReturnsInteraction}, model.Output, returns)
+			catalog := withoutFields(this.schemas, leftOut)
+			addComposedResource(contract, graphqlmodel.Identity{Operation: root.operation, Field: field, Interaction: graphqlmodel.ArgumentsInteraction}, model.Input, arguments, catalog)
+			addComposedResource(contract, graphqlmodel.Identity{Operation: root.operation, Field: field, Interaction: graphqlmodel.ReturnsInteraction}, model.Output, returns, catalog)
 		}
 	}
 
 	return contract
+}
+
+// A root field that leaves fields out has a catalog of its own without them, under the same type names.
+func withoutFields(schemas model.Schemas, leftOut map[string]string) model.Schemas {
+	if len(leftOut) == 0 {
+		return schemas
+	}
+
+	catalog := maps.Clone(schemas)
+	for coordinate := range leftOut {
+		owner, field, _ := strings.Cut(coordinate, ".")
+		catalog[owner] = maps.Clone(catalog[owner])
+		deleteLevels(catalog[owner], field)
+	}
+
+	return catalog
 }
 
 // The graph keeps the kind of each type and the named type of each field and argument, as a subgraph's SDL does.
@@ -275,7 +319,7 @@ func toReturnsSchema(root model.Schema, field string) model.Schema {
 	return returns
 }
 
-func addComposedResource(contract *model.PersistedContract, identity graphqlmodel.Identity, body model.BodyRole, schemaName string) {
+func addComposedResource(contract *model.PersistedContract, identity graphqlmodel.Identity, body model.BodyRole, schemaName string, catalog model.Schemas) {
 	uploaded := model.UploadedResource{Resource: model.Resource{
 		ParticipantName: contract.ParticipantName,
 		Direction:       model.Provides,
@@ -289,7 +333,7 @@ func addComposedResource(contract *model.PersistedContract, identity graphqlmode
 	contract.Resources[hash] = model.PersistedResource{
 		Resource:     uploaded.Resource,
 		ProviderHash: hash,
-		Schemas:      model.CatalogFor(contract.Schemas, uploaded.Bodies),
+		Schemas:      map[string]model.Schemas{graphqlmodel.Namespace: catalog},
 	}
 }
 

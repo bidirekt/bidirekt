@@ -25,6 +25,7 @@ type ShowGraphInput struct {
 type ComposedEnvironment struct {
 	Environment model.Environment
 	Members     []*model.PersistedContract
+	LeftOut     []graphqlcontracts.LeftOut
 	Errors      []string
 }
 
@@ -78,7 +79,7 @@ func (this *ShowGraphUseCase) toComposedEnvironment(ctx context.Context, graph s
 
 	composed := ComposedEnvironment{Environment: environment, Members: members}
 	if len(members) > 0 {
-		_, composed.Errors = graphqlcontracts.ToComposedGraph(graph, members)
+		_, composed.LeftOut, composed.Errors = graphqlcontracts.ToComposedGraph(graph, members)
 	}
 
 	return composed

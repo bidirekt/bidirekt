@@ -44,9 +44,18 @@ func contextsMember(t *testing.T, name, version, sdl string) *model.PersistedCon
 }
 
 func contextsErrors(subgraphs ...*model.PersistedContract) []string {
-	_, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+	_, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
 
 	return errors
+}
+
+func contextsLeftOut(t *testing.T, subgraphs ...*model.PersistedContract) []graphqlcontracts.LeftOut {
+	t.Helper()
+
+	_, leftOut, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+	require.Empty(t, errors)
+
+	return leftOut
 }
 
 const contextsOwnerSDL = `
@@ -68,15 +77,23 @@ type Pet @key(fields: "id") {
 `
 
 func TestToComposedGraph_AnArgumentReadFromAContextSetAboveIt_Composes(t *testing.T) {
-	errors := contextsErrors(contextsMember(t, "petstore_api", "1.4.0", fmt.Sprintf(contextsOwnerSDL, "")))
+	leftOut := contextsLeftOut(t, contextsMember(t, "petstore_api", "1.4.0", fmt.Sprintf(contextsOwnerSDL, "")))
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
-func TestToComposedGraph_AFieldReachedWithoutTheContextItsArgumentReads_CannotBeResolved(t *testing.T) {
-	errors := contextsErrors(contextsMember(t, "petstore_api", "1.4.0", fmt.Sprintf(contextsOwnerSDL, "  pet: Pet")))
+func TestToComposedGraph_AFieldReachedWithoutTheContextItsArgumentReads_IsLeftOutOfItsRootField(t *testing.T) {
+	composed, leftOut, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+		contextsMember(t, "petstore_api", "1.4.0", fmt.Sprintf(contextsOwnerSDL, "  pet: Pet")),
+	})
+	require.Empty(t, errors)
 
-	assert.Equal(t, []string{"query pet.greeting can't be resolved: petstore_api 1.4.0 fills an argument of Pet.greeting from the context owner, which no type above it in the query sets"}, errors)
+	assert.NotContains(t, contextsReturnsCatalog(t, composed, "pet")["Pet"], "greeting")
+	assert.Contains(t, contextsReturnsCatalog(t, composed, "owner")["Pet"], "greeting")
+
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.pet", Coordinate: "Pet.greeting", Cause: "query pet.greeting can't be resolved: petstore_api 1.4.0 fills an argument of Pet.greeting from the context owner, which no type above it in the query sets"},
+	}, leftOut)
 }
 
 func TestToComposedGraph_AnArgumentContextualInOneSubgraphAndRequiredInAnother_DoesNotCompose(t *testing.T) {
@@ -89,7 +106,7 @@ func TestToComposedGraph_AnArgumentContextualInOneSubgraphAndRequiredInAnother_D
 }
 
 func TestToComposedGraph_AnArgumentContextualInOneSubgraphAndOptionalInAnother_LeavesTheAPI(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		contextsMember(t, "petstore_api", "1.4.0", fmt.Sprintf(contextsOwnerSDL, "")),
 		contextsMember(t, "petstore_greetings", "2.0.0", "type Pet @key(fields: \"id\") {\n  id: ID!\n  greeting(name: String): String @shareable\n}\n"),
 	})
@@ -97,6 +114,39 @@ func TestToComposedGraph_AnArgumentContextualInOneSubgraphAndOptionalInAnother_L
 
 	assert.Equal(t, model.Field{Type: "string", Nullable: true}, composed.Schemas["graphql"]["Pet"]["greeting"])
 	assert.NotContains(t, composed.Schemas["graphql"], "Pet:greeting:arguments")
+}
+
+func TestToComposedGraph_ARootFieldReadingAContext_LeavesTheGraph(t *testing.T) {
+	composed, leftOut, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+		contextsMember(t, "petstore_api", "1.4.0", fmt.Sprintf(contextsOwnerSDL, `  greeting(name: String @fromContext(field: "$owner { name }")): String`)),
+	})
+	require.Empty(t, errors)
+
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.greeting", Coordinate: "Query.greeting", Cause: "query greeting can't be resolved: petstore_api 1.4.0 fills an argument of Query.greeting from the context owner, which no type above it in the query sets"},
+	}, leftOut)
+
+	var fields []string
+	for _, resource := range composed.Resources {
+		fields = append(fields, resource.Identity.(graphqlmodel.Identity).Field)
+	}
+
+	assert.ElementsMatch(t, []string{"owner", "owner"}, fields)
+}
+
+func contextsReturnsCatalog(t *testing.T, composed *model.PersistedContract, field string) model.Schemas {
+	t.Helper()
+
+	for _, resource := range composed.Resources {
+		identity := resource.Identity.(graphqlmodel.Identity)
+		if identity.Field == field && identity.Interaction == graphqlmodel.ReturnsInteraction {
+			return resource.Schemas["graphql"]
+		}
+	}
+
+	require.Failf(t, "no returns resource", "for %s", field)
+
+	return nil
 }
 
 const contextsOwnerAPISDL = `
@@ -124,25 +174,27 @@ type Pet {
 `
 
 func TestToComposedGraph_AContextWhoseSelectionAKeyLeadsTo_Composes(t *testing.T) {
-	errors := contextsErrors(
+	leftOut := contextsLeftOut(t,
 		contextsMember(t, "petstore_api", "1.4.0", fmt.Sprintf(contextsOwnerAPISDL, "")),
 		contextsMember(t, "petstore_greetings", "2.0.0", contextsGreetingsSDL),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
-func TestToComposedGraph_AContextWhoseSelectionNoKeyLeadsTo_CannotBeResolved(t *testing.T) {
-	errors := contextsErrors(
+func TestToComposedGraph_AContextWhoseSelectionNoKeyLeadsTo_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := contextsLeftOut(t,
 		contextsMember(t, "petstore_api", "1.4.0", fmt.Sprintf(contextsOwnerAPISDL, ", resolvable: false")),
 		contextsMember(t, "petstore_greetings", "2.0.0", contextsGreetingsSDL),
 	)
 
-	assert.Equal(t, []string{`query owner.pet.greeting can't be resolved: no resolvable @key leads from petstore_greetings 2.0.0 to what its @fromContext(field: "$owner { name }") selects on Owner`}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.owner", Coordinate: "Pet.greeting", Cause: `query owner.pet.greeting can't be resolved: no resolvable @key leads from petstore_greetings 2.0.0 to what its @fromContext(field: "$owner { name }") selects on Owner`},
+	}, leftOut)
 }
 
-func TestToComposedGraph_AFromContextThatSelectsNoValidFieldSet_CannotBeResolved(t *testing.T) {
-	errors := contextsErrors(contextsMember(t, "petstore_api", "1.4.0", `
+func TestToComposedGraph_AFromContextThatSelectsNoValidFieldSet_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := contextsLeftOut(t, contextsMember(t, "petstore_api", "1.4.0", `
 type Query {
   owner: Owner
 }
@@ -159,5 +211,7 @@ type Pet @key(fields: "id") {
 }
 `))
 
-	assert.Equal(t, []string{`query owner.pet.greeting can't be resolved: the @fromContext(field: "$owner { name") of petstore_api 1.4.0 doesn't select a valid field set`}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.owner", Coordinate: "Pet.greeting", Cause: `query owner.pet.greeting can't be resolved: the @fromContext(field: "$owner { name") of petstore_api 1.4.0 doesn't select a valid field set`},
+	}, leftOut)
 }

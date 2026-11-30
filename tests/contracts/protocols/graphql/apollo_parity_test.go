@@ -110,7 +110,7 @@ func refusalsOfApolloSet(t *testing.T, set string) []string {
 		return reasons
 	}
 
-	_, errors := graphqlcontracts.ToComposedGraph(apolloGraph, members)
+	_, _, errors := graphqlcontracts.ToComposedGraph(apolloGraph, members)
 
 	return errors
 }

@@ -3,6 +3,8 @@ package show_graph
 import (
 	"net/url"
 	"strconv"
+
+	graphqlcontracts "github.com/bidirekt/broker/internal/contracts/protocols/graphql"
 )
 
 const (
@@ -20,6 +22,7 @@ type EnvironmentSection struct {
 	Name    string
 	URL     string
 	Members []MemberRow
+	LeftOut []graphqlcontracts.LeftOut
 	Errors  []string
 }
 
@@ -44,6 +47,7 @@ func toEnvironmentSection(composed ComposedEnvironment) EnvironmentSection {
 		Name:    composed.Environment.Name,
 		URL:     "/environments/" + strconv.FormatInt(composed.Environment.ID, 10),
 		Members: make([]MemberRow, 0, len(composed.Members)),
+		LeftOut: composed.LeftOut,
 		Errors:  composed.Errors,
 	}
 	for _, member := range composed.Members {

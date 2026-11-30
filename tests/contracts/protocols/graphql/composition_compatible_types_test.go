@@ -54,7 +54,7 @@ type Other implements Node @shareable { id: ID! }
 
 func TestToComposedGraph_AnInterfaceAndItsImplementation_JoinAsTheInterface(t *testing.T) {
 	for _, order := range [][]string{{"Node", "Thing"}, {"Thing", "Node"}} {
-		composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+		composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 			compatibleTypesMember(t, "petstore_api", "1.4.0", compatibleTypesHolder("api", order[0])),
 			compatibleTypesMember(t, "petstore_reviews", "2.0.0", compatibleTypesHolder("reviews", order[1])),
 		})
@@ -65,7 +65,7 @@ func TestToComposedGraph_AnInterfaceAndItsImplementation_JoinAsTheInterface(t *t
 }
 
 func TestToComposedGraph_ANonNullImplementationAndANullableInterface_JoinAsTheNullableInterface(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		compatibleTypesMember(t, "petstore_api", "1.4.0", compatibleTypesHolder("api", "Thing!")),
 		compatibleTypesMember(t, "petstore_reviews", "2.0.0", compatibleTypesHolder("reviews", "Node")),
 	})
@@ -75,7 +75,7 @@ func TestToComposedGraph_ANonNullImplementationAndANullableInterface_JoinAsTheNu
 }
 
 func TestToComposedGraph_TwoImplementationsAndTheirInterface_JoinAsTheInterfaceWhateverTheOrder(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		compatibleTypesMember(t, "petstore_api", "1.4.0", compatibleTypesHolder("api", "Thing!")),
 		compatibleTypesMember(t, "petstore_orders", "1.0.0", compatibleTypesHolder("orders", "Node!")),
 		compatibleTypesMember(t, "petstore_reviews", "2.0.0", compatibleTypesHolder("reviews", "Other!")),
@@ -86,7 +86,7 @@ func TestToComposedGraph_TwoImplementationsAndTheirInterface_JoinAsTheInterfaceW
 }
 
 func TestToComposedGraph_AUnionAndItsMember_JoinAsTheUnion(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		compatibleTypesMember(t, "petstore_api", "1.4.0", `
 type Query { api: Holder }
 type Holder @shareable { item: Result }
@@ -105,7 +105,7 @@ type Book @shareable { id: ID! }
 }
 
 func TestToComposedGraph_ListsOfAnInterfaceAndOfItsImplementation_JoinAsTheListOfTheInterface(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		compatibleTypesMember(t, "petstore_api", "1.4.0", compatibleTypesHolder("api", "[Node!]!")),
 		compatibleTypesMember(t, "petstore_reviews", "2.0.0", compatibleTypesHolder("reviews", "[Thing!]!")),
 	})
@@ -119,7 +119,7 @@ func TestToComposedGraph_ListsOfAnInterfaceAndOfItsImplementation_JoinAsTheListO
 }
 
 func TestToComposedGraph_AFieldOfAnImplementationReturningItselfAndTheInterface_JoinsAsTheInterface(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		compatibleTypesMember(t, "petstore_api", "1.4.0", `
 type Query { api: Animal }
 interface Animal { friend: Animal }
@@ -148,7 +148,7 @@ type Dog implements Animal & Node @shareable { id: ID! name: String }
 
 func TestToComposedGraph_AnInterfaceAndAnInterfaceThatImplementsIt_JoinAsTheWiderOne(t *testing.T) {
 	for _, order := range [][]string{{"Node", "Animal"}, {"Animal", "Node"}} {
-		composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+		composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 			compatibleTypesMember(t, "petstore_api", "1.4.0", compatibleTypesAnimalHolder("api", order[0])),
 			compatibleTypesMember(t, "petstore_reviews", "2.0.0", compatibleTypesAnimalHolder("reviews", order[1])),
 		})
@@ -180,7 +180,7 @@ func TestToComposedGraph_FieldsOfUnrelatedTypes_DoNotJoin(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+			_, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 				compatibleTypesMember(t, "petstore_api", "1.4.0", compatibleTypesHolder("api", tc.one)+compatibleTypesUnrelated),
 				compatibleTypesMember(t, "petstore_reviews", "2.0.0", compatibleTypesHolder("reviews", tc.other)+compatibleTypesUnrelated),
 			})

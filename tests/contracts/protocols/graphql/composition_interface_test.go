@@ -59,7 +59,7 @@ type Dog implements Animal {
 `
 
 func TestToComposedGraph_TheFieldsOfAnInterface_JoinWithoutShareable(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		interfaceMember(t, "petstore_api", "1.4.0", interfaceAPISDL),
 		interfaceMember(t, "petstore_reviews", "2.0.0", `
 type Query {
@@ -91,7 +91,7 @@ type Cat implements Animal {
 }
 
 func TestToComposedGraph_AnInterfaceFieldOfAnotherTypeInEachSubgraph_DoesNotJoin(t *testing.T) {
-	_, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	_, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		interfaceMember(t, "petstore_api", "1.4.0", interfaceAPISDL),
 		interfaceMember(t, "petstore_reviews", "2.0.0", `
 type Query {
@@ -112,7 +112,7 @@ type Cat implements Animal {
 }
 
 func TestToComposedGraph_AnInterfaceObject_ComposesAsTheInterfaceWithItsFieldsAdded(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		interfaceMember(t, "petstore_api", "1.4.0", `
 type Query {
   media: [Media!]!
@@ -170,7 +170,7 @@ type Movie implements Media @key(fields: "id") {
 `
 
 func TestToComposedGraph_AnInterfaceObject_AddsItsFieldsToEveryImplementationLackingThem(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		interfaceMember(t, "petstore_api", "1.4.0", interfaceObjectAPISDL),
 		interfaceMember(t, "petstore_reviews", "2.0.0", `
 type Media @key(fields: "id") @interfaceObject {
@@ -198,8 +198,8 @@ type Media @key(fields: "id") @interfaceObject {
 	}, schemas["Movie"])
 }
 
-func TestToComposedGraph_AnInterfaceObjectBehindAKeyThatIsNotResolvable_CannotBeResolved(t *testing.T) {
-	_, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+func TestToComposedGraph_AnInterfaceObjectBehindAKeyThatIsNotResolvable_IsLeftOutOfItsRootField(t *testing.T) {
+	composed, leftOut, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		interfaceMember(t, "petstore_api", "1.4.0", interfaceObjectAPISDL),
 		interfaceMember(t, "petstore_reviews", "2.0.0", `
 type Media @key(fields: "id", resolvable: false) @interfaceObject {
@@ -208,6 +208,32 @@ type Media @key(fields: "id", resolvable: false) @interfaceObject {
 }
 `),
 	})
+	require.Empty(t, errors)
 
-	assert.Equal(t, []string{"query media.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Book"}, errors)
+	cause := "query media.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Book"
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.media", Coordinate: "Book.reviews", Cause: cause},
+		{RootField: "Query.media", Coordinate: "Media.reviews", Cause: cause},
+	}, leftOut)
+
+	catalog := interfaceReturnsCatalog(t, composed, "media")
+	assert.NotContains(t, catalog["Book"], "reviews", "the copy the interface object adds to Book leaves")
+	assert.NotContains(t, catalog["Media"], "reviews")
+	assert.Contains(t, catalog["Movie"], "reviews")
+	assert.Contains(t, composed.Schemas["graphql"]["Book"], "reviews", "the graph's own schemas keep it")
+}
+
+func interfaceReturnsCatalog(t *testing.T, composed *model.PersistedContract, field string) model.Schemas {
+	t.Helper()
+
+	for _, resource := range composed.Resources {
+		identity := resource.Identity.(graphqlmodel.Identity)
+		if identity.Field == field && identity.Interaction == graphqlmodel.ReturnsInteraction {
+			return resource.Schemas["graphql"]
+		}
+	}
+
+	require.Failf(t, "no returns resource", "for %s", field)
+
+	return nil
 }

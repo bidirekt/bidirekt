@@ -45,7 +45,7 @@ func rootsMember(t *testing.T, sdl string) *model.PersistedContract {
 func rootsErrors(t *testing.T, sdl string) []string {
 	t.Helper()
 
-	_, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{rootsMember(t, sdl)})
+	_, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{rootsMember(t, sdl)})
 
 	return errors
 }
@@ -53,7 +53,7 @@ func rootsErrors(t *testing.T, sdl string) []string {
 func rootsIdentities(t *testing.T, sdl string) []graphqlmodel.Identity {
 	t.Helper()
 
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{rootsMember(t, sdl)})
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{rootsMember(t, sdl)})
 	require.Empty(t, errors)
 
 	var identities []graphqlmodel.Identity
