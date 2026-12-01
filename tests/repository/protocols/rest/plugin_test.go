@@ -92,10 +92,12 @@ func (this *PluginSuite) SetupSuite() {
 	this.Require().NoError(err)
 
 	this.plugin = restrepository.New()
-	this.plugin.Insert(ctx, pool, getPetsOkID, restmodel.Identity{Endpoint: "/pets", Method: "get", Status: "200"})
-	this.plugin.Insert(ctx, pool, getPetsNotFoundID, restmodel.Identity{Endpoint: "/pets", Method: "get", Status: "404"})
-	this.plugin.Insert(ctx, pool, postPetsRequestID, restmodel.Identity{Endpoint: "/pets", Method: "post"})
-	this.plugin.Insert(ctx, pool, getPetsRemovedID, restmodel.Identity{Endpoint: "/pets", Method: "get", Status: "500"})
+	this.plugin.Insert(ctx, pool, map[int64]model.ResourceIdentity{
+		getPetsOkID:       restmodel.Identity{Endpoint: "/pets", Method: "get", Status: "200"},
+		getPetsNotFoundID: restmodel.Identity{Endpoint: "/pets", Method: "get", Status: "404"},
+		postPetsRequestID: restmodel.Identity{Endpoint: "/pets", Method: "post"},
+		getPetsRemovedID:  restmodel.Identity{Endpoint: "/pets", Method: "get", Status: "500"},
+	})
 }
 
 func (this *PluginSuite) TearDownSuite() {

@@ -11,20 +11,20 @@ import (
 	"github.com/bidirekt/broker/internal/contracts/descriptor"
 )
 
-func TestString_AceitaString(t *testing.T) {
+func TestString_AcceptsAString(t *testing.T) {
 	violations := descriptor.Validate(descriptor.String(), "Pet", "api.yaml")
 
 	assert.Empty(t, violations)
 }
 
-func TestString_NuloContaComoAusente(t *testing.T) {
+func TestString_NullCountsAsAbsent(t *testing.T) {
 	violations := descriptor.Validate(descriptor.String(), nil, "api.yaml")
 
 	assert.Empty(t, violations)
 }
 
-func TestString_RejeitaMapeamento(t *testing.T) {
-	violations := descriptor.Validate(descriptor.String(), map[string]any{"x": "um"}, "api.yaml")
+func TestString_RejectsAMapping(t *testing.T) {
+	violations := descriptor.Validate(descriptor.String(), map[string]any{"x": "one"}, "api.yaml")
 
 	require.Len(t, violations, 1)
 	assert.Equal(t, "value.invalid_kind", violations[0].ErrorCode)
@@ -90,13 +90,13 @@ func TestText_RejectsANonStringAsInvalidKind(t *testing.T) {
 	assert.Equal(t, map[string]any{"expected": "string", "got": "integer"}, violations[0].Details)
 }
 
-func TestBool_AceitaBooleano(t *testing.T) {
+func TestBool_AcceptsABoolean(t *testing.T) {
 	violations := descriptor.Validate(descriptor.Bool(), true, "api.yaml")
 
 	assert.Empty(t, violations)
 }
 
-func TestBool_RejeitaString(t *testing.T) {
+func TestBool_RejectsAString(t *testing.T) {
 	violations := descriptor.Validate(descriptor.Bool(), "nope", "api.yaml")
 
 	require.Len(t, violations, 1)
@@ -104,7 +104,7 @@ func TestBool_RejeitaString(t *testing.T) {
 	assert.Equal(t, map[string]any{"expected": "boolean", "got": "string"}, violations[0].Details)
 }
 
-func TestEnum_AceitaValorDoConjunto(t *testing.T) {
+func TestEnum_AcceptsAValueInTheSet(t *testing.T) {
 	subject := descriptor.Enum{ErrorCode: "schema.invalid_type", Allowed: []string{"object", "array"}}
 
 	violations := descriptor.Validate(subject, "array", "api.yaml")
@@ -112,7 +112,7 @@ func TestEnum_AceitaValorDoConjunto(t *testing.T) {
 	assert.Empty(t, violations)
 }
 
-func TestEnum_RejeitaValorForaDoConjunto(t *testing.T) {
+func TestEnum_RejectsAValueOutsideTheSet(t *testing.T) {
 	subject := descriptor.Object(descriptor.Fields{
 		"type": descriptor.Enum{ErrorCode: "schema.invalid_type", Allowed: []string{"object", "array"}},
 	})
@@ -125,7 +125,7 @@ func TestEnum_RejeitaValorForaDoConjunto(t *testing.T) {
 	assert.Equal(t, map[string]any{"value": "number", "allowed": "object, array"}, violations[0].Details)
 }
 
-func TestEnum_JulgaEscalarPeloTexto(t *testing.T) {
+func TestEnum_JudgesAScalarByItsText(t *testing.T) {
 	subject := descriptor.Enum{ErrorCode: "schema.invalid_type", Allowed: []string{"object", "200"}}
 
 	assert.Empty(t, descriptor.Validate(subject, uint64(200), "api.yaml"))
@@ -137,17 +137,17 @@ func TestEnum_JulgaEscalarPeloTexto(t *testing.T) {
 	assert.Equal(t, "true", violations[0].Details["value"])
 }
 
-func TestEnum_RejeitaMapeamentoComoKind(t *testing.T) {
+func TestEnum_RejectsAMappingAsKind(t *testing.T) {
 	subject := descriptor.Enum{ErrorCode: "schema.invalid_type", Allowed: []string{"object"}}
 
-	violations := descriptor.Validate(subject, map[string]any{"x": "um"}, "api.yaml")
+	violations := descriptor.Validate(subject, map[string]any{"x": "one"}, "api.yaml")
 
 	require.Len(t, violations, 1)
 	assert.Equal(t, "value.invalid_kind", violations[0].ErrorCode)
 	assert.Equal(t, map[string]any{"expected": "string", "got": "mapping"}, violations[0].Details)
 }
 
-func TestEnum_NuloContaComoAusente(t *testing.T) {
+func TestEnum_NullCountsAsAbsent(t *testing.T) {
 	subject := descriptor.Enum{ErrorCode: "schema.invalid_type", Allowed: []string{"object"}}
 
 	violations := descriptor.Validate(subject, nil, "api.yaml")

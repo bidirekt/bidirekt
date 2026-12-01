@@ -20,7 +20,7 @@ func objectDocument(t *testing.T, source string) any {
 	return document
 }
 
-func TestObject_RejeitaChaveDesconhecida(t *testing.T) {
+func TestObject_RejectsAnUnknownKey(t *testing.T) {
 	subject := descriptor.Object(descriptor.Fields{
 		"type":     descriptor.Enum{ErrorCode: "schema.invalid_type", Allowed: []string{"object"}},
 		"optional": descriptor.Bool(),
@@ -35,17 +35,17 @@ func TestObject_RejeitaChaveDesconhecida(t *testing.T) {
 	assert.Equal(t, map[string]any{"key": "patch"}, violations[0].Details)
 }
 
-func TestObject_AcumulaChavesDesconhecidasEmOrdemEstavel(t *testing.T) {
+func TestObject_CollectsUnknownKeysInAStableOrder(t *testing.T) {
 	subject := descriptor.Object(descriptor.Fields{})
 
-	violations := descriptor.Validate(subject, objectDocument(t, "segunda: dois\nprimeira: um\n"), "api.yaml")
+	violations := descriptor.Validate(subject, objectDocument(t, "second: two\nfirst: one\n"), "api.yaml")
 
 	require.Len(t, violations, 2)
-	assert.Equal(t, "primeira", violations[0].Details["key"])
-	assert.Equal(t, "segunda", violations[1].Details["key"])
+	assert.Equal(t, "first", violations[0].Details["key"])
+	assert.Equal(t, "second", violations[1].Details["key"])
 }
 
-func TestObject_DespachaCampoParaSeuNo(t *testing.T) {
+func TestObject_DispatchesAFieldToItsNode(t *testing.T) {
 	subject := descriptor.Object(descriptor.Fields{
 		"type":     descriptor.Enum{ErrorCode: "schema.invalid_type", Allowed: []string{"object", "array", "string"}},
 		"optional": descriptor.Bool(),
@@ -58,7 +58,7 @@ func TestObject_DespachaCampoParaSeuNo(t *testing.T) {
 	assert.Equal(t, "schema.invalid_type", violations[1].ErrorCode)
 }
 
-func TestObject_CaminhoDesceComPontoEVirgula(t *testing.T) {
+func TestObject_PathDescendsWithSemicolons(t *testing.T) {
 	subject := descriptor.Object(descriptor.Fields{
 		"schemas": descriptor.Object(descriptor.Fields{
 			"Pet": descriptor.Object(descriptor.Fields{
@@ -73,7 +73,7 @@ func TestObject_CaminhoDesceComPontoEVirgula(t *testing.T) {
 	assert.Equal(t, "schemas;Pet;type", violations[0].Path)
 }
 
-func TestObject_NuloContaComoVazio(t *testing.T) {
+func TestObject_NullCountsAsEmpty(t *testing.T) {
 	subject := descriptor.Object(descriptor.Fields{"rest": descriptor.String()})
 
 	violations := descriptor.Validate(subject, nil, "api.yaml")
@@ -81,7 +81,7 @@ func TestObject_NuloContaComoVazio(t *testing.T) {
 	assert.Empty(t, violations)
 }
 
-func TestObject_RejeitaEscalarComoKind(t *testing.T) {
+func TestObject_RejectsAScalarAsKind(t *testing.T) {
 	subject := descriptor.Object(descriptor.Fields{})
 
 	violations := descriptor.Validate(subject, "nope", "api.yaml")
@@ -91,7 +91,7 @@ func TestObject_RejeitaEscalarComoKind(t *testing.T) {
 	assert.Equal(t, map[string]any{"expected": "mapping", "got": "string"}, violations[0].Details)
 }
 
-func TestObject_CampoComValorNuloNaoContaComoEscrito(t *testing.T) {
+func TestObject_FieldWithANullValueDoesNotCountAsWritten(t *testing.T) {
 	var seen descriptor.PresentFields
 
 	subject := descriptor.Object(descriptor.Fields{"optional": descriptor.Bool()}).
@@ -147,7 +147,7 @@ func TestObject_RuleOnANullObjectRunsWithNoWrittenFields(t *testing.T) {
 	assert.Equal(t, "Pet", violations[0].Path)
 }
 
-func TestObject_RegraNaoTemSeuPonteiroMutado(t *testing.T) {
+func TestObject_RuleDoesNotHaveItsPointerMutated(t *testing.T) {
 	shared := &violation.Violation{ErrorCode: "schema.invalid_type"}
 
 	subject := descriptor.Object(descriptor.Fields{
