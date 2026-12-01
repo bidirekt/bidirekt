@@ -91,6 +91,48 @@ func TestGrammar_AFieldWithoutReturns_IsRefusedAtTheField(t *testing.T) {
 	}, violations)
 }
 
+func TestGrammar_ReturnsAndArguments_TakeOneNameOrAList(t *testing.T) {
+	violations := grammarViolations(t, `consumes:
+  petstore_api:
+    graphql:
+      query:
+        pet: {arguments: [~, PetArgs], returns: [PetId, PetName]}
+        pets: {arguments: [], returns: [PetList]}
+        owner: {arguments: OwnerArgs, returns: Owner}
+`)
+
+	assert.Empty(t, violations)
+}
+
+func TestGrammar_AListEntryThatIsNotAName_IsRefusedAtItsIndex(t *testing.T) {
+	violations := grammarViolations(t, `consumes:
+  petstore_api:
+    graphql:
+      query:
+        pet: {arguments: [PetArgs, {ref: X}], returns: [Pet, [PetName]]}
+`)
+
+	assert.Equal(t, []violation.Violation{
+		{ErrorCode: "value.invalid_kind", Path: "consumes;petstore_api;graphql;query;pet;arguments;1", Source: "web.yaml", Details: map[string]any{"expected": "string", "got": "mapping"}},
+		{ErrorCode: "value.invalid_kind", Path: "consumes;petstore_api;graphql;query;pet;returns;1", Source: "web.yaml", Details: map[string]any{"expected": "string", "got": "sequence"}},
+	}, violations)
+}
+
+func TestGrammar_AReturnsListWithoutASchemaInEveryEntry_IsRefusedAtTheField(t *testing.T) {
+	violations := grammarViolations(t, `consumes:
+  petstore_api:
+    graphql:
+      query:
+        pet: {returns: []}
+        pets: {returns: [PetList, ~]}
+`)
+
+	assert.Equal(t, []violation.Violation{
+		{ErrorCode: "returns.required", Path: "consumes;petstore_api;graphql;query;pet", Source: "web.yaml", Details: map[string]any{}},
+		{ErrorCode: "returns.required", Path: "consumes;petstore_api;graphql;query;pets", Source: "web.yaml", Details: map[string]any{}},
+	}, violations)
+}
+
 func TestGrammar_AFieldNameOutsideTheGraphQLName_IsRefusedAtTheKey(t *testing.T) {
 	violations := grammarViolations(t, `consumes:
   petstore_api:
