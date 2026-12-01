@@ -1,9 +1,12 @@
 name: CLA
 
+# Both triggers run with a write token so the check can comment on and pass pull requests from forks.
+# That is safe here because the job only runs the CLA script from the base branch and never checks out
+# or executes pull request code.
 on:
-  pull_request_target:
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
     types: [opened, synchronize]
-  issue_comment:
+  issue_comment: # zizmor: ignore[dangerous-triggers]
     types: [created]
 
 permissions:
@@ -17,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           CLA_ALLOWLIST: alefcastelo,dependabot[bot]

@@ -13,8 +13,10 @@ const (
 	insertQuery = `
 		INSERT INTO rest_resources
 			(resource_id, protocol, endpoint, method, response_status_code)
-		VALUES
-			($1, 'rest', $2, $3, NULLIF($4, ''))
+		SELECT
+			resource_id, 'rest', endpoint, method, NULLIF(status, '')
+		FROM
+			unnest($1::bigint[], $2::text[], $3::text[], $4::text[]) AS identity (resource_id, endpoint, method, status)
 	`
 
 	loadIdentitiesQuery = `
@@ -73,10 +75,21 @@ func (this Plugin) Protocol() model.Protocol {
 	return restmodel.Protocol
 }
 
-func (this Plugin) Insert(ctx context.Context, q repository.Querier, resourceID int64, identity model.ResourceIdentity) {
-	restIdentity := identity.(restmodel.Identity)
+func (this Plugin) Insert(ctx context.Context, q repository.Querier, identities map[int64]model.ResourceIdentity) {
+	resourceIDs := make([]int64, 0, len(identities))
+	endpoints := make([]string, 0, len(identities))
+	methods := make([]string, 0, len(identities))
+	statuses := make([]string, 0, len(identities))
 
-	if _, err := q.Exec(ctx, insertQuery, resourceID, restIdentity.Endpoint, restIdentity.Method, restIdentity.Status); err != nil {
+	for resourceID, identity := range identities {
+		restIdentity := identity.(restmodel.Identity)
+		resourceIDs = append(resourceIDs, resourceID)
+		endpoints = append(endpoints, restIdentity.Endpoint)
+		methods = append(methods, restIdentity.Method)
+		statuses = append(statuses, restIdentity.Status)
+	}
+
+	if _, err := q.Exec(ctx, insertQuery, resourceIDs, endpoints, methods, statuses); err != nil {
 		panic(fmt.Errorf("error inserting rest resource: %w", err))
 	}
 }

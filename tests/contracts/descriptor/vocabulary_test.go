@@ -9,7 +9,7 @@ import (
 	"github.com/bidirekt/broker/internal/contracts/descriptor"
 )
 
-func TestServiceName_ExigeSnakeCase(t *testing.T) {
+func TestServiceName_RequiresSnakeCase(t *testing.T) {
 	subject := descriptor.Map(descriptor.ServiceName, descriptor.Object(descriptor.Fields{}))
 
 	violations := descriptor.Validate(subject, map[string]any{"Billing-API": nil, "billing_api": nil}, "api.yaml")
@@ -37,8 +37,8 @@ func TestSchemaType_RejectsATypeOutsideTheSet(t *testing.T) {
 	}, violations[0].Details)
 }
 
-func TestFlag_ExigeBooleano(t *testing.T) {
-	violations := descriptor.Validate(descriptor.Flag, "talvez", "api.yaml")
+func TestFlag_RequiresABoolean(t *testing.T) {
+	violations := descriptor.Validate(descriptor.Flag, "maybe", "api.yaml")
 
 	require.Len(t, violations, 1)
 	assert.Equal(t, map[string]any{"expected": "boolean", "got": "string"}, violations[0].Details)

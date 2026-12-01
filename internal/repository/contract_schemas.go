@@ -2,10 +2,10 @@ package repository
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/bidirekt/broker/internal/model"
+	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -18,19 +18,8 @@ const (
 		RETURNING id
 	`
 
-	findSchemaIDByNameQuery = `
-		SELECT id FROM schemas WHERE participant_id = $1 AND namespace = $2 AND name = $3
-	`
-
 	findSchemaIDsByParticipantQuery = `
 		SELECT id, namespace, name FROM schemas WHERE participant_id = $1
-	`
-
-	insertSchemaVersionQuery = `
-		INSERT INTO schema_versions
-			(schema_id, contract_id, change_type)
-		VALUES
-			($1, $2, $3)
 	`
 
 	insertFieldQuery = `
@@ -41,15 +30,8 @@ const (
 		RETURNING id
 	`
 
-	findFieldIDByPathQuery = `
-		SELECT id FROM fields WHERE schema_id = $1 AND path = $2
-	`
-
-	insertFieldVersionQuery = `
-		INSERT INTO field_versions
-			(field_id, contract_id, type, optional, nullable, ref, members, scalar, arguments, change_type)
-		VALUES
-			($1, $2, NULLIF($3, ''), $4, $5, NULLIF($6, ''), $7, NULLIF($8, ''), NULLIF($9, ''), $10)
+	findFieldIDsBySchemaQuery = `
+		SELECT id, schema_id, path FROM fields WHERE schema_id = ANY($1)
 	`
 
 	schemasAtContractQuery = `
@@ -79,6 +61,16 @@ const (
 )
 
 type schemaCatalogs map[int64]map[string]model.Schemas
+
+type schemaName struct {
+	namespace string
+	name      string
+}
+
+type fieldPath struct {
+	schemaID int64
+	path     string
+}
 
 func (this *ContractRepository) loadSchemasAt(
 	ctx context.Context,
@@ -127,84 +119,106 @@ func (this *ContractRepository) loadSchemasAt(
 	return schemas
 }
 
-func (this *ContractRepository) insertAddedSchema(
+// insertSchemaChanges returns the id of every schema of the participant.
+func (this *ContractRepository) insertSchemaChanges(
 	ctx context.Context,
 	tx pgx.Tx,
 	contract *model.UploadedContract,
-	namespace string,
-	name string,
-	schema model.Schema,
-) {
-	schemaID := this.insertSchema(ctx, tx, contract.ParticipantID, namespace, name)
-	this.insertSchemaVersion(ctx, tx, schemaID, contract.ID, model.ChangeAdded)
+	changes map[string]map[string]model.SchemaChange,
+) map[schemaName]int64 {
+	schemaIDs := this.findSchemaIDsByName(ctx, tx, contract.ParticipantID)
+	batch := &pgx.Batch{}
 
-	for path, field := range schema {
-		fieldID := this.insertField(ctx, tx, schemaID, path)
-		this.insertFieldVersion(ctx, tx, fieldID, contract.ID, field, model.ChangeAdded)
+	for namespace, schemas := range changes {
+		for name, change := range schemas {
+			key := schemaName{namespace, name}
+			if _, stored := schemaIDs[key]; change.Kind == model.ChangeAdded && !stored {
+				batch.Queue(insertSchemaQuery, contract.ParticipantID, namespace, name).QueryRow(scanID(schemaIDs, key))
+			}
+		}
 	}
-}
 
-// insertRemovedSchema also removes every live field, so a schema added back later starts from its new fields only.
-func (this *ContractRepository) insertRemovedSchema(
-	ctx context.Context,
-	tx pgx.Tx,
-	contract *model.UploadedContract,
-	namespace string,
-	name string,
-	fields map[string]model.FieldChange,
-) {
-	schemaID, _ := this.findSchemaID(ctx, tx, contract.ParticipantID, namespace, name)
-	this.insertSchemaVersion(ctx, tx, schemaID, contract.ID, model.ChangeRemoved)
+	sendBatch(ctx, tx, batch, "schemas")
 
-	for path, change := range fields {
-		fieldID, _ := this.findFieldID(ctx, tx, schemaID, path)
-		this.insertFieldVersion(ctx, tx, fieldID, contract.ID, change.Before, model.ChangeRemoved)
+	var changedIDs []int64
+	var versions [][]any
+
+	for namespace, schemas := range changes {
+		for name, change := range schemas {
+			schemaID := schemaIDs[schemaName{namespace, name}]
+			changedIDs = append(changedIDs, schemaID)
+
+			if change.Kind != model.ChangeModified {
+				versions = append(versions, []any{schemaID, contract.ID, string(change.Kind)})
+			}
+		}
 	}
+
+	copyRows(ctx, tx, "schema_versions", []string{"schema_id", "contract_id", "change_type"}, versions)
+	this.insertFieldChanges(ctx, tx, contract.ID, changes, schemaIDs, this.findFieldIDsByPath(ctx, tx, changedIDs))
+
+	return schemaIDs
 }
 
 func (this *ContractRepository) insertFieldChanges(
 	ctx context.Context,
 	tx pgx.Tx,
-	contract *model.UploadedContract,
-	namespace string,
-	name string,
-	fields map[string]model.FieldChange,
+	contractID int64,
+	changes map[string]map[string]model.SchemaChange,
+	schemaIDs map[schemaName]int64,
+	fieldIDs map[fieldPath]int64,
 ) {
-	schemaID, _ := this.findSchemaID(ctx, tx, contract.ParticipantID, namespace, name)
+	batch := &pgx.Batch{}
 
-	for path, change := range fields {
-		switch change.Kind {
-		case model.ChangeAdded:
-			fieldID := this.insertField(ctx, tx, schemaID, path)
-			this.insertFieldVersion(ctx, tx, fieldID, contract.ID, change.After, model.ChangeAdded)
-		case model.ChangeModified:
-			fieldID, _ := this.findFieldID(ctx, tx, schemaID, path)
-			this.insertFieldVersion(ctx, tx, fieldID, contract.ID, change.After, model.ChangeModified)
-		case model.ChangeRemoved:
-			fieldID, _ := this.findFieldID(ctx, tx, schemaID, path)
-			this.insertFieldVersion(ctx, tx, fieldID, contract.ID, change.Before, model.ChangeRemoved)
+	for namespace, schemas := range changes {
+		for name, change := range schemas {
+			schemaID := schemaIDs[schemaName{namespace, name}]
+
+			for path, fieldChange := range change.Fields {
+				key := fieldPath{schemaID, path}
+				if _, stored := fieldIDs[key]; fieldChange.Kind == model.ChangeAdded && !stored {
+					batch.Queue(insertFieldQuery, schemaID, path).QueryRow(scanID(fieldIDs, key))
+				}
+			}
 		}
 	}
-}
 
-func (this *ContractRepository) insertSchema(ctx context.Context, tx pgx.Tx, participantID int64, namespace, name string) int64 {
-	if id, ok := this.findSchemaID(ctx, tx, participantID, namespace, name); ok {
-		return id
+	sendBatch(ctx, tx, batch, "fields")
+
+	var versions [][]any
+
+	for namespace, schemas := range changes {
+		for name, change := range schemas {
+			schemaID := schemaIDs[schemaName{namespace, name}]
+
+			for path, fieldChange := range change.Fields {
+				field := fieldChange.After
+				if fieldChange.Kind == model.ChangeRemoved {
+					field = fieldChange.Before
+				}
+
+				versions = append(versions, []any{
+					fieldIDs[fieldPath{schemaID, path}],
+					contractID,
+					null.NewString(field.Type, field.Type != ""),
+					field.Optional,
+					field.Nullable,
+					null.NewString(field.Ref, field.Ref != ""),
+					field.Members,
+					null.NewString(field.Scalar, field.Scalar != ""),
+					null.NewString(field.Arguments, field.Arguments != ""),
+					string(fieldChange.Kind),
+				})
+			}
+		}
 	}
 
-	var id int64
-	if err := tx.QueryRow(ctx, insertSchemaQuery, participantID, namespace, name).Scan(&id); err != nil {
-		panic(fmt.Errorf("error inserting schema: %w", err))
-	}
-
-	return id
+	copyRows(ctx, tx, "field_versions",
+		[]string{"field_id", "contract_id", "type", "optional", "nullable", "ref", "members", "scalar", "arguments", "change_type"},
+		versions)
 }
 
-func (this *ContractRepository) findSchemaID(ctx context.Context, tx pgx.Tx, participantID int64, namespace, name string) (int64, bool) {
-	return findID(ctx, tx, findSchemaIDByNameQuery, participantID, namespace, name)
-}
-
-func (this *ContractRepository) findSchemaIDsByName(ctx context.Context, tx pgx.Tx, participantID int64) map[string]map[string]int64 {
+func (this *ContractRepository) findSchemaIDsByName(ctx context.Context, tx pgx.Tx, participantID int64) map[schemaName]int64 {
 	rows, err := tx.Query(ctx, findSchemaIDsByParticipantQuery, participantID)
 	if err != nil {
 		panic(fmt.Errorf("error loading schema ids: %w", err))
@@ -212,21 +226,17 @@ func (this *ContractRepository) findSchemaIDsByName(ctx context.Context, tx pgx.
 
 	defer rows.Close()
 
-	ids := make(map[string]map[string]int64)
+	ids := make(map[schemaName]int64)
 
 	for rows.Next() {
 		var id int64
-		var namespace, name string
+		var key schemaName
 
-		if err := rows.Scan(&id, &namespace, &name); err != nil {
+		if err := rows.Scan(&id, &key.namespace, &key.name); err != nil {
 			panic(fmt.Errorf("error scanning schema id: %w", err))
 		}
 
-		if ids[namespace] == nil {
-			ids[namespace] = make(map[string]int64)
-		}
-
-		ids[namespace][name] = id
+		ids[key] = id
 	}
 
 	if err := rows.Err(); err != nil {
@@ -236,72 +246,30 @@ func (this *ContractRepository) findSchemaIDsByName(ctx context.Context, tx pgx.
 	return ids
 }
 
-func (this *ContractRepository) insertSchemaVersion(
-	ctx context.Context,
-	tx pgx.Tx,
-	schemaID int64,
-	contractID int64,
-	kind model.ChangeKind,
-) {
-	if _, err := tx.Exec(ctx, insertSchemaVersionQuery, schemaID, contractID, string(kind)); err != nil {
-		panic(fmt.Errorf("error inserting schema version: %w", err))
-	}
-}
-
-func (this *ContractRepository) insertField(ctx context.Context, tx pgx.Tx, schemaID int64, path string) int64 {
-	if id, ok := this.findFieldID(ctx, tx, schemaID, path); ok {
-		return id
+func (this *ContractRepository) findFieldIDsByPath(ctx context.Context, tx pgx.Tx, schemaIDs []int64) map[fieldPath]int64 {
+	rows, err := tx.Query(ctx, findFieldIDsBySchemaQuery, schemaIDs)
+	if err != nil {
+		panic(fmt.Errorf("error loading field ids: %w", err))
 	}
 
-	var id int64
-	if err := tx.QueryRow(ctx, insertFieldQuery, schemaID, path).Scan(&id); err != nil {
-		panic(fmt.Errorf("error inserting field: %w", err))
+	defer rows.Close()
+
+	ids := make(map[fieldPath]int64)
+
+	for rows.Next() {
+		var id int64
+		var key fieldPath
+
+		if err := rows.Scan(&id, &key.schemaID, &key.path); err != nil {
+			panic(fmt.Errorf("error scanning field id: %w", err))
+		}
+
+		ids[key] = id
 	}
 
-	return id
-}
-
-func (this *ContractRepository) findFieldID(ctx context.Context, tx pgx.Tx, schemaID int64, path string) (int64, bool) {
-	return findID(ctx, tx, findFieldIDByPathQuery, schemaID, path)
-}
-
-func (this *ContractRepository) insertFieldVersion(
-	ctx context.Context,
-	tx pgx.Tx,
-	fieldID int64,
-	contractID int64,
-	field model.Field,
-	kind model.ChangeKind,
-) {
-	if _, err := tx.Exec(
-		ctx,
-		insertFieldVersionQuery,
-		fieldID,
-		contractID,
-		field.Type,
-		field.Optional,
-		field.Nullable,
-		field.Ref,
-		field.Members,
-		field.Scalar,
-		field.Arguments,
-		string(kind),
-	); err != nil {
-		panic(fmt.Errorf("error inserting field version: %w", err))
-	}
-}
-
-func findID(ctx context.Context, tx pgx.Tx, query string, args ...any) (int64, bool) {
-	var id int64
-
-	err := tx.QueryRow(ctx, query, args...).Scan(&id)
-	if err == nil {
-		return id, true
+	if err := rows.Err(); err != nil {
+		panic(fmt.Errorf("error reading field ids: %w", err))
 	}
 
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, false
-	}
-
-	panic(fmt.Errorf("error looking up id: %w", err))
+	return ids
 }
