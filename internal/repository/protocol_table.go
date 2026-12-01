@@ -11,7 +11,7 @@ import (
 // ProtocolTable reads and writes a protocol's own resource table; every method panics on a database error.
 type ProtocolTable interface {
 	Protocol() model.Protocol
-	Insert(ctx context.Context, q Querier, resourceID int64, identity model.ResourceIdentity)
+	Insert(ctx context.Context, q Querier, identities map[int64]model.ResourceIdentity)
 	LoadIdentities(ctx context.Context, q Querier, resourceIDs []int64) map[int64]model.ResourceIdentity
 }
 
