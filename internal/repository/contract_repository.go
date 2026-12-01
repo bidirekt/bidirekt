@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 
@@ -67,26 +68,10 @@ const (
 		RETURNING id
 	`
 
-	findResourceIDByProviderHashQuery = `
-		SELECT id FROM resources WHERE direction = 'provides' AND provider_hash = $1
-	`
-
-	findResourceIDByConsumerHashQuery = `
-		SELECT id FROM resources WHERE direction = 'consumes' AND consumer_hash = $1
-	`
-
-	insertResourceBodyQuery = `
-		INSERT INTO resource_bodies
-			(resource_id, contract_id, source, schema_id)
-		VALUES
-			($1, $2, $3, $4)
-	`
-
-	insertResourceVersionQuery = `
-		INSERT INTO resource_versions
-			(resource_id, contract_id, change_type)
-		VALUES
-			($1, $2, $3)
+	findResourceIDsByHashQuery = `
+		SELECT provider_hash, id FROM resources WHERE direction = 'provides' AND provider_hash = ANY($1)
+		UNION ALL
+		SELECT consumer_hash, id FROM resources WHERE direction = 'consumes' AND consumer_hash = ANY($2)
 	`
 )
 
@@ -182,9 +167,9 @@ func (this *ContractRepository) Publish(
 
 	if !this.aliasVersionToSnapshot(ctx, tx, contract) {
 		if current, exists := this.latestSnapshot(ctx, tx, contract.ParticipantID); exists {
-			this.insertNextSnapshot(ctx, tx, contract, current, diff(current))
+			this.insertSnapshot(ctx, tx, contract, diff(current), current.Resources)
 		} else {
-			this.insertFirstSnapshot(ctx, tx, contract)
+			this.insertSnapshot(ctx, tx, contract, firstSnapshotDiff(contract), nil)
 		}
 	}
 
@@ -195,66 +180,47 @@ func (this *ContractRepository) Publish(
 	return PublishResult{Outcome: Published}
 }
 
-func (this *ContractRepository) insertFirstSnapshot(
+func (this *ContractRepository) insertSnapshot(
 	ctx context.Context,
 	tx pgx.Tx,
 	contract *model.UploadedContract,
+	diff model.ContractDiff,
+	currentResources map[string]model.PersistedResource,
 ) {
 	this.insertContract(ctx, tx, contract)
 	this.insertContractVersion(ctx, tx, contract)
 	this.insertExtensions(ctx, tx, contract)
 
-	for namespace, schemas := range contract.Schemas {
-		for name, schema := range schemas {
-			this.insertAddedSchema(ctx, tx, contract, namespace, name, schema)
-		}
-	}
+	schemaIDs := this.insertSchemaChanges(ctx, tx, contract, diff.Schemas)
+	resourceIDs := this.insertResourceChanges(ctx, tx, contract, diff.Resources, currentResources)
 
-	for _, resource := range contract.Resources {
-		resourceID := this.insertResource(ctx, tx, contract.ParticipantID, &resource)
-		this.insertResourceVersion(ctx, tx, resourceID, contract.ID, model.ChangeAdded)
-	}
-
-	this.insertResourceBodies(ctx, tx, contract)
+	this.insertResourceBodies(ctx, tx, contract, schemaIDs, resourceIDs)
 }
 
-func (this *ContractRepository) insertNextSnapshot(
-	ctx context.Context,
-	tx pgx.Tx,
-	next *model.UploadedContract,
-	current *model.PersistedContract,
-	diff model.ContractDiff,
-) {
-	this.insertContract(ctx, tx, next)
-	this.insertContractVersion(ctx, tx, next)
-	this.insertExtensions(ctx, tx, next)
+func firstSnapshotDiff(contract *model.UploadedContract) model.ContractDiff {
+	diff := model.ContractDiff{
+		Resources: make(map[string]model.ChangeKind, len(contract.Resources)),
+		Schemas:   make(map[string]map[string]model.SchemaChange, len(contract.Schemas)),
+	}
 
-	for namespace, schemaChanges := range diff.Schemas {
-		for name, schemaChange := range schemaChanges {
-			switch schemaChange.Kind {
-			case model.ChangeAdded:
-				this.insertAddedSchema(ctx, tx, next, namespace, name, next.Schemas[namespace][name])
-			case model.ChangeModified:
-				this.insertFieldChanges(ctx, tx, next, namespace, name, schemaChange.Fields)
-			case model.ChangeRemoved:
-				this.insertRemovedSchema(ctx, tx, next, namespace, name, schemaChange.Fields)
+	for hash := range contract.Resources {
+		diff.Resources[hash] = model.ChangeAdded
+	}
+
+	for namespace, schemas := range contract.Schemas {
+		diff.Schemas[namespace] = make(map[string]model.SchemaChange, len(schemas))
+
+		for name, schema := range schemas {
+			fields := make(map[string]model.FieldChange, len(schema))
+			for path, field := range schema {
+				fields[path] = model.FieldChange{Kind: model.ChangeAdded, After: field}
 			}
+
+			diff.Schemas[namespace][name] = model.SchemaChange{Kind: model.ChangeAdded, Fields: fields}
 		}
 	}
 
-	for hash, kind := range diff.Resources {
-		switch kind {
-		case model.ChangeAdded:
-			resource := next.Resources[hash]
-			resourceID := this.insertResource(ctx, tx, next.ParticipantID, &resource)
-			this.insertResourceVersion(ctx, tx, resourceID, next.ID, model.ChangeAdded)
-		case model.ChangeRemoved:
-			resourceID, _ := this.findResourceIDByHash(ctx, tx, hash, current.Resources[hash].Direction)
-			this.insertResourceVersion(ctx, tx, resourceID, next.ID, model.ChangeRemoved)
-		}
-	}
-
-	this.insertResourceBodies(ctx, tx, next)
+	return diff
 }
 
 // aliasVersionToSnapshot points a new version at an existing snapshot with the same
@@ -312,79 +278,168 @@ func (this *ContractRepository) insertContract(
 	}
 }
 
-func (this *ContractRepository) insertResource(
+// insertResourceChanges returns the id of every resource of the snapshot and of every removed resource, by hash.
+func (this *ContractRepository) insertResourceChanges(
 	ctx context.Context,
 	tx pgx.Tx,
-	participantID int64,
-	resource *model.UploadedResource,
-) int64 {
-	if id, ok := this.findResourceIDByHash(ctx, tx, resource.PrimaryHash(), resource.Direction); ok {
-		return id
+	contract *model.UploadedContract,
+	changes map[string]model.ChangeKind,
+	currentResources map[string]model.PersistedResource,
+) map[string]int64 {
+	hashes := make(map[model.Direction][]string)
+	for hash, resource := range contract.Resources {
+		hashes[resource.Direction] = append(hashes[resource.Direction], hash)
 	}
 
-	var id int64
-	if err := tx.QueryRow(
-		ctx,
-		insertResourceQuery,
-		participantID,
-		resource.Direction.String(),
-		resource.Protocol.String(),
-		resource.Body.String(),
-		resource.ConsumedProvider,
-		resource.ProviderHash(),
-		null.NewString(resource.ConsumerHash(), resource.IsConsumer()),
-	).Scan(&id); err != nil {
-		panic(fmt.Errorf("error inserting resource: %w", err))
+	for hash, kind := range changes {
+		if kind == model.ChangeRemoved {
+			direction := currentResources[hash].Direction
+			hashes[direction] = append(hashes[direction], hash)
+		}
 	}
 
-	this.tableOf(strconv.FormatInt(id, 10), resource.Protocol).Insert(ctx, tx, id, resource.Identity)
+	ids := this.findResourceIDsByHash(ctx, tx, hashes[model.Provides], hashes[model.Consumes])
+	this.insertAddedResources(ctx, tx, contract, changes, ids)
 
-	return id
+	versions := make([][]any, 0, len(changes))
+	for hash, kind := range changes {
+		versions = append(versions, []any{ids[hash], contract.ID, string(kind)})
+	}
+
+	copyRows(ctx, tx, "resource_versions", []string{"resource_id", "contract_id", "change_type"}, versions)
+
+	return ids
 }
 
-func (this *ContractRepository) findResourceIDByHash(
+func (this *ContractRepository) insertAddedResources(
 	ctx context.Context,
 	tx pgx.Tx,
-	hash string,
-	direction model.Direction,
-) (int64, bool) {
-	if direction == model.Provides {
-		return findID(ctx, tx, findResourceIDByProviderHashQuery, hash)
-	}
-
-	return findID(ctx, tx, findResourceIDByConsumerHashQuery, hash)
-}
-
-func (this *ContractRepository) insertResourceVersion(
-	ctx context.Context,
-	tx pgx.Tx,
-	resourceID int64,
-	contractID int64,
-	kind model.ChangeKind,
+	contract *model.UploadedContract,
+	changes map[string]model.ChangeKind,
+	ids map[string]int64,
 ) {
-	if _, err := tx.Exec(ctx, insertResourceVersionQuery, resourceID, contractID, string(kind)); err != nil {
-		panic(fmt.Errorf("error inserting resource version: %w", err))
+	var inserted []string
+	batch := &pgx.Batch{}
+
+	for hash, kind := range changes {
+		if _, stored := ids[hash]; kind != model.ChangeAdded || stored {
+			continue
+		}
+
+		resource := contract.Resources[hash]
+		inserted = append(inserted, hash)
+		batch.Queue(
+			insertResourceQuery,
+			contract.ParticipantID,
+			resource.Direction.String(),
+			resource.Protocol.String(),
+			resource.Body.String(),
+			resource.ConsumedProvider,
+			resource.ProviderHash(),
+			null.NewString(resource.ConsumerHash(), resource.IsConsumer()),
+		).QueryRow(scanID(ids, hash))
+	}
+
+	sendBatch(ctx, tx, batch, "resources")
+
+	identities := make(map[model.Protocol]map[int64]model.ResourceIdentity)
+	for _, hash := range inserted {
+		resource := contract.Resources[hash]
+		if identities[resource.Protocol] == nil {
+			identities[resource.Protocol] = make(map[int64]model.ResourceIdentity)
+		}
+
+		identities[resource.Protocol][ids[hash]] = resource.Identity
+	}
+
+	for protocol, byID := range identities {
+		firstID := slices.Min(slices.Collect(maps.Keys(byID)))
+		this.tableOf(strconv.FormatInt(firstID, 10), protocol).Insert(ctx, tx, byID)
 	}
 }
 
-// insertResourceBodies writes the bodies of every live resource of the snapshot, after its schemas.
+func (this *ContractRepository) findResourceIDsByHash(
+	ctx context.Context,
+	tx pgx.Tx,
+	providerHashes []string,
+	consumerHashes []string,
+) map[string]int64 {
+	rows, err := tx.Query(ctx, findResourceIDsByHashQuery, providerHashes, consumerHashes)
+	if err != nil {
+		panic(fmt.Errorf("error looking up resource ids: %w", err))
+	}
+
+	defer rows.Close()
+
+	ids := make(map[string]int64, len(providerHashes)+len(consumerHashes))
+
+	for rows.Next() {
+		var hash string
+		var id int64
+
+		if err := rows.Scan(&hash, &id); err != nil {
+			panic(fmt.Errorf("error scanning resource id: %w", err))
+		}
+
+		ids[hash] = id
+	}
+
+	if err := rows.Err(); err != nil {
+		panic(fmt.Errorf("error reading resource ids: %w", err))
+	}
+
+	return ids
+}
+
 func (this *ContractRepository) insertResourceBodies(
 	ctx context.Context,
 	tx pgx.Tx,
 	contract *model.UploadedContract,
+	schemaIDs map[schemaName]int64,
+	resourceIDs map[string]int64,
 ) {
-	schemaIDs := this.findSchemaIDsByName(ctx, tx, contract.ParticipantID)
+	var bodies [][]any
 
 	for hash, resource := range contract.Resources {
-		resourceID, _ := this.findResourceIDByHash(ctx, tx, hash, resource.Direction)
-
 		for _, body := range resource.Bodies {
-			schemaID := null.NewInt(schemaIDs[body.Namespace][body.SchemaName.String], body.SchemaName.Valid)
-
-			if _, err := tx.Exec(ctx, insertResourceBodyQuery, resourceID, contract.ID, body.Source, schemaID); err != nil {
-				panic(fmt.Errorf("error inserting resource body: %w", err))
-			}
+			schemaID := null.NewInt(schemaIDs[schemaName{body.Namespace, body.SchemaName.String}], body.SchemaName.Valid)
+			bodies = append(bodies, []any{resourceIDs[hash], contract.ID, body.Source, schemaID})
 		}
+	}
+
+	copyRows(ctx, tx, "resource_bodies", []string{"resource_id", "contract_id", "source", "schema_id"}, bodies)
+}
+
+func scanID[K comparable](ids map[K]int64, key K) func(pgx.Row) error {
+	return func(row pgx.Row) error {
+		var id int64
+		if err := row.Scan(&id); err != nil {
+			return err
+		}
+
+		ids[key] = id
+
+		return nil
+	}
+}
+
+func sendBatch(ctx context.Context, tx pgx.Tx, batch *pgx.Batch, rows string) {
+	if batch.Len() == 0 {
+		return
+	}
+
+	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
+		panic(fmt.Errorf("error inserting %s: %w", rows, err))
+	}
+}
+
+func copyRows(ctx context.Context, tx pgx.Tx, table string, columns []string, rows [][]any) {
+	if len(rows) == 0 {
+		return
+	}
+
+	if _, err := tx.CopyFrom(ctx, pgx.Identifier{table}, columns, pgx.CopyFromRows(rows)); err != nil {
+		panic(fmt.Errorf("error copying into %s: %w", table, err))
 	}
 }
 

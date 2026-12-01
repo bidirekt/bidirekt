@@ -10,7 +10,7 @@ import (
 	"github.com/bidirekt/broker/internal/contracts/violation"
 )
 
-func TestViolation_SerializaEmCamelCase(t *testing.T) {
+func TestViolation_SerializesInCamelCase(t *testing.T) {
 	subject := violation.Violation{
 		ErrorCode: "key.unknown",
 		Path:      "provides;rest;/pets;patch",
@@ -29,7 +29,7 @@ func TestViolation_SerializaEmCamelCase(t *testing.T) {
 	}`, string(raw))
 }
 
-func TestSortedByLocation_OrdenaPelaOrigemDepoisPeloCaminho(t *testing.T) {
+func TestSortedByLocation_SortsBySourceThenByPath(t *testing.T) {
 	violations := []violation.Violation{
 		{ErrorCode: "schema.duplicate", Path: "a", Source: "b.yaml"},
 		{ErrorCode: "schema.duplicate", Path: "z", Source: "a.yaml"},
@@ -41,7 +41,7 @@ func TestSortedByLocation_OrdenaPelaOrigemDepoisPeloCaminho(t *testing.T) {
 	}, violation.SortedByLocation(violations))
 }
 
-func TestSortedByLocation_EmpateMantemAOrdemDeEntrada(t *testing.T) {
+func TestSortedByLocation_TieKeepsTheInputOrder(t *testing.T) {
 	violations := []violation.Violation{
 		{ErrorCode: "schema.duplicate", Path: "schemas;Pet", Source: "a.yaml"},
 		{ErrorCode: "resource.duplicate", Path: "provides;rest;/pets;get;responses;200", Source: "a.yaml"},
@@ -55,7 +55,7 @@ func TestSortedByLocation_EmpateMantemAOrdemDeEntrada(t *testing.T) {
 	}, violation.SortedByLocation(violations))
 }
 
-func TestSortedByLocation_NaoAlteraAEntrada(t *testing.T) {
+func TestSortedByLocation_LeavesTheInputUnchanged(t *testing.T) {
 	violations := []violation.Violation{{Source: "b.yaml"}, {Source: "a.yaml"}}
 
 	violation.SortedByLocation(violations)

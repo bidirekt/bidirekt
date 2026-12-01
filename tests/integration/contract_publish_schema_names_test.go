@@ -109,7 +109,7 @@ const namesSingleFileJSON = `{
     "rest": {
       "/pets": {
         "get": {
-          "responses": { "200": "Inexistente" }
+          "responses": { "200": "Nonexistent" }
         }
       }
     }
@@ -144,7 +144,7 @@ func (this *IntegrationSuite) TestPublishContract_UnresolvedResponseSchema_Singl
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.unresolved_name","path":"provides;rest;/pets;get;responses;200","source":"api.yaml","details":{"schema":"Inexistente","resource":"provides GET /pets 200"}}`+
+		`{"code":"schema.unresolved_name","path":"provides;rest;/pets;get;responses;200","source":"api.yaml","details":{"schema":"Nonexistent","resource":"provides GET /pets 200"}}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
