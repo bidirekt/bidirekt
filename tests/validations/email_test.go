@@ -9,7 +9,7 @@ import (
 )
 
 func TestEmail_AcceptsOneAtWithTextOnBothSides(t *testing.T) {
-	for _, value := range []string{"ana@x.com", "a@b", "Ana.Silva+broker@Example.COM", "josé@exemplo.br"} {
+	for _, value := range []string{"ana@x.com", "a@b", "Ana.Silva+broker@Example.COM", "josé@example.br"} {
 		t.Run(value, func(t *testing.T) {
 			assert.NoError(t, validations.Email(value))
 		})

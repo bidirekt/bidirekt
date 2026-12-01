@@ -28,7 +28,7 @@ func atLeastThreeLetters(key string) error {
 	return nil
 }
 
-func TestMap_TodasAsChavesSeguemOMesmoNo(t *testing.T) {
+func TestMap_EveryKeyFollowsTheSameNode(t *testing.T) {
 	subject := descriptor.Map(descriptor.Key{}, descriptor.Object(descriptor.Fields{
 		"type": descriptor.Enum{ErrorCode: "schema.invalid_type", Allowed: []string{"object", "array"}},
 	}))
@@ -39,7 +39,7 @@ func TestMap_TodasAsChavesSeguemOMesmoNo(t *testing.T) {
 	assert.Equal(t, "Owner;type", violations[0].Path)
 }
 
-func TestMap_ChaveSemRegraAceitaQualquerTexto(t *testing.T) {
+func TestMap_KeyWithoutARuleAcceptsAnyText(t *testing.T) {
 	subject := descriptor.Map(descriptor.Key{}, descriptor.String())
 
 	violations := descriptor.Validate(subject, mapDocument(t, "\"/users/{id}\": a\nBilling-API: b\n600: c\n"), "api.yaml")
@@ -47,7 +47,7 @@ func TestMap_ChaveSemRegraAceitaQualquerTexto(t *testing.T) {
 	assert.Empty(t, violations)
 }
 
-func TestMap_ChaveReprovadaSaiComCodigoChaveEErro(t *testing.T) {
+func TestMap_RejectedKeyComesWithItsCodeKeyAndError(t *testing.T) {
 	subject := descriptor.Map(descriptor.Key{ErrorCode: "key.short", Check: atLeastThreeLetters}, descriptor.String())
 
 	violations := descriptor.Validate(subject, mapDocument(t, "ab: x\n"), "api.yaml")
@@ -74,7 +74,7 @@ func TestMap_ARejectedKeyWithItsOwnDetails_CarriesThemInsteadOfKeyAndError(t *te
 	assert.Equal(t, map[string]any{"name": "ab"}, violations[0].Details)
 }
 
-func TestMap_ChaveReprovadaNaoDesceNoValor(t *testing.T) {
+func TestMap_RejectedKeyDoesNotDescendIntoTheValue(t *testing.T) {
 	subject := descriptor.Map(descriptor.Key{ErrorCode: "key.short", Check: atLeastThreeLetters}, descriptor.Object(descriptor.Fields{}))
 
 	violations := descriptor.Validate(subject, mapDocument(t, "ab:\n  patch: nope\n"), "api.yaml")
@@ -83,17 +83,17 @@ func TestMap_ChaveReprovadaNaoDesceNoValor(t *testing.T) {
 	assert.Equal(t, "key.short", violations[0].ErrorCode)
 }
 
-func TestMap_ChavesSaemEmOrdemEstavel(t *testing.T) {
+func TestMap_KeysComeOutInAStableOrder(t *testing.T) {
 	subject := descriptor.Map(descriptor.Key{}, descriptor.String())
 
-	violations := descriptor.Validate(subject, mapDocument(t, "beta: {}\nalfa: {}\n"), "api.yaml")
+	violations := descriptor.Validate(subject, mapDocument(t, "beta: {}\nalpha: {}\n"), "api.yaml")
 
 	require.Len(t, violations, 2)
-	assert.Equal(t, "alfa", violations[0].Path)
+	assert.Equal(t, "alpha", violations[0].Path)
 	assert.Equal(t, "beta", violations[1].Path)
 }
 
-func TestMap_NuloContaComoVazio(t *testing.T) {
+func TestMap_NullCountsAsEmpty(t *testing.T) {
 	subject := descriptor.Map(descriptor.Key{ErrorCode: "key.short", Check: atLeastThreeLetters}, descriptor.String())
 
 	violations := descriptor.Validate(subject, nil, "api.yaml")
@@ -101,7 +101,7 @@ func TestMap_NuloContaComoVazio(t *testing.T) {
 	assert.Empty(t, violations)
 }
 
-func TestMap_RejeitaSequenciaComoKind(t *testing.T) {
+func TestMap_RejectsASequenceAsKind(t *testing.T) {
 	subject := descriptor.Map(descriptor.Key{}, descriptor.String())
 
 	violations := descriptor.Validate(subject, []any{"a", "b"}, "api.yaml")
