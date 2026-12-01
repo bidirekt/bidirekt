@@ -281,21 +281,21 @@ func typenameConsumer(typename, schemas string) string {
 		"schemas:\n  Pet:\n    type: object\n    properties:\n      __typename: " + typename + "\n      name: {type: string}\n" + schemas
 }
 
-func TestRules_ATypenameThatIsNotAnEnum_IsRefusedWithTheTypeItNames(t *testing.T) {
+func TestRules_ATypenameThatIsNeitherAStringNorAnEnum_IsRefusedWithTheTypeItNames(t *testing.T) {
 	cases := map[string]struct {
 		typename string
 		schemas  string
 		typeName string
 	}{
-		"a string":          {typename: "{type: string}", typeName: "string"},
-		"an object":         {typename: "{type: object, properties: {name: {type: string}}}", typeName: "object"},
-		"a ref to a string": {typename: "{ref: PetName}", schemas: "  PetName: {type: string}\n", typeName: "string"},
+		"an object":           {typename: "{type: object, properties: {name: {type: string}}}", typeName: "object"},
+		"an integer":          {typename: "{type: integer}", typeName: "integer"},
+		"a ref to an integer": {typename: "{ref: PetName}", schemas: "  PetName: {type: integer}\n", typeName: "integer"},
 	}
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			assert.Equal(t, []violation.Violation{{
-				ErrorCode: "schema.typename_not_enum",
+				ErrorCode: "schema.typename_not_string_or_enum",
 				Path:      "schemas;Pet;properties;__typename",
 				Source:    "petstore_web.yaml",
 				Details:   map[string]any{"type": tc.typeName},
@@ -304,10 +304,12 @@ func TestRules_ATypenameThatIsNotAnEnum_IsRefusedWithTheTypeItNames(t *testing.T
 	}
 }
 
-func TestRules_ATypenameThatIsAnEnum_IsAllowedInPlaceOrByRef(t *testing.T) {
+func TestRules_ATypenameThatIsAnEnumOrAString_IsAllowedInPlaceOrByRef(t *testing.T) {
 	cases := map[string]struct{ typename, schemas string }{
-		"in place": {typename: "{type: enum, members: [Pet]}"},
-		"by ref":   {typename: "{ref: PetTypename}", schemas: "  PetTypename: {type: enum, members: [Pet]}\n"},
+		"an enum in place":  {typename: "{type: enum, members: [Pet]}"},
+		"an enum by ref":    {typename: "{ref: PetTypename}", schemas: "  PetTypename: {type: enum, members: [Pet]}\n"},
+		"a string in place": {typename: "{type: string}"},
+		"a string by ref":   {typename: "{ref: PetTypename}", schemas: "  PetTypename: {type: string}\n"},
 	}
 
 	for name, tc := range cases {
