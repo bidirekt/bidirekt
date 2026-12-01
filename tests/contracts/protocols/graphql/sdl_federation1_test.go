@@ -48,30 +48,23 @@ func subgraphSchemaNames(declarations protocol.Declarations) []string {
 	return names
 }
 
-func TestSDLFormat_Federation1_ASubgraphWithoutALink_IsReadWithTheFederation1Directives(t *testing.T) {
-	declarations, err := readSubgraphSDL(federation1ReviewsSDL, inPetstoreGraph)
-	require.NoError(t, err)
+func TestSDLFormat_Federation1_ASubgraphWithoutALink_IsReadWithTheFederation1Directives_WithAndWithoutAGraph(t *testing.T) {
+	for name, yaml := range map[string]protocol.Declarations{"with a graph": inPetstoreGraph, "without a graph": {}} {
+		declarations, err := readSubgraphSDL(federation1ReviewsSDL, yaml)
+		require.NoError(t, err, name)
 
-	merged, violations := graphqlcontracts.New().MergeExtensions(declarations.ExtensionPieces["graphql"])
-	require.Empty(t, violations)
+		merged, violations := graphqlcontracts.New().MergeExtensions(declarations.ExtensionPieces["graphql"])
+		require.Empty(t, violations, name)
 
-	extension := merged.(graphqlmodel.Extension)
-	assert.Empty(t, extension.LinkSource)
-	assert.Equal(t, []graphqlmodel.Directive{
-		{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
-		{Coordinate: "Pet.name", Directive: "external", Resolvable: true},
-		{Coordinate: "Pet.reviews", Directive: "requires", Fields: "name", Resolvable: true},
-		{Coordinate: "Review", Directive: "key", Fields: "id", Resolvable: true},
-		{Coordinate: "Review.pet", Directive: "provides", Fields: "name", Resolvable: true},
-	}, extension.Directives)
-	assert.ElementsMatch(t, []string{"Pet", "Query", "Review", "Query:topReviews:arguments", "Query:topReviews:returns"}, subgraphSchemaNames(declarations))
-}
-
-func TestSDLFormat_Federation1_WithoutAGraph_TheSameSDLIsAReadError(t *testing.T) {
-	_, err := readSubgraphSDL(federation1ReviewsSDL, protocol.Declarations{})
-
-	require.Error(t, err)
-	assert.Equal(t, `reviews.graphqls:12:12: Undefined directive external.`, err.Error())
+		assert.Equal(t, []graphqlmodel.Directive{
+			{Coordinate: "Pet", Directive: "key", Fields: "id", Resolvable: true},
+			{Coordinate: "Pet.name", Directive: "external", Resolvable: true},
+			{Coordinate: "Pet.reviews", Directive: "requires", Fields: "name", Resolvable: true},
+			{Coordinate: "Review", Directive: "key", Fields: "id", Resolvable: true},
+			{Coordinate: "Review.pet", Directive: "provides", Fields: "name", Resolvable: true},
+		}, merged.(graphqlmodel.Extension).Directives, name)
+		assert.ElementsMatch(t, []string{"Pet", "Query", "Review", "Query:topReviews:arguments", "Query:topReviews:returns"}, subgraphSchemaNames(declarations), name)
+	}
 }
 
 func TestSDLFormat_Federation1_AGraphOutsideTheNameFormat_IsRefusedAtTheGraphNotReadWithoutIt(t *testing.T) {

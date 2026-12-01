@@ -404,7 +404,7 @@ func (this *IntegrationSuite) TestPublishSDL_AnInvalidSDL_IsA400WithTheParserTex
 	this.assertNothingPublishedFromSDL()
 }
 
-func (this *IntegrationSuite) TestPublishSDL_AnExtendOfATypeNoFileDefines_IsA400WithTheGraphQLJSTextAndNothingStored() {
+func (this *IntegrationSuite) TestPublishSDL_AnExtendOfATypeNoFileDefines_PublishesAsItsDefinition() {
 	this.createSDLPublishParticipant()
 
 	status, body := this.publishSDL("1",
@@ -412,9 +412,12 @@ func (this *IntegrationSuite) TestPublishSDL_AnExtendOfATypeNoFileDefines_IsA400
 		contractFragment{"graph/query.graphqls", "extend type Query {\n  pet(id: ID!): Pet\n}\n"},
 	)
 
-	this.Equal(http.StatusBadRequest, status)
-	this.JSONEq(`{"message":"graph/query.graphqls:1:13: Cannot extend type \"Query\" because it is not defined."}`, body)
-	this.assertNothingPublishedFromSDL()
+	this.Require().Equal(http.StatusOK, status, body)
+
+	repo := repository.NewContractRepository(this.Pool, repository.Protocols{Tables: []repository.ProtocolTable{graphqlrepository.New()}})
+	published, found := repo.GetContractByNameAndVersion(context.Background(), sdlPublishParticipant, "1")
+	this.Require().True(found)
+	this.Equal([]string{"query pet arguments", "query pet returns"}, sdlPublishResources(published))
 }
 
 func (this *IntegrationSuite) TestPublishSDL_ADocumentOfOperations_IsA400AndNothingStored() {

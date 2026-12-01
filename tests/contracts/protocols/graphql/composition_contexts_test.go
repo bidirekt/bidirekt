@@ -140,3 +140,24 @@ func TestToComposedGraph_AContextWhoseSelectionNoKeyLeadsTo_CannotBeResolved(t *
 
 	assert.Equal(t, []string{`query owner.pet.greeting can't be resolved: no resolvable @key leads from petstore_greetings 2.0.0 to what its @fromContext(field: "$owner { name }") selects on Owner`}, errors)
 }
+
+func TestToComposedGraph_AFromContextThatSelectsNoValidFieldSet_CannotBeResolved(t *testing.T) {
+	errors := contextsErrors(contextsMember(t, "petstore_api", "1.4.0", `
+type Query {
+  owner: Owner
+}
+
+type Owner @key(fields: "id") @context(name: "owner") {
+  id: ID!
+  name: String!
+  pet: Pet
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+  greeting(name: String @fromContext(field: "$owner { name")): String @shareable
+}
+`))
+
+	assert.Equal(t, []string{`query owner.pet.greeting can't be resolved: the @fromContext(field: "$owner { name") of petstore_api 1.4.0 doesn't select a valid field set`}, errors)
+}

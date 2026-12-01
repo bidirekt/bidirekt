@@ -247,32 +247,38 @@ scalar link__Import
 	this.Equal([]string{"Pet", "Query", "Query:pet:arguments", "Query:pet:returns"}, names)
 }
 
-func (this *IntegrationSuite) TestGraphQLFederationPublish_AKeyNamingAFieldTheTypeLacksIsRefused() {
+func (this *IntegrationSuite) TestGraphQLFederationPublish_AKeyNamingAFieldTheTypeLacksIsPublished() {
 	sdl := "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ntype Query {\n  product: Product\n}\n\ntype Product @key(fields: \"sku\") {\n  upc: String!\n}\n"
 
 	status, body := this.publishFederatedSubgraph(sdl)
 
-	this.Equal(http.StatusBadRequest, status)
-	this.JSONEq(`{"message":"schema.graphqls:7:14: @key(fields: \"sku\") on Product names sku, which Product doesn't define"}`, body)
-	this.Equal(0, this.countRows("contracts"))
+	this.Equal(http.StatusOK, status, body)
+	this.Equal(1, this.countRows("contracts"))
 }
 
-func (this *IntegrationSuite) TestGraphQLFederationPublish_AKeyThatIsNotAFieldSetIsRefused() {
+func (this *IntegrationSuite) TestGraphQLFederationPublish_AKeyThatIsNotAFieldSetIsPublished() {
 	sdl := "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ntype Query {\n  product: Product\n}\n\ntype Product @key(fields: \"id {\") {\n  id: ID!\n}\n"
 
 	status, body := this.publishFederatedSubgraph(sdl)
 
-	this.Equal(http.StatusBadRequest, status)
-	this.JSONEq(`{"message":"schema.graphqls:7:14: @key(fields: \"id {\") on Product is not a valid field set"}`, body)
-	this.Equal(0, this.countRows("contracts"))
+	this.Equal(http.StatusOK, status, body)
+	this.Equal(1, this.countRows("contracts"))
 }
 
-func (this *IntegrationSuite) TestGraphQLFederationPublish_AKeyWhoseOwnDefinitionLacksFieldsIsRefused() {
+func (this *IntegrationSuite) TestGraphQLFederationPublish_AKeyWhoseOwnDefinitionLacksFieldsIsPublished() {
 	sdl := "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ndirective @key repeatable on OBJECT | INTERFACE\n\ntype Query {\n  product: Product\n}\n\ntype Product @key {\n  id: ID!\n}\n"
 
 	status, body := this.publishFederatedSubgraph(sdl)
 
-	this.Equal(http.StatusBadRequest, status)
-	this.JSONEq(`{"message":"schema.graphqls:9:14: @key(fields: \"\") on Product is not a valid field set"}`, body)
-	this.Equal(0, this.countRows("contracts"))
+	this.Equal(http.StatusOK, status, body)
+	this.Equal(1, this.countRows("contracts"))
+}
+
+func (this *IntegrationSuite) TestGraphQLFederationPublish_TwoIdenticalKeysArePublishedOnce() {
+	sdl := "extend schema @link(url: \"https://specs.apollo.dev/federation/v2.3\", import: [\"@key\"])\n\ntype Query {\n  product: Product\n}\n\ntype Product @key(fields: \"id\") @key(fields: \"id,\") {\n  id: ID!\n}\n"
+
+	status, body := this.publishFederatedSubgraph(sdl)
+
+	this.Equal(http.StatusOK, status, body)
+	this.Equal(1, this.countRows("graphql_federation_directives"))
 }

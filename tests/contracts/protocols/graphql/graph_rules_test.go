@@ -34,23 +34,12 @@ func TestRules_AGraphWithoutTheSDL_IsRefusedAtTheGraph(t *testing.T) {
 }
 
 func TestRules_AGraphWithTheSDL_IsAccepted(t *testing.T) {
-	violations := graphRuleViolations(graphqlmodel.Extension{Graph: "petstore_graph", GraphSource: "graph.yaml", LinkSource: "schema.graphqls"}, "yaml", "graphql")
+	violations := graphRuleViolations(graphqlmodel.Extension{Graph: "petstore_graph", GraphSource: "graph.yaml"}, "yaml", "graphql")
 
 	assert.Empty(t, violations)
 }
 
-func TestRules_AFederatedSDLWithoutGraph_IsRefusedAtTheLinkFile(t *testing.T) {
-	violations := graphRuleViolations(graphqlmodel.Extension{LinkSource: "schema.graphqls"}, "graphql")
-
-	assert.Equal(t, []violation.Violation{{
-		ErrorCode: "graph.required_by_federation",
-		Path:      "",
-		Source:    "schema.graphqls",
-		Details:   map[string]any{},
-	}}, violations)
-}
-
-func TestRules_ASDLWithoutLinkAndWithoutGraph_IsAccepted(t *testing.T) {
+func TestRules_ASDLWithoutGraph_IsAccepted(t *testing.T) {
 	assert.Empty(t, graphRuleViolations(graphqlmodel.Extension{}, "graphql"))
 }
 

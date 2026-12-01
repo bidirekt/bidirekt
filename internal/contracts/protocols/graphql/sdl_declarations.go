@@ -52,10 +52,6 @@ func toDeclarations(schema *ast.Schema, federation federation) protocol.Declarat
 		pieces:         map[string]*graphqlmodel.Extension{},
 	}
 
-	if federation.linkSource != "" {
-		converted.pieceOf(federation.linkSource).LinkSource = federation.linkSource
-	}
-
 	for _, name := range slices.Sorted(maps.Keys(schema.Types)) {
 		definition := schema.Types[name]
 		if definition.BuiltIn || federation.definesType(name) {

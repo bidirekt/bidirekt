@@ -82,7 +82,6 @@ type Query {
 
 		assert.NotEmpty(t, declarations.Resources, name)
 		assert.Empty(t, merged.Directives, name)
-		assert.Empty(t, merged.LinkSource, name)
 	}
 }
 

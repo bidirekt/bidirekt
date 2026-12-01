@@ -22,18 +22,3 @@ func graphWithoutSchema(declarations protocol.Declarations) []violation.Violatio
 		Details:   map[string]any{"graph": extension.Graph},
 	}}
 }
-
-// A federated SDL is a subgraph, and a subgraph belongs to a graph.
-func federationWithoutGraph(declarations protocol.Declarations) []violation.Violation {
-	extension, _ := declarations.Extensions[graphqlmodel.Protocol.String()].(graphqlmodel.Extension)
-	if extension.LinkSource == "" || extension.Graph != "" {
-		return nil
-	}
-
-	return []violation.Violation{{
-		ErrorCode: "graph.required_by_federation",
-		Path:      "",
-		Source:    extension.LinkSource,
-		Details:   map[string]any{},
-	}}
-}

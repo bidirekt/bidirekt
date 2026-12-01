@@ -1011,3 +1011,85 @@ type Pet @key(fields: "id") {
 
 	assert.Equal(t, []string{"query pet.cost can't be resolved: petstore_shipping 2.0.0 fills an argument of Pet.cost from the context owner, which no type above it in the query sets"}, errors)
 }
+
+func TestToComposedGraph_AFieldBehindAKeyThatIsNotAFieldSet_CannotBeResolved(t *testing.T) {
+	errors := satisfiabilityErrors(
+		satisfiabilityMember(t, "petstore_api", "1.4.0", satisfiabilityAPISDL),
+		satisfiabilityMember(t, "petstore_reviews", "2.0.0", `
+type Pet @key(fields: "id {") {
+  id: ID!
+  reviews: [Review!]!
+}
+
+type Review {
+  body: String!
+}
+`),
+	)
+
+	assert.Equal(t, []string{"query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"}, errors)
+}
+
+func TestToComposedGraph_AFieldBehindAKeyNamingAFieldItsSubgraphLacks_CannotBeResolved(t *testing.T) {
+	for _, fields := range []string{"name", "owner { email }"} {
+		errors := satisfiabilityErrors(
+			satisfiabilityMember(t, "petstore_api", "1.4.0", `
+type Query {
+  pet(id: ID!): Pet
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+  name: String!
+  owner: Owner!
+}
+
+type Owner {
+  id: ID!
+  email: String!
+}
+`),
+			satisfiabilityMember(t, "petstore_reviews", "2.0.0", `
+type Pet @key(fields: "`+fields+`") {
+  id: ID!
+  owner: Owner!
+  reviews: [Review!]!
+}
+
+type Owner {
+  id: ID!
+}
+
+type Review {
+  body: String!
+}
+`),
+		)
+
+		assert.Equal(t, []string{"query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"}, errors, fields)
+	}
+}
+
+func TestToComposedGraph_ARequiresThatIsNotAFieldSet_CannotBeResolved(t *testing.T) {
+	errors := satisfiabilityErrors(
+		satisfiabilityMember(t, "petstore_shipping", "2.0.0", requiresLink+`
+type Query {
+  pet: Pet
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+  weight: Int @external
+  shippingCost: Int @requires(fields: "weight {")
+}
+`),
+		satisfiabilityMember(t, "petstore_api", "1.4.0", `
+type Pet @key(fields: "id") {
+  id: ID!
+  weight: Int
+}
+`),
+	)
+
+	assert.Equal(t, []string{`query pet.shippingCost can't be resolved: the @requires(fields: "weight {") of petstore_shipping 2.0.0 is not a valid field set`}, errors)
+}

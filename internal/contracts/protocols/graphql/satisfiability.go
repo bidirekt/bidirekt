@@ -98,7 +98,7 @@ func (this subgraph) contextNamesOf(coordinate string) []string {
 func (this *composition) unreachedContextOf(current reach, member subgraph, coordinate string) (contextRead, contextSet, bool) {
 	for _, read := range member.contextual[coordinate] {
 		set, _ := current.contextSetFor(member, read)
-		if !this.resolvable(reach{typeName: set.typeName, at: []subgraph{member}, provided: map[string]ast.SelectionSet{}, own: map[string]string{}}, read.selections) {
+		if !read.selects.parsed || !this.resolvable(reach{typeName: set.typeName, at: []subgraph{member}, provided: map[string]ast.SelectionSet{}, own: map[string]string{}}, read.selects.selections) {
 			return read, set, true
 		}
 	}
@@ -207,15 +207,23 @@ func (this *composition) reachFields(current reach, unresolved map[string]bool) 
 		switch {
 		case containsSubgraph(contextsSet, missed):
 			read, set, _ := this.unreachedContextOf(current, missed, coordinate)
-			this.addError(coordinate, fmt.Sprintf("%s no resolvable @key leads from %s to what its @fromContext(field: %q) selects on %s",
-				at, missed.label, read.field, set.typeName), missed)
+			if read.selects.parsed {
+				this.addError(coordinate, fmt.Sprintf("%s no resolvable @key leads from %s to what its @fromContext(field: %q) selects on %s",
+					at, missed.label, read.field, set.typeName), missed)
+			} else {
+				this.addError(coordinate, fmt.Sprintf("%s the @fromContext(field: %q) of %s doesn't select a valid field set", at, read.field, missed.label), missed)
+			}
 		case containsSubgraph(requiresMet, missed):
 			this.addError(coordinate, fmt.Sprintf("%s %s fills an argument of %s from the context %s, which no type above it in the query sets",
 				at, missed.label, coordinate, strings.Join(missed.contextNamesOf(coordinate), " and ")), missed)
 		case containsSubgraph(reachable, missed):
 			requires, _ := missed.directiveOf(coordinate, graphqlmodel.RequiresDirective)
-			this.addError(coordinate, fmt.Sprintf("%s no resolvable @key leads from %s to what its @requires(fields: %q) selects on %s",
-				at, missed.label, requires.Fields, current.typeName), missed)
+			if missed.requires[coordinate].parsed {
+				this.addError(coordinate, fmt.Sprintf("%s no resolvable @key leads from %s to what its @requires(fields: %q) selects on %s",
+					at, missed.label, requires.Fields, current.typeName), missed)
+			} else {
+				this.addError(coordinate, fmt.Sprintf("%s the @requires(fields: %q) of %s is not a valid field set", at, requires.Fields, missed.label), missed)
+			}
 		default:
 			this.addError(coordinate, fmt.Sprintf("%s no resolvable @key leads from %s to %s on %s", at, current.at[0].label, missed.label, current.typeName), current.at[0], missed)
 		}
@@ -241,9 +249,13 @@ func labelledSidesOf(coordinate string, resolvers []subgraph) []subgraph {
 // A subgraph resolves a field it marks @requires once it gets what the @requires selects: from itself, or from the
 // subgraphs its position at the type leads to by resolvable @keys.
 func (this *composition) meetsRequires(current reach, member subgraph, coordinate string) bool {
-	selections, requires := member.requires[coordinate]
+	required, requires := member.requires[coordinate]
 	if !requires {
 		return true
+	}
+
+	if !required.parsed {
+		return false
 	}
 
 	provided := map[string]ast.SelectionSet{}
@@ -251,7 +263,7 @@ func (this *composition) meetsRequires(current reach, member subgraph, coordinat
 		provided[member.name] = selected
 	}
 
-	return this.resolvable(reach{typeName: current.typeName, at: []subgraph{member}, provided: provided, own: map[string]string{}}, selections)
+	return this.resolvable(reach{typeName: current.typeName, at: []subgraph{member}, provided: provided, own: map[string]string{}}, required.selections)
 }
 
 func (this *composition) resolvable(from reach, selections ast.SelectionSet) bool {
@@ -335,11 +347,9 @@ func (this *composition) enteredFrom(current reach) []subgraph {
 				continue
 			}
 
-			if (root && member.definesType(typeName)) || slices.ContainsFunc(this.keysAt(member, typeName), func(key graphqlmodel.Directive) bool {
-				selections, _ := parseFieldSet(key.Fields)
-
-				return key.Directive == graphqlmodel.KeyDirective && key.Resolvable && slices.ContainsFunc(entered, func(from subgraph) bool {
-					return from.resolvesAll(typeName, selections, current.provided[from.name])
+			if (root && member.definesType(typeName)) || slices.ContainsFunc(this.keysAt(member, typeName), func(key ast.SelectionSet) bool {
+				return slices.ContainsFunc(entered, func(from subgraph) bool {
+					return from.resolvesAll(typeName, key, current.provided[from.name])
 				})
 			}) {
 				entered = append(entered, member)
@@ -351,21 +361,55 @@ func (this *composition) enteredFrom(current reach) []subgraph {
 	return entered
 }
 
-// keysAt are the directives whose @keys enter a subgraph at a type: the type's own, or, at an implementation of an
+// keysAt are the resolvable @keys that enter a subgraph at a type: the type's own, or, at an implementation of an
 // interface the subgraph marks @interfaceObject, the interface's.
-func (this *composition) keysAt(member subgraph, typeName string) []graphqlmodel.Directive {
+func (this *composition) keysAt(member subgraph, typeName string) []ast.SelectionSet {
 	if member.definesType(typeName) {
-		return member.directives[typeName]
+		return member.keysOf(typeName)
 	}
 
-	var keys []graphqlmodel.Directive
-	for coordinate, directives := range member.directives {
+	var keys []ast.SelectionSet
+	for coordinate := range member.directives {
 		if _, implements := this.schemas[coordinate][model.MemberSegment(typeName)]; implements && member.marks(coordinate, graphqlmodel.InterfaceObjectDirective) {
-			keys = append(keys, directives...)
+			keys = append(keys, member.keysOf(coordinate)...)
 		}
 	}
 
 	return keys
+}
+
+// A @key counts only when its field set parses and the subgraph declares every field it selects; any other @key enters
+// nowhere.
+func (this subgraph) keysOf(typeName string) []ast.SelectionSet {
+	var keys []ast.SelectionSet
+	for _, directive := range this.directives[typeName] {
+		if directive.Directive != graphqlmodel.KeyDirective || !directive.Resolvable {
+			continue
+		}
+
+		if selections, valid := parseFieldSet(directive.Fields); valid && this.declaresAll(typeName, selections) {
+			keys = append(keys, selections)
+		}
+	}
+
+	return keys
+}
+
+func (this subgraph) declaresAll(typeName string, selections ast.SelectionSet) bool {
+	for _, selection := range selections {
+		field := selection.(*ast.Field)
+		coordinate := typeName + "." + field.Name
+
+		if this.kinds[coordinate] != graphqlmodel.FieldKind {
+			return false
+		}
+
+		if len(field.SelectionSet) > 0 && !this.declaresAll(this.namedTypes[coordinate], field.SelectionSet) {
+			return false
+		}
+	}
+
+	return true
 }
 
 func (this subgraph) resolvesAll(typeName string, selections, provided ast.SelectionSet) bool {
