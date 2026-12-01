@@ -599,10 +599,10 @@ func (this federation) toExternalFields(schema *ast.Schema) map[string]bool {
 }
 
 // @tag alone doesn't make a Federation 1 subgraph: plain schemas use it too.
-var federation1Directives = []string{"key", "external", "requires", "provides", "extends"}
-
 func usesFederation1(documents []*ast.SchemaDocument) bool {
 	return slices.ContainsFunc(directiveUses(documents), func(directive *ast.Directive) bool {
-		return slices.Contains(federation1Directives, directive.Name)
+		_, isFederation1 := federation1Link.localNames["@"+directive.Name]
+
+		return isFederation1 && directive.Name != "tag"
 	})
 }
