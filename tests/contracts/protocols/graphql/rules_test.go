@@ -188,6 +188,16 @@ func TestRules_ArgumentsOfAConsumedFieldNamingAnythingButAnObject_AreRefusedWith
 			schemas:   "  MaybeArgs: {ref: PetArgs, nullable: true}\n  PetArgs: {type: object, properties: {id: {type: string}}}\n",
 			details:   map[string]any{"schema": "MaybeArgs", "reason": "nullable"},
 		},
+		"an object naming a GraphQL type": {
+			arguments: "PetArgs",
+			schemas:   "  PetArgs: {type: object, name: PetFilter, properties: {id: {type: string}}}\n",
+			details:   map[string]any{"schema": "PetArgs", "reason": "named", "name": "PetFilter"},
+		},
+		"a ref to an object naming a GraphQL type": {
+			arguments: "PetArgs",
+			schemas:   "  PetArgs: {ref: Filter}\n  Filter: {type: object, name: PetFilter, properties: {id: {type: string}}}\n",
+			details:   map[string]any{"schema": "PetArgs", "reason": "named", "name": "PetFilter"},
+		},
 	}
 
 	for name, tc := range cases {
@@ -217,6 +227,10 @@ func TestRules_ArgumentsOfAPropertyNamingAnythingButAnObject_AreRefusedWhereWrit
 		"a ref to a nullable object": {
 			schemas: "  ReviewsArgs: {ref: MaybeArgs}\n  MaybeArgs: {type: object, nullable: true, properties: {first: {type: integer}}}\n",
 			details: map[string]any{"schema": "ReviewsArgs", "reason": "nullable"},
+		},
+		"an object naming a GraphQL type": {
+			schemas: "  ReviewsArgs: {type: object, name: ReviewFilter, properties: {first: {type: integer}}}\n",
+			details: map[string]any{"schema": "ReviewsArgs", "reason": "named", "name": "ReviewFilter"},
 		},
 	}
 
@@ -273,6 +287,35 @@ schemas:
     properties:
       reviews: {type: array, items: {type: string}, arguments: ReviewsArgs}
   ReviewsArgs: {type: integer}
+`))
+}
+
+func TestRules_ANamedInputObjectInsideTheArguments_IsAllowed(t *testing.T) {
+	assert.Empty(t, argumentsViolations(t, `consumes:
+  petstore_api:
+    graphql:
+      query:
+        pets: {arguments: PetsArgs, returns: PetList}
+schemas:
+  PetsArgs: {type: object, properties: {filter: {ref: Filter}, status: {type: enum, name: PetStatus, members: [SOLD]}}}
+  Filter: {type: object, name: PetFilter, properties: {name: {type: scalar, name: String}}}
+  PetList: {type: array, items: {type: object, name: Pet, properties: {id: {type: scalar, name: ID}}}}
+`))
+}
+
+func TestRules_ANamedObjectOrEnumAnotherProtocolReaches_IsRefusedLikeAKeyOfAnotherType(t *testing.T) {
+	assert.Equal(t, []violation.Violation{
+		{ErrorCode: "schema.key_not_allowed", Path: "schemas;Pet", Source: "petstore_web.yaml", Details: map[string]any{"key": "name", "type": "object"}},
+		{ErrorCode: "schema.key_not_allowed", Path: "schemas;Pet;properties;status", Source: "petstore_web.yaml", Details: map[string]any{"key": "name", "type": "enum"}},
+	}, argumentsViolations(t, `consumes:
+  petstore_api:
+    rest:
+      /pets:
+        get:
+          responses:
+            200: Pet
+schemas:
+  Pet: {type: object, name: Pet, properties: {status: {type: enum, name: PetStatus, members: [SOLD]}}}
 `))
 }
 

@@ -134,9 +134,12 @@ func (this *typeConflicts) compareDeclarations(first, other schemagraph.Declarat
 }
 
 func typeName(declaration schemagraph.Declaration) string {
-	if declaration.Type == model.ScalarType {
+	switch {
+	case declaration.Type == model.ScalarType:
 		return declaration.Scalar
+	case declaration.Scalar != "":
+		return declaration.Type + " " + declaration.Scalar
+	default:
+		return declaration.Type
 	}
-
-	return declaration.Type
 }

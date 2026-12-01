@@ -92,9 +92,7 @@ func GraphQLModule() Module {
 		ReservedNames:      store,
 		Links:              store,
 		BindHooks: func(kernel *components.Components, contracts *repository.ContractRepository) compatibility_checker.ProtocolHooks {
-			return graphqlcontracts.NewCheckerHooks(
-				graphqlrepository.NewGraphLoader(kernel.Pool), repository.NewDeploymentRepository(kernel.Pool), contracts,
-			)
+			return graphqlcontracts.NewCheckerHooks(graphqlrepository.NewGraphLoader(kernel.Pool), contracts)
 		},
 		RegisterRoutes: show_graph.Register,
 	}

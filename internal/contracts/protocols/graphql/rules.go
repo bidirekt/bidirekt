@@ -30,7 +30,11 @@ func graphQLKeysOutsideGraphQL(declarations protocol.Declarations) []violation.V
 		}
 
 		if reached.unionProperties {
-			violations = append(violations, unionPropertiesNotAllowed(reached))
+			violations = append(violations, keyNotAllowed(reached, "properties", model.UnionType))
+		}
+
+		if reached.namedSchemaType != "" {
+			violations = append(violations, keyNotAllowed(reached, typeNameKey, reached.namedSchemaType))
 		}
 
 		if reached.typename != nil {
@@ -92,17 +96,19 @@ func endOfRefs(catalog contract.SchemasMap, schema contract.Schema) (end contrac
 	return schema, nullable, true
 }
 
-// Outside GraphQL a union reads no fields of its own, so it is refused as the core grammar refuses a key of another type.
-func unionPropertiesNotAllowed(reached reachedSchema) violation.Violation {
+// Outside GraphQL a union reads no fields of its own and an object or enum has no type name, so the key is refused as
+// the core grammar refuses a key of another type.
+func keyNotAllowed(reached reachedSchema, key, schemaType string) violation.Violation {
 	return violation.Violation{
 		ErrorCode: "schema.key_not_allowed",
 		Path:      reached.documentPath,
 		Source:    reached.source,
-		Details:   map[string]any{"key": "properties", "type": model.UnionType},
+		Details:   map[string]any{"key": key, "type": schemaType},
 	}
 }
 
-// A body of arguments is compared argument by argument, never as a whole, so it must name a non-nullable object.
+// A body of arguments is compared argument by argument, never as a whole, so it must name a non-nullable object, and
+// one no GraphQL type names.
 func argumentsNotObject(declarations protocol.Declarations) []violation.Violation {
 	var violations []violation.Violation
 
@@ -146,6 +152,8 @@ func toArgumentsRefusal(catalog contract.SchemasMap, name string) (map[string]an
 		return map[string]any{"schema": name, "reason": "not_object", "type": end.Type}, true
 	case nullable:
 		return map[string]any{"schema": name, "reason": "nullable"}, true
+	case end.Scalar != "":
+		return map[string]any{"schema": name, "reason": "named", "name": end.Scalar}, true
 	default:
 		return nil, false
 	}
@@ -163,6 +171,7 @@ type reachedSchema struct {
 	scalar          bool
 	arguments       string
 	unionProperties bool
+	namedSchemaType string
 	typename        *contract.Schema
 	protocol        model.Protocol
 }
@@ -223,7 +232,12 @@ func (this *graphQLKeysWalk) walk(schema contract.Schema, namespace, source stri
 		typename = &property
 	}
 
-	if schema.Type == model.ScalarType || schema.Arguments != "" || unionProperties || typename != nil {
+	var namedType string
+	if (schema.Type == model.ObjectType || schema.Type == model.EnumType) && schema.Scalar != "" {
+		namedType = schema.Type
+	}
+
+	if schema.Type == model.ScalarType || schema.Arguments != "" || unionProperties || namedType != "" || typename != nil {
 		this.reached = append(this.reached, reachedSchema{
 			source:          source,
 			namespace:       namespace,
@@ -231,6 +245,7 @@ func (this *graphQLKeysWalk) walk(schema contract.Schema, namespace, source stri
 			scalar:          schema.Type == model.ScalarType,
 			arguments:       schema.Arguments,
 			unionProperties: unionProperties,
+			namedSchemaType: namedType,
 			typename:        typename,
 			protocol:        reachedBy,
 		})

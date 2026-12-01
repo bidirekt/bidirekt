@@ -66,11 +66,37 @@ func TestSchemaVocabulary_ScalarJoinsTheAllowedTypes(t *testing.T) {
 	assert.Equal(t, "object, array, map, string, integer, float, number, boolean, enum, union, scalar", violations[0].Details["allowed"])
 }
 
+func TestSchemaVocabulary_ANameOnAnObjectAnEnumOrABuiltInScalar_IsValid(t *testing.T) {
+	violations := vocabularyViolations(t, `schemas:
+  PetFilter:
+    type: object
+    name: PetFilter
+    properties:
+      id: {type: scalar, name: ID}
+      name: {type: scalar, name: String}
+      age: {type: scalar, name: Int}
+      weight: {type: scalar, name: Float}
+      vaccinated: {type: scalar, name: Boolean}
+      status: {type: enum, name: PetStatus, members: [AVAILABLE]}
+`)
+
+	assert.Empty(t, violations)
+}
+
 func TestSchemaVocabulary_ANameOnAnotherType_IsNotAllowed(t *testing.T) {
-	violations := vocabularyViolations(t, "schemas:\n  Pet: {type: string, name: DateTime}\n")
+	violations := vocabularyViolations(t, `schemas:
+  Id: {type: string, name: ID}
+  Ids: {type: array, name: IDList, items: {type: string}}
+  Tags: {type: map, name: Tags, values: {type: string}}
+  Node: {type: union, name: Node, members: {Pet: {ref: Pet}}}
+  Pet: {type: object, properties: {id: {type: string}}}
+`)
 
 	assert.Equal(t, []violation.Violation{
-		{ErrorCode: "schema.key_not_allowed", Path: "schemas;Pet", Source: "web.yaml", Details: map[string]any{"key": "name", "type": "string"}},
+		{ErrorCode: "schema.key_not_allowed", Path: "schemas;Id", Source: "web.yaml", Details: map[string]any{"key": "name", "type": "string"}},
+		{ErrorCode: "schema.key_not_allowed", Path: "schemas;Ids", Source: "web.yaml", Details: map[string]any{"key": "name", "type": "array"}},
+		{ErrorCode: "schema.key_not_allowed", Path: "schemas;Node", Source: "web.yaml", Details: map[string]any{"key": "name", "type": "union"}},
+		{ErrorCode: "schema.key_not_allowed", Path: "schemas;Tags", Source: "web.yaml", Details: map[string]any{"key": "name", "type": "map"}},
 	}, violations)
 }
 
