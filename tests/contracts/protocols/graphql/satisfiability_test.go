@@ -133,6 +133,44 @@ type Pet @key(fields: "id") {
 	assert.Contains(t, satisfiabilityReturnsCatalog(t, composed, "pet")["Pet"], "name")
 }
 
+func TestToComposedGraph_AFieldServedAtOneReachOfItsTypeUnderARootField_StaysInThatRootFieldsCatalog(t *testing.T) {
+	composed, leftOut, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+		satisfiabilityMember(t, "petstore_api", "1.4.0", `
+type Query {
+  pet(id: ID!): Pet
+}
+
+type Pet @key(fields: "id", resolvable: false) {
+  id: ID!
+  name: String!
+}
+`),
+		satisfiabilityMember(t, "petstore_reviews", "2.0.0", `
+type Query {
+  reviews: [Review!]!
+}
+
+type Review {
+  body: String!
+  pet: Pet!
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+  reviews: [Review!]!
+}
+`),
+	})
+	require.Empty(t, errors)
+
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.reviews", Coordinate: "Pet.name", Cause: "query reviews.pet.name can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet"},
+	}, leftOut)
+
+	assert.NotContains(t, satisfiabilityReturnsCatalog(t, composed, "reviews")["Pet"], "name")
+	assert.Contains(t, satisfiabilityReturnsCatalog(t, composed, "pet")["Pet"], "name")
+}
+
 func satisfiabilityReturnsCatalog(t *testing.T, composed *model.PersistedContract, field string) model.Schemas {
 	t.Helper()
 

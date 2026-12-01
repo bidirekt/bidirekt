@@ -651,6 +651,55 @@ func (this *IntegrationSuite) TestCompositionRules_AFieldOneRootFieldCannotReach
 	}}`, string(app.Results))
 }
 
+func (this *IntegrationSuite) TestCompositionRules_AFieldServedAtOneReachOfItsTypeUnderARootField_BreaksOnlyWhereNoReachServesIt() {
+	this.deployGraphForCompositionRules(compositionRulesPetBehindAKeyNotResolvableSDL, compositionRulesLink+`
+type Query {
+  reviews: [Review!]!
+}
+
+type Review {
+  body: String!
+  pet: Pet!
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+  reviews: [Review!]!
+}
+`, map[string]string{
+		"petstore_web": compositionRulesPetNameContract,
+		"petstore_feed": `consumes:
+  petstore_graph:
+    graphql:
+      query:
+        pet: {arguments: PetArgs, returns: MaybePet}
+schemas:
+  PetArgs: {type: object, properties: {id: {type: string}}}
+  MaybePet: {ref: Pet, nullable: true}
+  Pet: {type: object, properties: {reviews: {type: array, items: {ref: Review}}}}
+  Review: {type: object, properties: {pet: {ref: ReviewedPet}}}
+  ReviewedPet: {type: object, properties: {name: {type: string}}}
+`,
+		"petstore_app": compositionRulesReviewedPetContract("name: {type: string}"),
+	})
+
+	for _, consumer := range []string{"petstore_web", "petstore_feed"} {
+		check := this.canIDeployForCompositionRules(consumer)
+		this.True(check.Deployable, consumer)
+		this.JSONEq(compositionRulesDeployableGraph, string(check.Results), consumer)
+	}
+
+	app := this.canIDeployForCompositionRules("petstore_app")
+	this.False(app.Deployable)
+	this.JSONEq(`{"petstore_graph": {
+		"deployable": false,
+		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
+		"operations": {"query": {"reviews": {"returns": [
+			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_app", "providerName": "petstore_graph", "property": "$[].pet.name", "propertyType": "String!", "consumerField": "Pet.name"}}
+		]}}}
+	}}`, string(app.Results))
+}
+
 func (this *IntegrationSuite) TestCompositionRules_ARootFieldReadingAContextNoTypeAboveSets_IsNotFoundInTheGraph() {
 	this.deployGraphForCompositionRules(compositionRulesAPISDL, compositionRulesLink+`
 type Query {

@@ -15,18 +15,67 @@ import (
 
 // reach is a type a query gets to, with the subgraphs that can be at it: the ones that resolved the field leading
 // there, each with what the @provides on the path select from it below, and the type it declares the field returns;
-// and the contexts the types above it set, each by the nearest type that sets it. A type is reached once per root
-// field, as each root field leaves out on its own what the graph can't serve through it.
+// and the contexts the types above it set, each by the nearest type that sets it.
 type reach struct {
-	rootField  string
 	typeName   string
 	at         []subgraph
 	provided   map[string]ast.SelectionSet
 	own        map[string]string
 	contexts   []contextSet
 	coordinate string
-	operation  string
-	path       []string
+}
+
+// state is a reach walked once for every root field: the reaches its fields or members lead to, and the fields it
+// serves and the ones it can't, each with the reason.
+type state struct {
+	reach
+	next     []edge
+	served   []string
+	unserved []unservedField
+}
+
+// walk is every state the queries get to, by the order they are first reached in, and the states of each type.
+type walk struct {
+	states  []state
+	indexes map[string]int
+	ofType  map[string][]int
+}
+
+func (this *walk) enter(next reach) int {
+	key := next.key()
+	if index, walked := this.indexes[key]; walked {
+		return index
+	}
+
+	index := len(this.states)
+	this.indexes[key] = index
+	this.ofType[next.typeName] = append(this.ofType[next.typeName], index)
+	this.states = append(this.states, state{reach: next})
+
+	return index
+}
+
+// servesFrom tells whether a state of the type that a root field reaches serves the field.
+func (this *walk) servesFrom(reached []bool, typeName, field string) bool {
+	return slices.ContainsFunc(this.ofType[typeName], func(index int) bool {
+		return reached[index] && slices.Contains(this.states[index].served, field)
+	})
+}
+
+type edge struct {
+	field string
+	to    int
+}
+
+type step struct {
+	field string
+	to    reach
+}
+
+type unservedField struct {
+	field      string
+	reason     string
+	interfaces []string
 }
 
 // contextSet is a context a type above sets in a subgraph: only that subgraph's @fromContext reads it.
@@ -47,7 +96,7 @@ func (this reach) key() string {
 		contexts = append(contexts, set.subgraph+"/"+set.name+"/"+set.typeName)
 	}
 
-	return this.rootField + " " + this.typeName + " " + strings.Join(names, " ") + " " + strings.Join(contexts, " ")
+	return this.typeName + " " + strings.Join(names, " ") + " " + strings.Join(contexts, " ")
 }
 
 // withContextsOf adds the contexts the subgraphs set on the type the query is at, for what is below it: a context set
@@ -121,55 +170,121 @@ func (this reach) below(field, coordinate, typeName string, at []subgraph) reach
 		}
 	}
 
-	return reach{
-		rootField:  cmp.Or(this.rootField, coordinate),
-		typeName:   typeName,
-		at:         at,
-		provided:   provided,
-		own:        own,
-		contexts:   this.contexts,
-		coordinate: coordinate,
-		operation:  this.operation,
-		path:       append(slices.Clone(this.path), field),
-	}
+	return reach{typeName: typeName, at: at, provided: provided, own: own, contexts: this.contexts, coordinate: coordinate}
 }
 
 // checkSatisfiability walks every query the graph allows, from the root types down, and leaves out of a root field
-// each field a query through it can't get to: the subgraphs that resolve it can't be entered, by a resolvable @key,
-// from where the query is. A type reached from the same subgraphs under the same root field is walked once, so
-// recursion ends.
+// each field no query through it can get to: the subgraphs that resolve it can't be entered, by a resolvable @key,
+// from anywhere the query is at its type. A type reached from the same subgraphs is walked once, so recursion ends,
+// and what each root field gets to is then read from the walk.
 func (this *composition) checkSatisfiability() {
-	var queue []reach
-	for _, root := range this.roots() {
-		queue = append(queue, reach{typeName: root.typeName, at: this.definersOf(root.typeName), operation: root.operation})
+	walked := &walk{indexes: map[string]int{}, ofType: map[string][]int{}}
+
+	roots := this.roots()
+	starts := make([]int, 0, len(roots))
+	for _, root := range roots {
+		starts = append(starts, walked.enter(reach{typeName: root.typeName, at: this.definersOf(root.typeName)}))
 	}
 
-	walked := map[string]bool{}
+	for index := 0; index < len(walked.states); index++ {
+		current := walked.states[index].reach
 
-	for len(queue) > 0 {
-		current := queue[0]
-		queue = queue[1:]
-
-		if walked[current.key()] {
-			continue
-		}
-
-		walked[current.key()] = true
-
+		var steps []step
 		switch this.kinds[current.typeName] {
 		case graphqlmodel.ObjectKind:
-			queue = append(queue, this.reachFields(current)...)
+			steps, walked.states[index].served, walked.states[index].unserved = this.reachFields(current)
 		case graphqlmodel.InterfaceKind, graphqlmodel.UnionKind:
-			queue = append(queue, this.reachMembers(current)...)
+			steps = this.reachMembers(current)
+		}
+
+		for _, next := range steps {
+			to := walked.enter(next.to)
+			walked.states[index].next = append(walked.states[index].next, edge{field: next.field, to: to})
+		}
+	}
+
+	for position, root := range roots {
+		for _, field := range this.fields[root.typeName] {
+			this.leaveOutUnserved(walked, root, starts[position], field)
 		}
 	}
 }
 
-func (this *composition) reachFields(current reach) []reach {
+// A root field leaves out each field a state it gets to can't serve and none of them serves, with the reason the first
+// one in the order a query goes down gives.
+func (this *composition) leaveOutUnserved(walked *walk, root rootType, start int, field string) {
+	rootField := root.typeName + "." + field
+	if index := slices.IndexFunc(walked.states[start].unserved, func(unserved unservedField) bool { return unserved.field == field }); index >= 0 {
+		this.leaveOut(rootField, rootField, causeOf(root, nil, walked.states[start].unserved[index]))
+
+		return
+	}
+
+	arrivals := make([]edge, len(walked.states))
+	reached := make([]bool, len(walked.states))
+	var order []int
+
+	for _, next := range walked.states[start].next {
+		if next.field == field && !reached[next.to] {
+			reached[next.to], arrivals[next.to] = true, edge{field: field, to: -1}
+			order = append(order, next.to)
+		}
+	}
+
+	for position := 0; position < len(order); position++ {
+		for _, next := range walked.states[order[position]].next {
+			if !reached[next.to] {
+				reached[next.to], arrivals[next.to] = true, edge{field: next.field, to: order[position]}
+				order = append(order, next.to)
+			}
+		}
+	}
+
+	for _, index := range order {
+		at := walked.states[index]
+		for _, unserved := range at.unserved {
+			coordinate := at.typeName + "." + unserved.field
+			if _, out := this.leftOut[rootField][coordinate]; out || walked.servesFrom(reached, at.typeName, unserved.field) {
+				continue
+			}
+
+			cause := causeOf(root, pathTo(arrivals, index), unserved)
+			this.leaveOut(rootField, coordinate, cause)
+
+			for _, interfaceName := range unserved.interfaces {
+				this.leaveOut(rootField, interfaceName+"."+unserved.field, cause)
+			}
+		}
+	}
+}
+
+func pathTo(arrivals []edge, index int) []string {
+	var path []string
+	for ; index >= 0; index = arrivals[index].to {
+		if arrivals[index].field != "" {
+			path = append(path, arrivals[index].field)
+		}
+	}
+
+	slices.Reverse(path)
+
+	return path
+}
+
+func causeOf(root rootType, path []string, unserved unservedField) string {
+	return fmt.Sprintf("%s %s can't be resolved: %s", root.operation, strings.Join(append(path, unserved.field), "."), unserved.reason)
+}
+
+func (this *composition) reachFields(current reach) ([]step, []string, []unservedField) {
 	entered := this.enteredFrom(current)
 	above := current.withContextsOf(entered)
 
-	var next []reach
+	var (
+		next     []step
+		served   []string
+		unserved []unservedField
+	)
+
 	for _, field := range this.fields[current.typeName] {
 		coordinate := current.typeName + "." + field
 		resolvers := this.resolversOf(coordinate)
@@ -191,13 +306,9 @@ func (this *composition) reachFields(current reach) []reach {
 
 		unreached := slices.DeleteFunc(labelledSidesOf(coordinate, resolvers), func(member subgraph) bool { return containsSubgraph(satisfied, member) })
 		if len(satisfied) > 0 && len(unreached) == 0 {
-			next = append(next, above.below(field, coordinate, this.namedTypes[coordinate], satisfied))
+			next = append(next, step{field: field, to: above.below(field, coordinate, this.namedTypes[coordinate], satisfied)})
+			served = append(served, field)
 
-			continue
-		}
-
-		rootField := cmp.Or(current.rootField, coordinate)
-		if _, out := this.leftOut[rootField][coordinate]; out {
 			continue
 		}
 
@@ -212,41 +323,37 @@ func (this *composition) reachFields(current reach) []reach {
 			missed = unreached[0]
 		}
 
-		cause := this.unresolvedCause(current, field, missed, reachable, requiresMet, contextsSet)
-		this.leaveOut(rootField, coordinate, cause)
-
-		for _, interfaceName := range this.interfacesDeclaring(current.typeName, field) {
-			this.leaveOut(rootField, interfaceName+"."+field, cause)
-		}
+		unserved = append(unserved, unservedField{
+			field:      field,
+			reason:     this.unservedReason(current, coordinate, missed, reachable, requiresMet, contextsSet),
+			interfaces: this.interfacesDeclaring(current.typeName, field),
+		})
 	}
 
-	return next
+	return next, served, unserved
 }
 
-func (this *composition) unresolvedCause(current reach, field string, missed subgraph, reachable, requiresMet, contextsSet []subgraph) string {
-	coordinate := current.typeName + "." + field
-	at := fmt.Sprintf("%s %s can't be resolved:", current.operation, strings.Join(append(slices.Clone(current.path), field), "."))
-
+func (this *composition) unservedReason(current reach, coordinate string, missed subgraph, reachable, requiresMet, contextsSet []subgraph) string {
 	switch {
 	case containsSubgraph(contextsSet, missed):
 		read, set, _ := this.unreachedContextOf(current, missed, coordinate)
 		if read.selects.parsed {
-			return fmt.Sprintf("%s no resolvable @key leads from %s to what its @fromContext(field: %q) selects on %s", at, missed.label, read.field, set.typeName)
+			return fmt.Sprintf("no resolvable @key leads from %s to what its @fromContext(field: %q) selects on %s", missed.label, read.field, set.typeName)
 		}
 
-		return fmt.Sprintf("%s the @fromContext(field: %q) of %s doesn't select a valid field set", at, read.field, missed.label)
+		return fmt.Sprintf("the @fromContext(field: %q) of %s doesn't select a valid field set", read.field, missed.label)
 	case containsSubgraph(requiresMet, missed):
-		return fmt.Sprintf("%s %s fills an argument of %s from the context %s, which no type above it in the query sets",
-			at, missed.label, coordinate, strings.Join(missed.contextNamesOf(coordinate), " and "))
+		return fmt.Sprintf("%s fills an argument of %s from the context %s, which no type above it in the query sets",
+			missed.label, coordinate, strings.Join(missed.contextNamesOf(coordinate), " and "))
 	case containsSubgraph(reachable, missed):
 		requires, _ := missed.directiveOf(coordinate, graphqlmodel.RequiresDirective)
 		if missed.requires[coordinate].parsed {
-			return fmt.Sprintf("%s no resolvable @key leads from %s to what its @requires(fields: %q) selects on %s", at, missed.label, requires.Fields, current.typeName)
+			return fmt.Sprintf("no resolvable @key leads from %s to what its @requires(fields: %q) selects on %s", missed.label, requires.Fields, current.typeName)
 		}
 
-		return fmt.Sprintf("%s the @requires(fields: %q) of %s is not a valid field set", at, requires.Fields, missed.label)
+		return fmt.Sprintf("the @requires(fields: %q) of %s is not a valid field set", requires.Fields, missed.label)
 	default:
-		return fmt.Sprintf("%s no resolvable @key leads from %s to %s on %s", at, current.at[0].label, missed.label, current.typeName)
+		return fmt.Sprintf("no resolvable @key leads from %s to %s on %s", current.at[0].label, missed.label, current.typeName)
 	}
 }
 
@@ -264,13 +371,15 @@ func (this *composition) leaveOut(rootField, coordinate, cause string) {
 // interface too.
 func (this *composition) interfacesDeclaring(implementation, field string) []string {
 	var interfaces []string
-	for _, typeName := range slices.Sorted(maps.Keys(this.kinds)) {
+	for typeName, kind := range this.kinds {
 		_, implements := this.schemas[typeName][model.MemberSegment(implementation)]
 		_, declares := this.schemas[typeName][field]
-		if this.kinds[typeName] == graphqlmodel.InterfaceKind && implements && declares {
+		if kind == graphqlmodel.InterfaceKind && implements && declares {
 			interfaces = append(interfaces, typeName)
 		}
 	}
+
+	slices.Sort(interfaces)
 
 	return interfaces
 }
@@ -345,7 +454,7 @@ func (this *composition) resolvable(from reach, selections ast.SelectionSet) boo
 // A subgraph returns, for a union or an interface, only the members it declares, or the member itself when its field
 // returns that member, not the union or the interface the graph joins the field in. A member that a subgraph at the
 // union or the interface never returns isn't walked, unless that subgraph marks the interface @interfaceObject.
-func (this *composition) reachMembers(current reach) []reach {
+func (this *composition) reachMembers(current reach) []step {
 	members := map[string][]subgraph{}
 	for _, segment := range slices.Sorted(maps.Keys(this.schemas[current.typeName])) {
 		if !model.IsMemberSegment(segment) {
@@ -359,7 +468,7 @@ func (this *composition) reachMembers(current reach) []reach {
 		})
 	}
 
-	var next []reach
+	var next []step
 	for _, typeName := range slices.Sorted(maps.Keys(members)) {
 		at := members[typeName]
 		neverReturns := slices.ContainsFunc(current.at, func(member subgraph) bool {
@@ -367,15 +476,7 @@ func (this *composition) reachMembers(current reach) []reach {
 		})
 
 		if len(at) > 0 && !neverReturns {
-			next = append(next, reach{
-				rootField: current.rootField,
-				typeName:  typeName,
-				at:        at,
-				provided:  current.provided,
-				contexts:  current.withContextsOf(current.at).contexts,
-				operation: current.operation,
-				path:      current.path,
-			})
+			next = append(next, step{to: reach{typeName: typeName, at: at, provided: current.provided, contexts: current.withContextsOf(current.at).contexts}})
 		}
 	}
 

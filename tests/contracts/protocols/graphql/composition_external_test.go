@@ -117,8 +117,6 @@ extend type Pet {
 	)
 
 	assert.Equal(t, []graphqlcontracts.LeftOut{
-		{RootField: "Query.pet", Coordinate: "Pet.id", Cause: "query pet.reviews.pet.id can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet"},
-		{RootField: "Query.pet", Coordinate: "Pet.name", Cause: "query pet.reviews.pet.name can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet"},
 		{RootField: "Query.reviews", Coordinate: "Pet.id", Cause: "query reviews.pet.id can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet"},
 		{RootField: "Query.reviews", Coordinate: "Pet.name", Cause: "query reviews.pet.name can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet"},
 	}, leftOut)
