@@ -16,7 +16,7 @@ func tree() descriptor.Node {
 	})
 }
 
-func TestLazy_ResolveAGramaticaNaValidacao(t *testing.T) {
+func TestLazy_ResolvesTheGrammarAtValidation(t *testing.T) {
 	document := map[string]any{
 		"name": "root",
 		"children": map[string]any{
@@ -37,7 +37,7 @@ func TestLazy_ResolveAGramaticaNaValidacao(t *testing.T) {
 	assert.Equal(t, map[string]any{"expected": "string", "got": "integer"}, violations[0].Details)
 }
 
-func TestLazy_AceitaProfundidadeArbitraria(t *testing.T) {
+func TestLazy_AcceptsArbitraryDepth(t *testing.T) {
 	document := map[string]any{
 		"children": map[string]any{
 			"a": map[string]any{
