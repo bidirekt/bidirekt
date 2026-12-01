@@ -624,7 +624,7 @@ type Pet @key(fields: "id") {
 	}}`)
 }
 
-func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphEnteringAGraphThatComposesOnlyWithIt_IsNotComparedWithItsConsumers() {
+func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphEnteringAGraphThatLeavesAFieldOutWithoutIt_IsNotBlamedForTheConsumersOwnBreaks() {
 	this.setUpSubgraphCheck("petstore_api", "petstore_reviews", "petstore_orders", "petstore_web")
 	this.publishForSubgraphCheck("petstore_api", "1.4.0", subgraphCheckGraphFile(subgraphCheckGraph), contractFragment{"api.graphqls", subgraphCheckAPISDL})
 	this.publishForSubgraphCheck("petstore_reviews", "2.0.0", subgraphCheckGraphFile(subgraphCheckGraph), contractFragment{"reviews.graphqls", subgraphCheckLink + `
@@ -654,7 +654,7 @@ type Pet @key(fields: "id") {
   rating: Int @shareable
 }
 `},
-	}, true, `{}`)
+	}, true, `{"petstore_web": {"deployable": true, "participantVersion": "3.0.0"}}`)
 }
 
 func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphWhoseQueryRootIsAlsoItsMutationRoot_KeepsItsQueriesInTheGraph() {

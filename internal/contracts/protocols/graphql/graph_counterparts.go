@@ -266,7 +266,7 @@ func toComposedGraph(name string, members []*model.PersistedContract) composedGr
 		versions[member.ParticipantName] = member.Version
 	}
 
-	contract, failures := ToComposedGraph(name, members)
+	contract, _, failures := ToComposedGraph(name, members)
 
 	return composedGraph{name: name, members: versions, contract: contract, failures: failures}
 }

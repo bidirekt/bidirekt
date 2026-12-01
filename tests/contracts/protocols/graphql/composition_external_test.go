@@ -43,6 +43,15 @@ func externalMember(t *testing.T, name, version, sdl string) *model.PersistedCon
 	}
 }
 
+func externalLeftOut(t *testing.T, subgraphs ...*model.PersistedContract) []graphqlcontracts.LeftOut {
+	t.Helper()
+
+	_, leftOut, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+	require.Empty(t, errors)
+
+	return leftOut
+}
+
 const externalAPISDL = externalLink + `
 type Query {
   pet(id: ID!): Pet
@@ -55,7 +64,7 @@ type Pet @key(fields: "id") {
 `
 
 func TestToComposedGraph_AnExternalKeyFieldOfAnExtendType_IsResolvedLikeTheKeyItIs(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		externalMember(t, "petstore_api", "1.4.0", externalAPISDL),
 		externalMember(t, "petstore_reviews", "2.0.0", externalLink+`
 type Query {
@@ -85,7 +94,7 @@ extend type Pet @key(fields: "id") {
 }
 
 func TestToComposedGraph_AnExternalFieldOfAnExtensionWithoutKey_IsNotResolvedThere(t *testing.T) {
-	_, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	leftOut := externalLeftOut(t,
 		externalMember(t, "petstore_api", "1.4.0", externalAPISDL),
 		externalMember(t, "petstore_reviews", "2.0.0", externalLink+`
 type Query {
@@ -105,12 +114,12 @@ extend type Pet {
   id: ID! @external
 }
 `),
-	})
+	)
 
-	assert.Equal(t, []string{
-		"query reviews.pet.id can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet",
-		"query reviews.pet.name can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet",
-	}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.reviews", Coordinate: "Pet.id", Cause: "query reviews.pet.id can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet"},
+		{RootField: "Query.reviews", Coordinate: "Pet.name", Cause: "query reviews.pet.name can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet"},
+	}, leftOut)
 }
 
 const externalPrintedSDL = `schema @link(url: "https://specs.apollo.dev/link/v1.0") @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "FieldSet"]) {
@@ -151,7 +160,7 @@ scalar link__Import
 `
 
 func TestToComposedGraph_TwoSubgraphsPrintedWithTheFederationDefinitions_Compose(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		externalMember(t, "petstore_api", "1.4.0", fmt.Sprintf(externalPrintedSDL, "name: String!", "pet(id: ID!): Pet")),
 		externalMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(externalPrintedSDL, "rating: Int!", "topPets: [Pet!]!")),
 	})

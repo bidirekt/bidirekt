@@ -43,10 +43,13 @@ func satisfiabilityMember(t *testing.T, name, version, sdl string) *model.Persis
 	}
 }
 
-func satisfiabilityErrors(subgraphs ...*model.PersistedContract) []string {
-	_, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+func satisfiabilityLeftOut(t *testing.T, subgraphs ...*model.PersistedContract) []graphqlcontracts.LeftOut {
+	t.Helper()
 
-	return errors
+	_, leftOut, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+	require.Empty(t, errors)
+
+	return leftOut
 }
 
 const satisfiabilityAPISDL = `
@@ -72,21 +75,115 @@ type Review {
 `
 
 func TestToComposedGraph_AFieldReachedThroughAResolvableKey_Composes(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", satisfiabilityAPISDL),
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(satisfiabilityReviewsSDL, "")),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
-func TestToComposedGraph_AFieldBehindAKeyThatIsNotResolvable_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_AFieldBehindAKeyThatIsNotResolvable_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", satisfiabilityAPISDL),
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(satisfiabilityReviewsSDL, ", resolvable: false")),
 	)
 
-	assert.Equal(t, []string{"query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.pet", Coordinate: "Pet.reviews", Cause: "query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"},
+	}, leftOut)
+}
+
+func TestToComposedGraph_AFieldNoKeyLeadsToFromOneRootField_LeavesOnlyThatRootFieldsCatalog(t *testing.T) {
+	composed, leftOut, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+		satisfiabilityMember(t, "petstore_api", "1.4.0", `
+type Query {
+  pet(id: ID!): Pet
+}
+
+type Pet @key(fields: "id", resolvable: false) {
+  id: ID!
+  name: String!
+}
+`),
+		satisfiabilityMember(t, "petstore_reviews", "2.0.0", `
+type Query {
+  reviews: [Review!]!
+}
+
+type Review {
+  body: String!
+  pet: Pet!
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+}
+`),
+	})
+	require.Empty(t, errors)
+
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.reviews", Coordinate: "Pet.name", Cause: "query reviews.pet.name can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet"},
+	}, leftOut)
+
+	reviews := satisfiabilityReturnsCatalog(t, composed, "reviews")
+	assert.NotContains(t, reviews["Pet"], "name")
+	assert.Contains(t, reviews["Pet"], "id")
+	assert.Contains(t, satisfiabilityReturnsCatalog(t, composed, "pet")["Pet"], "name")
+}
+
+func TestToComposedGraph_AFieldServedAtOneReachOfItsTypeUnderARootField_StaysInThatRootFieldsCatalog(t *testing.T) {
+	composed, leftOut, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+		satisfiabilityMember(t, "petstore_api", "1.4.0", `
+type Query {
+  pet(id: ID!): Pet
+}
+
+type Pet @key(fields: "id", resolvable: false) {
+  id: ID!
+  name: String!
+}
+`),
+		satisfiabilityMember(t, "petstore_reviews", "2.0.0", `
+type Query {
+  reviews: [Review!]!
+}
+
+type Review {
+  body: String!
+  pet: Pet!
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+  reviews: [Review!]!
+}
+`),
+	})
+	require.Empty(t, errors)
+
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.reviews", Coordinate: "Pet.name", Cause: "query reviews.pet.name can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_api 1.4.0 on Pet"},
+	}, leftOut)
+
+	assert.NotContains(t, satisfiabilityReturnsCatalog(t, composed, "reviews")["Pet"], "name")
+	assert.Contains(t, satisfiabilityReturnsCatalog(t, composed, "pet")["Pet"], "name")
+}
+
+func satisfiabilityReturnsCatalog(t *testing.T, composed *model.PersistedContract, field string) model.Schemas {
+	t.Helper()
+
+	for _, resource := range composed.Resources {
+		identity := resource.Identity.(graphqlmodel.Identity)
+		if identity.Field == field && identity.Interaction == graphqlmodel.ReturnsInteraction {
+			return resource.Schemas["graphql"]
+		}
+	}
+
+	require.Failf(t, "no returns resource", "for %s", field)
+
+	return nil
 }
 
 const compositeKeyReviewsSDL = `
@@ -106,7 +203,7 @@ type Review {
 `
 
 func TestToComposedGraph_AFieldReachedThroughACompositeKey_Composes(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", `
 type Query {
   pet(id: ID!): Pet
@@ -124,11 +221,11 @@ type Owner {
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", compositeKeyReviewsSDL),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
-func TestToComposedGraph_ACompositeKeyAFieldOfIsNotResolvedWhereTheQueryIs_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_ACompositeKeyAFieldOfIsNotResolvedWhereTheQueryIs_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", `
 type Query {
   pet(id: ID!): Pet
@@ -141,14 +238,14 @@ type Pet @key(fields: "name") {
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", compositeKeyReviewsSDL),
 	)
 
-	assert.Equal(t, []string{
-		"query pet.owner can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet",
-		"query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet",
-	}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.pet", Coordinate: "Pet.owner", Cause: "query pet.owner can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"},
+		{RootField: "Query.pet", Coordinate: "Pet.reviews", Cause: "query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"},
+	}, leftOut)
 }
 
-func TestToComposedGraph_AFieldOnlyAnotherSubgraphResolvesOnATypeWithoutAKey_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_AFieldOnlyAnotherSubgraphResolvesOnATypeWithoutAKey_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", `
 type Query {
   pet(id: ID!): Pet
@@ -171,11 +268,13 @@ type Review @shareable {
 `),
 	)
 
-	assert.Equal(t, []string{"query pet.latestReview.body can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Review"}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.pet", Coordinate: "Review.body", Cause: "query pet.latestReview.body can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Review"},
+	}, leftOut)
 }
 
 func TestToComposedGraph_ARecursiveType_IsWalkedOnce(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", `
 type Query {
   pet(id: ID!): Pet
@@ -189,20 +288,22 @@ type Pet @key(fields: "id") {
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(satisfiabilityReviewsSDL, "")),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
 func TestToComposedGraph_AQueryFromARootTheSchemaNamesOtherwise_IsWalkedLikeAnyQuery(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", "schema {\n  query: RootQuery\n}\n\ntype RootQuery {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  name: String!\n}\n"),
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(satisfiabilityReviewsSDL, ", resolvable: false")),
 	)
 
-	assert.Equal(t, []string{"query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.pet", Coordinate: "Pet.reviews", Cause: "query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"},
+	}, leftOut)
 }
 
 func TestToComposedGraph_ATypeNoQueryReaches_IsNotChecked(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", satisfiabilityAPISDL+`
 type Owner @key(fields: "id") {
   id: ID!
@@ -216,14 +317,14 @@ type Owner @key(fields: "id", resolvable: false) {
 `),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
 const providesLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@external", "@provides"])
 `
 
 func TestToComposedGraph_AnExternalFieldReachedThroughAProvides_Composes(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", providesLink+`
 type Query {
   reviews: [Review!]!
@@ -247,11 +348,11 @@ type Owner @key(fields: "id", resolvable: false) {
 `),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
-func TestToComposedGraph_AnExternalFieldReachedWithoutTheProvides_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_AnExternalFieldReachedWithoutTheProvides_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", providesLink+`
 type Query {
   reviews: [Review!]!
@@ -276,11 +377,13 @@ type Owner @key(fields: "id", resolvable: false) {
 `),
 	)
 
-	assert.Equal(t, []string{"query owner.name can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_owners 1.4.0 on Owner"}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.owner", Coordinate: "Owner.name", Cause: "query owner.name can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_owners 1.4.0 on Owner"},
+	}, leftOut)
 }
 
 func TestToComposedGraph_ATypeExternalExtensionReachedThroughAProvides_LeavesOnlyTheKeyFieldUnresolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", providesLink+`
 type Query {
   reviews: [Review!]!
@@ -309,11 +412,13 @@ type Owner @key(fields: "id") {
 `),
 	)
 
-	assert.Equal(t, []string{"query reviews.author.id can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_owners 1.4.0 on Owner"}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.reviews", Coordinate: "Owner.id", Cause: "query reviews.author.id can't be resolved: no resolvable @key leads from petstore_reviews 2.0.0 to petstore_owners 1.4.0 on Owner"},
+	}, leftOut)
 }
 
 func TestToComposedGraph_AFieldANestedProvidesSelects_Composes(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", providesLink+`
 type Query {
   reviews: [Review!]!
@@ -345,11 +450,11 @@ type Address {
 `),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
 func TestToComposedGraph_AFieldAProvidesSelectsThroughAnInlineFragment_Composes(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", providesLink+`
 type Query {
   items: [Item!]! @provides(fields: "... on Book { title }")
@@ -376,11 +481,11 @@ type Book implements Item @key(fields: "id", resolvable: false) {
 `),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
 func TestToComposedGraph_AKeyAProvidesSelects_LeadsToTheSubgraphThatResolvesTheRest(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", providesLink+`
 type Query {
   reviews: [Review!]!
@@ -403,11 +508,11 @@ type Owner @key(fields: "id") {
 `),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
 func TestToComposedGraph_AFieldTheProvidesOfARootFieldSelects_Composes(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", providesLink+`
 type Query {
   me: Owner @provides(fields: "name")
@@ -426,7 +531,7 @@ type Owner @key(fields: "id", resolvable: false) {
 `),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
 const satisfiabilityUnionHolderSDL = `
@@ -461,25 +566,27 @@ type Book @shareable {
 `
 
 func TestToComposedGraph_AFieldOfTheMemberASubgraphReturnsForTheUnion_Composes(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", fmt.Sprintf(satisfiabilityUnionHolderSDL, "holder")),
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(satisfiabilityBookHolderSDL, "holder")),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
-func TestToComposedGraph_AFieldOfTheMemberReachedOnlyFromTheSubgraphReturningTheUnion_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_AFieldOfTheMemberReachedOnlyFromTheSubgraphReturningTheUnion_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", fmt.Sprintf(satisfiabilityUnionHolderSDL, "api")),
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(satisfiabilityBookHolderSDL, "reviews")),
 	)
 
-	assert.Equal(t, []string{"query api.item.title can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Book"}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.api", Coordinate: "Book.title", Cause: "query api.item.title can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Book"},
+	}, leftOut)
 }
 
 func TestToComposedGraph_AFieldOfAMemberASubgraphAtTheUnionNeverReturns_Composes(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", `
 type Query {
   holder: Holder @shareable
@@ -519,11 +626,11 @@ type Movie @shareable {
 `),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
 func TestToComposedGraph_ASharedUnionWhoseSubgraphsReturnNoMemberInCommon_ComposesWithEveryMember(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		satisfiabilityMember(t, "petstore_api", "1.4.0", `
 type Query {
   result: Result @shareable
@@ -564,7 +671,7 @@ type Movie @shareable {
 }
 
 func TestToComposedGraph_FieldsOfMembersOnlyOneSubgraphAtASharedUnionReturns_Compose(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", `
 type Query {
   result: Result @shareable
@@ -606,11 +713,11 @@ type Song @shareable {
 `),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
-func TestToComposedGraph_AFieldOfAnImplementationASubgraphMarkingTheInterfaceObjectNeverReturns_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_AFieldOfAnImplementationASubgraphMarkingTheInterfaceObjectNeverReturns_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", `
 type Query {
   media: Media @shareable
@@ -642,11 +749,13 @@ type Book @key(fields: "id", resolvable: false) {
 `),
 	)
 
-	assert.Equal(t, []string{"query media.pages can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_catalog 3.0.0 on Book"}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.media", Coordinate: "Book.pages", Cause: "query media.pages can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_catalog 3.0.0 on Book"},
+	}, leftOut)
 }
 
 func TestToComposedGraph_AFieldOfTheImplementationASubgraphReturnsForTheInterface_Composes(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", `
 type Query {
   holder: Holder @shareable
@@ -680,7 +789,7 @@ type Thing @shareable {
 `),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
 const satisfiabilityNodeHolderSDL = `
@@ -727,28 +836,29 @@ type Dog implements Animal & Node @shareable {
 `
 
 func TestToComposedGraph_FieldsOfAnImplementationASubgraphReturnsForAnInterfaceThatImplementsTheOther_Compose(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", fmt.Sprintf(satisfiabilityNodeHolderSDL, "holder")),
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(satisfiabilityAnimalHolderSDL, "holder")),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
-func TestToComposedGraph_FieldsOfAnImplementationReachedOnlyFromTheSubgraphReturningTheWiderInterface_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_FieldsOfAnImplementationReachedOnlyFromTheSubgraphReturningTheWiderInterface_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", fmt.Sprintf(satisfiabilityNodeHolderSDL, "api")),
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(satisfiabilityAnimalHolderSDL, "reviews")),
 	)
 
-	assert.Equal(t, []string{
-		"query api.item.color can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Dog",
-		"query api.item.name can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Dog",
-	}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.api", Coordinate: "Animal.name", Cause: "query api.item.name can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Dog"},
+		{RootField: "Query.api", Coordinate: "Dog.color", Cause: "query api.item.color can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Dog"},
+		{RootField: "Query.api", Coordinate: "Dog.name", Cause: "query api.item.name can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Dog"},
+	}, leftOut)
 }
 
 func TestToComposedGraph_AQueryRootAPayloadReturns_EntersEverySubgraphThatDefinesIt(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", `
 type Query {
   status: String
@@ -773,11 +883,11 @@ type Review {
 `),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
 func TestToComposedGraph_AMutationRootAMutationReturns_EntersEverySubgraphThatDefinesIt(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", `
 type Query {
   status: String
@@ -802,7 +912,7 @@ type Review {
 `),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
 const nestedKeyAPISDL = `
@@ -838,28 +948,30 @@ type Review {
 `
 
 func TestToComposedGraph_ANestedKeyFieldTheProvidesOfItsParentFieldSelects_LeadsToTheSubgraphThatResolvesTheRest(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", providesLink+fmt.Sprintf(nestedKeyAPISDL, ` @provides(fields: "email")`)),
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", nestedKeyReviewsSDL),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
-func TestToComposedGraph_ANestedKeyFieldThatIsExternalWithoutAProvides_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_ANestedKeyFieldThatIsExternalWithoutAProvides_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", providesLink+fmt.Sprintf(nestedKeyAPISDL, "")),
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", nestedKeyReviewsSDL),
 	)
 
-	assert.Equal(t, []string{"query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.pet", Coordinate: "Pet.reviews", Cause: "query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"},
+	}, leftOut)
 }
 
 const requiresLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@external", "@requires"])
 `
 
 func TestToComposedGraph_ARequiresWhatAKeyLeadsTo_Composes(t *testing.T) {
-	errors := satisfiabilityErrors(
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_shipping", "2.0.0", requiresLink+`
 type Query {
   pet: Pet
@@ -879,11 +991,11 @@ type Pet @key(fields: "id") {
 `),
 	)
 
-	assert.Empty(t, errors)
+	assert.Empty(t, leftOut)
 }
 
-func TestToComposedGraph_ARequiresOfAFieldNoKeyLeadsTo_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_ARequiresOfAFieldNoKeyLeadsTo_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_shipping", "2.0.0", requiresLink+`
 type Pet @key(fields: "id") {
   id: ID!
@@ -911,7 +1023,9 @@ type Dimensions {
 `),
 	)
 
-	assert.Equal(t, []string{`query pet.shippingCost can't be resolved: no resolvable @key leads from petstore_shipping 2.0.0 to what its @requires(fields: "dimensions { weight }") selects on Pet`}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.pet", Coordinate: "Pet.shippingCost", Cause: `query pet.shippingCost can't be resolved: no resolvable @key leads from petstore_shipping 2.0.0 to what its @requires(fields: "dimensions { weight }") selects on Pet`},
+	}, leftOut)
 }
 
 const requiresInaccessibleLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@external", "@requires", "@inaccessible"])
@@ -925,7 +1039,7 @@ func TestToComposedGraph_ARequiresThroughAFieldThatLeftTheGraph_ComposesWithTheR
 
 	for title, tc := range cases {
 		t.Run(title, func(t *testing.T) {
-			composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+			composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 				satisfiabilityMember(t, "petstore_shipping", "2.0.0", requiresInaccessibleLink+`
 type Pet @key(fields: "id") {
   id: ID!
@@ -974,8 +1088,8 @@ type Pet @key(fields: "id", resolvable: false) {
 }
 `
 
-func TestToComposedGraph_ALabelledOverrideWhoseSideRequiresWhatNoKeyLeadsTo_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_ALabelledOverrideWhoseSideRequiresWhatNoKeyLeadsTo_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_shipping", "2.0.0", labelledOverrideLink+`
 type Pet @key(fields: "id") {
   id: ID!
@@ -986,11 +1100,13 @@ type Pet @key(fields: "id") {
 		satisfiabilityMember(t, "petstore_api", "1.4.0", labelledOverrideAPISDL),
 	)
 
-	assert.Equal(t, []string{`query pet.cost can't be resolved: no resolvable @key leads from petstore_shipping 2.0.0 to what its @requires(fields: "weight") selects on Pet`}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.pet", Coordinate: "Pet.cost", Cause: `query pet.cost can't be resolved: no resolvable @key leads from petstore_shipping 2.0.0 to what its @requires(fields: "weight") selects on Pet`},
+	}, leftOut)
 }
 
-func TestToComposedGraph_ALabelledOverrideWhoseSideReadsAContextNoTypeAboveSets_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_ALabelledOverrideWhoseSideReadsAContextNoTypeAboveSets_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_shipping", "2.0.0", labelledOverrideLink+`
 type Pet @key(fields: "id") {
   id: ID!
@@ -1009,11 +1125,13 @@ type Pet @key(fields: "id") {
 `),
 	)
 
-	assert.Equal(t, []string{"query pet.cost can't be resolved: petstore_shipping 2.0.0 fills an argument of Pet.cost from the context owner, which no type above it in the query sets"}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.pet", Coordinate: "Pet.cost", Cause: "query pet.cost can't be resolved: petstore_shipping 2.0.0 fills an argument of Pet.cost from the context owner, which no type above it in the query sets"},
+	}, leftOut)
 }
 
-func TestToComposedGraph_AFieldBehindAKeyThatIsNotAFieldSet_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_AFieldBehindAKeyThatIsNotAFieldSet_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_api", "1.4.0", satisfiabilityAPISDL),
 		satisfiabilityMember(t, "petstore_reviews", "2.0.0", `
 type Pet @key(fields: "id {") {
@@ -1027,12 +1145,14 @@ type Review {
 `),
 	)
 
-	assert.Equal(t, []string{"query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.pet", Coordinate: "Pet.reviews", Cause: "query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"},
+	}, leftOut)
 }
 
-func TestToComposedGraph_AFieldBehindAKeyNamingAFieldItsSubgraphLacks_CannotBeResolved(t *testing.T) {
+func TestToComposedGraph_AFieldBehindAKeyNamingAFieldItsSubgraphLacks_IsLeftOutOfItsRootField(t *testing.T) {
 	for _, fields := range []string{"name", "owner { email }"} {
-		errors := satisfiabilityErrors(
+		leftOut := satisfiabilityLeftOut(t,
 			satisfiabilityMember(t, "petstore_api", "1.4.0", `
 type Query {
   pet(id: ID!): Pet
@@ -1066,12 +1186,14 @@ type Review {
 `),
 		)
 
-		assert.Equal(t, []string{"query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"}, errors, fields)
+		assert.Equal(t, []graphqlcontracts.LeftOut{
+			{RootField: "Query.pet", Coordinate: "Pet.reviews", Cause: "query pet.reviews can't be resolved: no resolvable @key leads from petstore_api 1.4.0 to petstore_reviews 2.0.0 on Pet"},
+		}, leftOut, fields)
 	}
 }
 
-func TestToComposedGraph_ARequiresThatIsNotAFieldSet_CannotBeResolved(t *testing.T) {
-	errors := satisfiabilityErrors(
+func TestToComposedGraph_ARequiresThatIsNotAFieldSet_IsLeftOutOfItsRootField(t *testing.T) {
+	leftOut := satisfiabilityLeftOut(t,
 		satisfiabilityMember(t, "petstore_shipping", "2.0.0", requiresLink+`
 type Query {
   pet: Pet
@@ -1091,5 +1213,7 @@ type Pet @key(fields: "id") {
 `),
 	)
 
-	assert.Equal(t, []string{`query pet.shippingCost can't be resolved: the @requires(fields: "weight {") of petstore_shipping 2.0.0 is not a valid field set`}, errors)
+	assert.Equal(t, []graphqlcontracts.LeftOut{
+		{RootField: "Query.pet", Coordinate: "Pet.shippingCost", Cause: `query pet.shippingCost can't be resolved: the @requires(fields: "weight {") of petstore_shipping 2.0.0 is not a valid field set`},
+	}, leftOut)
 }

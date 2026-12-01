@@ -45,7 +45,7 @@ func rulesMember(t *testing.T, name, version, sdl string) *model.PersistedContra
 }
 
 func rulesErrors(subgraphs ...*model.PersistedContract) []string {
-	_, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+	_, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
 
 	return errors
 }
@@ -98,7 +98,7 @@ func TestToComposedGraph_AnOptionalInputFieldThatIsInaccessible_Composes(t *test
 func rulesComposed(t *testing.T, subgraphs ...*model.PersistedContract) *model.PersistedContract {
 	t.Helper()
 
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
 	require.Empty(t, errors)
 
 	return composed
@@ -362,7 +362,7 @@ type Pet @key(fields: "id") {
 
 func TestToComposedGraph_AFieldOnlyExternalWhereverItIsDeclared_LeavesTheGraph(t *testing.T) {
 	for _, inaccessible := range []string{"", " @inaccessible"} {
-		composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+		composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 			rulesMember(t, "petstore_api", "1.4.0", "type Query {\n  pet: Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n}\n"),
 			rulesMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(rulesExternalSDL, inaccessible)),
 		})

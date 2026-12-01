@@ -46,14 +46,14 @@ func compositionMember(t *testing.T, name, version, sdl string) *model.Persisted
 func composedSchemas(t *testing.T, subgraphs ...*model.PersistedContract) model.Schemas {
 	t.Helper()
 
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
 	require.Empty(t, errors)
 
 	return composed.Schemas["graphql"]
 }
 
 func compositionErrors(subgraphs ...*model.PersistedContract) []string {
-	_, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
+	_, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", subgraphs)
 
 	return errors
 }
@@ -245,7 +245,7 @@ type Pet @key(fields: "id") {
 `
 
 func TestToComposedGraph_Arguments_IntersectAndNonNullWins(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		compositionMember(t, "petstore_api", "1.4.0", fmt.Sprintf(petsWithArgumentsSDL, "(limit: Int, offset: Int)")),
 		compositionMember(t, "petstore_reviews", "2.0.0", fmt.Sprintf(petsWithArgumentsSDL, "(limit: Int!)")),
 	})
@@ -349,7 +349,7 @@ func TestToComposedGraph_AnEnumUsedBothWays_FailsWithOtherValues(t *testing.T) {
 }
 
 func TestToComposedGraph_WhatIsInaccessible_LeavesTheGraph(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		compositionMember(t, "petstore_api", "1.4.0", `
 type Query {
   pet(id: ID!, debug: Boolean @inaccessible): Pet
@@ -425,7 +425,7 @@ func TestToComposedGraph_SeveralErrors_AreOrderedByCoordinateThenBySubgraph(t *t
 }
 
 func TestToComposedGraph_TheGraph_HoldsItsRootFieldsUnderTheGraphName(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		compositionMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n}\n"),
 		compositionMember(t, "petstore_reviews", "2.0.0", "type Query {\n  reviews: [Review!]!\n}\n\ntype Review {\n  body: String!\n}\n"),
 	})
@@ -465,7 +465,7 @@ scalar FieldSet
 `
 
 func TestToComposedGraph_SubgraphsThatBothDeclareTheFederationDefinitions_Compose(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		compositionMember(t, "petstore_api", "1.4.0", federationDefinitions+fmt.Sprintf(moneyAPISDL, "@shareable")),
 		compositionMember(t, "petstore_orders", "1.0.0", federationDefinitions+fmt.Sprintf(moneyOrdersSDL, "@shareable")),
 	})
@@ -476,7 +476,7 @@ func TestToComposedGraph_SubgraphsThatBothDeclareTheFederationDefinitions_Compos
 }
 
 func TestToComposedGraph_ARootTypeTheSchemaNamesOtherwise_JoinsTheQueryRoot(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		compositionMember(t, "petstore_api", "1.4.0", "schema {\n  query: RootQuery\n}\n\ntype RootQuery {\n  pet(id: ID!): Pet\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  name: String!\n}\n"),
 		compositionMember(t, "petstore_reviews", "2.0.0", "type Query {\n  reviews: [Review!]!\n}\n\ntype Review {\n  body: String!\n}\n"),
 	})
@@ -494,7 +494,7 @@ func TestToComposedGraph_ARootTypeTheSchemaNamesOtherwise_JoinsTheQueryRoot(t *t
 }
 
 func TestToComposedGraph_AMutationRootTheSchemaNamesOtherwise_GivesMutations(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		compositionMember(t, "petstore_api", "1.4.0", "schema {\n  query: RootQuery\n  mutation: RootMutation\n}\n\ntype RootQuery {\n  pet(id: ID!): Pet\n}\n\ntype RootMutation {\n  adoptPet(id: ID!): Pet!\n}\n\ntype Pet {\n  id: ID!\n}\n"),
 	})
 	require.Empty(t, errors)
@@ -504,7 +504,7 @@ func TestToComposedGraph_AMutationRootTheSchemaNamesOtherwise_GivesMutations(t *
 }
 
 func TestToComposedGraph_AQueryRootThatIsAlsoTheMutationRoot_GivesQueries(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		compositionMember(t, "petstore_api", "1.4.0", "schema {\n  query: Query\n  mutation: Query\n}\n\ntype Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet {\n  id: ID!\n}\n"),
 	})
 	require.Empty(t, errors)
@@ -530,7 +530,7 @@ func TestToComposedGraph_ErrorsOnOneCoordinate_AreOrderedBySubgraph(t *testing.T
 }
 
 func TestToComposedGraph_TheGraph_KeepsTheNamedTypeOfEveryArgumentAndInputField(t *testing.T) {
-	composed, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
+	composed, _, errors := graphqlcontracts.ToComposedGraph("petstore_graph", []*model.PersistedContract{
 		compositionMember(t, "petstore_api", "1.4.0", "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Mutation {\n  addPet(input: AddPetInput!): Pet\n}\n\ninput AddPetInput {\n  ownerId: ID!\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n}\n"),
 		compositionMember(t, "petstore_reviews", "2.0.0", "type Pet @key(fields: \"id\") {\n  id: ID!\n  reviews(by: ID): [String!]!\n}\n"),
 	})
