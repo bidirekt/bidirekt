@@ -70,10 +70,11 @@ func providedTypename(producer schemagraph.Node) map[string]model.Field {
 	return map[string]model.Field{typenameField: {Type: model.EnumType, Members: names}}
 }
 
-// The kinds a declared type name may name: a scalar names a custom scalar or a built-in one.
+// The kinds a declared type name may name: a scalar names a custom scalar or a built-in one, an object an object,
+// an interface or a union.
 var declaredNameKinds = map[string][]string{
 	model.ScalarType: {model.ScalarType, model.StringType, model.IntegerType, model.FloatType, model.BooleanType},
-	model.ObjectType: {model.ObjectType},
+	model.ObjectType: {model.ObjectType, model.UnionType},
 	model.EnumType:   {model.EnumType},
 }
 

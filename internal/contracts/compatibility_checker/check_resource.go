@@ -65,8 +65,13 @@ func consumerAndProvider(checked, counterpart *model.PersistedResource) (consume
 	return counterpart, checked
 }
 
-// shapeRead is the node of the reader that reads what the producer gives at a site.
+// shapeRead is the node of the reader that reads what the producer gives at a site: a declared type name is read as
+// written, never as one item of a list.
 func shapeRead(reader, producer schemagraph.Node, rules ReadingRules) schemagraph.Node {
+	if _, declared := rules.declaredName(reader, producer); declared {
+		return reader
+	}
+
 	for rules.SingleToList && reader.Type() == model.ArrayType && producer.Type() != model.ArrayType {
 		reader = reader.Child(model.ItemsSegment)
 	}
@@ -76,7 +81,7 @@ func shapeRead(reader, producer schemagraph.Node, rules ReadingRules) schemagrap
 
 func acceptsType(reader, producer schemagraph.Node, rules ReadingRules) bool {
 	if accepted, declared := rules.declaredName(reader, producer); declared {
-		return accepted
+		return accepted && (producer.Type() != model.UnionType || readsUnionAsObject(reader, producer, rules))
 	}
 
 	if reader.Type() == producer.Type() {
@@ -85,8 +90,12 @@ func acceptsType(reader, producer schemagraph.Node, rules ReadingRules) bool {
 
 	return (reader.Type() == model.NumberType && (producer.Type() == model.IntegerType || producer.Type() == model.FloatType)) ||
 		(reader.Type() == model.StringType && producer.Type() == model.EnumType) ||
-		(reader.Type() == model.ObjectType && producer.Type() == model.UnionType && (declaresFields(producer) || readsOnlyProvided(reader, producer, rules))) ||
+		readsUnionAsObject(reader, producer, rules) ||
 		slices.Contains(rules.Widenings, Widening{Reader: schemaTypeOf(reader), Producer: schemaTypeOf(producer)})
+}
+
+func readsUnionAsObject(reader, producer schemagraph.Node, rules ReadingRules) bool {
+	return reader.Type() == model.ObjectType && producer.Type() == model.UnionType && (declaresFields(producer) || readsOnlyProvided(reader, producer, rules))
 }
 
 // A union may declare the fields every member has; read as an object, it is read by them.

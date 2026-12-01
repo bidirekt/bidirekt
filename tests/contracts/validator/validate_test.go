@@ -1503,6 +1503,39 @@ func TestValidate_ConsumedPropertyWithDifferentScalars_IsATypeConflictNamingTheS
 	}, violations)
 }
 
+func TestValidate_ConsumedObjectsOrEnumsWithDifferentNames_AreATypeConflictNamingTheTypes(t *testing.T) {
+	cases := map[string]struct {
+		bornAt, declaredBornAt, typeName, declaredTypeName string
+	}{
+		"objects": {"        type: object\n        name: Instant\n", "        type: object\n        name: DateTime\n", "object Instant", "object DateTime"},
+		"enums":   {"        type: enum\n        name: Era\n        members: [BC]\n", "        type: enum\n        name: Epoch\n        members: [BC]\n", "enum Era", "enum Epoch"},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			violations := validateFiles(t,
+				validatedFile{"b.yaml", petConsumerYAML("PetWithInstant", tc.bornAt)},
+				validatedFile{"a.yaml", petConsumerYAML("Pet", tc.declaredBornAt)},
+			)
+
+			assert.Equal(t, []violation.Violation{
+				{
+					ErrorCode: "resource.type_conflict",
+					Path:      "consumes;petstore;rest;/pets;get;responses;200",
+					Source:    "b.yaml",
+					Details: map[string]any{
+						"resource":     "consumes petstore GET /pets 200",
+						"property":     "$.bornAt",
+						"type":         tc.typeName,
+						"declaredIn":   "a.yaml",
+						"declaredType": tc.declaredTypeName,
+					},
+				},
+			}, violations)
+		})
+	}
+}
+
 func TestValidate_ConsumedPropertyWithTheSameScalar_ReportsNothing(t *testing.T) {
 	violations := validateFiles(t,
 		validatedFile{"b.yaml", petConsumerYAML("PetWithDateTime", "        type: scalar\n        name: DateTime\n")},

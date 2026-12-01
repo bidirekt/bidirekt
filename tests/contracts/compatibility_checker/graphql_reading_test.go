@@ -960,3 +960,60 @@ func TestGraphQLReading_SchemasWithoutDeclaredNames_SurviveASameShapeRename(t *t
 		}, "PetRead", nil)
 	})
 }
+
+func TestGraphQLReading_AnObjectDeclaringTheNameOfTheInterfaceItReads_IsCompatible(t *testing.T) {
+	assertReadingBreaks(t, readingInterfaceSDL, "node", graphqlmodel.ReturnsInteraction, model.Schemas{
+		"NodeRead": {"": {Type: "object", Scalar: "Node", Nullable: true}, "id": {Type: "string"}},
+	}, "NodeRead", nil)
+}
+
+func TestGraphQLReading_AnObjectDeclaringAnotherNameThanTheInterfaceItReads_IsATypeMismatch(t *testing.T) {
+	assertReadingBreaks(t, readingInterfaceSDL, "node", graphqlmodel.ReturnsInteraction, model.Schemas{
+		"NodeRead": {"": {Type: "object", Scalar: "Entity", Nullable: true}, "id": {Type: "string"}},
+	}, "NodeRead", []readingBreak{
+		{model.ReasonPropertyTypeMismatch, map[string]string{
+			"property":             "$",
+			"consumerName":         readingConsumerName,
+			"providerName":         readingProviderName,
+			"consumerPropertyType": "Entity",
+			"providerPropertyType": "Node",
+			"consumerField":        "Query.node",
+			"providerField":        "Query.node",
+		}},
+	})
+}
+
+func TestGraphQLReading_AnObjectDeclaringTheNameOfAUnionWithoutFields_IsATypeMismatch(t *testing.T) {
+	assertReadingBreaks(t, readingSearchSDL, "search", graphqlmodel.ReturnsInteraction, model.Schemas{
+		"SearchRead": {"": {Type: "object", Scalar: "SearchResult", Nullable: true}, "id": {Type: "string"}},
+	}, "SearchRead", []readingBreak{
+		{model.ReasonPropertyTypeMismatch, map[string]string{
+			"property":             "$",
+			"consumerName":         readingConsumerName,
+			"providerName":         readingProviderName,
+			"consumerPropertyType": "SearchResult",
+			"providerPropertyType": "SearchResult",
+			"consumerField":        "Query.search",
+			"providerField":        "Query.search",
+		}},
+	})
+}
+
+const readingListArgumentSDL = `type Query {
+  users(ids: [ID!]!): [String!]!
+}
+`
+
+func TestGraphQLReading_ADeclaredScalarSentToAListArgument_IsATypeMismatch(t *testing.T) {
+	assertReadingBreaks(t, readingListArgumentSDL, "users", graphqlmodel.ArgumentsInteraction, model.Schemas{
+		"UsersArgs": {"": {Type: "object"}, "ids": {Type: "scalar", Scalar: "ID"}},
+	}, "UsersArgs", []readingBreak{
+		readingArgumentTypeMismatch("ids", "ID!", "[ID!]!", "Query.users(ids:)", "Query.users(ids:)"),
+	})
+}
+
+func TestGraphQLReading_AValueWithoutADeclaredNameSentToAListArgument_IsCompatible(t *testing.T) {
+	assertReadingBreaks(t, readingListArgumentSDL, "users", graphqlmodel.ArgumentsInteraction, model.Schemas{
+		"UsersArgs": {"": {Type: "object"}, "ids": {Type: "string"}},
+	}, "UsersArgs", nil)
+}

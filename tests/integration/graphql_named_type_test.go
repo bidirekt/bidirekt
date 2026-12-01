@@ -13,6 +13,7 @@ type Query {
   pet(id: ID!): Pet
   pets(ids: [ID!]!): [Pet!]!
   near(id: ID): Pet
+  node(id: ID!): Node
 }
 
 type Mutation {
@@ -32,7 +33,11 @@ enum PetStatus {
   SOLD
 }
 
-type Pet {
+interface Node {
+  id: ID!
+}
+
+type Pet implements Node {
   id: ID!
   reviews(by: ID): [String!]!
 }
@@ -45,11 +50,13 @@ const namedTypeWebContract = `consumes:
         pet: {arguments: PetArgs, returns: MaybePet}
         pets: {arguments: PetsArgs, returns: TaggedPets}
         near: {arguments: NearArgs, returns: MaybeAddedPet}
+        node: {arguments: PetArgs, returns: MaybeNode}
       mutation:
         addPet: {arguments: AddPetArgs, returns: MaybeAddedPet}
         tagPets: {arguments: TagPetsArgs, returns: TaggedPets}
 schemas:
   PetArgs: {type: object, properties: {id: {type: scalar, name: ID}}}
+  MaybeNode: {type: object, name: Node, nullable: true, properties: {id: {type: string}}}
   PetsArgs: {type: object, properties: {ids: {type: array, items: {type: scalar, name: ID}}}}
   NearArgs: {type: object, properties: {id: {type: scalar, name: ID, nullable: true}}}
   MaybePet: {ref: Pet, nullable: true}
@@ -94,10 +101,22 @@ const namedTypeLink = `extend schema @link(url: "https://specs.apollo.dev/federa
 `
 
 const namedTypeSubgraphSDL = namedTypeLink + `
+scalar DateTime
+
+enum Status {
+  AVAILABLE
+  SOLD
+}
+
+input SearchInput {
+  name: String
+}
+
 type Query {
   pet(id: ID!): Pet
   pets(ids: [ID!]!): [Pet!]!
   near(id: ID): Pet
+  search(input: SearchInput!, status: Status!, since: DateTime!): [ID!]!
 }
 
 type Pet @key(fields: "id") {
@@ -113,10 +132,13 @@ const namedTypeGraphWebContract = `consumes:
         pet: {arguments: PetArgs, returns: MaybePet}
         pets: {arguments: PetsArgs, returns: Pets}
         near: {arguments: NearArgs, returns: MaybePet}
+        search: {arguments: SearchArgs, returns: Ids}
 schemas:
   PetArgs: {type: object, properties: {id: {type: scalar, name: ID}}}
   PetsArgs: {type: object, properties: {ids: {type: array, items: {type: scalar, name: ID}}}}
   NearArgs: {type: object, properties: {id: {type: scalar, name: ID, nullable: true}}}
+  SearchArgs: {type: object, properties: {input: {type: object, name: SearchInput, properties: {name: {type: string}}}, status: {type: enum, name: Status, members: [SOLD]}, since: {type: scalar, name: DateTime}}}
+  Ids: {type: array, items: {type: string}}
   MaybePet: {ref: Pet, nullable: true}
   Pets: {type: array, items: {ref: Pet}}
   Pet: {type: object, name: Pet, properties: {name: {type: string}}}
@@ -412,18 +434,121 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphRenamingAnObjec
 	}}`)
 }
 
-func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphConsumerDeclaringANameTheDeployedSubgraphChanged_BreaksInItsOwnCheck() {
+func (this *IntegrationSuite) assertNamedTypeGraphConsumerCheck(oldText, newText, results string) {
 	this.mustPostForNamedType("/api/environments", `{"environment":"production"}`)
 	this.mustPostForNamedType("/api/participants", `{"participant":"petstore_api"}`)
 	this.mustPostForNamedType("/api/participants", `{"participant":"petstore_web"}`)
-	this.publishAndDeployForNamedType("petstore_api", "1.4.0", contractFragment{"graph.yaml", namedTypeGraphYAML},
-		contractFragment{"api.graphqls", strings.Replace(namedTypeSubgraphSDL, "pet(id: ID!)", "pet(id: String!)", 1)})
 
-	this.assertNamedTypeCheck("petstore_web", "3.0.0", []contractFragment{{"web.yaml", namedTypeGraphWebContract}}, false, `{"petstore_graph": {
+	deployed := strings.ReplaceAll(namedTypeSubgraphSDL, oldText, newText)
+	this.Require().NotEqual(namedTypeSubgraphSDL, deployed)
+
+	this.publishAndDeployForNamedType("petstore_api", "1.4.0", contractFragment{"graph.yaml", namedTypeGraphYAML}, contractFragment{"api.graphqls", deployed})
+
+	this.assertNamedTypeCheck("petstore_web", "3.0.0", []contractFragment{{"web.yaml", namedTypeGraphWebContract}}, false, results)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphConsumerDeclaringANameTheDeployedSubgraphChanged_BreaksInItsOwnCheck() {
+	this.assertNamedTypeGraphConsumerCheck("pet(id: ID!)", "pet(id: String!)", `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0"},
 		"operations": {"query": {"pet": {"arguments": [
 			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$", "argument": "id", "consumerPropertyType": "ID!", "providerPropertyType": "String!", "consumerField": "Query.pet(id:)", "providerField": "Query.pet(id:)"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphRenamingAnEnumTheGraphConsumerDeclares_BreaksThatConsumer() {
+	this.assertNamedTypeSubgraphCheck("Status", "AdoptionStatus", `{"petstore_web": {
+		"deployable": false,
+		"participantVersion": "3.0.0",
+		"operations": {"query": {"search": {"arguments": [
+			{"reason": "property_type_mismatch", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$", "argument": "status", "consumerPropertyType": "Status!", "providerPropertyType": "AdoptionStatus!", "consumerField": "Query.search(status:)", "providerField": "Query.search(status:)", "graph": "petstore_graph"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphConsumerDeclaringAnEnumTheDeployedSubgraphRenamed_BreaksInItsOwnCheck() {
+	this.assertNamedTypeGraphConsumerCheck("Status", "AdoptionStatus", `{"petstore_graph": {
+		"deployable": false,
+		"members": {"petstore_api": "1.4.0"},
+		"operations": {"query": {"search": {"arguments": [
+			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$", "argument": "status", "consumerPropertyType": "Status!", "providerPropertyType": "AdoptionStatus!", "consumerField": "Query.search(status:)", "providerField": "Query.search(status:)"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphRenamingAnInputTheGraphConsumerDeclares_BreaksThatConsumer() {
+	this.assertNamedTypeSubgraphCheck("SearchInput", "PetQuery", `{"petstore_web": {
+		"deployable": false,
+		"participantVersion": "3.0.0",
+		"operations": {"query": {"search": {"arguments": [
+			{"reason": "property_type_mismatch", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$", "argument": "input", "consumerPropertyType": "SearchInput!", "providerPropertyType": "PetQuery!", "consumerField": "Query.search(input:)", "providerField": "Query.search(input:)", "graph": "petstore_graph"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphConsumerDeclaringAnInputTheDeployedSubgraphRenamed_BreaksInItsOwnCheck() {
+	this.assertNamedTypeGraphConsumerCheck("SearchInput", "PetQuery", `{"petstore_graph": {
+		"deployable": false,
+		"members": {"petstore_api": "1.4.0"},
+		"operations": {"query": {"search": {"arguments": [
+			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$", "argument": "input", "consumerPropertyType": "SearchInput!", "providerPropertyType": "PetQuery!", "consumerField": "Query.search(input:)", "providerField": "Query.search(input:)"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphRenamingACustomScalarTheGraphConsumerDeclares_BreaksThatConsumer() {
+	this.assertNamedTypeSubgraphCheck("DateTime", "Instant", `{"petstore_web": {
+		"deployable": false,
+		"participantVersion": "3.0.0",
+		"operations": {"query": {"search": {"arguments": [
+			{"reason": "property_type_mismatch", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$", "argument": "since", "consumerPropertyType": "DateTime!", "providerPropertyType": "Instant!", "consumerField": "Query.search(since:)", "providerField": "Query.search(since:)", "graph": "petstore_graph"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphConsumerDeclaringACustomScalarTheDeployedSubgraphRenamed_BreaksInItsOwnCheck() {
+	this.assertNamedTypeGraphConsumerCheck("DateTime", "Instant", `{"petstore_graph": {
+		"deployable": false,
+		"members": {"petstore_api": "1.4.0"},
+		"operations": {"query": {"search": {"arguments": [
+			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$", "argument": "since", "consumerPropertyType": "DateTime!", "providerPropertyType": "Instant!", "consumerField": "Query.search(since:)", "providerField": "Query.search(since:)"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AProviderRenamingAnInterfaceTheConsumerReadsByItsName_BreaksThatConsumer() {
+	this.deployNamedTypeProviderAndWeb(namedTypeWebContract)
+
+	candidate := strings.NewReplacer("interface Node", "interface Entity", "implements Node", "implements Entity", "): Node\n", "): Entity\n").Replace(namedTypeAPISDL)
+
+	this.assertNamedTypeCheck("petstore_api", "1.1.0", []contractFragment{{"schema.graphqls", candidate}}, false, `{"petstore_web": {
+		"deployable": false,
+		"participantVersion": "1.0.0",
+		"operations": {"query": {"node": {"returns": [
+			{"reason": "property_type_mismatch", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$", "consumerPropertyType": "Node", "providerPropertyType": "Entity", "consumerField": "Query.node", "providerField": "Query.node"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AConsumerSendingADeclaredScalarToAListArgument_BreaksInItsOwnCheck() {
+	this.deployNamedTypeProviderAndWeb(namedTypeNamelessWebContract)
+
+	contract := `consumes:
+  petstore_api:
+    graphql:
+      query:
+        pets: {arguments: PetsArgs, returns: Pets}
+schemas:
+  PetsArgs: {type: object, properties: {ids: {type: scalar, name: ID}}}
+  Pets: {type: array, items: {type: object, properties: {id: {type: string}}}}
+`
+
+	this.assertNamedTypeCheck("petstore_web", "1.1.0", []contractFragment{{"web.yaml", contract}}, false, `{"petstore_api": {
+		"deployable": false,
+		"participantVersion": "1.0.0",
+		"operations": {"query": {"pets": {"arguments": [
+			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$", "argument": "ids", "consumerPropertyType": "ID!", "providerPropertyType": "[ID!]!", "consumerField": "Query.pets(ids:)", "providerField": "Query.pets(ids:)"}}
 		]}}}
 	}}`)
 }
