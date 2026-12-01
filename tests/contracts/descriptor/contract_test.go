@@ -29,7 +29,7 @@ func contractDocument(t *testing.T, source string) any {
 	return document
 }
 
-func TestContract_ContratoValidoNaoTemViolacao(t *testing.T) {
+func TestContract_AValidContractHasNoViolation(t *testing.T) {
 	source := `provides:
   rest:
     "/todos":
@@ -61,7 +61,7 @@ consumes:
 schemas:
   Todo:
     type: object
-    description: um todo
+    description: a todo
     properties:
       todoId:
         type: integer
@@ -203,8 +203,8 @@ schemas:
 	assert.Equal(t, "schemas;Tags", violations[4].Path)
 }
 
-func TestContract_MessageViraChaveDesconhecida(t *testing.T) {
-	violations := descriptor.Validate(contractGrammar, contractDocument(t, "provides:\n  message:\n    saudacao: ola\n"), "api.yaml")
+func TestContract_MessageIsAnUnknownKey(t *testing.T) {
+	violations := descriptor.Validate(contractGrammar, contractDocument(t, "provides:\n  message:\n    greeting: hello\n"), "api.yaml")
 
 	require.Len(t, violations, 1)
 	assert.Equal(t, "key.unknown", violations[0].ErrorCode)
@@ -221,7 +221,7 @@ func TestContract_EmptySchemaIsAnInvalidType(t *testing.T) {
 	assert.Equal(t, "object, array, map, string, integer, float, number, boolean, enum, union", violations[0].Details["allowed"])
 }
 
-func TestContract_SchemaNuloEhTipoInvalido(t *testing.T) {
+func TestContract_NullSchemaIsAnInvalidType(t *testing.T) {
 	violations := descriptor.Validate(contractGrammar, contractDocument(t, "schemas:\n  Pet:\n"), "api.yaml")
 
 	require.Len(t, violations, 1)
@@ -271,13 +271,13 @@ func TestContract_NullOptionalOrNullableOnANamedSchemaIsValid(t *testing.T) {
 	}
 }
 
-func TestContract_DocumentoNuloNaoViola(t *testing.T) {
+func TestContract_NullDocumentDoesNotViolate(t *testing.T) {
 	violations := descriptor.Validate(contractGrammar, nil, "api.yaml")
 
 	assert.Empty(t, violations)
 }
 
-func TestContract_RaizQueNaoEhMapaEhKind(t *testing.T) {
+func TestContract_RootThatIsNotAMappingIsAnInvalidKind(t *testing.T) {
 	violations := descriptor.Validate(contractGrammar, contractDocument(t, "- a\n- b\n"), "api.yaml")
 
 	require.Len(t, violations, 1)
@@ -286,7 +286,7 @@ func TestContract_RaizQueNaoEhMapaEhKind(t *testing.T) {
 	assert.Equal(t, map[string]any{"expected": "mapping", "got": "sequence"}, violations[0].Details)
 }
 
-func TestContract_JsonDecodificadoSegueOMesmoCaminho(t *testing.T) {
+func TestContract_DecodedJSONFollowsTheSamePath(t *testing.T) {
 	source := `{"provides": {"rest": {"/pets": {"get": {"responses": {"200": "Pet", "600": "Nope"}}}}}}`
 
 	violations := descriptor.Validate(contractGrammar, contractDocument(t, source), "api.yaml")
@@ -328,7 +328,7 @@ consumes:
 	assert.Equal(t, "/users/*", violations[1].Details["suggestion"])
 }
 
-func TestContract_NomeDeServicoInvalidoSuprimeADescida(t *testing.T) {
+func TestContract_InvalidServiceNameStopsTheDescent(t *testing.T) {
 	source := `consumes:
   "Bad;Svc":
     rest:
