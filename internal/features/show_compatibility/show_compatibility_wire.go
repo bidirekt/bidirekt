@@ -77,6 +77,7 @@ type Row struct {
 	Open           bool
 	Cells          []Cell
 	Counterparts   []CounterpartRow
+	Uncompared     []string
 }
 
 type Cell struct {
@@ -137,6 +138,7 @@ func newShowCompatibilityPage(input ShowCompatibilityInput, output ShowCompatibi
 		if row.Open {
 			row.ToggleURL = compatibilityURL(input.Tab, output.Environment, input.Name, "", input.Page)
 			row.Counterparts = toCounterpartRows(matrixRow, output.Reports)
+			row.Uncompared = uncomparedEnvironments(matrixRow, output.Reports)
 		}
 		for _, state := range matrixRow.Cells {
 			row.Cells = append(row.Cells, toCell(state, output.Reports))
@@ -226,6 +228,17 @@ func toCounterpartRows(matrixRow MatrixRow, reports map[int64]breakreport.Report
 	slices.SortFunc(rows, func(a, b CounterpartRow) int { return strings.Compare(a.Name, b.Name) })
 
 	return rows
+}
+
+func uncomparedEnvironments(matrixRow MatrixRow, reports map[int64]breakreport.Report) []string {
+	var names []string
+	for _, state := range matrixRow.Cells {
+		if state.LatestCheck != nil && len(reports[state.LatestCheck.ID].Counterparts) == 0 {
+			names = append(names, state.Environment.Name)
+		}
+	}
+
+	return names
 }
 
 func compatibilityURL(tab Tab, environment *model.Environment, name, open string, page int64) string {

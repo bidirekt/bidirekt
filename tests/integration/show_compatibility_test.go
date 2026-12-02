@@ -289,6 +289,18 @@ func (this *IntegrationSuite) TestShowCompatibility_OpenRowWithoutChecksSaysSo()
 	this.Contains(body, `<tr class="mx-nb"><td colspan="3"><span class="muted">No can-i-deploy for 1.4.0 yet.</span></td></tr>`)
 }
 
+func (this *IntegrationSuite) TestShowCompatibility_OpenRowCheckedAgainstAnEmptyEnvironmentSaysNothingWasDeployedThere() {
+	this.createForShowCompatibility([]string{"staging"}, []string{"petstore_api"})
+	this.publishForShowCompatibility("petstore_api", "1.4.0", showCompatibilityAPIContract)
+	checkID := this.checkForShowCompatibility("petstore_api", "1.4.0", "staging")
+
+	_, _, body := this.getPage("/compatibility?tab=all&open=petstore_api", this.signInAsAdmin())
+
+	this.Contains(body, `<a class="mx-st ready" href="/checks/`+checkID+`">`)
+	this.Contains(body, `<tr class="mx-nb"><td colspan="3"><span class="muted">nothing deployed in staging to compare with</span></td></tr>`)
+	this.NotContains(body, `No can-i-deploy for 1.4.0 yet.`)
+}
+
 func (this *IntegrationSuite) TestShowCompatibility_CheckWithoutReportShowsNotCompatibleWithoutCountOrRole() {
 	this.createForShowCompatibility([]string{"production"}, []string{"petstore_api", "petstore_web"})
 	this.publishForShowCompatibility("petstore_api", "1.4.0", showCompatibilityAPIContract)

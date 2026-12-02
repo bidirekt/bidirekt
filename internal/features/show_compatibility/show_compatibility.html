@@ -68,7 +68,11 @@
         {{range .Cells}}<td data-l="{{.Environment.Name}}">{{template "counterpart" .}}</td>{{end}}
       </tr>
       {{else}}
+      {{range .Uncompared}}
+      <tr class="mx-nb"><td colspan="{{$.Page.Columns}}"><span class="muted">nothing deployed in {{.}} to compare with</span></td></tr>
+      {{else}}
       <tr class="mx-nb"><td colspan="{{$.Page.Columns}}"><span class="muted">No can-i-deploy for {{.Version}} yet.</span></td></tr>
+      {{end}}
       {{end}}
       {{end}}
       {{end}}
