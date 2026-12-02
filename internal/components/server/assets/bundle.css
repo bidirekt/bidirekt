@@ -151,7 +151,6 @@
 .t td.acts .actions{justify-content:flex-end}
 .t td .badges{white-space:normal}
 .t td .badges>*{white-space:nowrap}
-.t td .badges>:has(>.badge.cpb){white-space:normal}
 @media (max-width:640px){
   .t.stack thead{display:none}
   .t.stack,.t.stack tbody,.t.stack tr,.t.stack td{display:block;width:100%}
@@ -164,7 +163,7 @@
   .t.stack td .badges>*{white-space:normal}
 }
 
-/* ---------- badges: never wrap inside, except .cpb and .wrap ---------- */
+/* ---------- badges: never wrap inside, except .wrap ---------- */
 .badge{display:inline-flex;align-items:center;gap:5px;min-height:22px;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:500;border:1px solid var(--border);background:var(--raised);color:var(--text);max-width:100%;white-space:nowrap;overflow-wrap:normal}
 .badge .v{font-family:var(--mono);font-size:inherit;color:var(--muted)}
 .bk a.badge:hover{text-decoration:none;border-color:currentColor}
@@ -177,11 +176,6 @@
 .badge.rb{background:var(--notice-bg);color:var(--notice-ink);border-color:var(--notice)}
 .badge.quiet{color:var(--muted)}
 .badge.perm{font-family:var(--mono)}
-.badge.cpb{font-family:var(--mono);color:var(--text);flex-wrap:wrap;white-space:normal;overflow-wrap:anywhere}
-.badge.cpb .v{font-weight:400}
-.badge.cpb.no{color:var(--alert-ink)}
-.badge.cpb.no .v{color:var(--alert-ink)}
-.badge.cpb.quiet{color:var(--muted)}
 .badge.wrap{white-space:normal;overflow-wrap:anywhere}
 .badge.more{color:var(--accent);border-style:dashed}
 .badges{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;min-width:0}

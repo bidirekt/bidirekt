@@ -93,14 +93,11 @@ func (this *ListEnvironmentChecksUseCase) toListedChecks(ctx context.Context, ch
 		}
 	}
 
-	var resultsByCheck map[int64][]model.CompatibilityCheckResult
-	if len(blockedIDs) > 0 {
-		resultsByCheck = this.compatibilityRepository.ListResultsOfChecks(ctx, blockedIDs)
-	}
+	breaking := this.compatibilityRepository.ListBreakingCounterparts(ctx, blockedIDs)
 
 	listed := make([]ListedCheck, 0, len(checks))
 	for _, check := range checks {
-		listed = append(listed, ListedCheck{Check: check, Breaking: model.ToBlockingCounterparts(resultsByCheck[check.ID])})
+		listed = append(listed, ListedCheck{Check: check, Breaking: breaking[check.ID]})
 	}
 
 	return listed

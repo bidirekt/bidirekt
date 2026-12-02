@@ -2,7 +2,6 @@ package list_environment_checks
 
 import (
 	"embed"
-	"slices"
 
 	"github.com/bidirekt/broker/internal/components/access"
 	"github.com/bidirekt/broker/internal/components/pages"
@@ -32,7 +31,7 @@ func (this *ListEnvironmentChecksUiHandler) Handle(ctx fiber.Ctx) error {
 		return respond.NotFound(ctx)
 	}
 
-	tab, ok := requestedTab(ctx)
+	tab, ok := pages.RequestedTab(ctx, tabParam, tabs)
 	if !ok {
 		return respond.NotFound(ctx)
 	}
@@ -59,15 +58,4 @@ func (this *ListEnvironmentChecksUiHandler) Handle(ctx fiber.Ctx) error {
 	}
 
 	return pages.Render(ctx, fiber.StatusOK, pageFiles, listEnvironmentChecksTemplate, newListEnvironmentChecksPage(input, output, pager))
-}
-
-func requestedTab(ctx fiber.Ctx) (tab Tab, ok bool) {
-	query := ctx.Request().URI().QueryArgs()
-	if !query.Has(tabParam) {
-		return TabAll, true
-	}
-
-	tab = Tab(query.Peek(tabParam))
-
-	return tab, slices.Contains(tabs, tab)
 }

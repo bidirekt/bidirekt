@@ -28,16 +28,10 @@ type ListEnvironmentChecksPage struct {
 	BlockedURL     string
 	EnvironmentURL string
 	Tab            Tab
-	Tabs           []TabLink
+	Tabs           []pages.TabLink
 	Name           string
 	Checks         []CheckRow
 	Pager          pages.Pager
-}
-
-type TabLink struct {
-	Label   string
-	URL     string
-	Current bool
 }
 
 type CheckRow struct {
@@ -62,7 +56,7 @@ func newListEnvironmentChecksPage(input ListEnvironmentChecksInput, output ListE
 		if input.Name != "" {
 			query.Set(nameParam, input.Name)
 		}
-		page.Tabs = append(page.Tabs, TabLink{
+		page.Tabs = append(page.Tabs, pages.TabLink{
 			Label:   tabLabels[tab],
 			URL:     page.EnvironmentURL + "/checks?" + query.Encode(),
 			Current: tab == input.Tab,
