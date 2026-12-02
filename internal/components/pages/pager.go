@@ -44,19 +44,11 @@ func parsePage(raw string) (page int64, ok bool) {
 }
 
 func Offset(page int64) int {
-	return OffsetOfSize(page, PageSize)
-}
-
-func OffsetOfSize(page int64, size int) int {
-	return int(page-1) * size
+	return int(page-1) * PageSize
 }
 
 func NewPager(ctx fiber.Ctx, param string, page int64, total int) (pager Pager, ok bool) {
-	return NewPagerOfSize(ctx, param, page, total, PageSize)
-}
-
-func NewPagerOfSize(ctx fiber.Ctx, param string, page int64, total, size int) (pager Pager, ok bool) {
-	pageCount := max(1, int64((total+size-1)/size))
+	pageCount := max(1, int64((total+PageSize-1)/PageSize))
 	if page > pageCount {
 		return Pager{}, false
 	}
@@ -64,12 +56,12 @@ func NewPagerOfSize(ctx fiber.Ctx, param string, page int64, total, size int) (p
 	pager = Pager{
 		Page:      page,
 		PageCount: pageCount,
-		LastItem:  min(OffsetOfSize(page, size)+size, total),
+		LastItem:  min(Offset(page)+PageSize, total),
 		Total:     total,
 		Pages:     pageLinks(ctx, param, page, pageCount),
 	}
 	if total > 0 {
-		pager.FirstItem = OffsetOfSize(page, size) + 1
+		pager.FirstItem = Offset(page) + 1
 	}
 	if page > 1 {
 		pager.PreviousURL = pageURL(ctx, param, page-1)

@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/bidirekt/broker/internal/model"
@@ -11,15 +10,6 @@ import (
 )
 
 const (
-	findCompatibilityParticipantQuery = `
-		SELECT
-			id, name
-		FROM
-			participants
-		WHERE
-			name = $1
-	`
-
 	listCompatibilityEnvironmentsQuery = `
 		SELECT
 			id, name
@@ -29,38 +19,8 @@ const (
 			position
 	`
 
-	countCompatibilityVersionsQuery = `
+	listCompatibilityChecksQuery = `
 		SELECT
-			COUNT(*)
-		FROM
-			contract_versions
-		WHERE
-			participant_id = $1
-	`
-
-	listCompatibilityVersionsQuery = `
-		SELECT
-			cv.version,
-			cv.created_at,
-			COALESCE(array_agg(e.id ORDER BY e.position) FILTER (WHERE e.id IS NOT NULL), '{}'),
-			COALESCE(array_agg(e.name ORDER BY e.position) FILTER (WHERE e.id IS NOT NULL), '{}')
-		FROM
-			contract_versions cv
-		LEFT JOIN
-			current_deployments cd ON cd.participant_id = cv.participant_id AND cd.version = cv.version
-		LEFT JOIN
-			environments e ON e.id = cd.environment_id
-		WHERE
-			cv.participant_id = $1
-		GROUP BY
-			cv.id
-		ORDER BY
-			cv.id DESC
-		LIMIT $2 OFFSET $3
-	`
-
-	listCompatibilityLatestChecksQuery = `
-		SELECT DISTINCT ON (c.version, c.environment_id)
 			c.id, c.participant_id, p.name, c.contract_id, c.version, c.environment_id,
 			COALESCE(c.environment_name, e.name), c.deployable, c.report, c.created_at
 		FROM
@@ -68,11 +28,7 @@ const (
 			JOIN participants p ON p.id = c.participant_id
 			JOIN environments e ON e.id = c.environment_id
 		WHERE
-			c.participant_id = $1
-		AND
-			c.version = ANY($2)
-		ORDER BY
-			c.version, c.environment_id, c.created_at DESC, c.id DESC
+			c.id = ANY($1)
 	`
 )
 
@@ -82,19 +38,6 @@ type CompatibilityPageRepository struct {
 
 func NewCompatibilityPageRepository(pool *pgxpool.Pool) *CompatibilityPageRepository {
 	return &CompatibilityPageRepository{pool: pool}
-}
-
-func (this *CompatibilityPageRepository) FindParticipant(ctx context.Context, name string) (*model.Participant, bool) {
-	participant := &model.Participant{}
-	err := this.pool.QueryRow(ctx, findCompatibilityParticipantQuery, name).Scan(&participant.ID, &participant.Name)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, false
-	}
-	if err != nil {
-		panic(fmt.Errorf("error finding compatibility participant: %w", err))
-	}
-
-	return participant, true
 }
 
 func (this *CompatibilityPageRepository) ListEnvironments(ctx context.Context) []model.Environment {
@@ -115,59 +58,10 @@ func (this *CompatibilityPageRepository) ListEnvironments(ctx context.Context) [
 	return environments
 }
 
-func (this *CompatibilityPageRepository) ListVersions(
-	ctx context.Context,
-	participantID int64,
-	limit, offset int,
-) (versions []model.PublishedVersion, total int) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+func (this *CompatibilityPageRepository) ListChecks(ctx context.Context, checkIDs []int64) []model.CompatibilityCheck {
+	rows, err := this.pool.Query(ctx, listCompatibilityChecksQuery, checkIDs)
 	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
-
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if err := tx.QueryRow(ctx, countCompatibilityVersionsQuery, participantID).Scan(&total); err != nil {
-		panic(fmt.Errorf("error counting compatibility versions: %w", err))
-	}
-
-	rows, err := tx.Query(ctx, listCompatibilityVersionsQuery, participantID, limit, offset)
-	if err != nil {
-		panic(fmt.Errorf("error listing compatibility versions: %w", err))
-	}
-
-	return collectPublishedVersions(rows), total
-}
-
-func collectPublishedVersions(rows pgx.Rows) []model.PublishedVersion {
-	versions, err := pgx.AppendRows(make([]model.PublishedVersion, 0), rows, func(row pgx.CollectableRow) (model.PublishedVersion, error) {
-		var (
-			version          model.PublishedVersion
-			environmentIDs   []int64
-			environmentNames []string
-		)
-		if err := row.Scan(&version.Version, &version.PublishedAt, &environmentIDs, &environmentNames); err != nil {
-			return version, err
-		}
-
-		version.DeployedIn = make([]model.Environment, len(environmentIDs))
-		for i := range environmentIDs {
-			version.DeployedIn[i] = model.Environment{ID: environmentIDs[i], Name: environmentNames[i]}
-		}
-
-		return version, nil
-	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning compatibility versions: %w", err))
-	}
-
-	return versions
-}
-
-func (this *CompatibilityPageRepository) ListLatestChecks(ctx context.Context, participantID int64, versions []string) []model.CompatibilityCheck {
-	rows, err := this.pool.Query(ctx, listCompatibilityLatestChecksQuery, participantID, versions)
-	if err != nil {
-		panic(fmt.Errorf("error listing compatibility latest checks: %w", err))
+		panic(fmt.Errorf("error listing compatibility checks: %w", err))
 	}
 
 	checks, err := pgx.AppendRows(make([]model.CompatibilityCheck, 0), rows, func(row pgx.CollectableRow) (model.CompatibilityCheck, error) {
@@ -188,7 +82,7 @@ func (this *CompatibilityPageRepository) ListLatestChecks(ctx context.Context, p
 		return check, err
 	})
 	if err != nil {
-		panic(fmt.Errorf("error scanning compatibility latest checks: %w", err))
+		panic(fmt.Errorf("error scanning compatibility checks: %w", err))
 	}
 
 	return checks

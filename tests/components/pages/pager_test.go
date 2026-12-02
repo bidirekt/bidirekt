@@ -111,32 +111,6 @@ func TestPagerShowsTwentyFiveItemsAPage(t *testing.T) {
 	assert.Equal(t, 50, pages.Offset(3))
 }
 
-func TestPagerOfSizeShowsThatManyItemsAPage(t *testing.T) {
-	app := fiber.New()
-	var first, last pages.Pager
-	var pastLastOK bool
-	app.Get("/things", func(ctx fiber.Ctx) error {
-		first, _ = pages.NewPagerOfSize(ctx, pagerParam, 1, 45, 20)
-		last, _ = pages.NewPagerOfSize(ctx, pagerParam, 3, 45, 20)
-		_, pastLastOK = pages.NewPagerOfSize(ctx, pagerParam, 4, 45, 20)
-		return ctx.SendStatus(fiber.StatusNoContent)
-	})
-
-	_, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/things", nil))
-	require.NoError(t, err)
-
-	assert.Equal(t, 1, first.FirstItem)
-	assert.Equal(t, 20, first.LastItem)
-	assert.Equal(t, int64(3), first.PageCount)
-	assert.Equal(t, "/things?versions_page=2", first.NextURL)
-	assert.Equal(t, 41, last.FirstItem)
-	assert.Equal(t, 45, last.LastItem)
-	assert.Equal(t, "/things?versions_page=2", last.PreviousURL)
-	assert.Equal(t, "1 2 [3]", pageWindow(last.Pages))
-	assert.False(t, pastLastOK)
-	assert.Equal(t, 40, pages.OffsetOfSize(3, 20))
-}
-
 func TestPagerRejectsAPagePastTheLast(t *testing.T) {
 	assert.True(t, pagerFor(t, "/things?"+pagerParam+"=2", 26).ok)
 	assert.False(t, pagerFor(t, "/things?"+pagerParam+"=2", 25).ok)

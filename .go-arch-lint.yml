@@ -267,7 +267,7 @@ deps:
     canUse: [fiber]
   feature_show_compatibility:
     mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model]
-    canUse: [fiber]
+    canUse: [fiber, guregu_null]
   feature_show_overview:
     mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model]
     canUse: [fiber]
