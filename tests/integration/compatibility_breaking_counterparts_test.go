@@ -6,6 +6,7 @@ import (
 
 	"github.com/bidirekt/broker/internal/model"
 	"github.com/bidirekt/broker/internal/repository"
+	"github.com/guregu/null"
 )
 
 const breakingCounterpartsContract = `provides:
@@ -35,23 +36,24 @@ func (this *IntegrationSuite) recordCheckForBreakingCounterparts(deployable bool
 	return check.ID
 }
 
-func (this *IntegrationSuite) TestListBreakingCounterparts_AreTheSortedCounterpartsEachCheckIsNotDeployableWith() {
+func (this *IntegrationSuite) TestListBreakingCounterparts_SplitsTheBrokenCounterpartsFromTheOnesThatNeedDeploying() {
 	this.mustPostForBreakingCounterparts("/api/environments", `{"environment":"production"}`)
 	this.mustPostForBreakingCounterparts("/api/participants", `{"participant":"petstore_api"}`)
 	this.mustPostForBreakingCounterparts("/api/contracts", this.publishBody("petstore_api", "1.0.0", contractFragment{"contract.yaml", breakingCounterpartsContract}))
 	blocked := this.recordCheckForBreakingCounterparts(false, []model.CompatibilityCheckResult{
-		{CounterpartName: "petstore_web", Deployable: false, Role: model.CounterpartConsumer},
-		{CounterpartName: "petstore_admin", Deployable: false, Role: model.CounterpartConsumer},
-		{CounterpartName: "petstore_mobile", Deployable: true, Role: model.CounterpartConsumer},
+		{CounterpartName: "petstore_web", CounterpartVersion: null.StringFrom("2.0.0"), Deployable: false, Role: model.CounterpartConsumer},
+		{CounterpartName: "petstore_admin", CounterpartVersion: null.StringFrom("1.0.0"), Deployable: false, Role: model.CounterpartConsumer},
+		{CounterpartName: "petstore_mobile", CounterpartVersion: null.StringFrom("3.0.0"), Deployable: true, Role: model.CounterpartConsumer},
+		{CounterpartName: "petstore_stock", Deployable: false, Role: model.CounterpartProvider},
 	})
 	deployable := this.recordCheckForBreakingCounterparts(true, []model.CompatibilityCheckResult{
-		{CounterpartName: "petstore_web", Deployable: true, Role: model.CounterpartConsumer},
+		{CounterpartName: "petstore_web", CounterpartVersion: null.StringFrom("2.0.0"), Deployable: true, Role: model.CounterpartConsumer},
 	})
 
 	breaking := repository.NewCompatibilityRepository(this.Pool).ListBreakingCounterparts(context.Background(), []int64{blocked, deployable})
 
-	this.Equal([]string{"petstore_admin", "petstore_web"}, breaking[blocked])
-	this.Empty(breaking[deployable])
+	this.Equal(model.BlockingCounterparts{Breaks: []string{"petstore_admin", "petstore_web"}, NeedsDeployed: []string{"petstore_stock"}}, breaking[blocked])
+	this.False(breaking[deployable].Any())
 }
 
 func (this *IntegrationSuite) TestListBreakingCounterparts_AreNoneWithoutChecks() {

@@ -198,7 +198,7 @@ func (this *IntegrationSuite) TestListParticipantChecks_ShowsTheHeaderAndThePart
 	this.NotContains(body, `>#`)
 	this.NotContains(body, `Compared with`)
 
-	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">ghost</span>, <span class="name">petstore_admin</span>, <span class="name">petstore_api</span>, <span class="name">petstore_reviews</span></span></td>`)
+	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">petstore_api</span> · needs <span class="name">ghost</span>, <span class="name">petstore_admin</span>, <span class="name">petstore_reviews</span> deployed</span></td>`)
 	this.Contains(body, `Can deploy</a></td>`)
 	this.Contains(body, `<td data-l="Version"><a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a></td>`)
 	this.Contains(body, `<td data-l="Environment"><a class="badge env" href="`+production+`">production</a></td>`)
@@ -254,7 +254,7 @@ func (this *IntegrationSuite) TestListParticipantChecks_CheckWithoutAStoredRepor
 	status, _, body := this.getPage("/participants/petstore_web/checks", this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">ghost</span>, <span class="name">petstore_admin</span>, <span class="name">petstore_api</span>, <span class="name">petstore_reviews</span></span>`)
+	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">petstore_api</span> · needs <span class="name">ghost</span>, <span class="name">petstore_admin</span>, <span class="name">petstore_reviews</span> deployed</span>`)
 	this.NotContains(body, ` break</`)
 	this.NotContains(body, `class="role"`)
 }

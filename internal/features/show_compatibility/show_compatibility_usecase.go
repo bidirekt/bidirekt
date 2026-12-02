@@ -51,7 +51,7 @@ type ShowCompatibilityOutput struct {
 	Counts       map[Tab]int
 	Rows         []MatrixRow
 	Total        int
-	Breaking     map[int64][]string
+	Breaking     map[int64]model.BlockingCounterparts
 	Reports      map[int64]breakreport.Report
 }
 

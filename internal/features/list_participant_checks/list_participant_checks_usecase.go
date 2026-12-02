@@ -39,7 +39,7 @@ type ListParticipantChecksOutput struct {
 
 type ListedCheck struct {
 	Check    model.CompatibilityCheck
-	Breaking []string
+	Breaking model.BlockingCounterparts
 }
 
 type ListParticipantChecksUseCase struct {

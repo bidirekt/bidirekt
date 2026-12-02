@@ -183,14 +183,14 @@ func (this *CompatibilityRepository) ListResultsOfChecks(ctx context.Context, ch
 	return resultsByCheck
 }
 
-func (this *CompatibilityRepository) ListBreakingCounterparts(ctx context.Context, checkIDs []int64) map[int64][]string {
-	breaking := make(map[int64][]string, len(checkIDs))
+func (this *CompatibilityRepository) ListBreakingCounterparts(ctx context.Context, checkIDs []int64) map[int64]model.BlockingCounterparts {
+	breaking := make(map[int64]model.BlockingCounterparts, len(checkIDs))
 	if len(checkIDs) == 0 {
 		return breaking
 	}
 
 	for checkID, results := range this.ListResultsOfChecks(ctx, checkIDs) {
-		breaking[checkID] = model.BreakingCounterparts(results)
+		breaking[checkID] = model.ToBlockingCounterparts(results)
 	}
 
 	return breaking

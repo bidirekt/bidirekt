@@ -30,7 +30,7 @@ type ShowParticipantOverviewOutput struct {
 	Status        ShowParticipantOverviewStatus
 	Header        *model.ParticipantHeader
 	States        []model.VersionState
-	Breaking      map[int64][]string
+	Breaking      map[int64]model.BlockingCounterparts
 	Links         []repository.Link
 	Calls         []Provider
 	CallsTotal    int
@@ -91,7 +91,7 @@ func (this *ShowParticipantOverviewUseCase) Execute(ctx context.Context, input S
 	return output
 }
 
-func (this *ShowParticipantOverviewUseCase) breakingOf(ctx context.Context, states []model.VersionState) map[int64][]string {
+func (this *ShowParticipantOverviewUseCase) breakingOf(ctx context.Context, states []model.VersionState) map[int64]model.BlockingCounterparts {
 	var blockedIDs []int64
 	for _, state := range states {
 		if state.ToCellState() == model.CellBlocked {

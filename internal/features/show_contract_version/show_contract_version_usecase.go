@@ -23,7 +23,7 @@ type ShowContractVersionOutput struct {
 	Status          ShowContractVersionStatus
 	ContractVersion *model.ContractVersion
 	States          []model.VersionState
-	Breaking        map[int64][]string
+	Breaking        map[int64]model.BlockingCounterparts
 }
 
 type ShowContractVersionUseCase struct {
@@ -60,7 +60,7 @@ func (this *ShowContractVersionUseCase) Execute(ctx context.Context, input ShowC
 	}
 }
 
-func (this *ShowContractVersionUseCase) breakingOf(ctx context.Context, states []model.VersionState) map[int64][]string {
+func (this *ShowContractVersionUseCase) breakingOf(ctx context.Context, states []model.VersionState) map[int64]model.BlockingCounterparts {
 	var blockedIDs []int64
 	for _, state := range states {
 		if state.ToVersionPageState() == model.VersionBlocked {

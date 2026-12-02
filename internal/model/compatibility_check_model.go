@@ -33,14 +33,28 @@ type CompatibilityCheckResult struct {
 	Role                     CounterpartRole
 }
 
-func BreakingCounterparts(results []CompatibilityCheckResult) []string {
-	var names []string
+type BlockingCounterparts struct {
+	Breaks        []string
+	NeedsDeployed []string
+}
+
+func ToBlockingCounterparts(results []CompatibilityCheckResult) BlockingCounterparts {
+	var blocking BlockingCounterparts
 	for _, result := range results {
-		if !result.Deployable {
-			names = append(names, result.CounterpartName)
+		switch {
+		case result.Deployable:
+		case result.CounterpartVersion.Valid:
+			blocking.Breaks = append(blocking.Breaks, result.CounterpartName)
+		default:
+			blocking.NeedsDeployed = append(blocking.NeedsDeployed, result.CounterpartName)
 		}
 	}
-	slices.Sort(names)
+	slices.Sort(blocking.Breaks)
+	slices.Sort(blocking.NeedsDeployed)
 
-	return names
+	return blocking
+}
+
+func (this BlockingCounterparts) Any() bool {
+	return len(this.Breaks) > 0 || len(this.NeedsDeployed) > 0
 }

@@ -34,7 +34,7 @@ type EnvironmentRow struct {
 	State       string
 	CheckURL    string
 	CheckedAt   time.Time
-	Breaking    []string
+	Breaking    model.BlockingCounterparts
 	Links       []repository.Link
 }
 

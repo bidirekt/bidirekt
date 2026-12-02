@@ -71,7 +71,7 @@ type Cell struct {
 	State       string
 	CheckURL    string
 	CheckedAt   time.Time
-	Breaking    []string
+	Breaking    model.BlockingCounterparts
 }
 
 type CounterpartRow struct {
@@ -156,7 +156,7 @@ func nothingListedText(input ShowCompatibilityInput, environment *model.Environm
 	return text + "."
 }
 
-func toCell(state model.VersionState, breaking map[int64][]string) Cell {
+func toCell(state model.VersionState, breaking map[int64]model.BlockingCounterparts) Cell {
 	cell := Cell{Environment: state.Environment, State: pages.CellState(state.ToCellState())}
 	if state.LatestCheck == nil {
 		return cell

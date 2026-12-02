@@ -177,12 +177,25 @@ func (this *IntegrationSuite) TestShowCompatibility_CellsSayTheStateWhyAndWhenCh
 
 	_, _, body := this.getPage("/compatibility?tab=all", this.signInAsAdmin())
 
-	this.Regexp(`<td data-l="production"><a class="mx-st bad" href="/checks/`+matrix.blockedID+`"><svg[^>]*><path[^>]*/></svg>Blocked</a><span class="mx-why">breaks [^<]*(<span class="name">[a-z_]+</span>, )*<span class="name">petstore_web</span> · checked <time class="time" datetime="`, body)
+	this.Regexp(`<td data-l="production"><a class="mx-st bad" href="/checks/`+matrix.blockedID+`"><svg[^>]*><path[^>]*/></svg>Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span> · needs <span class="name">petstore_reviews</span> deployed · checked <time class="time" datetime="`, body)
 	this.Regexp(`<td data-l="staging"><a class="mx-st ready" href="/checks/`+matrix.readyID+`"><svg.*?</svg>Ready</a><span class="mx-why">can deploy, not deployed now · checked <time class="time" datetime="`, body)
 	this.Regexp(`<td data-l="staging"><a class="mx-st ok" href="/checks/`+matrix.upToDate+`"><svg.*?</svg>Up to date</a><span class="mx-why">newest is deployed</span></td>`, body)
 	this.Regexp(`<td data-l="production"><span class="mx-st ok"><svg.*?</svg>Up to date</span><span class="mx-why">newest is deployed</span></td>`, body)
 	this.Regexp(`<td data-l="staging"><span class="mx-st none"><svg.*?</svg>Not asked</span><span class="mx-why">no can-i-deploy yet</span></td>`, body)
 	this.NotContains(body, `#`+matrix.blockedID)
+}
+
+func (this *IntegrationSuite) TestShowCompatibility_BlockedOnlyByANotDeployedProviderSaysItNeedsItDeployed() {
+	this.createForShowCompatibility([]string{"staging"}, []string{"petstore_api", "petstore_web"})
+	this.publishForShowCompatibility("petstore_api", "1.4.0", showCompatibilityAPIContract)
+	this.publishForShowCompatibility("petstore_web", "2.2.0", showCompatibilityWebContract)
+	checkID := this.checkForShowCompatibility("petstore_web", "2.2.0", "staging")
+
+	_, _, body := this.getPage("/compatibility?tab=all", this.signInAsAdmin())
+
+	this.Contains(body, `<a class="mx-st bad" href="/checks/`+checkID+`">`)
+	this.Contains(body, `Blocked</a><span class="mx-why">needs <span class="name">petstore_api</span> deployed · checked <time`)
+	this.NotContains(body, `breaks <span class="name">petstore_api</span>`)
 }
 
 func (this *IntegrationSuite) TestShowCompatibility_NeedsAttentionIsTheDefaultTabAndEveryTabHasItsCount() {

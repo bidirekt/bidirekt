@@ -37,7 +37,7 @@ type EnvironmentRow struct {
 	DeployedAt  time.Time
 	CheckURL    string
 	CheckedAt   time.Time
-	Breaking    []string
+	Breaking    model.BlockingCounterparts
 }
 
 type ShownFile struct {
