@@ -34,7 +34,7 @@ func (this *CreateParticipantApiHandler) Handle(ctx fiber.Ctx) error {
 
 	switch output.Status {
 	case ParticipantNameInvalid:
-		return this.respondInvalidName(ctx)
+		return this.respondInvalidName(ctx, output.Message)
 	case ParticipantAlreadyExists:
 		return this.respondAlreadyExists(ctx)
 	case ParticipantNameReserved:
@@ -58,9 +58,9 @@ func (this *CreateParticipantApiHandler) respondInvalidInput(ctx fiber.Ctx) erro
 	})
 }
 
-func (this *CreateParticipantApiHandler) respondInvalidName(ctx fiber.Ctx) error {
+func (this *CreateParticipantApiHandler) respondInvalidName(ctx fiber.Ctx, message string) error {
 	return ctx.Status(fiber.StatusBadRequest).JSON(CreateParticipantResponseBody{
-		Message: ParticipantNameNotSnakeCaseMessage,
+		Message: message,
 	})
 }
 

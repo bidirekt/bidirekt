@@ -118,23 +118,23 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 				{"graph.yaml", "provides:\n  graphql:\n    graph: Petstore-Graph\n"},
 				{"schema.graphqls", subgraphSDL},
 			},
-			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"Petstore-Graph","error":"must be snake_case"}}`,
+			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"Petstore-Graph","error":"must be lowercase letters and digits, words joined by _ or -"}}`,
 		},
 		{
 			name: "a Federation 1 SDL with a graph outside the participant name format",
 			fragments: []contractFragment{
-				{"graph.yaml", "provides:\n  graphql:\n    graph: petstore-graph\n"},
+				{"graph.yaml", "provides:\n  graphql:\n    graph: petstore.graph\n"},
 				{"schema.graphqls", subgraphFederation1SDL},
 			},
-			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore-graph","error":"must be snake_case"}}`,
+			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore.graph","error":"must be lowercase letters and digits, words joined by _ or -"}}`,
 		},
 		{
 			name: "a federated SDL extending a Query no file defines, with a graph outside the participant name format",
 			fragments: []contractFragment{
-				{"graph.yaml", "provides:\n  graphql:\n    graph: petstore-graph\n"},
+				{"graph.yaml", "provides:\n  graphql:\n    graph: petstore.graph\n"},
 				{"schema.graphqls", subgraphExtendingQuerySDL},
 			},
-			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore-graph","error":"must be snake_case"}}`,
+			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore.graph","error":"must be lowercase letters and digits, words joined by _ or -"}}`,
 		},
 		{
 			name: "two YAML files with different graphs",

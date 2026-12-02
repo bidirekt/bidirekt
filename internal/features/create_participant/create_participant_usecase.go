@@ -2,6 +2,7 @@ package create_participant
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/bidirekt/broker/internal/model"
 	"github.com/bidirekt/broker/internal/repository"
@@ -21,7 +22,7 @@ type CreateParticipantInput struct {
 	Participant string
 }
 
-// Message is the reserving protocol's reason when the Status is ParticipantNameReserved.
+// Message says why the name was refused when the Status is ParticipantNameInvalid or ParticipantNameReserved.
 type CreateParticipantOutput struct {
 	Status  CreateParticipantStatus
 	Message string
@@ -37,8 +38,12 @@ func NewCreateParticipantUseCase(participantRepository *repository.ParticipantRe
 }
 
 func (this *CreateParticipantUseCase) Execute(ctx context.Context, input CreateParticipantInput) CreateParticipantOutput {
-	if validations.ParticipantName(input.Participant) != nil {
-		return CreateParticipantOutput{Status: ParticipantNameInvalid}
+	if err := validations.ParticipantName(input.Participant); err != nil {
+		return CreateParticipantOutput{Status: ParticipantNameInvalid, Message: "participant name " + err.Error()}
+	}
+
+	if input.Participant == newParticipantSegment {
+		return CreateParticipantOutput{Status: ParticipantNameReserved, Message: fmt.Sprintf("%q is reserved for the create participant page; pick another participant name", input.Participant)}
 	}
 
 	result := this.participantRepository.Create(ctx, model.NewParticipant(input.Participant), this.reservedNames)

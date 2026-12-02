@@ -14,11 +14,11 @@ func (this *IntegrationSuite) TestHappyPath_CreateParticipant() {
 	this.Equal(1, this.countRows("participants"))
 }
 
-func (this *IntegrationSuite) TestCreateParticipant_NameNotSnakeCase_Rejected() {
+func (this *IntegrationSuite) TestCreateParticipant_NameOutsideTheRule_Rejected() {
 	for _, name := range []string{"Pets-Service", "pets service", "PETS", "pets_"} {
 		status, body := this.post("/api/participants", `{"participant":"`+name+`"}`)
 		this.Equal(http.StatusBadRequest, status)
-		this.JSONEq(`{"message":"participant name must be snake_case"}`, body)
+		this.JSONEq(`{"message":"participant name must be lowercase letters and digits, words joined by _ or -"}`, body)
 	}
 
 	this.Equal(0, this.countRows("participants"))
