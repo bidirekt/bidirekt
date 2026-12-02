@@ -35,12 +35,17 @@ type ListParticipantDeploymentsOutput struct {
 
 type ListParticipantDeploymentsUseCase struct {
 	participantDeploymentsRepository *repository.ParticipantDeploymentsRepository
+	environmentRepository            *repository.EnvironmentRepository
 }
 
 func NewListParticipantDeploymentsUseCase(
 	participantDeploymentsRepository *repository.ParticipantDeploymentsRepository,
+	environmentRepository *repository.EnvironmentRepository,
 ) *ListParticipantDeploymentsUseCase {
-	return &ListParticipantDeploymentsUseCase{participantDeploymentsRepository: participantDeploymentsRepository}
+	return &ListParticipantDeploymentsUseCase{
+		participantDeploymentsRepository: participantDeploymentsRepository,
+		environmentRepository:            environmentRepository,
+	}
 }
 
 func (this *ListParticipantDeploymentsUseCase) Execute(
@@ -55,7 +60,7 @@ func (this *ListParticipantDeploymentsUseCase) Execute(
 	output := ListParticipantDeploymentsOutput{
 		Status:       DeploymentsListed,
 		Header:       header,
-		Environments: this.participantDeploymentsRepository.ListEnvironments(ctx),
+		Environments: this.environmentRepository.List(ctx),
 	}
 	if input.EnvironmentID.Valid {
 		index := slices.IndexFunc(output.Environments, func(environment model.Environment) bool {

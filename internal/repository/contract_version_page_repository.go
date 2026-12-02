@@ -13,10 +13,11 @@ import (
 const findContractVersionQuery = `
 	SELECT
 		cv.id, p.id, p.name, cv.version, cv.contract_content, cv.created_at,
-		cv.id = (SELECT max(id) FROM contract_versions WHERE participant_id = p.id)
+		l.participant_id IS NOT NULL
 	FROM
 		contract_versions cv
 		JOIN participants p ON p.id = cv.participant_id
+		LEFT JOIN latest_contract_versions l ON l.participant_id = p.id AND l.version = cv.version
 	WHERE
 		p.name = $1 AND cv.version = $2
 `

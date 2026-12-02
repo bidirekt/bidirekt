@@ -72,7 +72,7 @@ func (this *ShowParticipantOverviewUseCase) Execute(ctx context.Context, input S
 		output.Links = this.protocolLinks.ParticipantLinks(ctx, header.Participant.ID)
 	}
 
-	providers, callsTotal := this.participantOverviewRepository.ListCalls(ctx, header.Participant.ID, pages.PageSize, pages.Offset(input.CallsPage))
+	providers := this.participantOverviewRepository.ListCalls(ctx, header.Participant.ID, pages.PageSize, pages.Offset(input.CallsPage))
 	for _, provider := range providers {
 		listed := Provider{DeclaredProvider: provider}
 		if !provider.Registered {
@@ -80,7 +80,7 @@ func (this *ShowParticipantOverviewUseCase) Execute(ctx context.Context, input S
 		}
 		output.Calls = append(output.Calls, listed)
 	}
-	output.CallsTotal = callsTotal
+	output.CallsTotal = header.Calls
 	output.CalledBy, output.CalledByTotal = this.participantOverviewRepository.ListCalledBy(
 		ctx, header.Participant.ID, pages.PageSize, pages.Offset(input.CalledByPage),
 	)

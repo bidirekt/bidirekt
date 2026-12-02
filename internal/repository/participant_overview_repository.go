@@ -29,16 +29,6 @@ const (
 			p.name = $1
 	`
 
-	countParticipantCallsQuery = `
-		SELECT
-			COUNT(DISTINCT dp.provider)
-		FROM
-			latest_contract_versions l
-			JOIN declared_providers dp ON dp.contract_id = l.contract_id
-		WHERE
-			l.participant_id = $1
-	`
-
 	listParticipantCallsQuery = `
 		SELECT
 			calls.provider, p.id IS NOT NULL
@@ -99,28 +89,13 @@ func (this *ParticipantOverviewRepository) FindHeader(ctx context.Context, name 
 	return header, true
 }
 
-func (this *ParticipantOverviewRepository) ListCalls(
-	ctx context.Context,
-	participantID int64,
-	limit, offset int,
-) (providers []model.DeclaredProvider, total int) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
-
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if err := tx.QueryRow(ctx, countParticipantCallsQuery, participantID).Scan(&total); err != nil {
-		panic(fmt.Errorf("error counting participant calls: %w", err))
-	}
-
-	rows, err := tx.Query(ctx, listParticipantCallsQuery, participantID, limit, offset)
+func (this *ParticipantOverviewRepository) ListCalls(ctx context.Context, participantID int64, limit, offset int) []model.DeclaredProvider {
+	rows, err := this.pool.Query(ctx, listParticipantCallsQuery, participantID, limit, offset)
 	if err != nil {
 		panic(fmt.Errorf("error listing participant calls: %w", err))
 	}
 
-	providers, err = pgx.AppendRows(make([]model.DeclaredProvider, 0), rows, func(row pgx.CollectableRow) (model.DeclaredProvider, error) {
+	providers, err := pgx.AppendRows(make([]model.DeclaredProvider, 0), rows, func(row pgx.CollectableRow) (model.DeclaredProvider, error) {
 		var provider model.DeclaredProvider
 		err := row.Scan(&provider.Name, &provider.Registered)
 
@@ -130,7 +105,7 @@ func (this *ParticipantOverviewRepository) ListCalls(
 		panic(fmt.Errorf("error scanning participant calls: %w", err))
 	}
 
-	return providers, total
+	return providers
 }
 
 func (this *ParticipantOverviewRepository) ListCalledBy(

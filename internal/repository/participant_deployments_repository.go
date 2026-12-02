@@ -30,12 +30,6 @@ const (
 			p.name = $1
 	`
 
-	listParticipantDeploymentEnvironmentsQuery = `
-		SELECT id, name
-		FROM environments
-		ORDER BY position
-	`
-
 	countParticipantDeploymentsQuery = `
 		SELECT COUNT(*)
 		FROM deployments
@@ -91,25 +85,6 @@ func (this *ParticipantDeploymentsRepository) FindHeader(ctx context.Context, na
 	header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
 
 	return header, true
-}
-
-func (this *ParticipantDeploymentsRepository) ListEnvironments(ctx context.Context) []model.Environment {
-	rows, err := this.pool.Query(ctx, listParticipantDeploymentEnvironmentsQuery)
-	if err != nil {
-		panic(fmt.Errorf("error listing environments: %w", err))
-	}
-
-	environments, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.Environment, error) {
-		var environment model.Environment
-		err := row.Scan(&environment.ID, &environment.Name)
-
-		return environment, err
-	})
-	if err != nil {
-		panic(fmt.Errorf("error listing environments: %w", err))
-	}
-
-	return environments
 }
 
 func (this *ParticipantDeploymentsRepository) List(
