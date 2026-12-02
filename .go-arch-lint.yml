@@ -32,6 +32,7 @@ components:
   feature_set_password:       { in: internal/features/set_password }
   feature_setup_admin:        { in: internal/features/setup_admin }
   feature_show_check:         { in: internal/features/show_check }
+  feature_show_participant_overview: { in: internal/features/show_participant_overview }
   feature_show_participant_versions: { in: internal/features/show_participant_versions }
   feature_show_contract_version: { in: internal/features/show_contract_version }
   feature_sign_in:            { in: internal/features/sign_in }
@@ -143,6 +144,7 @@ deps:
       - feature_set_password
       - feature_setup_admin
       - feature_show_check
+      - feature_show_participant_overview
       - feature_show_participant_versions
       - feature_show_contract_version
       - feature_sign_in
@@ -231,11 +233,14 @@ deps:
   feature_show_check:
     mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model]
     canUse: [fiber]
+  feature_show_participant_overview:
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
+    canUse: [fiber]
   feature_show_participant_versions:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_show_contract_version:
-    mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model, validations]
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_sign_in:
     mayDependOn: [components, components_access, components_bearer, components_config, components_pages, components_passwords, components_respond, components_sessions, repository, model]
@@ -253,7 +258,7 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber, guregu_null]
   feature_list_participant_checks:
-    mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model, validations]
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_show_participant_relations:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]

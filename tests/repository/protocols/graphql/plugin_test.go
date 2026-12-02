@@ -308,3 +308,7 @@ func (this *PluginSuite) TestCounterpartURLIsTheGraphPageOfAGraphNameOnly() {
 func (this *PluginSuite) TestParticipantLinksAreNoneWithoutADeployedVersion() {
 	this.Empty(this.plugin.ParticipantLinks(context.Background(), this.pool, 1))
 }
+
+func (this *PluginSuite) TestProviderAliasesAreNoneWithoutADeployedVersion() {
+	this.Empty(this.plugin.ProviderAliases(context.Background(), this.pool, 1))
+}

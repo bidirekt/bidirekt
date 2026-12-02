@@ -7,22 +7,14 @@
 <div class="head">
   <div>
     <h1 class="mono">{{$name}}</h1>
-    {{if .Header.LatestVersion.Valid}}
-    <div class="sub badges">
-      <span>Latest {{if .LatestURL}}<a class="ver" href="{{.LatestURL}}">{{.Header.LatestVersion.String}}</a>{{else}}<span class="ver">{{.Header.LatestVersion.String}}</span>{{end}}</span>
-      <span aria-hidden="true">·</span>
-      {{range .Header.Deployed}}<a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}} <span class="v">{{.Version}}</span></a>{{else}}<span class="badge quiet">not deployed</span>{{end}}
-    </div>
-    {{else}}
-    <p class="sub">never published</p>
-    {{end}}
+    <p class="sub">Calls {{template "participants" .Header.Calls}} · called by {{template "participants" .Header.CalledBy}} · {{if .Header.PublishedAt.Valid}}newest published {{listTime .Header.PublishedAt.Time}}{{else}}never published{{end}}</p>
   </div>
 </div>
 <nav class="tabs" aria-label="Participant">
-  <a href="{{.ParticipantURL}}">Versions <span class="count">{{.Header.Versions}}</span></a>
+  <a href="{{.ParticipantURL}}">Overview <span class="count">{{.Header.Environments}}</span></a>
+  <a href="{{.ParticipantURL}}/versions">Versions <span class="count">{{.Header.Versions}}</span></a>
   <a href="{{.ParticipantURL}}/deployments" aria-current="page">Deployments <span class="count">{{.Header.Deployments}}</span></a>
   <a href="{{.ParticipantURL}}/checks">Checks <span class="count">{{.Header.Checks}}</span></a>
-  <a href="{{.ParticipantURL}}/relations">Relations <span class="count">{{.Header.Relations}}</span></a>
 </nav>
 {{if eq .Header.Versions 0}}
 <section class="sheet">
@@ -34,48 +26,44 @@
   </div>
 </section>
 {{else}}
-{{if .Environments}}
 <nav class="chips" aria-label="Environments">
-  <a class="chip" href="{{.ParticipantURL}}/deployments"{{if not .Environment}} aria-current="page"{{end}}>All</a>
-  {{range .Environments}}<a class="chip" href="{{$.Page.ParticipantURL}}/deployments?environment={{.ID}}"{{if and $.Page.Environment (eq $.Page.Environment.ID .ID)}} aria-current="page"{{end}}>{{.Name}}</a>{{end}}
+  {{range .Tabs}}<a class="chip" href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
 </nav>
-{{end}}
 <section class="sheet">
   {{if .Deployments}}
-  <div class="scroll"><table class="t stack">
+  <table class="t stack reflow">
     <thead>
       <tr>
+        <th scope="col">When</th>
         <th scope="col">Environment</th>
-        <th scope="col">Version</th>
-        <th scope="col">Deployed</th>
+        <th scope="col">Version deployed</th>
       </tr>
     </thead>
     <tbody>
       {{range .Deployments}}
       <tr>
+        <td data-l="When">{{listTime .DeployedAt}}</td>
         <td data-l="Environment"><a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}}</a></td>
-        <td data-l="Version"><div class="badges">{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}{{if .Rollback}}<span class="badge rb">{{template "icon_rollback" 12}}rollback</span>{{end}}</div></td>
-        <td data-l="Deployed">{{listTime .DeployedAt}}</td>
+        <td data-l="Version deployed">{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}{{if .Rollback}}<span class="mx-why">{{template "icon_rollback" 12}} rolled back: this version already ran here before</span>{{end}}</td>
       </tr>
       {{end}}
     </tbody>
-  </table></div>
-  <p class="sheet-foot legend"><span>{{template "icon_rollback" 12}}rollback: the version had already run in that environment and was deployed again</span></p>
+  </table>
   {{template "pager" .Pager}}
   {{else}}
   <div class="empty">
     <div class="ic">{{template "icon_package" 20}}</div>
     {{if .Environment}}
-    <h2 class="h2">No deployments in <a class="name" href="/environments/{{.Environment.ID}}">{{.Environment.Name}}</a></h2>
-    <p>Record a deployment from CI each time this participant is deployed to {{.Environment.Name}}.</p>
+    <p>No deployment in <a class="name" href="/environments/{{.Environment.ID}}">{{.Environment.Name}}</a> yet.</p>
     {{else}}
-    <h2 class="h2">No deployments yet</h2>
-    <p>Record a deployment from CI each time this participant is deployed.</p>
-    {{end}}
+    <p>No deployment yet. Record one from CI each time this participant is deployed.</p>
     <code class="cmd">bidirekt record-deployment</code>
+    {{end}}
   </div>
   {{end}}
 </section>
 {{end}}
 {{end}}
 {{end}}
+
+{{define "participants"}}{{if eq . 0}}none{{else if eq . 1}}1 participant{{else}}{{.}} participants{{end}}{{end}}

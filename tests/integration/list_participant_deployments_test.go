@@ -77,7 +77,7 @@ consumes:
 `
 
 var (
-	participantDeploymentsRow     = regexp.MustCompile(`(?s)<tr>\s*<td data-l="Environment">(.*?)</tr>`)
+	participantDeploymentsRow     = regexp.MustCompile(`(?s)<tr>\s*<td data-l="When">(.*?)</tr>`)
 	participantDeploymentsEnvCell = regexp.MustCompile(`<td data-l="Environment"><a class="badge env" href="/environments/\d+">([^<]+)</a>`)
 	participantDeploymentsVerCell = regexp.MustCompile(`<a class="ver" href="[^"]+">([^<]+)</a>`)
 )
@@ -154,22 +154,25 @@ func (this *IntegrationSuite) TestListParticipantDeployments_ShowsTheHeaderAndTh
 	this.Equal("no-store", header.Get("Cache-Control"))
 
 	this.Contains(body, `<h1 class="mono">petstore_api</h1>`)
-	this.Contains(body, `Latest <a class="ver" href="/participants/petstore_api/versions/1.4.0">1.4.0</a>`)
-	this.Regexp(`(?s)<a class="badge env" href="/environments/`+productionID+`">production <span class="v">1.3.0</span></a>.*<a class="badge env" href="/environments/`+stagingID+`">staging <span class="v">1.4.0</span></a>`, body)
+	this.Contains(body, `<p class="sub">Calls 2 participants · called by 1 participant · newest published <time`)
 
-	this.Contains(body, `<a href="/participants/petstore_api">Versions <span class="count">2</span></a>`)
+	this.Contains(body, `<a href="/participants/petstore_api">Overview <span class="count">2</span></a>`)
+	this.Contains(body, `<a href="/participants/petstore_api/versions">Versions <span class="count">2</span></a>`)
 	this.Contains(body, `<a href="/participants/petstore_api/deployments" aria-current="page">Deployments <span class="count">4</span></a>`)
 	this.Contains(body, `<a href="/participants/petstore_api/checks">Checks <span class="count">1</span></a>`)
-	this.Contains(body, `<a href="/participants/petstore_api/relations">Relations <span class="count">2</span></a>`)
+	this.NotContains(body, `/relations`)
+	this.Contains(body, `<a class="chip" href="/participants/petstore_api/deployments" aria-current="page">All</a>`+
+		`<a class="chip" href="/participants/petstore_api/deployments?environment=`+productionID+`">production</a>`+
+		`<a class="chip" href="/participants/petstore_api/deployments?environment=`+stagingID+`">staging</a>`)
 
 	environments, versions, rows := this.deploymentRowsForParticipantDeployments(body)
 	this.Equal([]string{"staging", "production", "production", "production"}, environments)
 	this.Equal([]string{"1.4.0", "1.3.0", "1.4.0", "1.3.0"}, versions)
 	this.Contains(rows[0], `<a class="badge env" href="/environments/`+stagingID+`">staging</a>`)
 	this.Contains(rows[1], `<a class="badge env" href="/environments/`+productionID+`">production</a>`)
-	this.Contains(rows[1], `<span class="badge rb">`)
+	this.Contains(rows[1], `rolled back: this version already ran here before</span>`)
 	for _, row := range []string{rows[0], rows[2], rows[3]} {
-		this.NotContains(row, `<span class="badge rb">`)
+		this.NotContains(row, `rolled back`)
 	}
 	this.Contains(body, "Showing 1–4 of 4")
 }
@@ -250,11 +253,10 @@ func (this *IntegrationSuite) TestListParticipantDeployments_NeverPublishedShows
 	status, _, body := this.getPage(participantDeploymentsPath, this.signInAsAdmin())
 
 	this.Equal(http.StatusOK, status)
-	this.Contains(body, `<p class="sub">never published</p>`)
+	this.Contains(body, `<p class="sub">Calls none · called by none · never published</p>`)
 	this.Contains(body, `Versions <span class="count">0</span>`)
 	this.Contains(body, `Deployments <span class="count">0</span>`)
 	this.Contains(body, `Checks <span class="count">0</span>`)
-	this.Contains(body, `Relations <span class="count">0</span>`)
 	this.Contains(body, `<code class="cmd">bidirekt publish</code>`)
 	this.NotContains(body, `<table`)
 
@@ -271,15 +273,13 @@ func (this *IntegrationSuite) TestListParticipantDeployments_PublishedButNeverDe
 	status, _, body := this.getPage(participantDeploymentsPath, cookie)
 
 	this.Equal(http.StatusOK, status)
-	this.Contains(body, `<span class="badge quiet">not deployed</span>`)
-	this.Contains(body, "No deployments yet")
+	this.Contains(body, "No deployment yet. Record one from CI each time this participant is deployed.")
 	this.Contains(body, `<code class="cmd">bidirekt record-deployment</code>`)
 
 	status, _, body = this.getPage(participantDeploymentsPath+"?environment="+productionID, cookie)
 
 	this.Equal(http.StatusOK, status)
-	this.Contains(body, `No deployments in <a class="name" href="/environments/`+productionID+`">production</a>`)
-	this.Contains(body, `<code class="cmd">bidirekt record-deployment</code>`)
+	this.Contains(body, `No deployment in <a class="name" href="/environments/`+productionID+`">production</a> yet.`)
 }
 
 func (this *IntegrationSuite) TestListParticipantDeployments_UnknownParticipantIsNotFound() {
@@ -322,5 +322,5 @@ func (this *IntegrationSuite) TestListParticipantDeployments_LinksArePathEscaped
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Contains(body, `<a class="chip" href="/participants/orders_web/deployments" aria-current="page">All</a>`)
 	this.Contains(body, `<a class="chip" href="/participants/orders_web/deployments?environment=`+productionID+`">production</a>`)
-	this.Contains(body, `<td data-l="Version"><div class="badges"><a class="ver" href="/participants/orders_web/versions/1.0.0&#43;build">1.0.0&#43;build</a></div></td>`)
+	this.Contains(body, `<td data-l="Version deployed"><a class="ver" href="/participants/orders_web/versions/1.0.0&#43;build">1.0.0&#43;build</a></td>`)
 }

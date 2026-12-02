@@ -5,8 +5,8 @@ import (
 	"github.com/bidirekt/broker/internal/repository"
 )
 
-func Register(kernel *components.Components) {
-	participantDeploymentsRepository := repository.NewParticipantDeploymentsRepository(kernel.Pool)
+func Register(kernel *components.Components, links []repository.Links) {
+	participantDeploymentsRepository := repository.NewParticipantDeploymentsRepository(kernel.Pool, links)
 	useCase := NewListParticipantDeploymentsUseCase(participantDeploymentsRepository)
 	uiHandler := NewListParticipantDeploymentsUiHandler(useCase)
 	kernel.Server.Get("/participants/:name/deployments", uiHandler.Handle)

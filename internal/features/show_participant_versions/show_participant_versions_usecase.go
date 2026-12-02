@@ -25,19 +25,14 @@ type ShowParticipantVersionsOutput struct {
 	Header   *model.ParticipantHeader
 	Versions []model.PublishedVersion
 	Total    int
-	Links    []repository.Link
 }
 
 type ShowParticipantVersionsUseCase struct {
 	participantVersionsRepository *repository.ParticipantVersionsRepository
-	protocolLinks                 *repository.ProtocolLinks
 }
 
-func NewShowParticipantVersionsUseCase(
-	participantVersionsRepository *repository.ParticipantVersionsRepository,
-	protocolLinks *repository.ProtocolLinks,
-) *ShowParticipantVersionsUseCase {
-	return &ShowParticipantVersionsUseCase{participantVersionsRepository: participantVersionsRepository, protocolLinks: protocolLinks}
+func NewShowParticipantVersionsUseCase(participantVersionsRepository *repository.ParticipantVersionsRepository) *ShowParticipantVersionsUseCase {
+	return &ShowParticipantVersionsUseCase{participantVersionsRepository: participantVersionsRepository}
 }
 
 func (this *ShowParticipantVersionsUseCase) Execute(ctx context.Context, input ShowParticipantVersionsInput) ShowParticipantVersionsOutput {
@@ -53,6 +48,5 @@ func (this *ShowParticipantVersionsUseCase) Execute(ctx context.Context, input S
 		Header:   header,
 		Versions: versions,
 		Total:    total,
-		Links:    this.protocolLinks.ParticipantLinks(ctx, header.Participant.ID),
 	}
 }

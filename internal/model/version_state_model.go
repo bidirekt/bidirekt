@@ -7,6 +7,7 @@ type VersionState struct {
 	Version     string
 	Environment Environment
 	Running     bool
+	DeployedAt  time.Time
 	LatestCheck *StateCheck
 	RanBefore   bool
 }

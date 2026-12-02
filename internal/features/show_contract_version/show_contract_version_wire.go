@@ -2,34 +2,42 @@ package show_contract_version
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
 
-	"github.com/bidirekt/broker/internal/components/breakreport"
-	"github.com/bidirekt/broker/internal/components/pages"
 	"github.com/bidirekt/broker/internal/model"
 )
 
 const (
 	participantNameParam = "name"
 	versionParam         = "version"
-	deploymentsPageParam = "deployments_page"
-	checksPageParam      = "checks_page"
 
 	showContractVersionTemplate = "show_contract_version.html"
-
-	counterpartsPerRow = 3
 )
 
+var versionStates = map[model.VersionPageState]string{
+	model.VersionDeployedNow: "ok",
+	model.VersionBlocked:     "bad",
+	model.VersionReady:       "ready",
+	model.VersionNotDeployed: "was",
+	model.VersionNotAsked:    "none",
+}
+
 type ShowContractVersionPage struct {
-	ContractVersion    *model.ContractVersion
-	ParticipantURL     string
-	Files              []ShownFile
-	CurrentDeployments []model.Deployment
-	LatestChecks       []ReportedCheck
-	Deployments        []model.Deployment
-	DeploymentsPager   pages.Pager
-	Checks             []CheckRow
-	ChecksPager        pages.Pager
+	ContractVersion *model.ContractVersion
+	ParticipantURL  string
+	Rows            []EnvironmentRow
+	Files           []ShownFile
+}
+
+type EnvironmentRow struct {
+	Environment model.Environment
+	State       string
+	DeployedAt  time.Time
+	CheckURL    string
+	CheckedAt   time.Time
+	Breaking    []string
 }
 
 type ShownFile struct {
@@ -37,50 +45,32 @@ type ShownFile struct {
 	Lines  []string
 }
 
-type CheckRow struct {
-	ReportedCheck
-	Shown []breakreport.Counterpart
-	More  int
-}
-
-func newShowContractVersionPage(output ShowContractVersionOutput, deploymentsPager, checksPager pages.Pager) ShowContractVersionPage {
-	files := make([]ShownFile, 0, len(output.ContractVersion.Files))
-	for _, file := range output.ContractVersion.Files {
-		files = append(files, ShownFile{Source: file.Source, Lines: toLines(file.Content)})
+func newShowContractVersionPage(output ShowContractVersionOutput) ShowContractVersionPage {
+	page := ShowContractVersionPage{
+		ContractVersion: output.ContractVersion,
+		ParticipantURL:  participantURL(output.ContractVersion.ParticipantName),
+		Files:           make([]ShownFile, 0, len(output.ContractVersion.Files)),
 	}
 
-	checks := make([]CheckRow, 0, len(output.Checks))
-	for _, reported := range output.Checks {
-		checks = append(checks, toCheckRow(reported))
-	}
-
-	return ShowContractVersionPage{
-		ContractVersion:    output.ContractVersion,
-		ParticipantURL:     participantURL(output.ContractVersion.ParticipantName),
-		Files:              files,
-		CurrentDeployments: output.CurrentDeployments,
-		LatestChecks:       output.LatestChecks,
-		Deployments:        output.Deployments,
-		DeploymentsPager:   deploymentsPager,
-		Checks:             checks,
-		ChecksPager:        checksPager,
-	}
-}
-
-func toCheckRow(reported ReportedCheck) CheckRow {
-	var breaking, compatible []breakreport.Counterpart
-	for _, counterpart := range reported.Report.Counterparts {
-		if counterpart.Breaks > 0 {
-			breaking = append(breaking, counterpart)
-		} else {
-			compatible = append(compatible, counterpart)
+	for _, state := range output.States {
+		row := EnvironmentRow{Environment: state.Environment, State: versionStates[state.ToVersionPageState()], DeployedAt: state.DeployedAt}
+		if state.LatestCheck != nil {
+			row.CheckURL = checkURL(state.LatestCheck.ID)
+			row.CheckedAt = state.LatestCheck.CreatedAt
+			row.Breaking = output.Breaking[state.LatestCheck.ID]
 		}
+		page.Rows = append(page.Rows, row)
 	}
 
-	ordered := append(breaking, compatible...)
-	shown := ordered[:min(len(ordered), counterpartsPerRow)]
+	for _, file := range output.ContractVersion.Files {
+		page.Files = append(page.Files, ShownFile{Source: file.Source, Lines: toLines(file.Content)})
+	}
 
-	return CheckRow{ReportedCheck: reported, Shown: shown, More: len(ordered) - len(shown)}
+	return page
+}
+
+func checkURL(checkID int64) string {
+	return "/checks/" + strconv.FormatInt(checkID, 10)
 }
 
 func participantURL(participantName string) string {

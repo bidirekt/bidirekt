@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -31,10 +30,10 @@ var participantTabHeaderTabs = []struct {
 	path    string
 	current string
 }{
-	{"versions", "", "Versions"},
+	{"overview", "", "Overview"},
+	{"versions", "/versions", "Versions"},
 	{"deployments", "/deployments", "Deployments"},
 	{"checks", "/checks", "Checks"},
-	{"relations", "/relations", "Relations"},
 }
 
 func (this *IntegrationSuite) mustPostForParticipantTabHeader(path, body string) {
@@ -69,14 +68,7 @@ func (this *IntegrationSuite) seedForParticipantTabHeader() {
 	this.mustPostForParticipantTabHeader("/api/can-i-deploy", `{"participant":"orders_web","version":"1.0.0+build","environment":"production"}`)
 }
 
-func (this *IntegrationSuite) environmentPathForParticipantTabHeader(name string) string {
-	var id int64
-	this.Require().NoError(this.Pool.QueryRow(context.Background(), `SELECT id FROM environments WHERE name = $1`, name).Scan(&id))
-
-	return "/environments/" + strconv.FormatInt(id, 10)
-}
-
-func participantTabHeaderNav(participant, current string, versions, deployments, checks, relations int) string {
+func participantTabHeaderNav(participant, current string, counts [4]int) string {
 	link := func(path, label string, count int) string {
 		ariaCurrent := ""
 		if label == current {
@@ -87,92 +79,37 @@ func participantTabHeaderNav(participant, current string, versions, deployments,
 	}
 
 	return `<nav class="tabs" aria-label="Participant">` + "\n" +
-		link("", "Versions", versions) +
-		link("/deployments", "Deployments", deployments) +
-		link("/checks", "Checks", checks) +
-		link("/relations", "Relations", relations) +
+		link("", "Overview", counts[0]) +
+		link("/versions", "Versions", counts[1]) +
+		link("/deployments", "Deployments", counts[2]) +
+		link("/checks", "Checks", counts[3]) +
 		`</nav>`
+}
+
+func participantTabHeaderHead(participant, sub string) string {
+	return strings.Join([]string{
+		`<div class="head">`,
+		`  <div>`,
+		`    <h1 class="mono">` + participant + `</h1>`,
+		`    <p class="sub">` + sub + `</p>`,
+		`  </div>`,
+		`</div>`,
+	}, "\n")
 }
 
 func (this *IntegrationSuite) TestParticipantTabHeader_EveryTabRendersTheSameHeader() {
 	this.seedForParticipantTabHeader()
-	production := this.environmentPathForParticipantTabHeader("production")
-	staging := this.environmentPathForParticipantTabHeader("staging")
 	sessionCookie := this.signInAsAdmin()
 
 	participants := []struct {
 		name   string
-		head   string
+		sub    string
 		counts [4]int
 	}{
-		{
-			name: "orders_web",
-			head: strings.Join([]string{
-				`<div class="head">`,
-				`  <div>`,
-				`    <h1 class="mono">orders_web</h1>`,
-				`    `,
-				`    <div class="sub badges">`,
-				`      <span>Latest <a class="ver" href="/participants/orders_web/versions/1.0.0&#43;build">1.0.0&#43;build</a></span>`,
-				`      <span aria-hidden="true">·</span>`,
-				`      <a class="badge env" href="` + staging + `">staging <span class="v">1.0.0&#43;build</span></a><a class="badge env" href="` + production + `">production <span class="v">1.0.0</span></a>`,
-				`    </div>`,
-				`    `,
-				`  </div>`,
-				`</div>`,
-			}, "\n"),
-			counts: [4]int{2, 2, 1, 0},
-		},
-		{
-			name: "orders_api",
-			head: strings.Join([]string{
-				`<div class="head">`,
-				`  <div>`,
-				`    <h1 class="mono">orders_api</h1>`,
-				`    `,
-				`    <div class="sub badges">`,
-				`      <span>Latest <a class="ver" href="/participants/orders_api/versions/2.0.0">2.0.0</a></span>`,
-				`      <span aria-hidden="true">·</span>`,
-				`      <span class="badge quiet">not deployed</span>`,
-				`    </div>`,
-				`    `,
-				`  </div>`,
-				`</div>`,
-			}, "\n"),
-			counts: [4]int{1, 0, 0, 0},
-		},
-		{
-			name: "orders_admin",
-			head: strings.Join([]string{
-				`<div class="head">`,
-				`  <div>`,
-				`    <h1 class="mono">orders_admin</h1>`,
-				`    `,
-				`    <p class="sub">never published</p>`,
-				`    `,
-				`  </div>`,
-				`</div>`,
-			}, "\n"),
-			counts: [4]int{0, 0, 0, 0},
-		},
-		{
-			name: "orders_subgraph",
-			head: strings.Join([]string{
-				`<div class="head">`,
-				`  <div>`,
-				`    <h1 class="mono">orders_subgraph</h1>`,
-				`    `,
-				`    <div class="sub badges">`,
-				`      <span>Latest <a class="ver" href="/participants/orders_subgraph/versions/3.0.0">3.0.0</a></span>`,
-				`      <span aria-hidden="true">·</span>`,
-				`      <a class="badge env" href="` + production + `">production <span class="v">3.0.0</span></a>`,
-				`    </div>`,
-				`    `,
-				`  </div>`,
-				`</div>`,
-			}, "\n"),
-			counts: [4]int{1, 1, 0, 0},
-		},
+		{name: "orders_web", sub: `Calls none · called by none · newest published <time`, counts: [4]int{2, 2, 2, 1}},
+		{name: "orders_api", sub: `Calls none · called by none · newest published <time`, counts: [4]int{2, 1, 0, 0}},
+		{name: "orders_admin", sub: `Calls none · called by none · never published`, counts: [4]int{2, 0, 0, 0}},
+		{name: "orders_subgraph", sub: `Calls none · called by none · newest published <time`, counts: [4]int{2, 1, 1, 0}},
 	}
 
 	for _, participant := range participants {
@@ -181,12 +118,19 @@ func (this *IntegrationSuite) TestParticipantTabHeader_EveryTabRendersTheSameHea
 				status, _, body := this.getPage("/participants/"+participant.name+tab.path, sessionCookie)
 
 				this.Require().Equal(http.StatusOK, status, body)
-				this.Equal(1, strings.Count(body, participant.head+"\n"+participantTabHeaderNav(participant.name, tab.current, participant.counts[0], participant.counts[1], participant.counts[2], participant.counts[3])), body)
+				head := participantTabHeaderHead(participant.name, participant.sub)
+				if strings.HasSuffix(participant.sub, "<time") {
+					head = head[:strings.LastIndex(head, "<time")+len("<time")]
+				}
+				at := strings.Index(body, head)
+				this.Require().GreaterOrEqual(at, 0, body)
+				this.Equal(1, strings.Count(body, head), body)
+				this.Contains(body[at:], "</p>\n  </div>\n</div>\n"+participantTabHeaderNav(participant.name, tab.current, participant.counts), body)
 			})
 		}
 	}
 
 	status, _, body := this.getPage("/participants/orders_subgraph", sessionCookie)
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<a class="badge wrap" href="/graphs/orders_graph">graph orders_graph in production</a>`)
+	this.Contains(body, `<span class="badges"><a class="badge wrap" href="/graphs/orders_graph">graph orders_graph</a></span>`)
 }

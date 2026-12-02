@@ -15,48 +15,18 @@ const (
 		SELECT
 			p.id,
 			p.name,
-			latest.version,
+			l.version,
+			l.created_at,
+			(SELECT COUNT(DISTINCT dp.provider) FROM declared_providers dp WHERE dp.contract_id = l.contract_id),
+			(SELECT COUNT(*) FROM environments),
 			(SELECT COUNT(*) FROM contract_versions WHERE participant_id = p.id),
 			(SELECT COUNT(*) FROM deployments WHERE participant_id = p.id),
-			(SELECT COUNT(*) FROM compatibility_checks WHERE participant_id = p.id),
-			(SELECT COUNT(*) FROM (
-				SELECT
-					dp.provider
-				FROM
-					declared_providers dp
-				WHERE
-					dp.contract_id = latest.contract_id
-				UNION
-				SELECT
-					consumer.name
-				FROM
-					current_deployments cd
-				JOIN
-					participants consumer ON consumer.id = cd.participant_id
-				JOIN
-					declared_providers dp ON dp.contract_id = cd.contract_id
-				WHERE
-					dp.provider = p.name
-			) relations)
+			(SELECT COUNT(*) FROM compatibility_checks WHERE participant_id = p.id)
 		FROM
 			participants p
-		LEFT JOIN
-			latest_contract_versions latest ON latest.participant_id = p.id
+			LEFT JOIN latest_contract_versions l ON l.participant_id = p.id
 		WHERE
 			p.name = $1
-	`
-
-	listParticipantDeployedNowQuery = `
-		SELECT
-			e.id, e.name, cd.version
-		FROM
-			current_deployments cd
-		JOIN
-			environments e ON e.id = cd.environment_id
-		WHERE
-			cd.participant_id = $1
-		ORDER BY
-			e.position
 	`
 
 	countParticipantPublishedVersionsQuery = `
@@ -91,11 +61,12 @@ const (
 )
 
 type ParticipantVersionsRepository struct {
-	pool *pgxpool.Pool
+	pool  *pgxpool.Pool
+	links []Links
 }
 
-func NewParticipantVersionsRepository(pool *pgxpool.Pool) *ParticipantVersionsRepository {
-	return &ParticipantVersionsRepository{pool: pool}
+func NewParticipantVersionsRepository(pool *pgxpool.Pool, links []Links) *ParticipantVersionsRepository {
+	return &ParticipantVersionsRepository{pool: pool, links: links}
 }
 
 func (this *ParticipantVersionsRepository) FindHeader(ctx context.Context, name string) (*model.ParticipantHeader, bool) {
@@ -111,10 +82,12 @@ func (this *ParticipantVersionsRepository) FindHeader(ctx context.Context, name 
 		&header.Participant.ID,
 		&header.Participant.Name,
 		&header.LatestVersion,
+		&header.PublishedAt,
+		&header.Calls,
+		&header.Environments,
 		&header.Versions,
 		&header.Deployments,
 		&header.Checks,
-		&header.Relations,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false
@@ -123,19 +96,7 @@ func (this *ParticipantVersionsRepository) FindHeader(ctx context.Context, name 
 		panic(fmt.Errorf("error finding participant versions header: %w", err))
 	}
 
-	rows, err := tx.Query(ctx, listParticipantDeployedNowQuery, header.Participant.ID)
-	if err != nil {
-		panic(fmt.Errorf("error listing participant deployed now: %w", err))
-	}
-
-	header.Deployed, err = pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-		deployment := model.Deployment{Environment: &model.Environment{}}
-		err := row.Scan(&deployment.Environment.ID, &deployment.Environment.Name, &deployment.Version)
-		return deployment, err
-	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning participant deployed now: %w", err))
-	}
+	header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
 
 	return header, true
 }

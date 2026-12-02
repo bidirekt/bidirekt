@@ -10,7 +10,7 @@ import (
 
 const deployedGraphsQuery = `
 	SELECT
-		e.name, gm.graph_name
+		e.id, gm.graph_name
 	FROM
 		current_deployments cd
 	JOIN
@@ -25,29 +25,17 @@ const deployedGraphsQuery = `
 
 // ParticipantLinks are the graph of each environment's deployed version of the participant.
 func (this Plugin) ParticipantLinks(ctx context.Context, q repository.Querier, participantID int64) []repository.Link {
-	rows, err := q.Query(ctx, deployedGraphsQuery, participantID)
-	if err != nil {
-		panic(fmt.Errorf("error listing deployed graphs: %w", err))
-	}
-
-	defer rows.Close()
-
 	var links []repository.Link
-
-	for rows.Next() {
-		var environment, graph string
-		if err := rows.Scan(&environment, &graph); err != nil {
-			panic(fmt.Errorf("error scanning deployed graph: %w", err))
-		}
-
-		links = append(links, repository.Link{Label: "graph " + graph + " in " + environment, URL: graphURL(graph)})
-	}
-
-	if err := rows.Err(); err != nil {
-		panic(fmt.Errorf("error reading deployed graphs: %w", err))
+	for _, graph := range deployedGraphs(ctx, q, participantID) {
+		links = append(links, repository.Link{EnvironmentID: graph.EnvironmentID, Label: "graph " + graph.Name, URL: graphURL(graph.Name)})
 	}
 
 	return links
+}
+
+// ProviderAliases are the graph of each environment's deployed version of the participant: its graph's consumers there call it.
+func (this Plugin) ProviderAliases(ctx context.Context, q repository.Querier, participantID int64) []repository.EnvironmentName {
+	return deployedGraphs(ctx, q, participantID)
 }
 
 func (this Plugin) CounterpartURL(ctx context.Context, q repository.Querier, name string) (string, bool) {
@@ -56,6 +44,32 @@ func (this Plugin) CounterpartURL(ctx context.Context, q repository.Querier, nam
 	}
 
 	return graphURL(name), true
+}
+
+func deployedGraphs(ctx context.Context, q repository.Querier, participantID int64) []repository.EnvironmentName {
+	rows, err := q.Query(ctx, deployedGraphsQuery, participantID)
+	if err != nil {
+		panic(fmt.Errorf("error listing deployed graphs: %w", err))
+	}
+
+	defer rows.Close()
+
+	var graphs []repository.EnvironmentName
+
+	for rows.Next() {
+		var graph repository.EnvironmentName
+		if err := rows.Scan(&graph.EnvironmentID, &graph.Name); err != nil {
+			panic(fmt.Errorf("error scanning deployed graph: %w", err))
+		}
+
+		graphs = append(graphs, graph)
+	}
+
+	if err := rows.Err(); err != nil {
+		panic(fmt.Errorf("error reading deployed graphs: %w", err))
+	}
+
+	return graphs
 }
 
 func graphURL(graph string) string {

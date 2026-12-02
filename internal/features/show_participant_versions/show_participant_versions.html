@@ -1,50 +1,41 @@
-{{define "title"}}{{.Page.Header.Participant.Name}}{{end}}
+{{define "title"}}{{.Page.Header.Participant.Name}} · Versions{{end}}
 
 {{define "content"}}
 {{with .Page}}
-{{$participant := .Header.Participant.Name}}
-<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><span aria-current="page">{{$participant}}</span></nav>
+{{$name := .Header.Participant.Name}}
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><span aria-current="page">{{$name}}</span></nav>
 <div class="head">
   <div>
-    <h1 class="mono">{{$participant}}</h1>
-    {{if .Header.LatestVersion.Valid}}
-    <div class="sub badges">
-      <span>Latest {{if .LatestURL}}<a class="ver" href="{{.LatestURL}}">{{.Header.LatestVersion.String}}</a>{{else}}<span class="ver">{{.Header.LatestVersion.String}}</span>{{end}}</span>
-      <span aria-hidden="true">·</span>
-      {{range .Header.Deployed}}<a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}} <span class="v">{{.Version}}</span></a>{{else}}<span class="badge quiet">not deployed</span>{{end}}
-    </div>
-    {{else}}
-    <p class="sub">never published</p>
-    {{end}}
+    <h1 class="mono">{{$name}}</h1>
+    <p class="sub">Calls {{template "participants" .Header.Calls}} · called by {{template "participants" .Header.CalledBy}} · {{if .Header.PublishedAt.Valid}}newest published {{listTime .Header.PublishedAt.Time}}{{else}}never published{{end}}</p>
   </div>
 </div>
 <nav class="tabs" aria-label="Participant">
-  <a href="{{.ParticipantURL}}" aria-current="page">Versions <span class="count">{{.Header.Versions}}</span></a>
+  <a href="{{.ParticipantURL}}">Overview <span class="count">{{.Header.Environments}}</span></a>
+  <a href="{{.ParticipantURL}}/versions" aria-current="page">Versions <span class="count">{{.Header.Versions}}</span></a>
   <a href="{{.ParticipantURL}}/deployments">Deployments <span class="count">{{.Header.Deployments}}</span></a>
   <a href="{{.ParticipantURL}}/checks">Checks <span class="count">{{.Header.Checks}}</span></a>
-  <a href="{{.ParticipantURL}}/relations">Relations <span class="count">{{.Header.Relations}}</span></a>
 </nav>
 <section class="sheet">
-  {{if .Links}}<div class="sheet-head"><div class="badges">{{range .Links}}<a class="badge wrap" href="{{.URL}}">{{.Label}}</a>{{end}}</div></div>{{end}}
   {{if .Versions}}
-  <div class="scroll"><table class="t stack">
+  <table class="t stack reflow">
     <thead>
       <tr>
         <th scope="col">Version</th>
         <th scope="col">Published</th>
-        <th scope="col">Deployed now</th>
+        <th scope="col">Running now in</th>
       </tr>
     </thead>
     <tbody>
       {{range .Versions}}
       <tr>
-        <td data-l="Version">{{if .URL}}<a class="ver" href="{{.URL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}</td>
+        <td data-l="Version"><span class="badges">{{if .URL}}<a class="ver" href="{{.URL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}{{if .Newest}}<span class="latest">newest</span>{{end}}</span></td>
         <td data-l="Published">{{listTime .PublishedAt}}</td>
-        <td data-l="Deployed now">{{if .DeployedIn}}<span class="badges">{{range .DeployedIn}}<a class="badge env" href="/environments/{{.ID}}">{{.Name}}</a>{{end}}</span>{{else}}<span class="muted">not deployed</span>{{end}}</td>
+        <td data-l="Running now in">{{if .DeployedIn}}<span class="badges">{{range .DeployedIn}}<a class="badge env" href="/environments/{{.ID}}">{{.Name}}</a>{{end}}</span>{{else}}<span class="muted">nowhere</span>{{end}}</td>
       </tr>
       {{end}}
     </tbody>
-  </table></div>
+  </table>
   {{template "pager" .Pager}}
   {{else}}
   <div class="empty">
@@ -57,3 +48,5 @@
 </section>
 {{end}}
 {{end}}
+
+{{define "participants"}}{{if eq . 0}}none{{else if eq . 1}}1 participant{{else}}{{.}} participants{{end}}{{end}}

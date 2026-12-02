@@ -37,35 +37,10 @@ func (this *ShowContractVersionUiHandler) Handle(ctx fiber.Ctx) error {
 		return respond.NotFound(ctx)
 	}
 
-	deploymentsPage, ok := pages.RequestedPage(ctx, deploymentsPageParam)
-	if !ok {
-		return respond.NotFound(ctx)
-	}
-
-	checksPage, ok := pages.RequestedPage(ctx, checksPageParam)
-	if !ok {
-		return respond.NotFound(ctx)
-	}
-
-	output := this.useCase.Execute(ctx.Context(), ShowContractVersionInput{
-		ParticipantName: participantName,
-		Version:         version,
-		DeploymentsPage: deploymentsPage,
-		ChecksPage:      checksPage,
-	})
+	output := this.useCase.Execute(ctx.Context(), ShowContractVersionInput{ParticipantName: participantName, Version: version})
 	if output.Status == ContractVersionNotFound {
 		return respond.NotFound(ctx)
 	}
 
-	deploymentsPager, ok := pages.NewPager(ctx, deploymentsPageParam, deploymentsPage, output.DeploymentsTotal)
-	if !ok {
-		return respond.NotFound(ctx)
-	}
-
-	checksPager, ok := pages.NewPager(ctx, checksPageParam, checksPage, output.ChecksTotal)
-	if !ok {
-		return respond.NotFound(ctx)
-	}
-
-	return pages.Render(ctx, fiber.StatusOK, pageFiles, showContractVersionTemplate, newShowContractVersionPage(output, deploymentsPager, checksPager))
+	return pages.Render(ctx, fiber.StatusOK, pageFiles, showContractVersionTemplate, newShowContractVersionPage(output))
 }

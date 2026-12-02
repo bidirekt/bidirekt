@@ -4,8 +4,15 @@ import "context"
 
 // Link is a protocol's link to one of its own pages, drawn by the core's pages as it comes.
 type Link struct {
-	Label string
-	URL   string
+	EnvironmentID int64
+	Label         string
+	URL           string
+}
+
+// EnvironmentName is a name valid in one environment only.
+type EnvironmentName struct {
+	EnvironmentID int64
+	Name          string
 }
 
 // Links are what a protocol links from the core's pages; it panics on a database error.
@@ -13,4 +20,6 @@ type Links interface {
 	ParticipantLinks(ctx context.Context, q Querier, participantID int64) []Link
 	// CounterpartURL is the page of a counterpart that is not a participant.
 	CounterpartURL(ctx context.Context, q Querier, name string) (url string, found bool)
+	// ProviderAliases are the other names a consumer calls the participant by, each in the environment where its running version answers to it.
+	ProviderAliases(ctx context.Context, q Querier, participantID int64) []EnvironmentName
 }

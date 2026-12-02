@@ -16,39 +16,24 @@ const (
 		SELECT
 			p.id,
 			p.name,
-			lcv.version,
+			l.version,
+			l.created_at,
+			(SELECT COUNT(DISTINCT dp.provider) FROM declared_providers dp WHERE dp.contract_id = l.contract_id),
+			(SELECT COUNT(*) FROM environments),
 			(SELECT COUNT(*) FROM contract_versions WHERE participant_id = p.id),
 			(SELECT COUNT(*) FROM deployments WHERE participant_id = p.id),
-			(SELECT COUNT(*) FROM compatibility_checks WHERE participant_id = p.id),
-			(SELECT COUNT(*) FROM (
-				SELECT dp.provider AS name
-				FROM declared_providers dp
-				WHERE dp.contract_id = lcv.contract_id
-				UNION
-				SELECT consumer.name
-				FROM current_deployments cd
-				JOIN participants consumer ON consumer.id = cd.participant_id
-				JOIN declared_providers dp ON dp.contract_id = cd.contract_id
-				WHERE dp.provider = p.name
-			) relations)
-		FROM participants p
-		LEFT JOIN latest_contract_versions lcv ON lcv.participant_id = p.id
-		WHERE p.name = $1
+			(SELECT COUNT(*) FROM compatibility_checks WHERE participant_id = p.id)
+		FROM
+			participants p
+			LEFT JOIN latest_contract_versions l ON l.participant_id = p.id
+		WHERE
+			p.name = $1
 	`
 
-	listParticipantCurrentDeploymentsQuery = `
-		SELECT e.id, e.name, cd.version, cd.deployed_at
-		FROM current_deployments cd
-		JOIN environments e ON e.id = cd.environment_id
-		WHERE cd.participant_id = $1
-		ORDER BY e.position
-	`
-
-	listParticipantDeployedEnvironmentsQuery = `
-		SELECT e.id, e.name
-		FROM environments e
-		WHERE EXISTS (SELECT 1 FROM deployments d WHERE d.participant_id = $1 AND d.environment_id = e.id)
-		ORDER BY e.position
+	listParticipantDeploymentEnvironmentsQuery = `
+		SELECT id, name
+		FROM environments
+		ORDER BY position
 	`
 
 	countParticipantDeploymentsQuery = `
@@ -68,11 +53,12 @@ const (
 )
 
 type ParticipantDeploymentsRepository struct {
-	pool *pgxpool.Pool
+	pool  *pgxpool.Pool
+	links []Links
 }
 
-func NewParticipantDeploymentsRepository(pool *pgxpool.Pool) *ParticipantDeploymentsRepository {
-	return &ParticipantDeploymentsRepository{pool: pool}
+func NewParticipantDeploymentsRepository(pool *pgxpool.Pool, links []Links) *ParticipantDeploymentsRepository {
+	return &ParticipantDeploymentsRepository{pool: pool, links: links}
 }
 
 func (this *ParticipantDeploymentsRepository) FindHeader(ctx context.Context, name string) (*model.ParticipantHeader, bool) {
@@ -88,66 +74,42 @@ func (this *ParticipantDeploymentsRepository) FindHeader(ctx context.Context, na
 		&header.Participant.ID,
 		&header.Participant.Name,
 		&header.LatestVersion,
+		&header.PublishedAt,
+		&header.Calls,
+		&header.Environments,
 		&header.Versions,
 		&header.Deployments,
 		&header.Checks,
-		&header.Relations,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false
 	}
 	if err != nil {
-		panic(fmt.Errorf("error finding participant header: %w", err))
+		panic(fmt.Errorf("error finding participant deployments header: %w", err))
 	}
 
-	rows, err := tx.Query(ctx, listParticipantCurrentDeploymentsQuery, header.Participant.ID)
-	if err != nil {
-		panic(fmt.Errorf("error listing participant current deployments: %w", err))
-	}
-
-	header.Deployed, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-		deployment := model.Deployment{Environment: &model.Environment{}}
-		err := row.Scan(&deployment.Environment.ID, &deployment.Environment.Name, &deployment.Version, &deployment.DeployedAt)
-
-		return deployment, err
-	})
-	if err != nil {
-		panic(fmt.Errorf("error listing participant current deployments: %w", err))
-	}
+	header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
 
 	return header, true
 }
 
-func (this *ParticipantDeploymentsRepository) ListDeployedEnvironments(ctx context.Context, participantID int64) []*model.Environment {
-	rows, err := this.pool.Query(ctx, listParticipantDeployedEnvironmentsQuery, participantID)
+func (this *ParticipantDeploymentsRepository) ListEnvironments(ctx context.Context) []model.Environment {
+	rows, err := this.pool.Query(ctx, listParticipantDeploymentEnvironmentsQuery)
 	if err != nil {
-		panic(fmt.Errorf("error listing participant deployed environments: %w", err))
+		panic(fmt.Errorf("error listing environments: %w", err))
 	}
 
-	environments, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*model.Environment, error) {
-		environment := &model.Environment{}
+	environments, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.Environment, error) {
+		var environment model.Environment
 		err := row.Scan(&environment.ID, &environment.Name)
 
 		return environment, err
 	})
 	if err != nil {
-		panic(fmt.Errorf("error listing participant deployed environments: %w", err))
+		panic(fmt.Errorf("error listing environments: %w", err))
 	}
 
 	return environments
-}
-
-func (this *ParticipantDeploymentsRepository) FindEnvironment(ctx context.Context, environmentID int64) (*model.Environment, bool) {
-	environment := &model.Environment{}
-	err := this.pool.QueryRow(ctx, findEnvironmentByIDQuery, environmentID).Scan(&environment.ID, &environment.Name)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, false
-	}
-	if err != nil {
-		panic(fmt.Errorf("error finding environment: %w", err))
-	}
-
-	return environment, true
 }
 
 func (this *ParticipantDeploymentsRepository) List(

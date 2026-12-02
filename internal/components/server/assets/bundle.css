@@ -277,6 +277,9 @@
 .pager span.gap{min-width:0;padding:0 2px;border-color:transparent;color:var(--muted)}
 .sheet-foot .pager{margin-left:auto}
 
+/* ---------- participant pages: their tables wrap instead of scrolling ---------- */
+.t.reflow td{white-space:normal;overflow-wrap:anywhere}
+
 /* ---------- compatibility: newest version of each participant × environments ---------- */
 .mx-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 12px;border-bottom:1px solid var(--border)}
 .mx-bar .tabs{border-bottom:0}
@@ -310,6 +313,7 @@
 .mx-pv.ok{color:var(--status-ink)}
 .mx-pv.bad{color:var(--alert-ink)}
 .mx-pv.none{color:var(--muted)}
+.mx td>.badges{margin-top:6px}
 @media (max-width:720px){
   .mx,.mx tbody,.mx tr,.mx th,.mx td{display:block;width:auto}
   .mx thead{display:none}
