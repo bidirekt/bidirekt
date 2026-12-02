@@ -291,16 +291,16 @@ func (this *IntegrationSuite) TestShowCompatibility_PagesFiveVersionsAtATime() {
 	}
 }
 
-func (this *IntegrationSuite) TestShowCompatibility_FooterIsNavigationOnly() {
+func (this *IntegrationSuite) TestShowCompatibility_FooterIsTheNumberedPager() {
 	this.publishManyForShowCompatibility(2)
 
 	_, _, body := this.getPage("/compatibility?participant=petstore_api", this.signInAsAdmin())
 
-	this.Contains(body, `<div class="sheet-foot"><nav class="pager" aria-label="Pages">`)
-	this.Contains(body, `<span class="off">Previous</span>`)
+	this.Contains(body, `<span>Showing 1–2 of 2</span>`)
+	this.Contains(body, `<nav class="pager" aria-label="Pages">`)
+	this.Contains(body, `<span class="off">‹ Previous</span>`)
 	this.Contains(body, `<span aria-current="page">1</span>`)
-	this.Contains(body, `<span class="off">Next</span>`)
-	this.NotContains(body, `showing `)
+	this.Contains(body, `<span class="off">Next ›</span>`)
 }
 
 func (this *IntegrationSuite) TestShowCompatibility_FiltersKeepTheParticipant() {

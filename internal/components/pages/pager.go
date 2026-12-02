@@ -12,11 +12,20 @@ const PageSize = 25
 
 type Pager struct {
 	Page        int64
+	PageCount   int64
 	FirstItem   int
 	LastItem    int
 	Total       int
 	PreviousURL string
 	NextURL     string
+	Pages       []PageLink
+}
+
+type PageLink struct {
+	Number  int64
+	URL     string
+	Current bool
+	Gap     bool
 }
 
 func RequestedPage(ctx fiber.Ctx, param string) (page int64, ok bool) {
@@ -47,23 +56,45 @@ func NewPager(ctx fiber.Ctx, param string, page int64, total int) (pager Pager, 
 }
 
 func NewPagerOfSize(ctx fiber.Ctx, param string, page int64, total, size int) (pager Pager, ok bool) {
-	lastPage := max(1, int64((total+size-1)/size))
-	if page > lastPage {
+	pageCount := max(1, int64((total+size-1)/size))
+	if page > pageCount {
 		return Pager{}, false
 	}
 
-	pager = Pager{Page: page, LastItem: min(OffsetOfSize(page, size)+size, total), Total: total}
+	pager = Pager{
+		Page:      page,
+		PageCount: pageCount,
+		LastItem:  min(OffsetOfSize(page, size)+size, total),
+		Total:     total,
+		Pages:     pageLinks(ctx, param, page, pageCount),
+	}
 	if total > 0 {
 		pager.FirstItem = OffsetOfSize(page, size) + 1
 	}
 	if page > 1 {
 		pager.PreviousURL = pageURL(ctx, param, page-1)
 	}
-	if page < lastPage {
+	if page < pageCount {
 		pager.NextURL = pageURL(ctx, param, page+1)
 	}
 
 	return pager, true
+}
+
+func pageLinks(ctx fiber.Ctx, param string, current, count int64) (links []PageLink) {
+	var previous int64
+	for _, number := range []int64{1, current - 1, current, current + 1, count} {
+		if number <= previous || number > count {
+			continue
+		}
+		if number > previous+1 {
+			links = append(links, PageLink{Gap: true})
+		}
+		links = append(links, PageLink{Number: number, URL: pageURL(ctx, param, number), Current: number == current})
+		previous = number
+	}
+
+	return links
 }
 
 func pageURL(ctx fiber.Ctx, param string, page int64) string {

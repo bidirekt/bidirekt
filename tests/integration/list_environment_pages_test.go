@@ -98,7 +98,7 @@ func (this *IntegrationSuite) TestListEnvironmentPages_ShowsDeployedCountAndLast
 	this.Contains(rows[2], `<td data-l="Last deployment"><span class="muted">not deployed</span></td>`)
 	this.NotContains(rows[2], `<time`)
 
-	this.Contains(body, `showing 1–3 of 3`)
+	this.Contains(body, `Showing 1–3 of 3`)
 	this.NotContains(body, `bidirekt create-environment`)
 }
 
@@ -129,8 +129,8 @@ func (this *IntegrationSuite) TestListEnvironmentPages_PaginatesTwentyFiveAPage(
 
 	_, _, first := this.getPage("/environments", cookie)
 	this.Len(listEnvironmentPagesRowName.FindAllString(first, -1), 25)
-	this.Contains(first, `showing 1–25 of 26`)
-	this.Contains(first, `<a href="/environments?page=2" rel="next">Next</a>`)
+	this.Contains(first, `Showing 1–25 of 26`)
+	this.Contains(first, `<a href="/environments?page=2" rel="next">Next ›</a>`)
 
 	status, _, second := this.getPage("/environments?page=2", cookie)
 	this.Require().Equal(http.StatusOK, status)
@@ -139,8 +139,8 @@ func (this *IntegrationSuite) TestListEnvironmentPages_PaginatesTwentyFiveAPage(
 		names = append(names, match[1])
 	}
 	this.Equal([]string{"env_26"}, names)
-	this.Contains(second, `showing 26–26 of 26`)
-	this.Contains(second, `<a href="/environments?page=1" rel="prev">Previous</a>`)
+	this.Contains(second, `Showing 26–26 of 26`)
+	this.Contains(second, `<a href="/environments?page=1" rel="prev">‹ Previous</a>`)
 }
 
 func (this *IntegrationSuite) TestListEnvironmentPages_InvalidOrPastTheLastPageIsNotFound() {

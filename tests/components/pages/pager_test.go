@@ -88,11 +88,25 @@ func TestRequestedPageRefusesAPageWhoseOffsetWouldOverflow(t *testing.T) {
 func TestPagerShowsTwentyFiveItemsAPage(t *testing.T) {
 	first := pagerFor(t, "/things", 60)
 	require.True(t, first.ok)
-	assert.Equal(t, pages.Pager{Page: 1, FirstItem: 1, LastItem: 25, Total: 60, NextURL: "/things?versions_page=2"}, first.pager)
+	assert.Equal(t, pages.Pager{
+		Page: 1, PageCount: 3, FirstItem: 1, LastItem: 25, Total: 60, NextURL: "/things?versions_page=2",
+		Pages: []pages.PageLink{
+			{Number: 1, URL: "/things?versions_page=1", Current: true},
+			{Number: 2, URL: "/things?versions_page=2"},
+			{Number: 3, URL: "/things?versions_page=3"},
+		},
+	}, first.pager)
 
 	last := pagerFor(t, "/things?"+pagerParam+"=3", 60)
 	require.True(t, last.ok)
-	assert.Equal(t, pages.Pager{Page: 3, FirstItem: 51, LastItem: 60, Total: 60, PreviousURL: "/things?versions_page=2"}, last.pager)
+	assert.Equal(t, pages.Pager{
+		Page: 3, PageCount: 3, FirstItem: 51, LastItem: 60, Total: 60, PreviousURL: "/things?versions_page=2",
+		Pages: []pages.PageLink{
+			{Number: 1, URL: "/things?versions_page=1"},
+			{Number: 2, URL: "/things?versions_page=2"},
+			{Number: 3, URL: "/things?versions_page=3", Current: true},
+		},
+	}, last.pager)
 
 	assert.Equal(t, 50, pages.Offset(3))
 }
@@ -111,8 +125,14 @@ func TestPagerOfSizeShowsThatManyItemsAPage(t *testing.T) {
 	_, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/things", nil))
 	require.NoError(t, err)
 
-	assert.Equal(t, pages.Pager{Page: 1, FirstItem: 1, LastItem: 20, Total: 45, NextURL: "/things?versions_page=2"}, first)
-	assert.Equal(t, pages.Pager{Page: 3, FirstItem: 41, LastItem: 45, Total: 45, PreviousURL: "/things?versions_page=2"}, last)
+	assert.Equal(t, 1, first.FirstItem)
+	assert.Equal(t, 20, first.LastItem)
+	assert.Equal(t, int64(3), first.PageCount)
+	assert.Equal(t, "/things?versions_page=2", first.NextURL)
+	assert.Equal(t, 41, last.FirstItem)
+	assert.Equal(t, 45, last.LastItem)
+	assert.Equal(t, "/things?versions_page=2", last.PreviousURL)
+	assert.Equal(t, "1 2 [3]", pageWindow(last.Pages))
 	assert.False(t, pastLastOK)
 	assert.Equal(t, 40, pages.OffsetOfSize(3, 20))
 }
@@ -125,7 +145,10 @@ func TestPagerRejectsAPagePastTheLast(t *testing.T) {
 func TestPagerOnAnEmptyListHasOnlyTheFirstPage(t *testing.T) {
 	first := pagerFor(t, "/things", 0)
 	require.True(t, first.ok)
-	assert.Equal(t, pages.Pager{Page: 1, Total: 0}, first.pager)
+	assert.Equal(t, pages.Pager{
+		Page: 1, PageCount: 1, Total: 0,
+		Pages: []pages.PageLink{{Number: 1, URL: "/things?versions_page=1", Current: true}},
+	}, first.pager)
 
 	assert.False(t, pagerFor(t, "/things?"+pagerParam+"=2", 0).ok)
 }
@@ -136,6 +159,48 @@ func TestPagerKeepsTheOtherQueryParametersAndTheEscapedPath(t *testing.T) {
 	require.True(t, outcome.ok)
 	assert.Equal(t, "/participants/petstore%20web?checks_page=4&environment=7&versions_page=1", outcome.pager.PreviousURL)
 	assert.Equal(t, "/participants/petstore%20web?checks_page=4&environment=7&versions_page=3", outcome.pager.NextURL)
+	assert.Equal(t, "/participants/petstore%20web?checks_page=4&environment=7&versions_page=4", outcome.pager.Pages[3].URL)
+}
+
+func pageWindow(links []pages.PageLink) string {
+	words := make([]string, 0, len(links))
+	for _, link := range links {
+		switch {
+		case link.Gap:
+			words = append(words, "…")
+		case link.Current:
+			words = append(words, "["+strconv.FormatInt(link.Number, 10)+"]")
+		default:
+			words = append(words, strconv.FormatInt(link.Number, 10))
+		}
+	}
+
+	return strings.Join(words, " ")
+}
+
+func TestPagerNumbersTheFirstTheLastAndTheCurrentPageWithItsNeighbours(t *testing.T) {
+	cases := map[string]string{
+		"1":  "[1] 2 … 10",
+		"2":  "1 [2] 3 … 10",
+		"3":  "1 2 [3] 4 … 10",
+		"5":  "1 … 4 [5] 6 … 10",
+		"8":  "1 … 7 [8] 9 10",
+		"10": "1 … 9 [10]",
+	}
+	for page, window := range cases {
+		outcome := pagerFor(t, "/things?"+pagerParam+"="+page, 10*pages.PageSize)
+
+		require.True(t, outcome.ok, "page %s", page)
+		assert.Equal(t, int64(10), outcome.pager.PageCount)
+		assert.Equal(t, window, pageWindow(outcome.pager.Pages), "page %s", page)
+	}
+}
+
+func TestPagerOfTwoPagesHasNoGap(t *testing.T) {
+	outcome := pagerFor(t, "/things", pages.PageSize+1)
+
+	require.True(t, outcome.ok)
+	assert.Equal(t, "[1] 2", pageWindow(outcome.pager.Pages))
 }
 
 func TestPagerPartialShowsTheRangeAndBothDirections(t *testing.T) {
@@ -155,10 +220,13 @@ func TestPagerPartialShowsTheRangeAndBothDirections(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Contains(t, string(body), `<div class="sheet-foot">`)
-	assert.Contains(t, string(body), `<span>showing 26–50 of 60</span>`)
-	assert.Contains(t, string(body), `<a href="/things?versions_page=1" rel="prev">Previous</a>`)
+	assert.Contains(t, string(body), `<span>Showing 26–50 of 60</span>`)
+	assert.Contains(t, string(body), `<nav class="pager" aria-label="Pages">`)
+	assert.Contains(t, string(body), `<a href="/things?versions_page=1" rel="prev">‹ Previous</a>`)
+	assert.Contains(t, string(body), `<a href="/things?versions_page=1">1</a>`)
 	assert.Contains(t, string(body), `<span aria-current="page">2</span>`)
-	assert.Contains(t, string(body), `<a href="/things?versions_page=3" rel="next">Next</a>`)
+	assert.Contains(t, string(body), `<a href="/things?versions_page=3">3</a>`)
+	assert.Contains(t, string(body), `<a href="/things?versions_page=3" rel="next">Next ›</a>`)
 }
 
 func TestPagerPartialTurnsOffTheDirectionsThatDoNotExist(t *testing.T) {
@@ -177,9 +245,10 @@ func TestPagerPartialTurnsOffTheDirectionsThatDoNotExist(t *testing.T) {
 	body, err := io.ReadAll(response.Body)
 	require.NoError(t, err)
 
-	assert.Contains(t, string(body), `<span>showing 1–3 of 3</span>`)
-	assert.Contains(t, string(body), `<span class="off">Previous</span>`)
-	assert.Contains(t, string(body), `<span class="off">Next</span>`)
+	assert.Contains(t, string(body), `<span>Showing 1–3 of 3</span>`)
+	assert.Contains(t, string(body), `<span class="off">‹ Previous</span>`)
+	assert.Contains(t, string(body), `<span aria-current="page">1</span>`)
+	assert.Contains(t, string(body), `<span class="off">Next ›</span>`)
 }
 
 func returnPageFor(t *testing.T, method, target, body string) (page int64, ok bool) {
@@ -244,25 +313,24 @@ func TestReturnPageRefusesAPageWhoseOffsetWouldOverflow(t *testing.T) {
 	assert.False(t, ok, "POST")
 }
 
-func TestPagerNavPartialShowsOnlyTheNavigation(t *testing.T) {
+func TestPagerPartialMarksAGapBetweenPages(t *testing.T) {
 	page := fstest.MapFS{"page.html": {Data: []byte(
-		`{{define "title"}}Pager{{end}}{{define "content"}}{{template "pager_nav" .Page}}{{end}}`,
+		`{{define "title"}}Pager{{end}}{{define "content"}}{{template "pager" .Page}}{{end}}`,
 	)}}
 
 	app := fiber.New()
 	app.Get("/things", func(ctx fiber.Ctx) error {
-		pager, _ := pages.NewPager(ctx, pagerParam, 2, 60)
+		pager, _ := pages.NewPager(ctx, pagerParam, 5, 10*pages.PageSize)
 		return pages.Render(ctx, fiber.StatusOK, page, "page.html", pager)
 	})
 
-	response, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/things?"+pagerParam+"=2", nil))
+	response, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/things?"+pagerParam+"=5", nil))
 	require.NoError(t, err)
 	body, err := io.ReadAll(response.Body)
 	require.NoError(t, err)
 
-	assert.Contains(t, string(body), `<nav class="pager" aria-label="Pages">`)
-	assert.Contains(t, string(body), `<a href="/things?versions_page=1" rel="prev">Previous</a>`)
-	assert.Contains(t, string(body), `<a href="/things?versions_page=3" rel="next">Next</a>`)
-	assert.NotContains(t, string(body), `showing`)
-	assert.NotContains(t, string(body), `sheet-foot`)
+	assert.Equal(t, 2, strings.Count(string(body), `<span class="gap">…</span>`))
+	assert.Contains(t, string(body), `<a href="/things?versions_page=10">10</a>`)
+	assert.NotContains(t, string(body), `<a href="/things?versions_page=3">3</a>`)
+	assert.NotContains(t, string(body), `<a href="/things?versions_page=7">7</a>`)
 }

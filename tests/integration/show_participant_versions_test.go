@@ -172,7 +172,7 @@ func (this *IntegrationSuite) TestShowParticipantVersions_ListsVersionsNewestFir
 	this.Contains(body, `<td data-l="Deployed now"><span class="badges"><a class="badge env" href="`+staging+`">staging</a></span></td>`)
 	this.Contains(body, `<td data-l="Deployed now"><span class="badges"><a class="badge env" href="`+production+`">production</a></span></td>`)
 	this.Contains(body, `<td data-l="Deployed now"><span class="muted">not deployed</span></td>`)
-	this.Contains(body, `showing 1–3 of 3`)
+	this.Contains(body, `Showing 1–3 of 3`)
 }
 
 func (this *IntegrationSuite) TestShowParticipantVersions_VersionLinksArePathEscapedAndDotVersionsHaveNoURL() {
@@ -232,16 +232,16 @@ func (this *IntegrationSuite) TestShowParticipantVersions_PaginatesTwentyFivePer
 	this.Equal(25, strings.Count(body, `<td data-l="Version">`))
 	this.Contains(body, `>1.26.0</a>`)
 	this.NotContains(body, `>1.1.0</a>`)
-	this.Contains(body, `showing 1–25 of 26`)
-	this.Contains(body, `<a href="/participants/petstore_api?page=2" rel="next">Next</a>`)
+	this.Contains(body, `Showing 1–25 of 26`)
+	this.Contains(body, `<a href="/participants/petstore_api?page=2" rel="next">Next ›</a>`)
 
 	status, _, body = this.getPage("/participants/petstore_api?page=2", cookie)
 
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Equal(1, strings.Count(body, `<td data-l="Version">`))
 	this.Contains(body, `>1.1.0</a>`)
-	this.Contains(body, `showing 26–26 of 26`)
-	this.Contains(body, `<a href="/participants/petstore_api?page=1" rel="prev">Previous</a>`)
+	this.Contains(body, `Showing 26–26 of 26`)
+	this.Contains(body, `<a href="/participants/petstore_api?page=1" rel="prev">‹ Previous</a>`)
 
 	for _, page := range []string{"3", "0", "01", "+1", "", "abc"} {
 		status, _, _ = this.getPage("/participants/petstore_api?page="+page, cookie)

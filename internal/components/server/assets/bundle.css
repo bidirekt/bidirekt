@@ -302,6 +302,7 @@
 .pager a,.pager span{min-width:32px;height:32px;display:grid;place-items:center;padding:0 8px;border-radius:var(--r-ctl);border:1px solid var(--border);color:var(--text);font-size:13px}
 .pager span[aria-current]{background:var(--text);color:var(--surface);border-color:var(--text)}
 .pager span.off{color:var(--muted)}
+.pager span.gap{min-width:0;padding:0 2px;border-color:transparent;color:var(--muted)}
 .sheet-foot .pager{margin-left:auto}
 
 /* ---------- compatibility: versions × environments; child combinators keep the .mt rules off the .cpt inside ---------- */

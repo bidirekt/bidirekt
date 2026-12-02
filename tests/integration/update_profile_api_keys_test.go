@@ -84,7 +84,7 @@ func (this *IntegrationSuite) TestUpdateProfileAPIKeys_ListsOnlyTheUsersOwnKeysN
 	oldest := strings.Index(body, `<td data-l="Name">ana-ci</td>`)
 	this.GreaterOrEqual(newest, 0)
 	this.Greater(oldest, newest)
-	this.Contains(body, "showing 1–2 of 2")
+	this.Contains(body, "Showing 1–2 of 2")
 }
 
 func (this *IntegrationSuite) TestUpdateProfileAPIKeys_RowShowsPrefixPermissionCreationUseAndExpiry() {
@@ -160,14 +160,15 @@ func (this *IntegrationSuite) TestUpdateProfileAPIKeys_PagesTwentyFiveKeysAtATim
 	this.Contains(first, `<td data-l="Name">key-26</td>`)
 	this.Contains(first, `<td data-l="Name">key-02</td>`)
 	this.NotContains(first, `<td data-l="Name">key-01</td>`)
-	this.Contains(first, "showing 1–25 of 26")
-	this.Contains(first, `<a href="/profile?page=2" rel="next">Next</a>`)
+	this.Contains(first, "Showing 1–25 of 26")
+	this.Contains(first, `<a href="/profile?page=2">2</a>`)
+	this.Contains(first, `<a href="/profile?page=2" rel="next">Next ›</a>`)
 
 	status, _, second := this.getPage("/profile?page=2", cookie)
 	this.Equal(http.StatusOK, status)
 	this.Contains(second, `<td data-l="Name">key-01</td>`)
 	this.NotContains(second, `<td data-l="Name">key-02</td>`)
-	this.Contains(second, "showing 26–26 of 26")
+	this.Contains(second, "Showing 26–26 of 26")
 
 	status, _, _ = this.getPage("/profile?page=3", cookie)
 	this.Equal(http.StatusNotFound, status)

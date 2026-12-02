@@ -1,10 +1,8 @@
 {{define "pager"}}<div class="sheet-foot">
-  <span>showing {{.FirstItem}}–{{.LastItem}} of {{.Total}}</span>
-  {{template "pager_nav" .}}
+  <span>Showing {{.FirstItem}}–{{.LastItem}} of {{.Total}}</span>
+  <nav class="pager" aria-label="Pages">
+    {{with .PreviousURL}}<a href="{{.}}" rel="prev">‹ Previous</a>{{else}}<span class="off">‹ Previous</span>{{end}}
+    {{range .Pages}}{{if .Gap}}<span class="gap">…</span>{{else if .Current}}<span aria-current="page">{{.Number}}</span>{{else}}<a href="{{.URL}}">{{.Number}}</a>{{end}}
+    {{end}}{{with .NextURL}}<a href="{{.}}" rel="next">Next ›</a>{{else}}<span class="off">Next ›</span>{{end}}
+  </nav>
 </div>{{end}}
-
-{{define "pager_nav"}}<nav class="pager" aria-label="Pages">
-    {{with .PreviousURL}}<a href="{{.}}" rel="prev">Previous</a>{{else}}<span class="off">Previous</span>{{end}}
-    <span aria-current="page">{{.Page}}</span>
-    {{with .NextURL}}<a href="{{.}}" rel="next">Next</a>{{else}}<span class="off">Next</span>{{end}}
-  </nav>{{end}}
