@@ -447,7 +447,7 @@ func (this *IntegrationSuite) TestPublishContract_BadServiceName_RejectedNothing
 	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"api.yaml", contractBodyBadServiceName}))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"service.name_syntax","path":"consumes;Payments-API","source":"api.yaml","details":{"key":"Payments-API","error":"must be snake_case"}}`+
+		`{"code":"service.name_syntax","path":"consumes;Payments-API","source":"api.yaml","details":{"key":"Payments-API","error":"must be lowercase letters and digits, words joined by _ or -"}}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))

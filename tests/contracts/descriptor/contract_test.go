@@ -343,7 +343,7 @@ func TestContract_InvalidServiceNameStopsTheDescent(t *testing.T) {
 	require.Len(t, violations, 1)
 	assert.Equal(t, "service.name_syntax", violations[0].ErrorCode)
 	assert.Equal(t, "consumes;Bad;Svc", violations[0].Path)
-	assert.Equal(t, map[string]any{"key": "Bad;Svc", "error": "must be snake_case"}, violations[0].Details)
+	assert.Equal(t, map[string]any{"key": "Bad;Svc", "error": "must be lowercase letters and digits, words joined by _ or -"}, violations[0].Details)
 }
 
 func TestContract_PropertyNameWithAPathCharacterIsRejected(t *testing.T) {

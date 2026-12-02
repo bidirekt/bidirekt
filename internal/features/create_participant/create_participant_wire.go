@@ -1,14 +1,14 @@
 package create_participant
 
 const (
-	ParticipantCreatedMessage          string = "participant created"
-	ParticipantInvalidInputMessage     string = "participant invalid input"
-	ParticipantNameNotSnakeCaseMessage string = "participant name must be snake_case"
-	ParticipantAlreadyExistsMessage    string = "participant already exists"
+	ParticipantCreatedMessage       string = "participant created"
+	ParticipantInvalidInputMessage  string = "participant invalid input"
+	ParticipantAlreadyExistsMessage string = "participant already exists"
 
 	nameFormField = "name"
 
 	participantPathPrefix = "/participants/"
+	newParticipantSegment = "new-participant"
 
 	createParticipantTemplate = "create_participant.html"
 )

@@ -79,7 +79,7 @@ func (this *IntegrationSuite) TestCreateParticipantUi_FieldErrorsKeepTheTypedVal
 		status  int
 		message string
 	}{
-		{"Petstore-API", http.StatusBadRequest, "participant name must be snake_case"},
+		{"Petstore-API", http.StatusBadRequest, "participant name must be lowercase letters and digits, words joined by _ or -"},
 		{"petstore_api", http.StatusConflict, "participant already exists"},
 		{"", http.StatusBadRequest, "participant invalid input"},
 	}

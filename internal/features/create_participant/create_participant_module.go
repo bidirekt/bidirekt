@@ -11,6 +11,6 @@ func Register(kernel *components.Components, reservedNames []repository.Reserved
 	apiHandler := NewCreateParticipantApiHandler(useCase)
 	uiHandler := NewCreateParticipantUiHandler(useCase, kernel.SessionKeeper)
 	kernel.Server.Post("/api/participants", apiHandler.Handle)
-	kernel.Server.Get("/participants/new-participant", uiHandler.ShowForm)
-	kernel.Server.Post("/participants/new-participant", uiHandler.Create)
+	kernel.Server.Get(participantPathPrefix+newParticipantSegment, uiHandler.ShowForm)
+	kernel.Server.Post(participantPathPrefix+newParticipantSegment, uiHandler.Create)
 }
