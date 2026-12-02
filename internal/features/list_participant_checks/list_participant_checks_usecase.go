@@ -23,7 +23,7 @@ type ListParticipantChecksInput struct {
 
 type ListParticipantChecksOutput struct {
 	Status ListParticipantChecksStatus
-	Header *repository.ParticipantChecksHeader
+	Header *model.ParticipantHeader
 	Checks []ListedCheck
 	Total  int
 }

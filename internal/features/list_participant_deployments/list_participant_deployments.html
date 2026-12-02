@@ -19,12 +19,12 @@
   </div>
 </div>
 <nav class="tabs" aria-label="Participant">
-  <a href="{{.ParticipantURL}}">Versions <span class="count">{{.Header.VersionCount}}</span></a>
-  <a href="{{.ParticipantURL}}/deployments" aria-current="page">Deployments <span class="count">{{.Header.DeploymentCount}}</span></a>
-  <a href="{{.ParticipantURL}}/checks">Checks <span class="count">{{.Header.CheckCount}}</span></a>
-  <a href="{{.ParticipantURL}}/relations">Relations <span class="count">{{.Header.RelationCount}}</span></a>
+  <a href="{{.ParticipantURL}}">Versions <span class="count">{{.Header.Versions}}</span></a>
+  <a href="{{.ParticipantURL}}/deployments" aria-current="page">Deployments <span class="count">{{.Header.Deployments}}</span></a>
+  <a href="{{.ParticipantURL}}/checks">Checks <span class="count">{{.Header.Checks}}</span></a>
+  <a href="{{.ParticipantURL}}/relations">Relations <span class="count">{{.Header.Relations}}</span></a>
 </nav>
-{{if eq .Header.VersionCount 0}}
+{{if eq .Header.Versions 0}}
 <section class="sheet">
   <div class="empty">
     <div class="ic">{{template "icon_package" 20}}</div>

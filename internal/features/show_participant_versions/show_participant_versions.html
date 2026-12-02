@@ -11,7 +11,7 @@
     <div class="sub badges">
       <span>Latest {{if .LatestURL}}<a class="ver" href="{{.LatestURL}}">{{.Header.LatestVersion.String}}</a>{{else}}<span class="ver">{{.Header.LatestVersion.String}}</span>{{end}}</span>
       <span aria-hidden="true">·</span>
-      {{range .Header.DeployedNow}}<a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}} <span class="v">{{.Version}}</span></a>{{else}}<span class="badge quiet">not deployed</span>{{end}}
+      {{range .Header.Deployed}}<a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}} <span class="v">{{.Version}}</span></a>{{else}}<span class="badge quiet">not deployed</span>{{end}}
     </div>
     {{else}}
     <p class="sub">never published</p>
@@ -19,10 +19,10 @@
   </div>
 </div>
 <nav class="tabs" aria-label="Participant">
-  <a href="{{.ParticipantURL}}" aria-current="page">Versions <span class="count">{{.Header.VersionCount}}</span></a>
-  <a href="{{.ParticipantURL}}/deployments">Deployments <span class="count">{{.Header.DeploymentCount}}</span></a>
-  <a href="{{.ParticipantURL}}/checks">Checks <span class="count">{{.Header.CheckCount}}</span></a>
-  <a href="{{.ParticipantURL}}/relations">Relations <span class="count">{{.Header.RelationCount}}</span></a>
+  <a href="{{.ParticipantURL}}" aria-current="page">Versions <span class="count">{{.Header.Versions}}</span></a>
+  <a href="{{.ParticipantURL}}/deployments">Deployments <span class="count">{{.Header.Deployments}}</span></a>
+  <a href="{{.ParticipantURL}}/checks">Checks <span class="count">{{.Header.Checks}}</span></a>
+  <a href="{{.ParticipantURL}}/relations">Relations <span class="count">{{.Header.Relations}}</span></a>
 </nav>
 <section class="sheet">
   {{if .Links}}<div class="sheet-head"><div class="badges">{{range .Links}}<a class="badge wrap" href="{{.URL}}">{{.Label}}</a>{{end}}</div></div>{{end}}

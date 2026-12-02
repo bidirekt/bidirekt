@@ -5,7 +5,7 @@ import (
 
 	"github.com/bidirekt/broker/internal/components/breakreport"
 	"github.com/bidirekt/broker/internal/components/pages"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/broker/internal/model"
 )
 
 const (
@@ -18,7 +18,7 @@ const (
 )
 
 type ListParticipantChecksPage struct {
-	Header         *repository.ParticipantChecksHeader
+	Header         *model.ParticipantHeader
 	ParticipantURL string
 	LatestURL      string
 	Checks         []CheckRow

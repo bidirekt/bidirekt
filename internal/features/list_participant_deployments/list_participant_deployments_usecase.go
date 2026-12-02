@@ -25,7 +25,7 @@ type ListParticipantDeploymentsInput struct {
 
 type ListParticipantDeploymentsOutput struct {
 	Status       ListParticipantDeploymentsStatus
-	Header       *repository.ParticipantDeploymentsHeader
+	Header       *model.ParticipantHeader
 	Environments []*model.Environment
 	Environment  *model.Environment
 	Deployments  []model.Deployment

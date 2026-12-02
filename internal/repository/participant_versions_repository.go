@@ -98,17 +98,23 @@ func NewParticipantVersionsRepository(pool *pgxpool.Pool) *ParticipantVersionsRe
 	return &ParticipantVersionsRepository{pool: pool}
 }
 
-func (this *ParticipantVersionsRepository) FindHeader(ctx context.Context, name string) (*model.ParticipantVersionsHeader, bool) {
-	header := &model.ParticipantVersionsHeader{}
+func (this *ParticipantVersionsRepository) FindHeader(ctx context.Context, name string) (*model.ParticipantHeader, bool) {
+	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		panic(fmt.Errorf("error starting transaction: %w", err))
+	}
 
-	err := this.pool.QueryRow(ctx, findParticipantVersionsHeaderQuery, name).Scan(
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	header := &model.ParticipantHeader{}
+	err = tx.QueryRow(ctx, findParticipantVersionsHeaderQuery, name).Scan(
 		&header.Participant.ID,
 		&header.Participant.Name,
 		&header.LatestVersion,
-		&header.VersionCount,
-		&header.DeploymentCount,
-		&header.CheckCount,
-		&header.RelationCount,
+		&header.Versions,
+		&header.Deployments,
+		&header.Checks,
+		&header.Relations,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false
@@ -117,18 +123,12 @@ func (this *ParticipantVersionsRepository) FindHeader(ctx context.Context, name 
 		panic(fmt.Errorf("error finding participant versions header: %w", err))
 	}
 
-	header.DeployedNow = this.listDeployedNow(ctx, header.Participant.ID)
-
-	return header, true
-}
-
-func (this *ParticipantVersionsRepository) listDeployedNow(ctx context.Context, participantID int64) []model.Deployment {
-	rows, err := this.pool.Query(ctx, listParticipantDeployedNowQuery, participantID)
+	rows, err := tx.Query(ctx, listParticipantDeployedNowQuery, header.Participant.ID)
 	if err != nil {
 		panic(fmt.Errorf("error listing participant deployed now: %w", err))
 	}
 
-	deployed, err := pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
+	header.Deployed, err = pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
 		deployment := model.Deployment{Environment: &model.Environment{}}
 		err := row.Scan(&deployment.Environment.ID, &deployment.Environment.Name, &deployment.Version)
 		return deployment, err
@@ -137,7 +137,7 @@ func (this *ParticipantVersionsRepository) listDeployedNow(ctx context.Context, 
 		panic(fmt.Errorf("error scanning participant deployed now: %w", err))
 	}
 
-	return deployed
+	return header, true
 }
 
 func (this *ParticipantVersionsRepository) ListPublishedVersions(

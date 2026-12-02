@@ -16,7 +16,7 @@ const (
 )
 
 type ShowParticipantVersionsPage struct {
-	Header         *model.ParticipantVersionsHeader
+	Header         *model.ParticipantHeader
 	ParticipantURL string
 	LatestURL      string
 	Versions       []VersionRow

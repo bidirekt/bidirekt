@@ -22,7 +22,7 @@ type ShowParticipantVersionsInput struct {
 
 type ShowParticipantVersionsOutput struct {
 	Status   ShowParticipantVersionsStatus
-	Header   *model.ParticipantVersionsHeader
+	Header   *model.ParticipantHeader
 	Versions []model.PublishedVersion
 	Total    int
 	Links    []repository.Link

@@ -67,16 +67,6 @@ const (
 	`
 )
 
-type ParticipantDeploymentsHeader struct {
-	Participant     *model.Participant
-	LatestVersion   null.String
-	Deployed        []model.Deployment
-	VersionCount    int
-	DeploymentCount int
-	CheckCount      int
-	RelationCount   int
-}
-
 type ParticipantDeploymentsRepository struct {
 	pool *pgxpool.Pool
 }
@@ -85,7 +75,7 @@ func NewParticipantDeploymentsRepository(pool *pgxpool.Pool) *ParticipantDeploym
 	return &ParticipantDeploymentsRepository{pool: pool}
 }
 
-func (this *ParticipantDeploymentsRepository) FindHeader(ctx context.Context, name string) (*ParticipantDeploymentsHeader, bool) {
+func (this *ParticipantDeploymentsRepository) FindHeader(ctx context.Context, name string) (*model.ParticipantHeader, bool) {
 	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		panic(fmt.Errorf("error starting transaction: %w", err))
@@ -93,15 +83,15 @@ func (this *ParticipantDeploymentsRepository) FindHeader(ctx context.Context, na
 
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	header := &ParticipantDeploymentsHeader{Participant: &model.Participant{}}
+	header := &model.ParticipantHeader{}
 	err = tx.QueryRow(ctx, findParticipantDeploymentsHeaderQuery, name).Scan(
 		&header.Participant.ID,
 		&header.Participant.Name,
 		&header.LatestVersion,
-		&header.VersionCount,
-		&header.DeploymentCount,
-		&header.CheckCount,
-		&header.RelationCount,
+		&header.Versions,
+		&header.Deployments,
+		&header.Checks,
+		&header.Relations,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false

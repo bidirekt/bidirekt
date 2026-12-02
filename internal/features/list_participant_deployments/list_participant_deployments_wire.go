@@ -6,7 +6,6 @@ import (
 
 	"github.com/bidirekt/broker/internal/components/pages"
 	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/repository"
 )
 
 const (
@@ -18,7 +17,7 @@ const (
 )
 
 type ListParticipantDeploymentsPage struct {
-	Header         *repository.ParticipantDeploymentsHeader
+	Header         *model.ParticipantHeader
 	ParticipantURL string
 	LatestURL      string
 	Environments   []*model.Environment

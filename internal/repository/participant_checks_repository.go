@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/bidirekt/broker/internal/model"
-	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -81,16 +80,6 @@ const (
 	`
 )
 
-type ParticipantChecksHeader struct {
-	Participant   model.Participant
-	LatestVersion null.String
-	Deployed      []model.Deployment
-	Versions      int
-	Deployments   int
-	Checks        int
-	Relations     int
-}
-
 type ParticipantChecksRepository struct {
 	pool *pgxpool.Pool
 }
@@ -99,10 +88,16 @@ func NewParticipantChecksRepository(pool *pgxpool.Pool) *ParticipantChecksReposi
 	return &ParticipantChecksRepository{pool: pool}
 }
 
-func (this *ParticipantChecksRepository) FindHeader(ctx context.Context, name string) (*ParticipantChecksHeader, bool) {
-	header := &ParticipantChecksHeader{}
+func (this *ParticipantChecksRepository) FindHeader(ctx context.Context, name string) (*model.ParticipantHeader, bool) {
+	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		panic(fmt.Errorf("error starting transaction: %w", err))
+	}
 
-	err := this.pool.QueryRow(ctx, findParticipantChecksHeaderQuery, name).Scan(
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	header := &model.ParticipantHeader{}
+	err = tx.QueryRow(ctx, findParticipantChecksHeaderQuery, name).Scan(
 		&header.Participant.ID,
 		&header.Participant.Name,
 		&header.LatestVersion,
@@ -118,7 +113,7 @@ func (this *ParticipantChecksRepository) FindHeader(ctx context.Context, name st
 		panic(fmt.Errorf("error finding participant checks header: %w", err))
 	}
 
-	rows, err := this.pool.Query(ctx, listParticipantChecksDeployedQuery, header.Participant.ID)
+	rows, err := tx.Query(ctx, listParticipantChecksDeployedQuery, header.Participant.ID)
 	if err != nil {
 		panic(fmt.Errorf("error listing participant deployments now: %w", err))
 	}
