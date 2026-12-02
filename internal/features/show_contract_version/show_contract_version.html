@@ -43,7 +43,7 @@
 {{range $index, $file := .Files}}
 <section class="sheet" id="file-{{$index}}">
   <div class="file-head"><span class="path">{{$file.Source}}</span><span class="muted">{{len $file.Lines}} {{if eq (len $file.Lines) 1}}line{{else}}lines{{end}} · select the text to copy</span></div>
-  <pre class="code">{{range $file.Lines}}<span class="l">{{.}}</span>{{end}}</pre>
+  <pre class="code">{{range $file.Lines}}<span class="l i{{.Indent}}">{{with .Indentation}}<span class="ws">{{.}}</span>{{end}}{{.Text}}</span>{{end}}</pre>
 </section>
 {{end}}
 {{end}}

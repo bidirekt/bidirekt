@@ -45,6 +45,7 @@ consumes:
         get:
           responses:
             200: ~
+                              # a comment indented past the deepest indent class
 `
 
 const contractVersionSchemasFile = `schemas:
@@ -56,7 +57,7 @@ const contractVersionSchemasFile = `schemas:
 
 var (
 	contractVersionCodeBlock = regexp.MustCompile(`(?s)<pre class="code">(.*?)</pre>`)
-	contractVersionCodeLine  = regexp.MustCompile(`(?s)<span class="l">(.*?)</span>`)
+	contractVersionCodeLine  = regexp.MustCompile(`<span class="l i\d+">(?:<span class="ws">( *)</span>)?([^<]*)</span>`)
 )
 
 func (this *IntegrationSuite) mustPostForContractVersion(path, body string) {
@@ -109,7 +110,7 @@ func (this *IntegrationSuite) TestShowContractVersion_ShowsTheFilesExactlyAsPubl
 	this.Regexp(`<p class="sub">Published <time class="time" datetime="[^"]+Z" title="\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC">\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC</time> <span class="time">· just now</span></p>`, body)
 	this.Contains(body, `<h2 class="h2">Contract <span class="muted">· exactly as published</span></h2><span class="muted">2 files</span>`)
 
-	this.Contains(body, `<span class="path">`+contractVersionConsumesSource+`</span><span class="muted">13 lines · select the text to copy</span>`)
+	this.Contains(body, `<span class="path">`+contractVersionConsumesSource+`</span><span class="muted">14 lines · select the text to copy</span>`)
 	this.Contains(body, `<span class="path">`+contractVersionSchemasSource+`</span><span class="muted">6 lines · select the text to copy</span>`)
 	this.Less(strings.Index(body, `<span class="path">`+contractVersionConsumesSource), strings.Index(body, `<span class="path">`+contractVersionSchemasSource))
 
@@ -119,13 +120,15 @@ func (this *IntegrationSuite) TestShowContractVersion_ShowsTheFilesExactlyAsPubl
 		var content strings.Builder
 		lines := contractVersionCodeLine.FindAllStringSubmatch(blocks[index][1], -1)
 		for _, line := range lines {
-			content.WriteString(html.UnescapeString(line[1]))
+			content.WriteString(line[1] + html.UnescapeString(line[2]))
 		}
 		this.Equal(expected, content.String(), "file %d", index)
-		this.Equal(strings.Count(blocks[index][1], `<span class="l">`), len(lines))
+		this.Equal(strings.Count(blocks[index][1], `<span class="l `), len(lines))
 	}
-	this.Contains(body, `<span class="l"># reads &lt;pets&gt; &amp; &#34;owners&#34;`+"\n"+`</span>`)
-	this.Contains(body, `<span class="l">`+"\n"+`</span>`)
+	this.Contains(body, `<span class="l i0"># reads &lt;pets&gt; &amp; &#34;owners&#34;`+"\n"+`</span>`)
+	this.Contains(body, `<span class="l i0">`+"\n"+`</span>`)
+	this.Contains(body, `<span class="l i6"><span class="ws">      </span>/owners:`+"\n"+`</span>`)
+	this.Contains(body, `<span class="l i24"><span class="ws">`+strings.Repeat(" ", 24)+`</span>      # a comment indented past the deepest indent class`+"\n"+`</span>`)
 	this.NotContains(body, `class="k"`)
 	this.NotContains(body, `class="s"`)
 }

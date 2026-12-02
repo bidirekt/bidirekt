@@ -14,6 +14,8 @@ const (
 	versionParam         = "version"
 
 	showContractVersionTemplate = "show_contract_version.html"
+
+	deepestIndent = 24
 )
 
 var versionStates = map[model.VersionPageState]string{
@@ -42,7 +44,13 @@ type EnvironmentRow struct {
 
 type ShownFile struct {
 	Source string
-	Lines  []string
+	Lines  []ShownLine
+}
+
+type ShownLine struct {
+	Indent      int
+	Indentation string
+	Text        string
 }
 
 func newShowContractVersionPage(output ShowContractVersionOutput) ShowContractVersionPage {
@@ -77,10 +85,16 @@ func participantURL(participantName string) string {
 	return "/participants/" + url.PathEscape(participantName)
 }
 
-func toLines(content string) []string {
-	lines := strings.SplitAfter(content, "\n")
-	if lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
+func toLines(content string) []ShownLine {
+	texts := strings.SplitAfter(content, "\n")
+	if texts[len(texts)-1] == "" {
+		texts = texts[:len(texts)-1]
+	}
+
+	lines := make([]ShownLine, 0, len(texts))
+	for _, text := range texts {
+		indent := min(len(text)-len(strings.TrimLeft(text, " ")), deepestIndent)
+		lines = append(lines, ShownLine{Indent: indent, Indentation: text[:indent], Text: text[indent:]})
 	}
 
 	return lines

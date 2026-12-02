@@ -28,7 +28,7 @@
 .bk a:hover{text-decoration:underline}
 .bk :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* full-width rows and scroll boxes sit against a clipping edge: their ring goes inside */
-.cp>summary:focus-visible,.files a:focus-visible,.scroll:focus-visible,.code:focus-visible{outline-offset:-2px}
+.cp>summary:focus-visible,.files a:focus-visible,.scroll:focus-visible{outline-offset:-2px}
 .bk h1,.bk h2,.bk h3,.bk p,.bk form{margin:0}
 .bk svg{flex:none}
 .mono,.bk code{font-family:var(--mono);font-size:13px}
@@ -273,9 +273,14 @@
 .files a:first-child{border-top:0}
 .file-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;background:var(--raised);border-bottom:1px solid var(--border)}
 .file-head .path{font-family:var(--mono);font-size:13px;font-weight:600}
-.code{margin:0;padding:14px 0;background:var(--code-bg);overflow-x:auto;font:13px/22px var(--mono);counter-reset:ln}
-.code .l{display:block;padding-right:16px;white-space:pre;counter-increment:ln}
-.code .l::before{content:counter(ln);display:inline-block;width:44px;padding-right:14px;text-align:right;color:var(--muted);user-select:none;-webkit-user-select:none}
+.code{margin:0;padding:14px 0;background:var(--code-bg);font:13px/22px var(--mono);counter-reset:ln}
+.code .l{--i:0ch;--indent:var(--i);position:relative;display:block;padding-left:calc(58px + var(--indent) + 2ch);padding-right:16px;text-indent:-2ch;white-space:pre-wrap;overflow-wrap:anywhere;counter-increment:ln}
+.code .i1{--i:1ch}.code .i2{--i:2ch}.code .i3{--i:3ch}.code .i4{--i:4ch}.code .i5{--i:5ch}.code .i6{--i:6ch}.code .i7{--i:7ch}.code .i8{--i:8ch}
+.code .i9{--i:9ch}.code .i10{--i:10ch}.code .i11{--i:11ch}.code .i12{--i:12ch}.code .i13{--i:13ch}.code .i14{--i:14ch}.code .i15{--i:15ch}.code .i16{--i:16ch}
+.code .i17{--i:17ch}.code .i18{--i:18ch}.code .i19{--i:19ch}.code .i20{--i:20ch}.code .i21{--i:21ch}.code .i22{--i:22ch}.code .i23{--i:23ch}.code .i24{--i:24ch}
+@media (max-width:640px){.code .l{--indent:min(var(--i),12ch)}}
+.code .ws{position:absolute;left:0;top:0;text-indent:0}
+.code .l::before{content:counter(ln);position:absolute;left:0;width:44px;padding-right:14px;text-indent:0;text-align:right;color:var(--muted);user-select:none;-webkit-user-select:none}
 .code .k{color:var(--code-key)}
 .code .s{color:var(--code-str)}
 .copy{width:100%;font:13px var(--mono);height:40px;padding:0 10px;border-radius:var(--r-ctl);border:1px solid var(--control);background:var(--surface);color:var(--text)}
