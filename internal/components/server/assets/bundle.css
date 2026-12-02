@@ -290,12 +290,13 @@
 .mx thead .badge.env{overflow-wrap:anywhere}
 .mx thead th{border-top:0;font-size:12px;font-weight:600;color:var(--muted);background:var(--raised)}
 .mx tbody th{font-weight:400}
-.mx-pn{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
-.mx-pt{display:inline-flex;align-items:center;gap:8px;min-width:0}
-.mx-pt .name{min-width:0;overflow-wrap:break-word}
+.mx-pn{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;width:max-content;max-width:20rem}
+.mx-pt{display:inline-flex;align-items:center;gap:8px;min-width:0;width:max-content;max-width:20rem}
+.mx-pt .name{min-width:0}
+.mx .ver{white-space:nowrap}
 .mx-tog{display:inline-flex;flex:none;color:var(--muted)!important;transition:transform .15s}
 .mx-row.open .mx-tog{transform:rotate(90deg)}
-.mx-st{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.mx-st{display:inline-flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap}
 .mx-st.ok{color:var(--status-ink)}
 .mx-st.bad{color:var(--alert-ink)}
 .mx-st.ready{color:var(--accent)}
@@ -321,6 +322,8 @@
   .mx-nbh td{padding:0}
   .mx-nb th,.mx-nb td{padding:3px 0}
   .mx-nb th{padding-left:0}
+  .mx-pt,.mx-pn{width:auto;max-width:none}
+  .mx .ver{white-space:normal}
 }
 
 /* ---------- auth + error ---------- */
