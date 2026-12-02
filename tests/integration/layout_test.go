@@ -10,6 +10,8 @@ var (
 	layoutInlineStyle  = regexp.MustCompile(`<style|\sstyle=`)
 	layoutInlineScript = regexp.MustCompile(`<script[^>]*>[^<]`)
 	layoutExternalLink = regexp.MustCompile(`(?:src|href)="(?:https?:)?//`)
+	layoutMenu         = regexp.MustCompile(`(?s)<nav class="nav" aria-label="Main">.*?</nav>`)
+	layoutMenuLink     = regexp.MustCompile(`<a href="([^"]*)"(?: aria-current="page")?>([^<]+)</a>`)
 )
 
 const (
@@ -30,10 +32,25 @@ func (this *IntegrationSuite) TestLayout_SignedInPageIsDarkWithTheTopBar() {
 	this.NotContains(body, layoutBigMark)
 	this.Contains(body, `<span class="email">`+suiteAdminEmail+`</span>`)
 	this.Contains(body, `<button type="submit" class="linkbtn">Sign out</button>`)
-	this.Contains(body, `<a href="/participants">Participants</a>`)
-	this.Contains(body, `<a href="/environments">Environments</a>`)
-	this.Contains(body, `<a href="/compatibility">Compatibility</a>`)
+	this.Equal([]string{
+		"Overview /",
+		"Compatibility /compatibility",
+		"Participants /participants",
+		"Environments /environments",
+		"Users /users",
+		"Profile /profile",
+	}, this.layoutMenuIn(body))
 	this.assertLayoutIsSelfContained(body)
+}
+
+func (this *IntegrationSuite) layoutMenuIn(body string) (items []string) {
+	menu := layoutMenu.FindString(body)
+	this.Require().NotEmpty(menu)
+	for _, link := range layoutMenuLink.FindAllStringSubmatch(menu, -1) {
+		items = append(items, link[2]+" "+link[1])
+	}
+
+	return items
 }
 
 func (this *IntegrationSuite) TestLayout_SignedOutPageIsLightWithOnlyTheBrand() {
