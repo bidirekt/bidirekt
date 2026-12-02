@@ -264,7 +264,7 @@
 @media (max-width:640px){
   .t.stack .day{padding:0}
   .t.stack .day th{display:block}
-  .t.stack td:empty{display:none}
+  .t.stack.act td:empty{display:none}
 }
 
 /* ---------- code ---------- */

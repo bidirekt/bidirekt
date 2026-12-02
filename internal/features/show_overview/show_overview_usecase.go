@@ -109,7 +109,7 @@ func (this *ShowOverviewUseCase) countWouldBeBroken(ctx context.Context, blocked
 	broken := make(map[int64]bool)
 	for _, results := range this.compatibilityRepository.ListResultsOfChecks(ctx, blockedCheckIDs) {
 		for _, result := range results {
-			if !result.Deployable && result.CounterpartParticipantID.Valid {
+			if !result.Deployable && result.CounterpartParticipantID.Valid && result.CounterpartVersion.Valid {
 				broken[result.CounterpartParticipantID.Int64] = true
 			}
 		}

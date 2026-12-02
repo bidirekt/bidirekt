@@ -2,7 +2,6 @@ package list_activity
 
 import (
 	"embed"
-	"slices"
 	"time"
 
 	"github.com/bidirekt/broker/internal/components/access"
@@ -10,7 +9,6 @@ import (
 	"github.com/bidirekt/broker/internal/components/respond"
 	"github.com/bidirekt/broker/internal/model"
 	"github.com/gofiber/fiber/v3"
-	"github.com/guregu/null"
 )
 
 //go:embed list_activity.html
@@ -29,12 +27,12 @@ func (this *ListActivityUiHandler) Handle(ctx fiber.Ctx) error {
 		return respond.Problem(ctx, fiber.StatusForbidden, access.NoAccessMessage)
 	}
 
-	activityType, ok := requestedType(ctx)
+	activityType, ok := pages.RequestedTab(ctx, typeParam, types)
 	if !ok {
 		return respond.NotFound(ctx)
 	}
 
-	environmentID, ok := requestedEnvironmentID(ctx)
+	environmentID, ok := pages.RequestedEnvironmentID(ctx, environmentParam)
 	if !ok {
 		return respond.NotFound(ctx)
 	}
@@ -61,26 +59,4 @@ func (this *ListActivityUiHandler) Handle(ctx fiber.Ctx) error {
 	}
 
 	return pages.Render(ctx, fiber.StatusOK, pageFiles, listActivityTemplate, newListActivityPage(input, output, pager, time.Now()))
-}
-
-func requestedType(ctx fiber.Ctx) (activityType Type, ok bool) {
-	query := ctx.Request().URI().QueryArgs()
-	if !query.Has(typeParam) {
-		return TypeAll, true
-	}
-
-	activityType = Type(query.Peek(typeParam))
-
-	return activityType, slices.Contains(types, activityType)
-}
-
-func requestedEnvironmentID(ctx fiber.Ctx) (environmentID null.Int, ok bool) {
-	query := ctx.Request().URI().QueryArgs()
-	if !query.Has(environmentParam) {
-		return null.Int{}, true
-	}
-
-	id, ok := pages.ParsePositiveInteger(string(query.Peek(environmentParam)))
-
-	return null.IntFrom(id), ok
 }

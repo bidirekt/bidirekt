@@ -222,11 +222,20 @@ func (this *IntegrationSuite) TestListActivity_NoActivityYet() {
 	this.Equal(http.StatusNotFound, status)
 }
 
+func (this *IntegrationSuite) TestListActivity_EmptyEnvironmentListsEveryEnvironment() {
+	history := this.historyForActivity()
+
+	status, _, body := this.getPage("/activity?environment=", this.signInAsAdmin())
+
+	this.Require().Equal(http.StatusOK, status, body)
+	this.Contains(body, `<a class="chip" href="/activity?type=all" aria-current="page">All environments</a><a class="chip" href="/activity?environment=`+history.stagingID+`&amp;type=all">staging</a>`)
+}
+
 func (this *IntegrationSuite) TestListActivity_UnknownFiltersAreNotFound() {
 	this.mustPostForActivity("/api/environments", `{"environment":"production"}`)
 	cookie := this.signInAsAdmin()
 
-	for _, query := range []string{"type=ready", "type=", "type=All", "environment=999999", "environment=0", "environment=01", "environment=abc", "environment="} {
+	for _, query := range []string{"type=ready", "type=", "type=All", "environment=999999", "environment=0", "environment=01", "environment=abc"} {
 		status, header, body := this.getPage("/activity?"+query, cookie)
 		this.Equal(http.StatusNotFound, status, query)
 		this.Equal("text/html; charset=utf-8", header.Get("Content-Type"), query)

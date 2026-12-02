@@ -103,18 +103,15 @@ func (this *ListActivityUseCase) toListedEvents(ctx context.Context, events []mo
 		}
 	}
 
-	var resultsByCheck map[int64][]model.CompatibilityCheckResult
-	if len(blockedIDs) > 0 {
-		resultsByCheck = this.compatibilityRepository.ListResultsOfChecks(ctx, blockedIDs)
-	}
+	breaking := this.compatibilityRepository.ListBreakingCounterparts(ctx, blockedIDs)
 
 	listed := make([]ListedEvent, 0, len(events))
 	for _, event := range events {
-		var breaking model.BlockingCounterparts
+		listedEvent := ListedEvent{Event: event}
 		if event.Kind == model.ActivityCheck {
-			breaking = model.ToBlockingCounterparts(resultsByCheck[event.ID])
+			listedEvent.Breaking = breaking[event.ID]
 		}
-		listed = append(listed, ListedEvent{Event: event, Breaking: breaking})
+		listed = append(listed, listedEvent)
 	}
 
 	return listed

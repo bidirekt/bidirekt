@@ -184,6 +184,21 @@ func (this *IntegrationSuite) TestShowOverview_WouldBeBrokenCountsEachRunningPar
     <b class="big">2</b>`)
 }
 
+func (this *IntegrationSuite) TestShowOverview_WouldBeBrokenSkipsARegisteredProviderNotDeployed() {
+	this.createForShowOverview([]string{"production"}, []string{"petstore_api", "petstore_web"})
+	this.publishForShowOverview("petstore_api", "1.0.0", showOverviewAPIContract)
+	this.publishForShowOverview("petstore_web", "1.0.0", showOverviewConsumerContract)
+	checkID := this.checkForShowOverview("petstore_web", "1.0.0", "production")
+	var deployable bool
+	this.Require().NoError(this.Pool.QueryRow(context.Background(), `SELECT deployable FROM compatibility_checks WHERE id = $1`, checkID).Scan(&deployable))
+	this.Require().False(deployable)
+
+	_, _, body := this.getPage("/", this.signInAsAdmin())
+
+	this.Contains(body, `<h2 class="k">Would be broken</h2>
+    <b class="big">0</b>`)
+}
+
 func (this *IntegrationSuite) TestShowOverview_EveryNewestVersionCanMoveOn() {
 	this.createForShowOverview([]string{"staging", "production"}, []string{"petstore_api"})
 	this.publishForShowOverview("petstore_api", "1.0.0", showOverviewAPIContract)

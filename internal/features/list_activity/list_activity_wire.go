@@ -37,8 +37,8 @@ var typeNouns = map[Type]string{
 }
 
 type ListActivityPage struct {
-	Types        []FilterLink
-	Environments []FilterLink
+	Types        []pages.TabLink
+	Environments []pages.TabLink
 	Type         Type
 	Noun         string
 	Environment  *model.Environment
@@ -46,12 +46,6 @@ type ListActivityPage struct {
 	Filtered     bool
 	Days         []DayGroup
 	Pager        pages.Pager
-}
-
-type FilterLink struct {
-	Label   string
-	URL     string
-	Current bool
 }
 
 type DayGroup struct {
@@ -76,19 +70,19 @@ func newListActivityPage(input ListActivityInput, output ListActivityOutput, pag
 		Pager:       pager,
 	}
 	for _, activityType := range types {
-		page.Types = append(page.Types, FilterLink{
+		page.Types = append(page.Types, pages.TabLink{
 			Label:   typeLabels[activityType],
 			URL:     activityURL(activityType, output.Environment, input.Name),
 			Current: activityType == input.Type,
 		})
 	}
-	page.Environments = append(page.Environments, FilterLink{
+	page.Environments = append(page.Environments, pages.TabLink{
 		Label:   "All environments",
 		URL:     activityURL(input.Type, nil, input.Name),
 		Current: output.Environment == nil,
 	})
 	for _, environment := range output.Environments {
-		page.Environments = append(page.Environments, FilterLink{
+		page.Environments = append(page.Environments, pages.TabLink{
 			Label:   environment.Name,
 			URL:     activityURL(input.Type, &environment, input.Name),
 			Current: output.Environment != nil && output.Environment.ID == environment.ID,
