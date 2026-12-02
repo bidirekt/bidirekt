@@ -26,17 +26,27 @@ func (this *ListParticipantPagesUiHandler) Handle(ctx fiber.Ctx) error {
 		return respond.Problem(ctx, fiber.StatusForbidden, access.NoAccessMessage)
 	}
 
+	tab, ok := pages.RequestedTab(ctx, tabParam, tabs)
+	if !ok {
+		return respond.NotFound(ctx)
+	}
+
 	page, ok := pages.RequestedPage(ctx, pageParam)
 	if !ok {
 		return respond.NotFound(ctx)
 	}
 
-	output := this.useCase.Execute(ctx.Context(), ListParticipantPagesInput{Page: page})
+	input := ListParticipantPagesInput{
+		Tab:  tab,
+		Name: string(ctx.Request().URI().QueryArgs().Peek(nameParam)),
+		Page: page,
+	}
+	output := this.useCase.Execute(ctx.Context(), input)
 
 	pager, ok := pages.NewPager(ctx, pageParam, page, output.Total)
 	if !ok {
 		return respond.NotFound(ctx)
 	}
 
-	return pages.Render(ctx, fiber.StatusOK, pageFiles, listParticipantPagesTemplate, newListParticipantPagesPage(output.Participants, pager))
+	return pages.Render(ctx, fiber.StatusOK, pageFiles, listParticipantPagesTemplate, newListParticipantPagesPage(input, output, pager))
 }

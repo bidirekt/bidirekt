@@ -126,6 +126,30 @@ func (this *CompatibilityRepository) ListChecks(ctx context.Context, checkIDs []
 	return collectCompatibilityChecks(rows)
 }
 
+func collectCompatibilityChecks(rows pgx.Rows) []model.CompatibilityCheck {
+	checks, err := pgx.AppendRows(make([]model.CompatibilityCheck, 0), rows, func(row pgx.CollectableRow) (model.CompatibilityCheck, error) {
+		var check model.CompatibilityCheck
+		err := row.Scan(
+			&check.ID,
+			&check.ParticipantID,
+			&check.ParticipantName,
+			&check.ContractID,
+			&check.Version,
+			&check.EnvironmentID,
+			&check.EnvironmentName,
+			&check.Deployable,
+			&check.Report,
+			&check.CreatedAt,
+		)
+		return check, err
+	})
+	if err != nil {
+		panic(fmt.Errorf("error scanning compatibility checks: %w", err))
+	}
+
+	return checks
+}
+
 func (this *CompatibilityRepository) ListResultsOfChecks(ctx context.Context, checkIDs []int64) map[int64][]model.CompatibilityCheckResult {
 	rows, err := this.pool.Query(ctx, listResultsOfChecksQuery, checkIDs)
 	if err != nil {
@@ -157,6 +181,19 @@ func (this *CompatibilityRepository) ListResultsOfChecks(ctx context.Context, ch
 	}
 
 	return resultsByCheck
+}
+
+func (this *CompatibilityRepository) ListBreakingCounterparts(ctx context.Context, checkIDs []int64) map[int64]model.BlockingCounterparts {
+	breaking := make(map[int64]model.BlockingCounterparts, len(checkIDs))
+	if len(checkIDs) == 0 {
+		return breaking
+	}
+
+	for checkID, results := range this.ListResultsOfChecks(ctx, checkIDs) {
+		breaking[checkID] = model.ToBlockingCounterparts(results)
+	}
+
+	return breaking
 }
 
 func (this *CompatibilityRepository) GetVerdict(

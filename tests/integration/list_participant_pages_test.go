@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/bidirekt/broker/internal/model"
@@ -21,6 +20,21 @@ const listParticipantPagesContract = `provides:
       get:
         responses:
           200: ~
+`
+
+const listParticipantPagesWebContract = `consumes:
+  petstore_api:
+    rest:
+      /pets:
+        get:
+          responses:
+            200: ~
+  petstore_billing:
+    rest:
+      /bills:
+        get:
+          responses:
+            200: ~
 `
 
 var listParticipantPagesRowName = regexp.MustCompile(`<a class="name" href="/participants/([a-z0-9_]+)">`)
@@ -52,27 +66,17 @@ func (this *IntegrationSuite) insertParticipantsForListParticipantPages(count in
 	this.Require().NoError(err)
 }
 
-func (this *IntegrationSuite) environmentPathForListParticipantPages(name string) string {
-	var id int64
-	this.Require().NoError(this.Pool.QueryRow(context.Background(), `SELECT id FROM environments WHERE name = $1`, name).Scan(&id))
-
-	return "/environments/" + strconv.FormatInt(id, 10)
-}
-
-func (this *IntegrationSuite) TestListParticipantPages_ShowsLatestVersionAndWhereEachIsDeployed() {
+func (this *IntegrationSuite) TestListParticipantPages_ShowsCallsCalledByAndNewestPublished() {
 	for _, environment := range []string{"staging", "production"} {
 		this.mustPostForListParticipantPages("/api/environments", `{"environment":"`+environment+`"}`)
 	}
 	this.createParticipantsForListParticipantPages("petstore_web", "petstore_api", "petstore_admin", "petstore_reviews")
 	this.publishForListParticipantPages("petstore_api", "1.4.0")
 	this.deployForListParticipantPages("petstore_api", "1.4.0", "production")
-	this.publishForListParticipantPages("petstore_api", "1.5.0")
-	this.deployForListParticipantPages("petstore_api", "1.5.0", "staging")
-	this.publishForListParticipantPages("petstore_web", "2.3.0")
+	this.mustPostForListParticipantPages("/api/contracts",
+		this.publishBody("petstore_web", "2.3.0", contractFragment{"contract.yaml", listParticipantPagesWebContract}))
 	this.deployForListParticipantPages("petstore_web", "2.3.0", "staging")
 	this.publishForListParticipantPages("petstore_reviews", "1.0.0")
-	production := this.environmentPathForListParticipantPages("production")
-	staging := this.environmentPathForListParticipantPages("staging")
 
 	status, header, body := this.getPage("/participants", this.signInAsAdmin())
 
@@ -81,32 +85,55 @@ func (this *IntegrationSuite) TestListParticipantPages_ShowsLatestVersionAndWher
 	this.Equal("no-store", header.Get("Cache-Control"))
 	this.Contains(body, `<h1>Participants</h1>`)
 	this.Contains(body, `<a href="/participants" aria-current="page">Participants</a>`)
+	this.Contains(body, `<a href="/participants?tab=all" aria-current="page">All <span class="count">4</span></a>`)
+	this.Contains(body, `<a href="/participants?tab=never-published">Never published <span class="count">1</span></a>`)
 
 	rows := strings.Split(body, "<tr>")[2:]
 	this.Require().Len(rows, 4)
 
 	this.Contains(rows[0], `<a class="name" href="/participants/petstore_admin">petstore_admin</a>`)
-	this.Equal(3, strings.Count(rows[0], `<span class="muted">never published</span>`))
-	this.NotContains(rows[0], `not deployed`)
-	this.NotContains(rows[0], `<time`)
+	this.Contains(rows[0], `<td colspan="3"><span class="muted">never published — nothing to show yet</span></td>`)
 
 	this.Contains(rows[1], `<a class="name" href="/participants/petstore_api">petstore_api</a>`)
-	this.Contains(rows[1], `<span class="ver">1.5.0</span>`)
-	this.Contains(rows[1], `just now</time>`)
-	this.Contains(rows[1], `<div class="badges"><a class="badge env" href="`+staging+`">staging <span class="v">1.5.0</span></a><a class="badge env" href="`+production+`">production <span class="v">1.4.0</span></a></div>`)
+	this.Contains(rows[1], `<td data-l="Calls"><span class="muted">none</span></td>`)
+	this.Contains(rows[1], `<td data-l="Called by"><a href="/participants/petstore_api">1 participant</a></td>`)
+	this.Contains(rows[1], `just now</time></td>`)
 
 	this.Contains(rows[2], `<a class="name" href="/participants/petstore_reviews">petstore_reviews</a>`)
-	this.Contains(rows[2], `<span class="ver">1.0.0</span>`)
-	this.Contains(rows[2], `<span class="muted">not deployed</span>`)
-	this.NotContains(rows[2], `never published`)
+	this.Contains(rows[2], `<td colspan="2"><span class="muted">shares no resource with anyone</span></td>`)
+	this.Contains(rows[2], `just now</time></td>`)
 
 	this.Contains(rows[3], `<a class="name" href="/participants/petstore_web">petstore_web</a>`)
-	this.Contains(rows[3], `<a class="badge env" href="`+staging+`">staging <span class="v">2.3.0</span></a>`)
-	this.NotContains(rows[3], `production`)
+	this.Contains(rows[3], `<td data-l="Calls"><a href="/participants/petstore_web">2 participants</a></td>`)
+	this.Contains(rows[3], `<td data-l="Called by"><span class="muted">none</span></td>`)
 
 	this.Contains(body, `Showing 1–4 of 4`)
-	this.NotContains(body, `class="badge env stg"`)
 	this.NotContains(body, `bidirekt create-participant`)
+}
+
+func (this *IntegrationSuite) TestListParticipantPages_NeverPublishedTabAndNameFilterCombine() {
+	this.createParticipantsForListParticipantPages("petstore_web", "petstore_api", "orders_api")
+	this.publishForListParticipantPages("petstore_api", "1.0.0")
+	cookie := this.signInAsAdmin()
+
+	_, _, body := this.getPage("/participants?tab=never-published", cookie)
+	this.Equal([]string{`<a class="name" href="/participants/orders_api">`, `<a class="name" href="/participants/petstore_web">`},
+		listParticipantPagesRowName.FindAllString(body, -1))
+
+	_, _, body = this.getPage("/participants?tab=never-published&name=PET", cookie)
+	this.Equal([]string{`<a class="name" href="/participants/petstore_web">`}, listParticipantPagesRowName.FindAllString(body, -1))
+	this.Contains(body, `<a href="/participants?name=PET&amp;tab=all">All <span class="count">2</span></a>`)
+	this.Contains(body, `<a href="/participants?name=PET&amp;tab=never-published" aria-current="page">Never published <span class="count">1</span></a>`)
+	this.Contains(body, `<input type="hidden" name="tab" value="never-published">`)
+
+	_, _, body = this.getPage("/participants?name=ghost", cookie)
+	this.Contains(body, `No participant matches &#34;ghost&#34;.`)
+
+	_, _, body = this.getPage("/participants?tab=never-published&name=petstore_api", cookie)
+	this.Contains(body, `No participant matching &#34;petstore_api&#34; is unpublished.`)
+
+	status, _, _ := this.getPage("/participants?tab=blocked", cookie)
+	this.Equal(http.StatusNotFound, status)
 }
 
 func (this *IntegrationSuite) TestListParticipantPages_SortedByteWise() {

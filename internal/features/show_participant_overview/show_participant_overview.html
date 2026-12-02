@@ -1,0 +1,63 @@
+{{define "title"}}{{.Page.Header.Participant.Name}}{{end}}
+
+{{define "content"}}
+{{with .Page}}
+{{$name := .Header.Participant.Name}}
+{{template "participant_header" .}}
+<section class="sec">
+  <h2 class="h2">Can the newest go everywhere?</h2>
+  <div class="sheet">
+    {{if not .Header.LatestVersion.Valid}}
+    <p class="pad muted">never published — nothing to show yet</p>
+    {{else if not .Rows}}
+    <p class="pad muted">No environments yet.</p>
+    {{else}}
+    <table class="mx">
+      <thead>
+        <tr>
+          <th scope="col">Environment</th>
+          <th scope="col">State</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        <tr>
+          <th scope="row"><a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}}</a></th>
+          <td data-l="State">{{template "cell" .}}{{with .Links}}<span class="badges">{{range .}}<a class="badge wrap" href="{{.URL}}">{{.Label}}</a>{{end}}</span>{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    {{end}}
+  </div>
+</section>
+<div class="grid2">
+  <section class="sheet">
+    <div class="sheet-head"><h2 class="h2">Calls</h2></div>
+    {{if .Calls}}
+    <ul class="list">
+      {{range .Calls}}
+      <li>{{template "role" "provider"}}{{if .URL}}<a class="name" href="{{.URL}}">{{.Name}}</a>{{else}}<span class="name">{{.Name}}</span>{{end}}</li>
+      {{end}}
+    </ul>
+    {{template "pager" .CallsPager}}
+    {{else}}
+    <p class="pad muted"><span class="name">{{$name}}</span> calls no participant.</p>
+    {{end}}
+  </section>
+  <section class="sheet">
+    <div class="sheet-head"><h2 class="h2">Called by</h2></div>
+    {{if .CalledBy}}
+    <ul class="list">
+      {{range .CalledBy}}
+      <li>{{template "role" "consumer"}}<a class="name" href="{{.URL}}">{{.Name}}</a></li>
+      {{end}}
+    </ul>
+    {{template "pager" .CalledByPager}}
+    {{else}}
+    <p class="pad muted">No participant calls <span class="name">{{$name}}</span>.</p>
+    {{end}}
+  </section>
+</div>
+{{end}}
+{{end}}

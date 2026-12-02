@@ -41,16 +41,9 @@ var filteredNothingListed = map[Tab]string{
 	TabReady:     "is ready to deploy",
 }
 
-var cellStates = map[model.CellState]string{
-	model.CellUpToDate: "ok",
-	model.CellBlocked:  "bad",
-	model.CellReady:    "ready",
-	model.CellNotAsked: "none",
-}
-
 type ShowCompatibilityPage struct {
 	Tab              Tab
-	Tabs             []TabLink
+	Tabs             []pages.TabLink
 	Environments     []model.Environment
 	Environment      *model.Environment
 	Name             string
@@ -59,13 +52,6 @@ type ShowCompatibilityPage struct {
 	NothingPublished bool
 	NothingListed    string
 	Pager            pages.Pager
-}
-
-type TabLink struct {
-	Label   string
-	URL     string
-	Count   int
-	Current bool
 }
 
 type Row struct {
@@ -85,7 +71,7 @@ type Cell struct {
 	State       string
 	CheckURL    string
 	CheckedAt   time.Time
-	Breaking    []string
+	Breaking    model.BlockingCounterparts
 }
 
 type CounterpartRow struct {
@@ -117,7 +103,7 @@ func newShowCompatibilityPage(input ShowCompatibilityInput, output ShowCompatibi
 	}
 
 	for _, tab := range tabs {
-		page.Tabs = append(page.Tabs, TabLink{
+		page.Tabs = append(page.Tabs, pages.TabLink{
 			Label:   tabLabels[tab],
 			URL:     compatibilityURL(tab, output.Environment, input.Name, "", 1),
 			Count:   output.Counts[tab],
@@ -141,7 +127,7 @@ func newShowCompatibilityPage(input ShowCompatibilityInput, output ShowCompatibi
 			row.Uncompared = uncomparedEnvironments(matrixRow, output.Reports)
 		}
 		for _, state := range matrixRow.Cells {
-			row.Cells = append(row.Cells, toCell(state, output.Reports))
+			row.Cells = append(row.Cells, toCell(state, output.Breaking))
 		}
 		page.Rows = append(page.Rows, row)
 	}
@@ -170,21 +156,15 @@ func nothingListedText(input ShowCompatibilityInput, environment *model.Environm
 	return text + "."
 }
 
-func toCell(state model.VersionState, reports map[int64]breakreport.Report) Cell {
-	cell := Cell{Environment: state.Environment, State: cellStates[state.ToCellState()]}
+func toCell(state model.VersionState, breaking map[int64]model.BlockingCounterparts) Cell {
+	cell := Cell{Environment: state.Environment, State: pages.CellState(state.ToCellState())}
 	if state.LatestCheck == nil {
 		return cell
 	}
 
 	cell.CheckURL = checkURL(state.LatestCheck.ID)
 	cell.CheckedAt = state.LatestCheck.CreatedAt
-	if state.ToCellState() == model.CellBlocked {
-		for _, counterpart := range reports[state.LatestCheck.ID].Counterparts {
-			if !counterpart.Deployable {
-				cell.Breaking = append(cell.Breaking, counterpart.Name)
-			}
-		}
-	}
+	cell.Breaking = breaking[state.LatestCheck.ID]
 
 	return cell
 }

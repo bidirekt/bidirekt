@@ -2,13 +2,12 @@ package list_participant_checks
 
 import (
 	"github.com/bidirekt/broker/internal/components"
-	"github.com/bidirekt/broker/internal/components/breakreport"
 	"github.com/bidirekt/broker/internal/repository"
 )
 
-func Register(kernel *components.Components, reportReader *breakreport.Reader) {
-	participantChecksRepository := repository.NewParticipantChecksRepository(kernel.Pool)
-	useCase := NewListParticipantChecksUseCase(participantChecksRepository, repository.NewCompatibilityRepository(kernel.Pool), reportReader)
+func Register(kernel *components.Components, links []repository.Links) {
+	participantChecksRepository := repository.NewParticipantChecksRepository(kernel.Pool, links)
+	useCase := NewListParticipantChecksUseCase(participantChecksRepository, repository.NewCompatibilityRepository(kernel.Pool))
 	uiHandler := NewListParticipantChecksUiHandler(useCase)
 	kernel.Server.Get("/participants/:name/checks", uiHandler.Handle)
 }

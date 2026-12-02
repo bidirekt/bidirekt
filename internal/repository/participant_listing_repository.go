@@ -12,44 +12,49 @@ import (
 const (
 	countParticipantListingsQuery = `
 		SELECT
-			COUNT(*)
+			COUNT(*),
+			COUNT(*) FILTER (WHERE l.participant_id IS NULL)
 		FROM
-			participants
+			participants p
+			LEFT JOIN latest_contract_versions l ON l.participant_id = p.id
+		WHERE
+			strpos(p.name, $1) > 0
 	`
 
 	listParticipantListingsQuery = `
 		SELECT
-			p.id, p.name, l.version, l.created_at
+			p.id,
+			p.name,
+			l.version,
+			l.created_at,
+			(SELECT COUNT(DISTINCT dp.provider) FROM declared_providers dp WHERE dp.contract_id = l.contract_id)
 		FROM
 			participants p
 			LEFT JOIN latest_contract_versions l ON l.participant_id = p.id
+		WHERE
+			strpos(p.name, $1) > 0
+			AND (NOT $2 OR l.participant_id IS NULL)
 		ORDER BY
 			p.name COLLATE "C"
-		LIMIT $1 OFFSET $2
-	`
-
-	listParticipantListingDeploymentsQuery = `
-		SELECT
-			c.participant_id, e.id, e.name, c.version
-		FROM
-			current_deployments c
-			JOIN environments e ON e.id = c.environment_id
-		WHERE
-			c.participant_id = ANY($1)
-		ORDER BY
-			e.position
+		LIMIT $3 OFFSET $4
 	`
 )
 
 type ParticipantListingRepository struct {
-	pool *pgxpool.Pool
+	pool  *pgxpool.Pool
+	links []Links
 }
 
-func NewParticipantListingRepository(pool *pgxpool.Pool) *ParticipantListingRepository {
-	return &ParticipantListingRepository{pool: pool}
+func NewParticipantListingRepository(pool *pgxpool.Pool, links []Links) *ParticipantListingRepository {
+	return &ParticipantListingRepository{pool: pool, links: links}
 }
 
-func (this *ParticipantListingRepository) List(ctx context.Context, limit, offset int) (participants []*model.ParticipantListing, total int) {
+func (this *ParticipantListingRepository) List(
+	ctx context.Context,
+	name string,
+	neverPublished bool,
+	limit, offset int,
+) (participants []*model.ParticipantListing, all, neverPublishedTotal int) {
 	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		panic(fmt.Errorf("error starting transaction: %w", err))
@@ -57,49 +62,33 @@ func (this *ParticipantListingRepository) List(ctx context.Context, limit, offse
 
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if err := tx.QueryRow(ctx, countParticipantListingsQuery).Scan(&total); err != nil {
+	if err := tx.QueryRow(ctx, countParticipantListingsQuery, name).Scan(&all, &neverPublishedTotal); err != nil {
 		panic(fmt.Errorf("error counting participants: %w", err))
 	}
 
-	rows, err := tx.Query(ctx, listParticipantListingsQuery, limit, offset)
+	rows, err := tx.Query(ctx, listParticipantListingsQuery, name, neverPublished, limit, offset)
 	if err != nil {
 		panic(fmt.Errorf("error listing participants: %w", err))
 	}
 
 	participants, err = pgx.AppendRows(make([]*model.ParticipantListing, 0), rows, func(row pgx.CollectableRow) (*model.ParticipantListing, error) {
 		participant := &model.ParticipantListing{}
-		err := row.Scan(&participant.ID, &participant.Name, &participant.LatestVersion, &participant.PublishedAt)
+		err := row.Scan(&participant.ID, &participant.Name, &participant.LatestVersion, &participant.PublishedAt, &participant.Calls)
 		return participant, err
 	})
 	if err != nil {
 		panic(fmt.Errorf("error listing participants: %w", err))
 	}
 
-	byID := make(map[int64]*model.ParticipantListing, len(participants))
 	ids := make([]int64, 0, len(participants))
 	for _, participant := range participants {
-		byID[participant.ID] = participant
 		ids = append(ids, participant.ID)
 	}
 
-	rows, err = tx.Query(ctx, listParticipantListingDeploymentsQuery, ids)
-	if err != nil {
-		panic(fmt.Errorf("error listing participant deployments: %w", err))
+	calledBy := countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, ids))
+	for _, participant := range participants {
+		participant.CalledBy = calledBy[participant.ID]
 	}
 
-	deployments, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-		deployment := model.Deployment{Participant: &model.Participant{}, Environment: &model.Environment{}}
-		err := row.Scan(&deployment.Participant.ID, &deployment.Environment.ID, &deployment.Environment.Name, &deployment.Version)
-		return deployment, err
-	})
-	if err != nil {
-		panic(fmt.Errorf("error listing participant deployments: %w", err))
-	}
-
-	for _, deployment := range deployments {
-		participant := byID[deployment.Participant.ID]
-		participant.Deployments = append(participant.Deployments, deployment)
-	}
-
-	return participants, total
+	return participants, all, neverPublishedTotal
 }

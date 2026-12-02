@@ -3,6 +3,7 @@ package integration_test
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/bidirekt/broker/internal/model"
 	"github.com/bidirekt/broker/internal/repository"
@@ -72,6 +73,12 @@ func (this *IntegrationSuite) TestVersionStateRepository_ListsTheNewestVersionOf
 	states := repository.NewVersionStateRepository(this.Pool).ListNewestVersionStates(context.Background())
 
 	this.Require().Len(states, 4)
+	var stagingDeployedAt time.Time
+	this.Require().NoError(this.Pool.QueryRow(context.Background(),
+		`SELECT deployed_at FROM current_deployments WHERE participant_id = $1 AND environment_id = $2`, api.ID, staging.ID,
+	).Scan(&stagingDeployedAt))
+	this.True(stagingDeployedAt.Equal(states[0].DeployedAt))
+	states[0].DeployedAt = time.Time{}
 	this.Equal(model.VersionState{Participant: api, Version: "2.0.0", Environment: staging, Running: true, RanBefore: true}, states[0])
 	this.Equal(api, states[1].Participant)
 	this.Equal("2.0.0", states[1].Version)
@@ -91,4 +98,30 @@ func (this *IntegrationSuite) TestVersionStateRepository_WithoutEnvironmentsList
 	this.mustPostForVersionState("/api/contracts", this.publishBody("petstore_api", "1.0.0", contractFragment{"contract.yaml", versionStateAPIContract}))
 
 	this.Empty(repository.NewVersionStateRepository(this.Pool).ListNewestVersionStates(context.Background()))
+}
+
+func (this *IntegrationSuite) TestVersionStateRepository_ListsTheStatesOfAnyVersionInEveryEnvironment() {
+	for _, environment := range []string{"staging", "production"} {
+		this.mustPostForVersionState("/api/environments", `{"environment":"`+environment+`"}`)
+	}
+	this.mustPostForVersionState("/api/participants", `{"participant":"petstore_api"}`)
+	this.mustPostForVersionState("/api/contracts", this.publishBody("petstore_api", "1.0.0", contractFragment{"contract.yaml", versionStateAPIContract}))
+	this.mustPostForVersionState("/api/contracts", this.publishBody("petstore_api", "2.0.0", contractFragment{"contract.yaml", versionStateAPIContract}))
+	this.deployForVersionState("petstore_api", "1.0.0", "staging")
+	this.deployForVersionState("petstore_api", "2.0.0", "staging")
+	this.deployForVersionState("petstore_api", "1.0.0", "production")
+	api := model.Participant{ID: this.idForVersionState(`SELECT id FROM participants WHERE name = $1`, "petstore_api"), Name: "petstore_api"}
+
+	states := repository.NewVersionStateRepository(this.Pool).ListVersionStates(context.Background(), api.ID, "1.0.0")
+
+	this.Require().Len(states, 2)
+	this.Equal("staging", states[0].Environment.Name)
+	this.False(states[0].Running)
+	this.True(states[0].RanBefore)
+	this.Equal(model.VersionNotDeployed, states[0].ToVersionPageState())
+	this.Equal("production", states[1].Environment.Name)
+	this.True(states[1].Running)
+	this.False(states[1].DeployedAt.IsZero())
+	this.Equal("1.0.0", states[1].Version)
+	this.Empty(repository.NewVersionStateRepository(this.Pool).ListVersionStates(context.Background(), api.ID, "9.9.9"))
 }

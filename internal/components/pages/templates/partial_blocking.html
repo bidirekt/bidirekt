@@ -1,0 +1,3 @@
+{{define "blocking"}}{{with .Breaks}}breaks {{template "counterpart_names" .}}{{end}}{{if and .Breaks .NeedsDeployed}} · {{end}}{{with .NeedsDeployed}}needs {{template "counterpart_names" .}} deployed{{end}}{{end}}
+
+{{define "counterpart_names"}}{{range $i, $name := .}}{{if $i}}, {{end}}<span class="name">{{$name}}</span>{{end}}{{end}}

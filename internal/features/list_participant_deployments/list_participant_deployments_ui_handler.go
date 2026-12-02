@@ -9,7 +9,6 @@ import (
 	"github.com/bidirekt/broker/internal/model"
 	"github.com/bidirekt/broker/internal/validations"
 	"github.com/gofiber/fiber/v3"
-	"github.com/guregu/null"
 )
 
 //go:embed list_participant_deployments.html
@@ -33,7 +32,7 @@ func (this *ListParticipantDeploymentsUiHandler) Handle(ctx fiber.Ctx) error {
 		return respond.NotFound(ctx)
 	}
 
-	environmentID, ok := requestedEnvironmentID(ctx)
+	environmentID, ok := pages.RequestedEnvironmentID(ctx, environmentParam)
 	if !ok {
 		return respond.NotFound(ctx)
 	}
@@ -58,15 +57,4 @@ func (this *ListParticipantDeploymentsUiHandler) Handle(ctx fiber.Ctx) error {
 	}
 
 	return pages.Render(ctx, fiber.StatusOK, pageFiles, listParticipantDeploymentsTemplate, newListParticipantDeploymentsPage(output, pager))
-}
-
-func requestedEnvironmentID(ctx fiber.Ctx) (environmentID null.Int, ok bool) {
-	query := ctx.Request().URI().QueryArgs()
-	if !query.Has(environmentParam) {
-		return null.Int{}, true
-	}
-
-	id, ok := pages.ParsePositiveInteger(string(query.Peek(environmentParam)))
-
-	return null.IntFrom(id), ok
 }

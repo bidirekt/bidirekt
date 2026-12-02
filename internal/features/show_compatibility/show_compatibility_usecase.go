@@ -51,6 +51,7 @@ type ShowCompatibilityOutput struct {
 	Counts       map[Tab]int
 	Rows         []MatrixRow
 	Total        int
+	Breaking     map[int64]model.BlockingCounterparts
 	Reports      map[int64]breakreport.Report
 }
 
@@ -114,7 +115,8 @@ func (this *ShowCompatibilityUseCase) Execute(ctx context.Context, input ShowCom
 		Counts:       counts,
 		Rows:         shown,
 		Total:        len(listed),
-		Reports:      this.reportsOf(ctx, reportedCheckIDs(shown, input.Open)),
+		Breaking:     this.compatibilityRepository.ListBreakingCounterparts(ctx, blockedCheckIDs(shown)),
+		Reports:      this.reportsOf(ctx, openedCheckIDs(shown, input.Open)),
 	}
 }
 
@@ -167,11 +169,27 @@ func (this MatrixRow) isIn(tab Tab, environment *model.Environment) bool {
 	return false
 }
 
-func reportedCheckIDs(rows []MatrixRow, open string) []int64 {
+func blockedCheckIDs(rows []MatrixRow) []int64 {
 	var ids []int64
 	for _, row := range rows {
 		for _, cell := range row.Cells {
-			if cell.LatestCheck != nil && (row.Participant.Name == open || cell.ToCellState() == model.CellBlocked) {
+			if cell.ToCellState() == model.CellBlocked {
+				ids = append(ids, cell.LatestCheck.ID)
+			}
+		}
+	}
+
+	return ids
+}
+
+func openedCheckIDs(rows []MatrixRow, open string) []int64 {
+	var ids []int64
+	for _, row := range rows {
+		if row.Participant.Name != open {
+			continue
+		}
+		for _, cell := range row.Cells {
+			if cell.LatestCheck != nil {
 				ids = append(ids, cell.LatestCheck.ID)
 			}
 		}

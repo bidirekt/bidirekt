@@ -296,15 +296,16 @@ func (this *PluginSuite) TestReservedParticipantNameReservesAGraphName() {
 	this.False(freeReserved)
 }
 
-func (this *PluginSuite) TestCounterpartURLIsTheGraphPageOfAGraphNameOnly() {
-	url, found := this.plugin.CounterpartURL(context.Background(), this.pool, "petstore_graph")
-	_, participantFound := this.plugin.CounterpartURL(context.Background(), this.pool, "pets_api")
+func (this *PluginSuite) TestCounterpartURLsAreTheGraphPagesOfTheGraphNamesOnly() {
+	urls := this.plugin.CounterpartURLs(context.Background(), this.pool, []string{"petstore_graph", "pets_api", "ghost_api"})
 
-	this.True(found)
-	this.Equal("/graphs/petstore_graph", url)
-	this.False(participantFound)
+	this.Equal(map[string]string{"petstore_graph": "/graphs/petstore_graph"}, urls)
 }
 
 func (this *PluginSuite) TestParticipantLinksAreNoneWithoutADeployedVersion() {
 	this.Empty(this.plugin.ParticipantLinks(context.Background(), this.pool, 1))
+}
+
+func (this *PluginSuite) TestProviderAliasesAreNoneWithoutADeployedVersion() {
+	this.Empty(this.plugin.ProviderAliases(context.Background(), this.pool, []int64{1}))
 }

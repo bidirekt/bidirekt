@@ -2,11 +2,11 @@ package list_participant_deployments
 
 import (
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/bidirekt/broker/internal/components/pages"
 	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/repository"
 )
 
 const (
@@ -18,10 +18,10 @@ const (
 )
 
 type ListParticipantDeploymentsPage struct {
-	Header         *repository.ParticipantDeploymentsHeader
+	Header         *model.ParticipantHeader
 	ParticipantURL string
-	LatestURL      string
-	Environments   []*model.Environment
+	ParticipantTab string
+	Tabs           []pages.TabLink
 	Environment    *model.Environment
 	Deployments    []DeploymentRow
 	Pager          pages.Pager
@@ -40,11 +40,18 @@ func newListParticipantDeploymentsPage(output ListParticipantDeploymentsOutput, 
 	page := ListParticipantDeploymentsPage{
 		Header:         output.Header,
 		ParticipantURL: participantURL(participantName),
-		LatestURL:      versionURL(participantName, output.Header.LatestVersion.String),
-		Environments:   output.Environments,
+		ParticipantTab: "deployments",
+		Tabs:           []pages.TabLink{{Label: "All", URL: participantURL(participantName) + "/deployments", Current: output.Environment == nil}},
 		Environment:    output.Environment,
 		Deployments:    make([]DeploymentRow, 0, len(output.Deployments)),
 		Pager:          pager,
+	}
+	for _, environment := range output.Environments {
+		page.Tabs = append(page.Tabs, pages.TabLink{
+			Label:   environment.Name,
+			URL:     participantURL(participantName) + "/deployments?" + environmentParam + "=" + strconv.FormatInt(environment.ID, 10),
+			Current: output.Environment != nil && output.Environment.ID == environment.ID,
+		})
 	}
 	for _, deployment := range output.Deployments {
 		page.Deployments = append(page.Deployments, DeploymentRow{

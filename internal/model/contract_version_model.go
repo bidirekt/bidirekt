@@ -9,4 +9,5 @@ type ContractVersion struct {
 	Version         string
 	Files           []ContractFile
 	CreatedAt       time.Time
+	Newest          bool
 }

@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/bidirekt/broker/internal/model"
-	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -16,62 +15,18 @@ const (
 		SELECT
 			p.id,
 			p.name,
-			lcv.version,
-			(SELECT count(*) FROM contract_versions WHERE participant_id = p.id),
-			(SELECT count(*) FROM deployments WHERE participant_id = p.id),
-			(SELECT count(*) FROM compatibility_checks WHERE participant_id = p.id),
-			(SELECT count(*) FROM (
-				SELECT
-					r.consumed_provider
-				FROM
-					resources r
-					JOIN LATERAL (
-						SELECT change_type
-						FROM resource_versions
-						WHERE resource_id = r.id AND contract_id <= lcv.contract_id
-						ORDER BY contract_id DESC
-						LIMIT 1
-					) rv ON true
-				WHERE
-					r.participant_id = p.id
-					AND r.direction = 'consumes'
-					AND rv.change_type = 'added'
-				UNION
-				SELECT
-					consumer.name
-				FROM
-					current_deployments cd
-					JOIN participants consumer ON consumer.id = cd.participant_id
-					JOIN resources r ON r.participant_id = cd.participant_id
-					JOIN LATERAL (
-						SELECT change_type
-						FROM resource_versions
-						WHERE resource_id = r.id AND contract_id <= cd.contract_id
-						ORDER BY contract_id DESC
-						LIMIT 1
-					) rv ON true
-				WHERE
-					r.direction = 'consumes'
-					AND r.consumed_provider = p.name
-					AND rv.change_type = 'added'
-			) relations)
+			l.version,
+			l.created_at,
+			(SELECT COUNT(DISTINCT dp.provider) FROM declared_providers dp WHERE dp.contract_id = l.contract_id),
+			(SELECT COUNT(*) FROM environments),
+			(SELECT COUNT(*) FROM contract_versions WHERE participant_id = p.id),
+			(SELECT COUNT(*) FROM deployments WHERE participant_id = p.id),
+			(SELECT COUNT(*) FROM compatibility_checks WHERE participant_id = p.id)
 		FROM
 			participants p
-			LEFT JOIN latest_contract_versions lcv ON lcv.participant_id = p.id
+			LEFT JOIN latest_contract_versions l ON l.participant_id = p.id
 		WHERE
 			p.name = $1
-	`
-
-	listParticipantChecksDeployedQuery = `
-		SELECT
-			e.id, e.name, cd.version
-		FROM
-			current_deployments cd
-			JOIN environments e ON e.id = cd.environment_id
-		WHERE
-			cd.participant_id = $1
-		ORDER BY
-			e.position
 	`
 
 	countParticipantChecksQuery = `
@@ -81,6 +36,7 @@ const (
 			compatibility_checks
 		WHERE
 			participant_id = $1
+			AND (NOT $2 OR NOT deployable)
 	`
 
 	listParticipantChecksQuery = `
@@ -93,41 +49,41 @@ const (
 			JOIN environments e ON e.id = c.environment_id
 		WHERE
 			c.participant_id = $1
+			AND (NOT $2 OR NOT c.deployable)
 		ORDER BY
 			c.created_at DESC, c.id DESC
-		LIMIT $2 OFFSET $3
+		LIMIT $3 OFFSET $4
 	`
 )
 
-type ParticipantChecksHeader struct {
-	Participant   model.Participant
-	LatestVersion null.String
-	Deployed      []model.Deployment
-	Versions      int
-	Deployments   int
-	Checks        int
-	Relations     int
-}
-
 type ParticipantChecksRepository struct {
-	pool *pgxpool.Pool
+	pool  *pgxpool.Pool
+	links []Links
 }
 
-func NewParticipantChecksRepository(pool *pgxpool.Pool) *ParticipantChecksRepository {
-	return &ParticipantChecksRepository{pool: pool}
+func NewParticipantChecksRepository(pool *pgxpool.Pool, links []Links) *ParticipantChecksRepository {
+	return &ParticipantChecksRepository{pool: pool, links: links}
 }
 
-func (this *ParticipantChecksRepository) FindHeader(ctx context.Context, name string) (*ParticipantChecksHeader, bool) {
-	header := &ParticipantChecksHeader{}
+func (this *ParticipantChecksRepository) FindHeader(ctx context.Context, name string) (*model.ParticipantHeader, bool) {
+	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		panic(fmt.Errorf("error starting transaction: %w", err))
+	}
 
-	err := this.pool.QueryRow(ctx, findParticipantChecksHeaderQuery, name).Scan(
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	header := &model.ParticipantHeader{}
+	err = tx.QueryRow(ctx, findParticipantChecksHeaderQuery, name).Scan(
 		&header.Participant.ID,
 		&header.Participant.Name,
 		&header.LatestVersion,
+		&header.PublishedAt,
+		&header.Calls,
+		&header.Environments,
 		&header.Versions,
 		&header.Deployments,
 		&header.Checks,
-		&header.Relations,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false
@@ -136,19 +92,7 @@ func (this *ParticipantChecksRepository) FindHeader(ctx context.Context, name st
 		panic(fmt.Errorf("error finding participant checks header: %w", err))
 	}
 
-	rows, err := this.pool.Query(ctx, listParticipantChecksDeployedQuery, header.Participant.ID)
-	if err != nil {
-		panic(fmt.Errorf("error listing participant deployments now: %w", err))
-	}
-
-	header.Deployed, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-		deployment := model.Deployment{Environment: &model.Environment{}}
-		err := row.Scan(&deployment.Environment.ID, &deployment.Environment.Name, &deployment.Version)
-		return deployment, err
-	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning participant deployments now: %w", err))
-	}
+	header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
 
 	return header, true
 }
@@ -156,6 +100,7 @@ func (this *ParticipantChecksRepository) FindHeader(ctx context.Context, name st
 func (this *ParticipantChecksRepository) ListChecks(
 	ctx context.Context,
 	participantID int64,
+	blocked bool,
 	limit, offset int,
 ) (checks []model.CompatibilityCheck, total int) {
 	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
@@ -165,11 +110,11 @@ func (this *ParticipantChecksRepository) ListChecks(
 
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if err := tx.QueryRow(ctx, countParticipantChecksQuery, participantID).Scan(&total); err != nil {
+	if err := tx.QueryRow(ctx, countParticipantChecksQuery, participantID, blocked).Scan(&total); err != nil {
 		panic(fmt.Errorf("error counting participant checks: %w", err))
 	}
 
-	rows, err := tx.Query(ctx, listParticipantChecksQuery, participantID, limit, offset)
+	rows, err := tx.Query(ctx, listParticipantChecksQuery, participantID, blocked, limit, offset)
 	if err != nil {
 		panic(fmt.Errorf("error listing participant checks: %w", err))
 	}

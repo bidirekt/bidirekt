@@ -15,70 +15,18 @@ const (
 		SELECT
 			p.id,
 			p.name,
-			latest.version,
+			l.version,
+			l.created_at,
+			(SELECT COUNT(DISTINCT dp.provider) FROM declared_providers dp WHERE dp.contract_id = l.contract_id),
+			(SELECT COUNT(*) FROM environments),
 			(SELECT COUNT(*) FROM contract_versions WHERE participant_id = p.id),
 			(SELECT COUNT(*) FROM deployments WHERE participant_id = p.id),
-			(SELECT COUNT(*) FROM compatibility_checks WHERE participant_id = p.id),
-			(SELECT COUNT(*) FROM (
-				SELECT
-					r.consumed_provider
-				FROM
-					resources r
-				JOIN LATERAL (
-					SELECT change_type
-					FROM resource_versions
-					WHERE resource_id = r.id AND contract_id <= latest.contract_id
-					ORDER BY contract_id DESC
-					LIMIT 1
-				) rv ON true
-				WHERE
-					r.participant_id = p.id
-				AND
-					r.direction = 'consumes'
-				AND
-					rv.change_type = 'added'
-				UNION
-				SELECT
-					consumer.name
-				FROM
-					resources r
-				JOIN
-					participants consumer ON consumer.id = r.participant_id
-				JOIN
-					current_deployments cd ON cd.participant_id = r.participant_id
-				JOIN LATERAL (
-					SELECT change_type
-					FROM resource_versions
-					WHERE resource_id = r.id AND contract_id <= cd.contract_id
-					ORDER BY contract_id DESC
-					LIMIT 1
-				) rv ON true
-				WHERE
-					r.direction = 'consumes'
-				AND
-					r.consumed_provider = p.name
-				AND
-					rv.change_type = 'added'
-			) relations)
+			(SELECT COUNT(*) FROM compatibility_checks WHERE participant_id = p.id)
 		FROM
 			participants p
-		LEFT JOIN
-			latest_contract_versions latest ON latest.participant_id = p.id
+			LEFT JOIN latest_contract_versions l ON l.participant_id = p.id
 		WHERE
 			p.name = $1
-	`
-
-	listParticipantDeployedNowQuery = `
-		SELECT
-			e.id, e.name, cd.version
-		FROM
-			current_deployments cd
-		JOIN
-			environments e ON e.id = cd.environment_id
-		WHERE
-			cd.participant_id = $1
-		ORDER BY
-			e.position
 	`
 
 	countParticipantPublishedVersionsQuery = `
@@ -113,24 +61,33 @@ const (
 )
 
 type ParticipantVersionsRepository struct {
-	pool *pgxpool.Pool
+	pool  *pgxpool.Pool
+	links []Links
 }
 
-func NewParticipantVersionsRepository(pool *pgxpool.Pool) *ParticipantVersionsRepository {
-	return &ParticipantVersionsRepository{pool: pool}
+func NewParticipantVersionsRepository(pool *pgxpool.Pool, links []Links) *ParticipantVersionsRepository {
+	return &ParticipantVersionsRepository{pool: pool, links: links}
 }
 
-func (this *ParticipantVersionsRepository) FindHeader(ctx context.Context, name string) (*model.ParticipantVersionsHeader, bool) {
-	header := &model.ParticipantVersionsHeader{}
+func (this *ParticipantVersionsRepository) FindHeader(ctx context.Context, name string) (*model.ParticipantHeader, bool) {
+	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		panic(fmt.Errorf("error starting transaction: %w", err))
+	}
 
-	err := this.pool.QueryRow(ctx, findParticipantVersionsHeaderQuery, name).Scan(
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	header := &model.ParticipantHeader{}
+	err = tx.QueryRow(ctx, findParticipantVersionsHeaderQuery, name).Scan(
 		&header.Participant.ID,
 		&header.Participant.Name,
 		&header.LatestVersion,
-		&header.VersionCount,
-		&header.DeploymentCount,
-		&header.CheckCount,
-		&header.RelationCount,
+		&header.PublishedAt,
+		&header.Calls,
+		&header.Environments,
+		&header.Versions,
+		&header.Deployments,
+		&header.Checks,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false
@@ -139,27 +96,9 @@ func (this *ParticipantVersionsRepository) FindHeader(ctx context.Context, name 
 		panic(fmt.Errorf("error finding participant versions header: %w", err))
 	}
 
-	header.DeployedNow = this.listDeployedNow(ctx, header.Participant.ID)
+	header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
 
 	return header, true
-}
-
-func (this *ParticipantVersionsRepository) listDeployedNow(ctx context.Context, participantID int64) []model.Deployment {
-	rows, err := this.pool.Query(ctx, listParticipantDeployedNowQuery, participantID)
-	if err != nil {
-		panic(fmt.Errorf("error listing participant deployed now: %w", err))
-	}
-
-	deployed, err := pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-		deployment := model.Deployment{Environment: &model.Environment{}}
-		err := row.Scan(&deployment.Environment.ID, &deployment.Environment.Name, &deployment.Version)
-		return deployment, err
-	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning participant deployed now: %w", err))
-	}
-
-	return deployed
 }
 
 func (this *ParticipantVersionsRepository) ListPublishedVersions(

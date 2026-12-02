@@ -2,6 +2,7 @@ package list_participant_deployments
 
 import (
 	"context"
+	"slices"
 
 	"github.com/bidirekt/broker/internal/components/pages"
 	"github.com/bidirekt/broker/internal/model"
@@ -25,8 +26,8 @@ type ListParticipantDeploymentsInput struct {
 
 type ListParticipantDeploymentsOutput struct {
 	Status       ListParticipantDeploymentsStatus
-	Header       *repository.ParticipantDeploymentsHeader
-	Environments []*model.Environment
+	Header       *model.ParticipantHeader
+	Environments []model.Environment
 	Environment  *model.Environment
 	Deployments  []model.Deployment
 	Total        int
@@ -34,12 +35,17 @@ type ListParticipantDeploymentsOutput struct {
 
 type ListParticipantDeploymentsUseCase struct {
 	participantDeploymentsRepository *repository.ParticipantDeploymentsRepository
+	environmentRepository            *repository.EnvironmentRepository
 }
 
 func NewListParticipantDeploymentsUseCase(
 	participantDeploymentsRepository *repository.ParticipantDeploymentsRepository,
+	environmentRepository *repository.EnvironmentRepository,
 ) *ListParticipantDeploymentsUseCase {
-	return &ListParticipantDeploymentsUseCase{participantDeploymentsRepository: participantDeploymentsRepository}
+	return &ListParticipantDeploymentsUseCase{
+		participantDeploymentsRepository: participantDeploymentsRepository,
+		environmentRepository:            environmentRepository,
+	}
 }
 
 func (this *ListParticipantDeploymentsUseCase) Execute(
@@ -51,15 +57,21 @@ func (this *ListParticipantDeploymentsUseCase) Execute(
 		return ListParticipantDeploymentsOutput{Status: ParticipantNotFound}
 	}
 
-	output := ListParticipantDeploymentsOutput{Status: DeploymentsListed, Header: header}
+	output := ListParticipantDeploymentsOutput{
+		Status:       DeploymentsListed,
+		Header:       header,
+		Environments: this.environmentRepository.List(ctx),
+	}
 	if input.EnvironmentID.Valid {
-		output.Environment, found = this.participantDeploymentsRepository.FindEnvironment(ctx, input.EnvironmentID.Int64)
-		if !found {
+		index := slices.IndexFunc(output.Environments, func(environment model.Environment) bool {
+			return environment.ID == input.EnvironmentID.Int64
+		})
+		if index < 0 {
 			return ListParticipantDeploymentsOutput{Status: EnvironmentNotFound}
 		}
+		output.Environment = &output.Environments[index]
 	}
 
-	output.Environments = this.participantDeploymentsRepository.ListDeployedEnvironments(ctx, header.Participant.ID)
 	output.Deployments, output.Total = this.participantDeploymentsRepository.List(
 		ctx,
 		header.Participant.ID,
