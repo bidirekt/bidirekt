@@ -145,7 +145,7 @@ func (this *IntegrationSuite) TestListActivity_ShowsEveryDeploymentAndCheckNewes
 	this.Equal(4, strings.Count(body, `<span class="mx-st dep">`))
 	this.Equal(1, strings.Count(body, `rolled back: this version already ran here before`))
 	this.Contains(body, `Blocked</a></td>`)
-	this.Contains(body, `<td class="muted">breaks <span class="name">ghost</span></td>`)
+	this.Contains(body, `<td class="muted">needs <span class="name">ghost</span> deployed</td>`)
 	this.Contains(body, `Can deploy</a></td>`)
 	this.Contains(body, `Deployed</span></td>`)
 	this.Contains(body, `Showing 1–6 of 6`)
@@ -164,6 +164,7 @@ func (this *IntegrationSuite) TestListActivity_FiltersCombineAndStayAcrossTheOth
 		{"type=blocked", 1},
 		{"environment=" + history.stagingID, 2},
 		{"name=web", 2},
+		{"name=Petstore", 6},
 		{"type=checks&environment=" + history.productionID + "&name=web", 1},
 	}
 	for _, testCase := range cases {
@@ -183,6 +184,10 @@ func (this *IntegrationSuite) TestListActivity_FiltersCombineAndStayAcrossTheOth
 	this.Contains(body, `<input type="hidden" name="type" value="checks">`)
 	this.Contains(body, `<input type="hidden" name="environment" value="`+history.productionID+`">`)
 	this.Contains(body, `value="web" placeholder="Filter by participant">`)
+
+	_, _, body = this.getPage("/activity?name=Petstore", cookie)
+	this.Contains(body, `value="Petstore" placeholder="Filter by participant">`)
+	this.Contains(body, `petstore_api`)
 
 	_, _, body = this.getPage("/activity?type=deployments", cookie)
 	this.NotContains(body, `href="/checks/`)

@@ -3,6 +3,7 @@ package list_activity
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/bidirekt/broker/internal/components/pages"
 	"github.com/bidirekt/broker/internal/model"
@@ -45,23 +46,29 @@ type ListActivityOutput struct {
 
 type ListedEvent struct {
 	Event    model.ActivityEvent
-	Breaking []string
+	Breaking model.BlockingCounterparts
 }
 
 type ListActivityUseCase struct {
 	activityRepository      *repository.ActivityRepository
+	environmentRepository   *repository.EnvironmentRepository
 	compatibilityRepository *repository.CompatibilityRepository
 }
 
 func NewListActivityUseCase(
 	activityRepository *repository.ActivityRepository,
+	environmentRepository *repository.EnvironmentRepository,
 	compatibilityRepository *repository.CompatibilityRepository,
 ) *ListActivityUseCase {
-	return &ListActivityUseCase{activityRepository: activityRepository, compatibilityRepository: compatibilityRepository}
+	return &ListActivityUseCase{
+		activityRepository:      activityRepository,
+		environmentRepository:   environmentRepository,
+		compatibilityRepository: compatibilityRepository,
+	}
 }
 
 func (this *ListActivityUseCase) Execute(ctx context.Context, input ListActivityInput) ListActivityOutput {
-	output := ListActivityOutput{Status: ActivityListed, Environments: this.activityRepository.ListEnvironments(ctx)}
+	output := ListActivityOutput{Status: ActivityListed, Environments: this.environmentRepository.List(ctx)}
 	if input.EnvironmentID.Valid {
 		index := slices.IndexFunc(output.Environments, func(environment model.Environment) bool {
 			return environment.ID == input.EnvironmentID.Int64
@@ -78,7 +85,7 @@ func (this *ListActivityUseCase) Execute(ctx context.Context, input ListActivity
 		input.Type != TypeDeployments,
 		input.Type == TypeBlocked,
 		input.EnvironmentID,
-		input.Name,
+		strings.ToLower(input.Name),
 		pages.PageSize,
 		pages.Offset(input.Page),
 	)
@@ -103,14 +110,9 @@ func (this *ListActivityUseCase) toListedEvents(ctx context.Context, events []mo
 
 	listed := make([]ListedEvent, 0, len(events))
 	for _, event := range events {
-		var breaking []string
+		var breaking model.BlockingCounterparts
 		if event.Kind == model.ActivityCheck {
-			for _, result := range resultsByCheck[event.ID] {
-				if !result.Deployable {
-					breaking = append(breaking, result.CounterpartName)
-				}
-			}
-			slices.Sort(breaking)
+			breaking = model.ToBlockingCounterparts(resultsByCheck[event.ID])
 		}
 		listed = append(listed, ListedEvent{Event: event, Breaking: breaking})
 	}

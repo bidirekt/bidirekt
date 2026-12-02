@@ -55,12 +55,6 @@ const (
 			a.at DESC, a.id DESC, a.kind
 		LIMIT $6 OFFSET $7
 	`
-
-	listActivityEnvironmentsQuery = `
-		SELECT id, name
-		FROM environments
-		ORDER BY position
-	`
 )
 
 type ActivityRepository struct {
@@ -69,25 +63,6 @@ type ActivityRepository struct {
 
 func NewActivityRepository(pool *pgxpool.Pool) *ActivityRepository {
 	return &ActivityRepository{pool: pool}
-}
-
-func (this *ActivityRepository) ListEnvironments(ctx context.Context) []model.Environment {
-	rows, err := this.pool.Query(ctx, listActivityEnvironmentsQuery)
-	if err != nil {
-		panic(fmt.Errorf("error listing activity environments: %w", err))
-	}
-
-	environments, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.Environment, error) {
-		var environment model.Environment
-		err := row.Scan(&environment.ID, &environment.Name)
-
-		return environment, err
-	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning activity environments: %w", err))
-	}
-
-	return environments
 }
 
 func (this *ActivityRepository) List(
