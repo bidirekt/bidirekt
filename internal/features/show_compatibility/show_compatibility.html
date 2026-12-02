@@ -95,5 +95,3 @@
 {{- else if .Deployable}}<a class="mx-pv ok" href="{{.CheckURL}}">✓ compatible</a>
 {{- else if and .Stored .Breaks}}<a class="mx-pv bad" href="{{.CheckURL}}">✗ {{.Breaks}} {{if eq .Breaks 1}}break{{else}}breaks{{end}}</a>
 {{- else}}<a class="mx-pv bad" href="{{.CheckURL}}">✗ not compatible</a>{{end}}{{end}}
-
-{{define "role"}}{{if eq . "both"}}<span class="role">PROVIDER · CONSUMER</span>{{else if eq . "provider"}}<span class="role">PROVIDER</span>{{else if eq . "consumer"}}<span class="role">CONSUMER</span>{{end}}{{end}}

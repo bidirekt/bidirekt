@@ -118,6 +118,4 @@
 
 {{define "counterpart"}}{{.Name}} <span class="v">{{if .Version}}{{.Version}}{{else}}no version{{end}}</span>{{if .Breaks}} · {{template "breaks" .Breaks}}{{end}}{{end}}
 
-{{define "role"}}{{if eq . "both"}}<span class="role">PROVIDER · CONSUMER</span>{{else if eq . "provider"}}<span class="role">PROVIDER</span>{{else if eq . "consumer"}}<span class="role">CONSUMER</span>{{end}}{{end}}
-
 {{define "breaks"}}{{.}} {{if eq . 1}}break{{else}}breaks{{end}}{{end}}
