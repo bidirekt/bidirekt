@@ -47,6 +47,7 @@ components:
   feature_list_environment_checks: { in: internal/features/list_environment_checks }
   feature_show_compatibility: { in: internal/features/show_compatibility }
   feature_show_overview: { in: internal/features/show_overview }
+  feature_list_activity: { in: internal/features/list_activity }
   feature_show_graph:         { in: internal/features/show_graph }
   components:                 { in: internal/components }
   components_config:        { in: internal/components/config }
@@ -160,6 +161,7 @@ deps:
       - feature_list_environment_checks
       - feature_show_compatibility
       - feature_show_overview
+      - feature_list_activity
       - feature_show_graph
     canUse: [fiber]
 
@@ -279,8 +281,11 @@ deps:
     mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model]
     canUse: [fiber, guregu_null]
   feature_show_overview:
-    mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model]
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
     canUse: [fiber]
+  feature_list_activity:
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
+    canUse: [fiber, guregu_null]
   feature_show_graph:
     mayDependOn: [components, components_access, components_pages, components_respond, contracts_protocols_graphql, repository, repository_protocols_graphql, model, validations]
     canUse: [fiber]

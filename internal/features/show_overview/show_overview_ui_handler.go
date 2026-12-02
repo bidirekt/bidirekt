@@ -2,6 +2,7 @@ package show_overview
 
 import (
 	"embed"
+	"time"
 
 	"github.com/bidirekt/broker/internal/components/access"
 	"github.com/bidirekt/broker/internal/components/pages"
@@ -26,7 +27,7 @@ func (this *ShowOverviewUiHandler) Handle(ctx fiber.Ctx) error {
 		return respond.Problem(ctx, fiber.StatusForbidden, access.NoAccessMessage)
 	}
 
-	output := this.useCase.Execute(ctx.Context(), ShowOverviewInput{})
+	output := this.useCase.Execute(ctx.Context(), ShowOverviewInput{Now: time.Now()})
 
 	return pages.Render(ctx, fiber.StatusOK, pageFiles, showOverviewTemplate, newShowOverviewPage(output))
 }

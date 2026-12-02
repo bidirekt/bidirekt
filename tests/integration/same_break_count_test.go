@@ -122,14 +122,11 @@ func (this *IntegrationSuite) TestSameBreakCount_OneCheckShowsTheSameBreakCountO
 		"/participants/petstore_api/versions/2.0.0":                         `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span> · checked`,
 		"/environments/" + strconv.FormatInt(environmentID, 10) + "/checks": `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span></span>`,
 		"/compatibility?tab=all&open=petstore_api":                          `✗ 3 breaks</a>`,
-		"/": `3 breaks · check #` + check + `</a>`,
+		"/activity": `<td class="muted">breaks <span class="name">petstore_web</span></td>`,
 	}
 	for path, count := range screens {
 		status, _, body := this.getPage(path, cookie)
 		this.Require().Equal(http.StatusOK, status, path)
 		this.Contains(body, count, path)
 	}
-
-	_, _, overview := this.getPage("/", cookie)
-	this.Contains(overview, `can-i-deploy no · 3 breaks</a>`)
 }
