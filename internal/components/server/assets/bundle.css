@@ -279,6 +279,8 @@
 
 /* ---------- participant pages: their tables wrap instead of scrolling ---------- */
 .t.reflow td{white-space:normal;overflow-wrap:anywhere}
+.t.reflow .ver{white-space:nowrap}
+@media (max-width:640px){.t.reflow .ver{white-space:normal}}
 
 /* ---------- compatibility: newest version of each participant × environments ---------- */
 .mx-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 12px;border-bottom:1px solid var(--border)}
