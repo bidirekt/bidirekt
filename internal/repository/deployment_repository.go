@@ -55,14 +55,6 @@ const (
 		FROM current_deployments
 		WHERE participant_id = $1 AND environment_id = $2
 	`
-
-	listCurrentDeploymentsInEnvQuery = `
-		SELECT p.id, p.name, cd.version, cd.deployed_at
-		FROM current_deployments cd
-		JOIN participants p ON p.id = cd.participant_id
-		WHERE cd.environment_id = $1
-		ORDER BY p.name COLLATE "C"
-	`
 )
 
 type DeploymentRepository struct {
@@ -133,27 +125,4 @@ func (this *DeploymentRepository) CurrentDeploymentInEnv(
 	}
 
 	return version, contractID, true
-}
-
-func (this *DeploymentRepository) ListCurrentDeploymentsInEnv(ctx context.Context, environmentID int64) []model.Deployment {
-	rows, err := this.pool.Query(ctx, listCurrentDeploymentsInEnvQuery, environmentID)
-	if err != nil {
-		panic(fmt.Errorf("error listing current deployments in env: %w", err))
-	}
-
-	deployments, err := pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-		deployment := model.Deployment{Participant: &model.Participant{}}
-		err := row.Scan(&deployment.Participant.ID, &deployment.Participant.Name, &deployment.Version, &deployment.DeployedAt)
-
-		return deployment, err
-	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning deployment row: %w", err))
-	}
-
-	if err := rows.Err(); err != nil {
-		panic(fmt.Errorf("error reading current deployments in env: %w", err))
-	}
-
-	return deployments
 }

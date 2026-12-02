@@ -277,10 +277,12 @@
 .pager span.gap{min-width:0;padding:0 2px;border-color:transparent;color:var(--muted)}
 .sheet-foot .pager{margin-left:auto}
 
-/* ---------- participant pages: their tables wrap instead of scrolling ---------- */
+/* ---------- participant and environment pages: their tables wrap instead of scrolling ---------- */
 .t.reflow td{white-space:normal;overflow-wrap:anywhere}
 .t.reflow .ver{white-space:nowrap}
 @media (max-width:640px){.t.reflow .ver{white-space:normal}}
+.ord{display:flex;align-items:center;gap:6px}
+.ord .pos{min-width:2ch;color:var(--muted);font-variant-numeric:tabular-nums}
 
 /* ---------- compatibility: newest version of each participant × environments ---------- */
 .mx-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 12px;border-bottom:1px solid var(--border)}

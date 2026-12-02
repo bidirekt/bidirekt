@@ -3,7 +3,6 @@ package show_environment
 import (
 	"context"
 
-	"github.com/bidirekt/broker/internal/components/breakreport"
 	"github.com/bidirekt/broker/internal/components/pages"
 	"github.com/bidirekt/broker/internal/model"
 	"github.com/bidirekt/broker/internal/repository"
@@ -18,81 +17,62 @@ const (
 
 type ShowEnvironmentInput struct {
 	EnvironmentID int64
-	HistoryPage   int64
-	ChecksPage    int64
-}
-
-type ReportedCheck struct {
-	Check  model.CompatibilityCheck
-	Report breakreport.Report
+	Name          string
+	Page          int64
 }
 
 type ShowEnvironmentOutput struct {
-	Status           ShowEnvironmentStatus
-	Environment      *model.Environment
-	Deployed         []model.Deployment
-	Deployments      []model.Deployment
-	DeploymentsTotal int
-	Checks           []ReportedCheck
-	ChecksTotal      int
+	Status  ShowEnvironmentStatus
+	Header  *model.EnvironmentHeader
+	Blocked int
+	Running []model.Deployment
+	Total   int
 }
 
 type ShowEnvironmentUseCase struct {
-	environmentPageRepository *repository.EnvironmentPageRepository
-	deploymentRepository      *repository.DeploymentRepository
-	compatibilityRepository   *repository.CompatibilityRepository
-	reportReader              *breakreport.Reader
+	environmentHeaderRepository *repository.EnvironmentHeaderRepository
+	versionStateRepository      *repository.VersionStateRepository
+	environmentPageRepository   *repository.EnvironmentPageRepository
 }
 
 func NewShowEnvironmentUseCase(
+	environmentHeaderRepository *repository.EnvironmentHeaderRepository,
+	versionStateRepository *repository.VersionStateRepository,
 	environmentPageRepository *repository.EnvironmentPageRepository,
-	deploymentRepository *repository.DeploymentRepository,
-	compatibilityRepository *repository.CompatibilityRepository,
-	reportReader *breakreport.Reader,
 ) *ShowEnvironmentUseCase {
 	return &ShowEnvironmentUseCase{
-		environmentPageRepository: environmentPageRepository,
-		deploymentRepository:      deploymentRepository,
-		compatibilityRepository:   compatibilityRepository,
-		reportReader:              reportReader,
+		environmentHeaderRepository: environmentHeaderRepository,
+		versionStateRepository:      versionStateRepository,
+		environmentPageRepository:   environmentPageRepository,
 	}
 }
 
 func (this *ShowEnvironmentUseCase) Execute(ctx context.Context, input ShowEnvironmentInput) ShowEnvironmentOutput {
-	environment, found := this.environmentPageRepository.FindEnvironment(ctx, input.EnvironmentID)
+	header, found := this.environmentHeaderRepository.Find(ctx, input.EnvironmentID)
 	if !found {
 		return ShowEnvironmentOutput{Status: EnvironmentNotFound}
 	}
 
-	deployments, deploymentsTotal := this.environmentPageRepository.ListDeployments(
-		ctx, environment.ID, pages.PageSize, pages.Offset(input.HistoryPage),
-	)
-	checks, checksTotal := this.environmentPageRepository.ListChecks(
-		ctx, environment.ID, pages.PageSize, pages.Offset(input.ChecksPage),
+	running, total := this.environmentPageRepository.ListRunning(
+		ctx, header.Environment.ID, input.Name, pages.PageSize, pages.Offset(input.Page),
 	)
 
 	return ShowEnvironmentOutput{
-		Status:           EnvironmentFound,
-		Environment:      environment,
-		Deployed:         this.deploymentRepository.ListCurrentDeploymentsInEnv(ctx, environment.ID),
-		Deployments:      deployments,
-		DeploymentsTotal: deploymentsTotal,
-		Checks:           this.toReportedChecks(ctx, checks),
-		ChecksTotal:      checksTotal,
+		Status:  EnvironmentFound,
+		Header:  header,
+		Blocked: blockedIn(this.versionStateRepository.ListNewestVersionStates(ctx), header.Environment.ID),
+		Running: running,
+		Total:   total,
 	}
 }
 
-func (this *ShowEnvironmentUseCase) toReportedChecks(ctx context.Context, checks []model.CompatibilityCheck) []ReportedCheck {
-	checkIDs := make([]int64, 0, len(checks))
-	for _, check := range checks {
-		checkIDs = append(checkIDs, check.ID)
-	}
-	resultsByCheck := this.compatibilityRepository.ListResultsOfChecks(ctx, checkIDs)
-
-	reported := make([]ReportedCheck, 0, len(checks))
-	for _, check := range checks {
-		reported = append(reported, ReportedCheck{Check: check, Report: this.reportReader.FromStoredCheck(check, resultsByCheck[check.ID])})
+func blockedIn(states []model.VersionState, environmentID int64) int {
+	blocked := 0
+	for _, state := range states {
+		if state.Environment.ID == environmentID && state.ToCellState() == model.CellBlocked {
+			blocked++
+		}
 	}
 
-	return reported
+	return blocked
 }

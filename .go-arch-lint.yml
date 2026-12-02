@@ -43,6 +43,8 @@ components:
   feature_list_participant_checks: { in: internal/features/list_participant_checks }
   feature_list_environment_pages: { in: internal/features/list_environment_pages }
   feature_show_environment: { in: internal/features/show_environment }
+  feature_list_environment_deployments: { in: internal/features/list_environment_deployments }
+  feature_list_environment_checks: { in: internal/features/list_environment_checks }
   feature_show_compatibility: { in: internal/features/show_compatibility }
   feature_show_overview: { in: internal/features/show_overview }
   feature_show_graph:         { in: internal/features/show_graph }
@@ -154,6 +156,8 @@ deps:
       - feature_list_participant_checks
       - feature_list_environment_pages
       - feature_show_environment
+      - feature_list_environment_deployments
+      - feature_list_environment_checks
       - feature_show_compatibility
       - feature_show_overview
       - feature_show_graph
@@ -259,7 +263,13 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_show_environment:
-    mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model]
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
+    canUse: [fiber]
+  feature_list_environment_deployments:
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
+    canUse: [fiber]
+  feature_list_environment_checks:
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
     canUse: [fiber]
 
   feature_list_environment_pages:

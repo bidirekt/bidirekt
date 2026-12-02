@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/bidirekt/broker/internal/model"
 )
@@ -86,6 +87,7 @@ func (this *IntegrationSuite) TestMoveEnvironmentUi_TheFirstCannotGoUpAndTheLast
 	this.NotContains(body, moveEnvironmentUiPath(ids["production"], "move-down"))
 	this.Contains(body, `<button type="submit" class="btn sm" aria-label="Move staging up">↑</button>`)
 	this.Contains(body, `<button type="submit" class="btn sm" aria-label="Move staging down">↓</button>`)
+	this.Equal(2, strings.Count(body, `aria-disabled="true" aria-hidden="true"`))
 
 	upStatus, _, _ := this.moveEnvironmentUiPost(cookie, ids["dev"], "move-up")
 	downStatus, _, _ := this.moveEnvironmentUiPost(cookie, ids["production"], "move-down")
@@ -111,7 +113,7 @@ func (this *IntegrationSuite) TestMoveEnvironmentUi_AReadUserIsForbiddenAndSeesN
 	_, _, list := this.getPage("/environments", cookie)
 	this.NotContains(list, "move-up")
 	this.NotContains(list, "move-down")
-	this.NotContains(list, `<th scope="col">Order</th>`)
+	this.Contains(list, `<td data-l="Order"><div class="ord"><span class="pos">2</span></div></td>`)
 
 	status, _, body := this.moveEnvironmentUiPost(cookie, ids["staging"], "move-up")
 

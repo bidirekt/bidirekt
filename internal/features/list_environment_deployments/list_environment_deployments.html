@@ -1,0 +1,64 @@
+{{define "title"}}{{.Page.Header.Environment.Name}} · Deployments{{end}}
+
+{{define "content"}}
+{{with .Page}}
+{{$name := .Header.Environment.Name}}
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="/environments">environments</a><span aria-hidden="true">/</span><span aria-current="page">{{$name}}</span></nav>
+<div class="head">
+  <div>
+    <h1 class="name">{{$name}}</h1>
+    <p class="sub">{{template "running" .Header.Running}} · {{if .Header.LastDeployedAt.Valid}}last deployment {{listTime .Header.LastDeployedAt.Time}}{{else}}nothing deployed yet{{end}}{{if .Blocked}} · <a href="{{.BlockedURL}}">{{.Blocked}} blocked from coming in</a>{{end}}</p>
+  </div>
+  {{if $.CanWrite}}<div class="acts"><a class="btn" href="{{.EnvironmentURL}}/rename">Rename</a></div>{{end}}
+</div>
+<div class="mx-bar">
+  <nav class="tabs" aria-label="Environment">
+    <a href="{{.EnvironmentURL}}">Running now <span class="count">{{.Header.Running}}</span></a>
+    <a href="{{.EnvironmentURL}}/deployments" aria-current="page">Deployments <span class="count">{{.Header.Deployments}}</span></a>
+    <a href="{{.EnvironmentURL}}/checks">Checks <span class="count">{{.Header.Checks}}</span></a>
+  </nav>
+  {{if .Header.Deployments}}
+  <form method="get" action="{{.EnvironmentURL}}/deployments" class="mx-filter">
+    <label class="sr" for="name">Filter by participant</label>
+    <input class="input" type="search" id="name" name="name" value="{{.Name}}" placeholder="Filter by participant">
+    <button type="submit" class="btn">Filter</button>
+  </form>
+  {{end}}
+</div>
+<section class="sheet">
+  {{if .Deployments}}
+  <table class="t stack reflow">
+    <thead>
+      <tr>
+        <th scope="col">When</th>
+        <th scope="col">Participant</th>
+        <th scope="col">Version deployed</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Deployments}}
+      <tr>
+        <td data-l="When">{{listTime .DeployedAt}}</td>
+        <td data-l="Participant"><a class="name" href="{{.ParticipantURL}}">{{.ParticipantName}}</a></td>
+        <td data-l="Version deployed">{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}{{if .Rollback}}<span class="mx-why">{{template "icon_rollback" 12}} rolled back: this version already ran here before</span>{{end}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{template "pager" .Pager}}
+  {{else if .Header.Deployments}}
+  <div class="empty">
+    <p>No deployment of a participant matching "{{.Name}}" in <span class="name">{{$name}}</span>.</p>
+  </div>
+  {{else}}
+  <div class="empty">
+    <div class="ic">{{template "icon_package" 20}}</div>
+    <p>No deployment in <span class="name">{{$name}}</span> yet. Record one from CI each time a participant is deployed here.</p>
+    <code class="cmd">bidirekt record-deployment</code>
+  </div>
+  {{end}}
+</section>
+{{end}}
+{{end}}
+
+{{define "running"}}{{if eq . 1}}1 participant running{{else}}{{.}} participants running{{end}}{{end}}

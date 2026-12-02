@@ -60,7 +60,7 @@ func (this *IntegrationSuite) insertEnvironmentsForListEnvironmentPages(count in
 	this.Require().NoError(err)
 }
 
-func (this *IntegrationSuite) TestListEnvironmentPages_ShowsDeployedCountAndLastDeployment() {
+func (this *IntegrationSuite) TestListEnvironmentPages_ShowsOrderRunningCountAndLastDeployment() {
 	this.createEnvironmentsForListEnvironmentPages("staging", "production", "qa")
 	this.publishForListEnvironmentPages("petstore_api", "1.4.0")
 	this.publishForListEnvironmentPages("petstore_web", "2.3.0")
@@ -83,21 +83,29 @@ func (this *IntegrationSuite) TestListEnvironmentPages_ShowsDeployedCountAndLast
 	rows := strings.Split(body, "<tr>")[2:]
 	this.Require().Len(rows, 3)
 
-	this.Contains(rows[0], `<a class="name" href="/environments/`+this.environmentIDForListEnvironmentPages("staging")+`">staging</a>`)
-	this.Contains(rows[0], `<td data-l="Participants deployed">2</td>`)
-	this.Contains(rows[0], `<a class="name" href="/participants/petstore_api">petstore_api</a> <a class="ver" href="/participants/petstore_api/versions/1.5.0">1.5.0</a>`)
+	staging := this.environmentIDForListEnvironmentPages("staging")
+	this.Contains(rows[0], `<td data-l="Order"><div class="ord"><span class="pos">1</span>`)
+	this.Contains(rows[0], `<a class="name" href="/environments/`+staging+`">staging</a>`)
+	this.Contains(rows[0], `<td data-l="Running"><a href="/environments/`+staging+`">2 participants</a></td>`)
+	this.Contains(rows[0], `<td data-l="Last deployment"><a class="name" href="/participants/petstore_api">petstore_api</a> <span class="muted">· <time`)
 	this.NotContains(rows[0], `petstore_web`)
+	this.NotContains(rows[0], `/versions/`)
 
-	this.Contains(rows[1], `<a class="name" href="/environments/`+this.environmentIDForListEnvironmentPages("production")+`">production</a>`)
-	this.Contains(rows[1], `<td data-l="Participants deployed">1</td>`)
-	this.Contains(rows[1], `<a class="name" href="/participants/petstore_api">petstore_api</a> <a class="ver" href="/participants/petstore_api/versions/1.4.0">1.4.0</a>`)
+	production := this.environmentIDForListEnvironmentPages("production")
+	this.Contains(rows[1], `<td data-l="Order"><div class="ord"><span class="pos">2</span>`)
+	this.Contains(rows[1], `<a class="name" href="/environments/`+production+`">production</a>`)
+	this.Contains(rows[1], `<td data-l="Running"><a href="/environments/`+production+`">1 participant</a></td>`)
+	this.Contains(rows[1], `<a class="name" href="/participants/petstore_api">petstore_api</a>`)
 	this.Contains(rows[1], `just now</time>`)
 
+	this.Contains(rows[2], `<td data-l="Order"><div class="ord"><span class="pos">3</span>`)
 	this.Contains(rows[2], `<a class="name" href="/environments/`+this.environmentIDForListEnvironmentPages("qa")+`">qa</a>`)
-	this.Contains(rows[2], `<td data-l="Participants deployed">0</td>`)
-	this.Contains(rows[2], `<td data-l="Last deployment"><span class="muted">not deployed</span></td>`)
+	this.Contains(rows[2], `<td data-l="Running"><span class="muted">none</span></td>`)
+	this.Contains(rows[2], `<td data-l="Last deployment"><span class="muted">nothing deployed yet</span></td>`)
 	this.NotContains(rows[2], `<time`)
 
+	this.Contains(body, `<a class="btn primary" href="/environments/new-environment">Create environment</a>`)
+	this.Contains(body, `<p class="sub">In the order a version goes through them. Compatibility and the Overview flow follow this order.</p>`)
 	this.Contains(body, `Showing 1–3 of 3`)
 	this.NotContains(body, `bidirekt create-environment`)
 }
@@ -139,6 +147,7 @@ func (this *IntegrationSuite) TestListEnvironmentPages_PaginatesTwentyFiveAPage(
 		names = append(names, match[1])
 	}
 	this.Equal([]string{"env_26"}, names)
+	this.Contains(second, `<span class="pos">26</span>`)
 	this.Contains(second, `Showing 26–26 of 26`)
 	this.Contains(second, `<a href="/environments?page=1" rel="prev">‹ Previous</a>`)
 }
@@ -169,6 +178,7 @@ func (this *IntegrationSuite) TestListEnvironmentPages_ReadUserSeesThePageWithou
 
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Contains(body, `">staging</a>`)
+	this.Contains(body, `<td data-l="Order"><div class="ord"><span class="pos">1</span></div></td>`)
 	this.NotContains(body, `href="/environments/new-environment"`)
 	this.NotContains(body, `method="post" action="/environments`)
 	this.NotContains(body, `href="/users"`)
@@ -189,15 +199,4 @@ func (this *IntegrationSuite) TestListEnvironmentPages_DeploymentsAreIndexedByEn
 
 	this.Require().NoError(err)
 	this.Equal(1, count)
-}
-
-func (this *IntegrationSuite) TestListEnvironmentPages_LastDeploymentLinksArePathEscaped() {
-	this.createEnvironmentsForListEnvironmentPages("production")
-	this.publishForListEnvironmentPages("orders_web", "1.0.0+build")
-	this.deployForListEnvironmentPages("orders_web", "1.0.0+build", "production")
-
-	status, _, body := this.getPage("/environments", this.signInAsAdmin())
-
-	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<a class="name" href="/participants/orders_web">orders_web</a> <a class="ver" href="/participants/orders_web/versions/1.0.0&#43;build">1.0.0&#43;build</a>`)
 }
