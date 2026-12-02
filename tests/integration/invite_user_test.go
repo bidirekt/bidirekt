@@ -97,7 +97,7 @@ func (this *IntegrationSuite) TestInviteUser_CreatesAnInvitedUserAndShowsTheLink
 	this.Equal(1, this.countRows("one_time_links"))
 
 	_, _, list := this.getPage("/users", this.signInAsAdmin())
-	this.Contains(list, "<tr data-state=\"invited\">\n        <td data-l=\"Email\"><span class=\"mono\">ana@x.com</span></td>\n        <td data-l=\"Permission\"><span class=\"badge perm\">read</span></td>")
+	this.Contains(list, "<tr data-state=\"invited\">\n        <td><span class=\"mono\">ana@x.com</span></td>\n        <td><span class=\"badge perm\">read</span></td>")
 	this.NotContains(list, match[1])
 }
 

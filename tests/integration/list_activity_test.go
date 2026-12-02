@@ -126,8 +126,8 @@ func (this *IntegrationSuite) TestListActivity_ShowsEveryDeploymentAndCheckNewes
 	rows := []string{
 		`rolled back: this version already ran here before</td>`,
 		`<a class="ver" href="/participants/petstore_api/versions/1.1.0">1.1.0</a>`,
-		`<td data-l="Participant"><a class="name" href="/participants/petstore_web">petstore_web</a> <a class="ver" href="/participants/petstore_web/versions/2.0.0">2.0.0</a></td>
-        <td data-l="Environment"><a class="badge env" href="/environments/` + history.stagingID + `">staging</a></td>`,
+		`<td><a class="name" href="/participants/petstore_web">petstore_web</a> <a class="ver" href="/participants/petstore_web/versions/2.0.0">2.0.0</a></td>
+        <td><a class="badge env" href="/environments/` + history.stagingID + `">staging</a></td>`,
 		`<a class="mx-st bad" href="/checks/` + history.blockedID + `">`,
 		days[1],
 		`<a class="mx-st ok" href="/checks/` + history.canDeployID + `">`,
@@ -141,7 +141,7 @@ func (this *IntegrationSuite) TestListActivity_ShowsEveryDeploymentAndCheckNewes
 		previous = strings.Index(body, row)
 	}
 
-	this.Equal(6, strings.Count(body, `<td data-l="When"><time`))
+	this.Equal(6, strings.Count(body, `<td><time`))
 	this.Equal(4, strings.Count(body, `<span class="mx-st dep">`))
 	this.Equal(1, strings.Count(body, `rolled back: this version already ran here before`))
 	this.Contains(body, `Blocked</a></td>`)
@@ -170,7 +170,7 @@ func (this *IntegrationSuite) TestListActivity_FiltersCombineAndStayAcrossTheOth
 	for _, testCase := range cases {
 		status, _, body := this.getPage("/activity?"+testCase.query, cookie)
 		this.Require().Equal(http.StatusOK, status, testCase.query)
-		this.Equal(testCase.rows, strings.Count(body, `<td data-l="When">`), testCase.query)
+		this.Equal(testCase.rows, strings.Count(body, `<td><time`), testCase.query)
 		this.Contains(body, `Showing 1–`+strconv.Itoa(testCase.rows)+` of `+strconv.Itoa(testCase.rows), testCase.query)
 	}
 

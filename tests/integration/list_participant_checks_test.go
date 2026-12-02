@@ -200,8 +200,8 @@ func (this *IntegrationSuite) TestListParticipantChecks_ShowsTheHeaderAndThePart
 
 	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">petstore_api</span> · needs <span class="name">ghost</span>, <span class="name">petstore_admin</span>, <span class="name">petstore_reviews</span> deployed</span></td>`)
 	this.Contains(body, `Can deploy</a></td>`)
-	this.Contains(body, `<td data-l="Version"><a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a></td>`)
-	this.Contains(body, `<td data-l="Environment"><a class="badge env" href="`+production+`">production</a></td>`)
+	this.Contains(body, `<td><a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a></td>`)
+	this.Contains(body, `<td><a class="badge env" href="`+production+`">production</a></td>`)
 	this.Contains(body, `just now</time>`)
 	this.Contains(body, `Showing 1–2 of 2`)
 }

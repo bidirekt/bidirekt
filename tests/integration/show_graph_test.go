@@ -125,8 +125,8 @@ func showGraphGraphFile() contractFragment {
 }
 
 func showGraphMemberRow(participant, version string) string {
-	return `<td data-l="Subgraph"><a class="name" href="/participants/` + participant + `">` + participant + `</a></td>
-        <td data-l="Version"><a class="ver" href="/participants/` + participant + `/versions/` + version + `">` + version + `</a></td>`
+	return `<td><a class="name" href="/participants/` + participant + `">` + participant + `</a></td>
+        <td><a class="ver" href="/participants/` + participant + `/versions/` + version + `">` + version + `</a></td>`
 }
 
 func (this *IntegrationSuite) mustPostForShowGraph(path, body string) {

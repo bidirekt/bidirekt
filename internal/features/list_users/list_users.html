@@ -9,7 +9,7 @@
   <div class="acts"><a class="btn primary" href="/users/invite">Invite a user</a></div>
 </div>
 <section class="sheet">
-  <div class="scroll"><table class="t stack">
+  <div class="scroll"><table class="t">
     <thead>
       <tr>
         <th scope="col">Email</th>
@@ -21,9 +21,9 @@
     <tbody>
       {{range .Page.Users}}
       <tr data-state="{{.State}}">
-        <td data-l="Email"><span class="mono">{{.Email}}</span></td>
-        <td data-l="Permission"><span class="badge perm">{{.Permission}}</span></td>
-        <td data-l="State">{{template "state" .State}}</td>
+        <td><span class="mono">{{.Email}}</span></td>
+        <td><span class="badge perm">{{.Permission}}</span></td>
+        <td>{{template "state" .State}}</td>
         <td class="acts">
           {{if eq .Permission "admin"}}
           <span class="muted">You</span>

@@ -151,9 +151,9 @@ func (this *IntegrationSuite) TestListEnvironmentChecks_ShowsTheHeaderAndTheChec
 
 	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">petstore_api</span> · needs <span class="name">ghost</span> deployed</span></td>`)
 	this.Contains(body, `Can deploy</a></td>`)
-	this.Contains(body, `<td data-l="Participant"><a class="name" href="/participants/petstore_web">petstore_web</a></td>`)
-	this.Contains(body, `<td data-l="Version"><a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a></td>`)
-	this.Contains(body, `<td data-l="Asked"><time`)
+	this.Contains(body, `<td><a class="name" href="/participants/petstore_web">petstore_web</a></td>`)
+	this.Contains(body, `<td><a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a></td>`)
+	this.Contains(body, `<td><time`)
 	this.Contains(body, `Showing 1–2 of 2`)
 }
 

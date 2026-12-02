@@ -57,15 +57,15 @@
       {{range .Rows}}
       <tr class="mx-row{{if .Open}} open{{end}}">
         <th scope="row"><span class="mx-pt"><a class="mx-tog" href="{{.ToggleURL}}" aria-expanded="{{if .Open}}true{{else}}false{{end}}">{{template "icon_chevron" 12}}<span class="sr">checked against</span></a><a class="name" href="{{.ParticipantURL}}">{{.Name}}</a></span></th>
-        <td data-l="Newest">{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}</td>
-        {{range .Cells}}<td data-l="{{.Environment.Name}}">{{template "cell" .}}</td>{{end}}
+        <td>{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}</td>
+        {{range .Cells}}<td>{{template "cell" .}}</td>{{end}}
       </tr>
       {{if .Open}}
       <tr class="mx-nbh"><td colspan="{{$.Page.Columns}}">Checked against</td></tr>
       {{range .Counterparts}}
       <tr class="mx-nb">
         <th scope="row" colspan="2"><span class="mx-pn">{{template "role" .Role}}{{if .ParticipantURL}}<a class="name" href="{{.ParticipantURL}}">{{.Name}}</a>{{else}}<span class="name">{{.Name}}</span>{{end}}</span></th>
-        {{range .Cells}}<td data-l="{{.Environment.Name}}">{{template "counterpart" .}}</td>{{end}}
+        {{range .Cells}}<td>{{template "counterpart" .}}</td>{{end}}
       </tr>
       {{else}}
       {{range .Uncompared}}

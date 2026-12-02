@@ -27,7 +27,7 @@
 </div>
 <section class="sheet">
   {{if .Running}}
-  <table class="t stack reflow">
+  <table class="t reflow">
     <thead>
       <tr>
         <th scope="col">Participant</th>
@@ -38,9 +38,9 @@
     <tbody>
       {{range .Running}}
       <tr>
-        <td data-l="Participant"><a class="name" href="{{.ParticipantURL}}">{{.ParticipantName}}</a></td>
-        <td data-l="Version">{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}</td>
-        <td data-l="Since">{{listTime .DeployedAt}}</td>
+        <td><a class="name" href="{{.ParticipantURL}}">{{.ParticipantName}}</a></td>
+        <td>{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}</td>
+        <td>{{listTime .DeployedAt}}</td>
       </tr>
       {{end}}
     </tbody>

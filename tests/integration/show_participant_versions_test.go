@@ -156,9 +156,9 @@ func (this *IntegrationSuite) TestShowParticipantVersions_ListsVersionsNewestFir
 	_, _, body := this.getPage("/participants/petstore_web/versions", this.signInAsAdmin())
 
 	rows := []string{
-		`<td data-l="Version"><span class="badges"><a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a><span class="latest">newest</span></span></td>`,
-		`<td data-l="Version"><span class="badges"><a class="ver" href="/participants/petstore_web/versions/2.2.0">2.2.0</a></span></td>`,
-		`<td data-l="Version"><span class="badges"><a class="ver" href="/participants/petstore_web/versions/2.1.0">2.1.0</a></span></td>`,
+		`<td><span class="badges"><a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a><span class="latest">newest</span></span></td>`,
+		`<td><span class="badges"><a class="ver" href="/participants/petstore_web/versions/2.2.0">2.2.0</a></span></td>`,
+		`<td><span class="badges"><a class="ver" href="/participants/petstore_web/versions/2.1.0">2.1.0</a></span></td>`,
 	}
 	previous := -1
 	for _, row := range rows {
@@ -166,12 +166,12 @@ func (this *IntegrationSuite) TestShowParticipantVersions_ListsVersionsNewestFir
 		this.Require().Greater(at, previous, row)
 		previous = at
 	}
-	this.Equal(3, strings.Count(body, `<td data-l="Published"><time class="time" datetime="`))
+	this.Equal(3, strings.Count(body, `<td><time class="time" datetime="`))
 	this.Contains(body, `just now</time></td>`)
 	this.Equal(1, strings.Count(body, `<span class="latest">newest</span>`))
-	this.Contains(body, `<td data-l="Running now in"><span class="badges"><a class="badge env" href="`+staging+`">staging</a></span></td>`)
-	this.Contains(body, `<td data-l="Running now in"><span class="badges"><a class="badge env" href="`+production+`">production</a></span></td>`)
-	this.Contains(body, `<td data-l="Running now in"><span class="muted">nowhere</span></td>`)
+	this.Contains(body, `<td><span class="badges"><a class="badge env" href="`+staging+`">staging</a></span></td>`)
+	this.Contains(body, `<td><span class="badges"><a class="badge env" href="`+production+`">production</a></span></td>`)
+	this.Contains(body, `<td><span class="muted">nowhere</span></td>`)
 	this.Contains(body, `Showing 1–3 of 3`)
 }
 
@@ -184,8 +184,8 @@ func (this *IntegrationSuite) TestShowParticipantVersions_VersionLinksArePathEsc
 	_, _, body := this.getPage("/participants/petstore_api/versions", this.signInAsAdmin())
 
 	this.Contains(body, `<a class="ver" href="/participants/petstore_api/versions/1.0%2Fbeta%3Frc">1.0/beta?rc</a>`)
-	this.Contains(body, `<td data-l="Version"><span class="badges"><span class="ver">..</span></span></td>`)
-	this.Contains(body, `<td data-l="Version"><span class="badges"><span class="ver">.</span></span></td>`)
+	this.Contains(body, `<td><span class="badges"><span class="ver">..</span></span></td>`)
+	this.Contains(body, `<td><span class="badges"><span class="ver">.</span></span></td>`)
 	this.Equal(1, strings.Count(body, `/participants/petstore_api/versions/`))
 }
 
@@ -218,7 +218,7 @@ func (this *IntegrationSuite) TestShowParticipantVersions_PaginatesTwentyFivePer
 	status, _, body := this.getPage("/participants/petstore_api/versions", cookie)
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Equal(25, strings.Count(body, `<td data-l="Version">`))
+	this.Equal(25, strings.Count(body, `<td><span class="badges"><a class="ver"`))
 	this.Contains(body, `>1.26.0</a>`)
 	this.NotContains(body, `>1.1.0</a>`)
 	this.Contains(body, `Showing 1–25 of 26`)
@@ -227,7 +227,7 @@ func (this *IntegrationSuite) TestShowParticipantVersions_PaginatesTwentyFivePer
 	status, _, body = this.getPage("/participants/petstore_api/versions?page=2", cookie)
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Equal(1, strings.Count(body, `<td data-l="Version">`))
+	this.Equal(1, strings.Count(body, `<td><span class="badges"><a class="ver"`))
 	this.Contains(body, `>1.1.0</a>`)
 	this.Contains(body, `Showing 26–26 of 26`)
 	this.Contains(body, `<a href="/participants/petstore_api/versions?page=1" rel="prev">‹ Previous</a>`)

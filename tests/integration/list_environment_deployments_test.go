@@ -86,9 +86,9 @@ func (this *IntegrationSuite) TestListEnvironmentDeployments_ShowsTheHeaderAndTh
 
 	rows := strings.Split(body, "<tr>")[2:]
 	this.Require().Len(rows, 4)
-	this.Contains(rows[0], `<td data-l="Participant"><a class="name" href="/participants/petstore_web">petstore_web</a></td>`)
-	this.Contains(rows[0], `<td data-l="Version deployed"><a class="ver" href="/participants/petstore_web/versions/2.2.0">2.2.0</a></td>`)
-	this.Contains(rows[0], `<td data-l="When"><time`)
+	this.Contains(rows[0], `<td><a class="name" href="/participants/petstore_web">petstore_web</a></td>`)
+	this.Contains(rows[0], `<td><a class="ver" href="/participants/petstore_web/versions/2.2.0">2.2.0</a></td>`)
+	this.Contains(rows[0], `<td><time`)
 	this.Contains(rows[1], `<a class="ver" href="/participants/petstore_api/versions/1.3.0">1.3.0</a><span class="mx-why">`)
 	this.Contains(rows[1], ` rolled back: this version already ran here before</span>`)
 	this.Contains(rows[2], `<a class="ver" href="/participants/petstore_api/versions/1.4.0">1.4.0</a></td>`)

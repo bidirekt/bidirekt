@@ -113,7 +113,8 @@ func (this *IntegrationSuite) TestGraphLinks_TheSubgraphIsCalledByTheGraphsConsu
 	this.Contains(body, `<li><span class="role">CONSUMER</span><a class="name" href="/participants/petstore_web">petstore_web</a></li>`)
 
 	_, _, list := this.getPage("/participants", cookie)
-	this.Contains(list, `<td data-l="Called by"><a href="/participants/petstore_api">1 participant</a></td>`)
+	this.Contains(list, `<td><span class="muted">none</span></td>
+        <td><a href="/participants/petstore_api">1 participant</a></td>`)
 }
 
 func (this *IntegrationSuite) TestGraphLinks_AGraphCountsAsOneProviderAndLinksItsPage() {

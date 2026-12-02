@@ -56,12 +56,6 @@
 .who .email{overflow-wrap:anywhere}
 .linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer}
 .linkbtn:hover{text-decoration:underline}
-@media (max-width:720px){
-  .top-in{column-gap:8px}
-  .who .email{display:none}
-  .nav{order:5;flex-basis:100%;margin:0 -10px;border-top:1px solid var(--rule)}
-  .nav a{height:40px}
-}
 
 .main{max-width:var(--frame);margin:0 auto;padding:28px 16px 72px;display:flex;flex-direction:column;gap:24px}
 .main.narrow{max-width:calc(var(--narrow) + 32px);padding-top:56px}
@@ -151,17 +145,6 @@
 .t td.acts .actions{justify-content:flex-end}
 .t td .badges{white-space:normal}
 .t td .badges>*{white-space:nowrap}
-@media (max-width:640px){
-  .t.stack thead{display:none}
-  .t.stack,.t.stack tbody,.t.stack tr,.t.stack td{display:block;width:100%}
-  .t.stack tr{padding:10px 16px;border-top:1px solid var(--rule)}
-  .t.stack tr:first-child{border-top:0}
-  .t.stack td{border:0;padding:3px 0;white-space:normal}
-  .t.stack td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted)}
-  .t.stack td.acts{text-align:left;white-space:normal}
-  .t.stack td.acts .actions{justify-content:flex-start}
-  .t.stack td .badges>*{white-space:normal}
-}
 
 /* ---------- badges: never wrap inside, except .wrap ---------- */
 .badge{display:inline-flex;align-items:center;gap:5px;min-height:22px;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:500;border:1px solid var(--border);background:var(--raised);color:var(--text);max-width:100%;white-space:nowrap;overflow-wrap:normal}
@@ -213,11 +196,6 @@
 .flow-arrow{color:var(--control)}
 .bk .flow-step a.bad{color:var(--alert-ink)}
 .bk .flow-step a.ready{color:var(--accent)}
-@media (max-width:640px){
-  .flow{flex-direction:column}
-  .flow-env,.flow-step{flex:none}
-  .flow-arrow{transform:rotate(90deg);margin:14px 0}
-}
 /* chart bars: the fills are fixed (#4c9bff yes, #f85149 no); heights come as SVG geometry because the CSP forbids inline styles */
 .chart{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px 20px;border:1px solid var(--border);border-radius:var(--r-sheet);background:var(--surface)}
 .chart-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
@@ -261,11 +239,6 @@
 .t .day th{padding:8px 20px;border-top:1px solid var(--border)}
 .t tbody:first-of-type .day th{border-top:0}
 .mx-st.dep{color:var(--accent)}
-@media (max-width:640px){
-  .t.stack .day{padding:0}
-  .t.stack .day th{display:block}
-  .t.stack.act td:empty{display:none}
-}
 
 /* ---------- code ---------- */
 .files{display:flex;flex-direction:column}
@@ -320,7 +293,6 @@
 /* ---------- participant and environment pages: their tables wrap instead of scrolling ---------- */
 .t.reflow td{white-space:normal;overflow-wrap:anywhere}
 .t.reflow .ver{white-space:nowrap}
-@media (max-width:640px){.t.reflow .ver{white-space:normal}}
 .ord{display:flex;align-items:center;gap:6px}
 .ord .pos{min-width:2ch;color:var(--muted);font-variant-numeric:tabular-nums}
 
@@ -358,21 +330,6 @@
 .mx-pv.bad{color:var(--alert-ink)}
 .mx-pv.none{color:var(--muted)}
 .mx td>.badges{margin-top:6px}
-@media (max-width:720px){
-  .mx,.mx tbody,.mx tr,.mx th,.mx td{display:block;width:auto}
-  .mx thead{display:none}
-  .mx tbody>tr{padding:10px 16px;border-top:1px solid var(--rule)}
-  .mx tbody>tr:first-child{border-top:0}
-  .mx th,.mx td{border:0;padding:3px 0}
-  .mx td[data-l]::before{content:attr(data-l);display:block;font-family:var(--mono);font-size:12px;color:var(--muted)}
-  .mx-nbh,.mx-nb{background:var(--raised)}
-  .mx-nb{border-top-style:dashed!important}
-  .mx-nbh td{padding:0}
-  .mx-nb th,.mx-nb td{padding:3px 0}
-  .mx-nb th{padding-left:0}
-  .mx-pt,.mx-pn{width:auto;max-width:none}
-  .mx .ver{white-space:normal}
-}
 
 /* ---------- auth + error ---------- */
 .auth-brand{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;margin-bottom:20px}
@@ -388,8 +345,7 @@
 .ident .av{width:40px;height:40px;border-radius:50%;background:var(--raised);border:1px solid var(--border);display:grid;place-items:center;color:var(--muted);flex:none}
 
 /* ---------- form card + aside ---------- */
-.formgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
-@media (min-width:860px){.formgrid{grid-template-columns:minmax(0,1fr) 320px}}
+.formgrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px}
 .formcard{display:flex;flex-direction:column}
 .formcard .form{flex:1;padding:20px;gap:18px}
 .formcard .input,.formcard .select{max-width:480px}

@@ -120,7 +120,7 @@ func (this *IntegrationSuite) TestUpdateProfileRateLimit_EleventhAttemptAfterTen
 	this.Contains(body, `<div class="mono">`+profileLimitAnaEmail+`</div>`)
 	this.Contains(body, `<span class="badge perm">read</span>`)
 	this.Contains(body, profileLimitReadDescription)
-	this.Contains(body, `<td data-l="Name">anaKey01</td>`)
+	this.Contains(body, `<td>anaKey01</td>`)
 	this.NotContains(body, "biaKey01")
 
 	status, header, _ := this.profileLimitChangePassword(app, biaCookie, biaCSRFToken, profileLimitPassword)

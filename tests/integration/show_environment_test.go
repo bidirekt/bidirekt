@@ -102,7 +102,7 @@ const showEnvironmentReviewsContract = `provides:
           200: ~
 `
 
-var showEnvironmentParticipantName = regexp.MustCompile(`<td data-l="Participant"><a class="name" href="/participants/[a-z0-9_]+">([a-z0-9_]+)</a></td>`)
+var showEnvironmentParticipantName = regexp.MustCompile(`<td><a class="name" href="/participants/[a-z0-9_]+">([a-z0-9_]+)</a></td>`)
 
 func (this *IntegrationSuite) mustPostForShowEnvironment(path, body string) {
 	status, response := this.post(path, body)
@@ -176,14 +176,14 @@ func (this *IntegrationSuite) TestShowEnvironment_ShowsTheHeaderTheTabsAndWhatRu
 	this.Contains(body, `<a href="`+path+`/checks">Checks <span class="count">2</span></a>`)
 	this.Contains(body, `<form method="get" action="`+path+`" class="mx-filter">`)
 
-	apiRunning := `<td data-l="Participant"><a class="name" href="/participants/petstore_api">petstore_api</a></td>
-        <td data-l="Version"><a class="ver" href="/participants/petstore_api/versions/1.4.0">1.4.0</a></td>`
-	webRunning := `<td data-l="Participant"><a class="name" href="/participants/petstore_web">petstore_web</a></td>
-        <td data-l="Version"><a class="ver" href="/participants/petstore_web/versions/2.2.0">2.2.0</a></td>`
+	apiRunning := `<td><a class="name" href="/participants/petstore_api">petstore_api</a></td>
+        <td><a class="ver" href="/participants/petstore_api/versions/1.4.0">1.4.0</a></td>`
+	webRunning := `<td><a class="name" href="/participants/petstore_web">petstore_web</a></td>
+        <td><a class="ver" href="/participants/petstore_web/versions/2.2.0">2.2.0</a></td>`
 	this.Contains(body, apiRunning)
 	this.Contains(body, webRunning)
 	this.Less(strings.Index(body, apiRunning), strings.Index(body, webRunning))
-	this.Contains(body, `<td data-l="Since"><time`)
+	this.Contains(body, `<td><time`)
 	this.NotContains(body, `>petstore_reviews</a></td>`)
 	this.Contains(body, `Showing 1–2 of 2`)
 

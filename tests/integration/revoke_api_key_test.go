@@ -81,7 +81,7 @@ func (this *IntegrationSuite) TestRevokeAPIKey_RemovesTheKeyFromTheListAndEndsIt
 	_, _, profile := this.getPage("/profile", cookie)
 	this.Contains(profile, revokeAPIKeyNotice)
 	this.Contains(profile, "<span>API key "+revokeAPIKeyName+" revoked</span>")
-	this.NotContains(profile, `<td data-l="Name">`+revokeAPIKeyName+`</td>`)
+	this.NotContains(profile, `<td>`+revokeAPIKeyName+`</td>`)
 	this.Contains(profile, "No API keys yet.")
 	this.False(this.revokeAPIKeyExists(keyID))
 

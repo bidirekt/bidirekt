@@ -109,7 +109,7 @@ func (this *IntegrationSuite) TestEditUser_ChangesEmailAndPermissionKeepingTheSe
 	this.Equal("/users", header.Get("Location"))
 
 	_, _, users := this.getPage("/users", this.signInAsAdmin())
-	this.Contains(users, "<td data-l=\"Email\"><span class=\"mono\">anna@y.com</span></td>\n        <td data-l=\"Permission\"><span class=\"badge perm\">write</span></td>")
+	this.Contains(users, "<td><span class=\"mono\">anna@y.com</span></td>\n        <td><span class=\"badge perm\">write</span></td>")
 	this.NotContains(users, "ana@x.com")
 
 	profileStatus, _, _ := this.getPage("/profile", userCookie)

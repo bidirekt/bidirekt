@@ -10,7 +10,7 @@
 </div>
 <section class="sheet">
   {{if .Page.Environments}}
-  <table class="t stack reflow">
+  <table class="t reflow">
     <thead>
       <tr>
         <th scope="col">Order</th>
@@ -22,16 +22,16 @@
     <tbody>
       {{range .Page.Environments}}
       <tr>
-        <td data-l="Order"><div class="ord"><span class="pos">{{.Position}}</span>{{if $.CanWrite}}
+        <td><div class="ord"><span class="pos">{{.Position}}</span>{{if $.CanWrite}}
           {{if .IsFirst}}<span class="btn sm" aria-disabled="true" aria-hidden="true">↑</span>{{else}}<form method="post" action="/environments/{{.ID}}/move-up"><input type="hidden" name="page" value="{{$.Page.Pager.Page}}"><button type="submit" class="btn sm" aria-label="Move {{.Name}} up">↑</button></form>{{end}}
           {{if .IsLast}}<span class="btn sm" aria-disabled="true" aria-hidden="true">↓</span>{{else}}<form method="post" action="/environments/{{.ID}}/move-down"><input type="hidden" name="page" value="{{$.Page.Pager.Page}}"><button type="submit" class="btn sm" aria-label="Move {{.Name}} down">↓</button></form>{{end}}
         {{end}}</div></td>
-        <td data-l="Environment"><a class="name" href="/environments/{{.ID}}">{{.Name}}</a></td>
-        <td data-l="Running">{{if .Running}}<a href="/environments/{{.ID}}">{{if eq .Running 1}}1 participant{{else}}{{.Running}} participants{{end}}</a>{{else}}<span class="muted">none</span>{{end}}</td>
+        <td><a class="name" href="/environments/{{.ID}}">{{.Name}}</a></td>
+        <td>{{if .Running}}<a href="/environments/{{.ID}}">{{if eq .Running 1}}1 participant{{else}}{{.Running}} participants{{end}}</a>{{else}}<span class="muted">none</span>{{end}}</td>
         {{with .LastDeployment}}
-        <td data-l="Last deployment"><a class="name" href="{{.ParticipantURL}}">{{.Participant}}</a> <span class="muted">· {{listTime .DeployedAt}}</span></td>
+        <td><a class="name" href="{{.ParticipantURL}}">{{.Participant}}</a> <span class="muted">· {{listTime .DeployedAt}}</span></td>
         {{else}}
-        <td data-l="Last deployment"><span class="muted">nothing deployed yet</span></td>
+        <td><span class="muted">nothing deployed yet</span></td>
         {{end}}
       </tr>
       {{end}}
