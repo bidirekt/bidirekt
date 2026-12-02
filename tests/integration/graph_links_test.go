@@ -107,5 +107,5 @@ func (this *IntegrationSuite) TestGraphLinks_ABreakingGraphCounterpartLinksTheGr
 	body := this.checkPageForGraphLinks("petstore_web", "3.0.0")
 
 	this.Contains(body, `</summary>
-  <div class="cp-links"><a href="/graphs/petstore_graph">petstore_graph</a></div>`)
+      <div class="cp-links"><a href="/graphs/petstore_graph">petstore_graph</a></div>`)
 }

@@ -4,6 +4,8 @@ import (
 	"maps"
 	"net/url"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/bidirekt/broker/internal/components/breakreport"
 	"github.com/bidirekt/broker/internal/model"
@@ -19,10 +21,10 @@ type ShowCheckPage struct {
 	Check          *model.CompatibilityCheck
 	ParticipantURL string
 	VersionURL     string
+	EnvironmentURL string
 	Report         breakreport.Report
 	Counterparts   []CounterpartRow
-	Breaking       []CounterpartRow
-	Compatible     []CounterpartRow
+	ComparedWith   string
 	DrawnSections  []string
 }
 
@@ -38,21 +40,19 @@ func newShowCheckPage(output ShowCheckOutput) ShowCheckPage {
 		Check:          check,
 		ParticipantURL: participantURL(check.ParticipantName),
 		VersionURL:     versionURL(check.ParticipantName, check.Version),
+		EnvironmentURL: "/environments/" + strconv.FormatInt(check.EnvironmentID, 10),
 		Report:         report,
 	}
 	drawn := map[string]bool{}
+	names := make([]string, 0, len(report.Counterparts))
 	for _, counterpart := range report.Counterparts {
-		row := toCounterpartRow(counterpart, output.CounterpartURLs)
-		page.Counterparts = append(page.Counterparts, row)
-		if counterpart.Breaks > 0 {
-			page.Breaking = append(page.Breaking, row)
-		} else {
-			page.Compatible = append(page.Compatible, row)
-		}
+		page.Counterparts = append(page.Counterparts, toCounterpartRow(counterpart, output.CounterpartURLs))
+		names = append(names, counterpart.Name)
 		for _, protocol := range counterpart.Protocols {
 			drawn[protocol.ReportKey] = true
 		}
 	}
+	page.ComparedWith = strings.Join(names, ", ")
 	page.DrawnSections = slices.Sorted(maps.Keys(drawn))
 
 	return page

@@ -170,13 +170,12 @@ func (this *IntegrationSuite) TestShowCheck_DrawsASecondRegisteredSectionWithIts
 
 	body := this.getFromProbeCheckPage(checkPath)
 
-	this.Contains(body, `<div><b>2 of 2</b><span>counterparts break</span></div>`)
 	this.Equal(2, strings.Count(body, `<details class="cp" open>`))
-	this.NotContains(body, `Also compared with, and compatible:`)
+	this.NotContains(body, `class="cp-row"`)
 
-	reviewsAt := strings.Index(body, `<span class="who-cp">petstore_reviews</span>`)
+	reviewsAt := strings.Index(body, `<span class="name">petstore_reviews</span>`)
 	this.Require().Positive(reviewsAt)
-	this.Contains(body[reviewsAt:], `no · 1 break</span></summary>`)
+	this.Contains(body[reviewsAt:], `1 break</span></summary>`)
 	this.Contains(body[reviewsAt:], `<p class="group-label">Probes</p><p class="probe-break"><svg viewBox="0 0 16 16" width="14" height="14"`)
 	this.Contains(body[reviewsAt:], `<span>petstore_web pings petstore_reviews, but it stopped answering</span></p>`)
 	this.Contains(body[:reviewsAt], `<p class="ix-name">response 404</p>`)
@@ -201,7 +200,7 @@ func (this *IntegrationSuite) TestShowCheck_PageWithoutRestBreaksDoesNotLinkTheR
 	checkPath := this.checkForCheckSections(checkSectionsCompatibleWebContract)
 
 	_, _, compatible := this.getPage(checkPath, this.signInAsAdmin())
-	this.Contains(compatible, `yes · can be deployed`)
+	this.Contains(compatible, `Can deploy</p>`)
 	this.NotContains(compatible, `/assets/protocols/`)
 
 	this.storeProbeBreaksForCheckSections("petstore_reviews", "petstore_web pings petstore_reviews, but it stopped answering")

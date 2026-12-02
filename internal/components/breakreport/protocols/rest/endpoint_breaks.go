@@ -15,10 +15,9 @@ func toEndpointBreak(checked checkedInteraction, contractBreak model.ReportBreak
 	sentence, fixes := endpointBreakLine(checked, contractBreak)
 
 	return EndpointBreak{
-		Reason:     contractBreak.Reason,
-		Sentence:   sentence,
-		ReasonLine: reasonLine(checked, contractBreak),
-		Fixes:      fixes,
+		Reason:   contractBreak.Reason,
+		Sentence: sentence,
+		Fixes:    fixes,
 	}
 }
 
@@ -69,26 +68,6 @@ func endpointBreakLine(checked checkedInteraction, contractBreak model.ReportBre
 			fixes("keep answering "+status+" until "+other+" stops reading it", "read response "+providerStatuses)
 	default:
 		return breakreport.Phrase{breakreport.Plain(fallbackBreakLine(reason, details))}, nil
-	}
-}
-
-func reasonLine(checked checkedInteraction, contractBreak model.ReportBreak) string {
-	counterpart, environment := checked.Counterpart, checked.Environment
-	deployedCounterpart := strings.TrimSpace(counterpart.Name + " " + counterpart.Version)
-
-	switch contractBreak.Reason {
-	case model.ReasonProviderResourceNotDeployedInEnvironment:
-		return "not deployed in " + environment
-	case model.ReasonProviderResourceNotFound:
-		return deployedCounterpart + ", deployed in " + environment + ", doesn't provide this endpoint"
-	case restmodel.ReasonProviderResourceInteractionNotFound:
-		line := deployedCounterpart + ", deployed in " + environment + ", declares the endpoint but not this interaction"
-		if statuses := contractBreak.Details["providerStatuses"]; statuses != "" {
-			line += " (declared: " + statuses + ")"
-		}
-		return line
-	default:
-		return ""
 	}
 }
 
