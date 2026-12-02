@@ -43,7 +43,7 @@ func (this *IntegrationSuite) listUserAPIKeysCreate(userID int64, name, displayP
 }
 
 func (this *IntegrationSuite) listUserAPIKeysRow(body, name string) string {
-	start := strings.Index(body, `<td data-l="Name">`+name+`</td>`)
+	start := strings.Index(body, `<td>`+name+`</td>`)
 	this.Require().GreaterOrEqual(start, 0, "page shows no API key named %s", name)
 	end := strings.Index(body[start:], "</tr>")
 	this.Require().GreaterOrEqual(end, 0)
@@ -64,13 +64,12 @@ func (this *IntegrationSuite) TestListUserAPIKeys_AdminSeesOnlyThatUsersKeysWith
 	this.Contains(body, "<h1>API keys of "+listUserAPIKeysAnaEmail+"</h1>")
 	this.NotContains(body, "bia-laptop")
 	this.NotContains(body, "bdk_BiaOnly1")
-	newest := strings.Index(body, `<td data-l="Name">ana-laptop</td>`)
-	oldest := strings.Index(body, `<td data-l="Name">ana-ci</td>`)
+	newest := strings.Index(body, `<td>ana-laptop</td>`)
+	oldest := strings.Index(body, `<td>ana-ci</td>`)
 	this.GreaterOrEqual(newest, 0)
 	this.Greater(oldest, newest)
-	this.Contains(this.listUserAPIKeysRow(body, "ana-ci"), `<td data-l="Key"><span class="mono">bdk_AnaFirst…</span></td>`)
-	this.Contains(this.listUserAPIKeysRow(body, "ana-ci"), `<td data-l="Last used">never</td>`)
-	this.Contains(this.listUserAPIKeysRow(body, "ana-ci"), `<td data-l="Expires">never</td>`)
+	this.Contains(this.listUserAPIKeysRow(body, "ana-ci"), `<td><span class="mono">bdk_AnaFirst…</span></td>`)
+	this.Contains(this.listUserAPIKeysRow(body, "ana-ci"), "<td>never</td>\n        <td>never</td>\n        <td class=\"acts\">")
 	for _, keyID := range []int64{ciID, laptopID} {
 		this.Contains(body, fmt.Sprintf(`<td class="acts"><form method="post" action="/users/%d/api-keys/%d/revoke"><button type="submit" class="btn sm danger">Revoke</button></form></td>`, anaID, keyID))
 	}
@@ -88,8 +87,8 @@ func (this *IntegrationSuite) TestListUserAPIKeys_PermissionIsTheEffectiveOneAga
 
 	_, _, body := this.getPage(listUserAPIKeysPath(anaID), this.signInAsAdmin())
 
-	this.Contains(this.listUserAPIKeysRow(body, "ci-write"), `<td data-l="Permission"><span class="badge perm">write</span> <span class="muted">· acts as read</span></td>`)
-	this.Contains(this.listUserAPIKeysRow(body, "ci-read"), `<td data-l="Permission"><span class="badge perm">read</span></td>`)
+	this.Contains(this.listUserAPIKeysRow(body, "ci-write"), `<td><span class="badge perm">write</span> <span class="muted">· acts as read</span></td>`)
+	this.Contains(this.listUserAPIKeysRow(body, "ci-read"), `<td><span class="badge perm">read</span></td>`)
 }
 
 func (this *IntegrationSuite) TestListUserAPIKeys_UserWithoutKeysShowsTheEmptyState() {
@@ -110,15 +109,15 @@ func (this *IntegrationSuite) TestListUserAPIKeys_PagesTwentyFiveKeysAtATime() {
 	cookie := this.signInAsAdmin()
 
 	_, _, first := this.getPage(listUserAPIKeysPath(anaID), cookie)
-	this.Contains(first, `<td data-l="Name">key-26</td>`)
-	this.NotContains(first, `<td data-l="Name">key-01</td>`)
+	this.Contains(first, `<td>key-26</td>`)
+	this.NotContains(first, `<td>key-01</td>`)
 	this.Contains(first, "Showing 1–25 of 26")
 	this.Contains(first, fmt.Sprintf(`<a href="/users/%d/api-keys?page=2">2</a>`, anaID))
 	this.Contains(first, fmt.Sprintf(`<a href="/users/%d/api-keys?page=2" rel="next">Next ›</a>`, anaID))
 
 	status, _, second := this.getPage(listUserAPIKeysPath(anaID)+"?page=2", cookie)
 	this.Equal(http.StatusOK, status)
-	this.Contains(second, `<td data-l="Name">key-01</td>`)
+	this.Contains(second, `<td>key-01</td>`)
 	this.Contains(second, "Showing 26–26 of 26")
 
 	for _, page := range []string{"3", "0"} {

@@ -5,7 +5,7 @@
 {{template "participant_header" .}}
 <section class="sheet">
   {{if .Versions}}
-  <table class="t stack reflow">
+  <table class="t reflow">
     <thead>
       <tr>
         <th scope="col">Version</th>
@@ -16,9 +16,9 @@
     <tbody>
       {{range .Versions}}
       <tr>
-        <td data-l="Version"><span class="badges">{{if .URL}}<a class="ver" href="{{.URL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}{{if .Newest}}<span class="latest">newest</span>{{end}}</span></td>
-        <td data-l="Published">{{listTime .PublishedAt}}</td>
-        <td data-l="Running now in">{{if .DeployedIn}}<span class="badges">{{range .DeployedIn}}<a class="badge env" href="/environments/{{.ID}}">{{.Name}}</a>{{end}}</span>{{else}}<span class="muted">nowhere</span>{{end}}</td>
+        <td><span class="badges">{{if .URL}}<a class="ver" href="{{.URL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}{{if .Newest}}<span class="latest">newest</span>{{end}}</span></td>
+        <td>{{listTime .PublishedAt}}</td>
+        <td>{{if .DeployedIn}}<span class="badges">{{range .DeployedIn}}<a class="badge env" href="/environments/{{.ID}}">{{.Name}}</a>{{end}}</span>{{else}}<span class="muted">nowhere</span>{{end}}</td>
       </tr>
       {{end}}
     </tbody>

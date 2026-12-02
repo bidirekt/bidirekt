@@ -19,7 +19,7 @@ const (
 	moveEnvironmentUiNotFound       = "<h1>Not Found</h1>"
 )
 
-var moveEnvironmentUiRowName = regexp.MustCompile(`<td data-l="Environment"><a class="name" href="/environments/\d+">([^<]+)</a></td>`)
+var moveEnvironmentUiRowName = regexp.MustCompile(`<td><a class="name" href="/environments/\d+">([^<]+)</a></td>`)
 
 func (this *IntegrationSuite) moveEnvironmentUiCreate(names ...string) map[string]int64 {
 	ids := make(map[string]int64, len(names))
@@ -114,7 +114,7 @@ func (this *IntegrationSuite) TestMoveEnvironmentUi_AReadUserIsForbiddenAndSeesN
 	_, _, list := this.getPage("/environments", cookie)
 	this.NotContains(list, "move-up")
 	this.NotContains(list, "move-down")
-	this.Contains(list, `<td data-l="Order"><div class="ord"><span class="pos">2</span></div></td>`)
+	this.Contains(list, `<td><div class="ord"><span class="pos">2</span></div></td>`)
 
 	status, _, body := this.moveEnvironmentUiPost(cookie, ids["staging"], "move-up")
 

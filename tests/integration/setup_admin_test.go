@@ -125,7 +125,7 @@ func (this *IntegrationSuite) TestSetupAdmin_CreatesTheAdminAndSignsItIn() {
 
 	status, _, body := this.setupAdminGet(app, "/users", cookie)
 	this.Equal(http.StatusOK, status)
-	this.Contains(body, "<tr data-state=\"active\">\n        <td data-l=\"Email\"><span class=\"mono\">"+setupAdminEmail+"</span></td>\n        <td data-l=\"Permission\"><span class=\"badge perm\">admin</span></td>")
+	this.Contains(body, "<tr data-state=\"active\">\n        <td><span class=\"mono\">"+setupAdminEmail+"</span></td>\n        <td><span class=\"badge perm\">admin</span></td>")
 	this.Equal(1, this.setupAdminCount())
 }
 

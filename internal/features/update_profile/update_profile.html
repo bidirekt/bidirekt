@@ -40,7 +40,7 @@
 <section class="sheet" aria-labelledby="api-keys">
   <div class="sheet-head"><h2 class="h2" id="api-keys">API keys</h2><a class="btn sm" href="/profile/api-keys/new">New API key</a></div>
   {{if .Page.APIKeys}}
-  <div class="scroll"><table class="t stack">
+  <div class="scroll"><table class="t">
     <thead>
       <tr>
         <th scope="col">Name</th>
@@ -55,12 +55,12 @@
     <tbody>
       {{range .Page.APIKeys}}
       <tr>
-        <td data-l="Name">{{.Name}}</td>
-        <td data-l="Key"><span class="mono">{{.DisplayPrefix}}</span></td>
-        <td data-l="Permission"><span class="badge perm">{{.Permission}}</span>{{if .ActsAs}} <span class="muted">· acts as {{.ActsAs}}</span>{{end}}</td>
-        <td data-l="Created">{{listTime .CreatedAt}}</td>
-        <td data-l="Last used">{{if .LastUsedAt.Valid}}{{listTime .LastUsedAt.Time}}{{else}}never{{end}}</td>
-        <td data-l="Expires">{{if .Expired}}<span class="badge quiet">expired</span>{{else if .ExpiresAt.Valid}}{{expiryTime .ExpiresAt.Time}}{{else}}never{{end}}</td>
+        <td>{{.Name}}</td>
+        <td><span class="mono">{{.DisplayPrefix}}</span></td>
+        <td><span class="badge perm">{{.Permission}}</span>{{if .ActsAs}} <span class="muted">· acts as {{.ActsAs}}</span>{{end}}</td>
+        <td>{{listTime .CreatedAt}}</td>
+        <td>{{if .LastUsedAt.Valid}}{{listTime .LastUsedAt.Time}}{{else}}never{{end}}</td>
+        <td>{{if .Expired}}<span class="badge quiet">expired</span>{{else if .ExpiresAt.Valid}}{{expiryTime .ExpiresAt.Time}}{{else}}never{{end}}</td>
         <td class="acts"><form method="post" action="/profile/api-keys/{{.ID}}/revoke"><button type="submit" class="btn sm danger">Revoke</button></form></td>
       </tr>
       {{end}}

@@ -136,8 +136,8 @@ func (this *IntegrationSuite) assertGraphRuleForCompositionRules(apiSDL string, 
 	production := regexp.MustCompile(`(?s)<section class="sheet">\s*<div class="sheet-head"><h2 class="h2"><a class="name" href="/environments/\d+">production</a></h2>.*?</section>`).FindString(page)
 	this.Contains(production, `<span class="badge no">`)
 	for participant, version := range map[string]string{"petstore_api": "1.4.0", "petstore_reviews": "2.1.0"} {
-		this.Contains(production, `<td data-l="Subgraph"><a class="name" href="/participants/`+participant+`">`+participant+`</a></td>
-        <td data-l="Version"><a class="ver" href="/participants/`+participant+`/versions/`+version+`">`+version+`</a></td>`)
+		this.Contains(production, `<td><a class="name" href="/participants/`+participant+`">`+participant+`</a></td>
+        <td><a class="ver" href="/participants/`+participant+`/versions/`+version+`">`+version+`</a></td>`)
 	}
 	this.Contains(production, `<ul class="list errors">
     <li>`+html.EscapeString(cause("2.1.0"))+`</li>

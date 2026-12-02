@@ -77,8 +77,8 @@ consumes:
 `
 
 var (
-	participantDeploymentsRow     = regexp.MustCompile(`(?s)<tr>\s*<td data-l="When">(.*?)</tr>`)
-	participantDeploymentsEnvCell = regexp.MustCompile(`<td data-l="Environment"><a class="badge env" href="/environments/\d+">([^<]+)</a>`)
+	participantDeploymentsRow     = regexp.MustCompile(`(?s)<tr>\s*<td>(.*?)</tr>`)
+	participantDeploymentsEnvCell = regexp.MustCompile(`<td><a class="badge env" href="/environments/\d+">([^<]+)</a>`)
 	participantDeploymentsVerCell = regexp.MustCompile(`<a class="ver" href="[^"]+">([^<]+)</a>`)
 )
 
@@ -333,5 +333,5 @@ func (this *IntegrationSuite) TestListParticipantDeployments_LinksArePathEscaped
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Contains(body, `<a class="chip" href="/participants/orders_web/deployments" aria-current="page">All</a>`)
 	this.Contains(body, `<a class="chip" href="/participants/orders_web/deployments?environment=`+productionID+`">production</a>`)
-	this.Contains(body, `<td data-l="Version deployed"><a class="ver" href="/participants/orders_web/versions/1.0.0&#43;build">1.0.0&#43;build</a></td>`)
+	this.Contains(body, `<td><a class="ver" href="/participants/orders_web/versions/1.0.0&#43;build">1.0.0&#43;build</a></td>`)
 }

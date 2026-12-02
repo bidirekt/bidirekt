@@ -95,8 +95,8 @@ func (this *IntegrationSuite) TestListParticipantPages_ShowsCallsCalledByAndNewe
 	this.Contains(rows[0], `<td colspan="3"><span class="muted">never published — nothing to show yet</span></td>`)
 
 	this.Contains(rows[1], `<a class="name" href="/participants/petstore_api">petstore_api</a>`)
-	this.Contains(rows[1], `<td data-l="Calls"><span class="muted">none</span></td>`)
-	this.Contains(rows[1], `<td data-l="Called by"><a href="/participants/petstore_api">1 participant</a></td>`)
+	this.Contains(rows[1], `<td><span class="muted">none</span></td>
+        <td><a href="/participants/petstore_api">1 participant</a></td>`)
 	this.Contains(rows[1], `just now</time></td>`)
 
 	this.Contains(rows[2], `<a class="name" href="/participants/petstore_reviews">petstore_reviews</a>`)
@@ -104,8 +104,8 @@ func (this *IntegrationSuite) TestListParticipantPages_ShowsCallsCalledByAndNewe
 	this.Contains(rows[2], `just now</time></td>`)
 
 	this.Contains(rows[3], `<a class="name" href="/participants/petstore_web">petstore_web</a>`)
-	this.Contains(rows[3], `<td data-l="Calls"><a href="/participants/petstore_web">2 participants</a></td>`)
-	this.Contains(rows[3], `<td data-l="Called by"><span class="muted">none</span></td>`)
+	this.Contains(rows[3], `<td><a href="/participants/petstore_web">2 participants</a></td>
+        <td><span class="muted">none</span></td>`)
 
 	this.Contains(body, `Showing 1–4 of 4`)
 	this.NotContains(body, `bidirekt create-participant`)
@@ -225,5 +225,5 @@ func (this *IntegrationSuite) TestListParticipantPages_ParticipantLinksArePathEs
 	status, _, body := this.getPage("/participants", this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<td data-l="Participant"><a class="name" href="/participants/orders_web">orders_web</a></td>`)
+	this.Contains(body, `<td><a class="name" href="/participants/orders_web">orders_web</a></td>`)
 }

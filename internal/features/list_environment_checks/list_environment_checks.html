@@ -33,7 +33,7 @@
 {{end}}
 <section class="sheet">
   {{if .Checks}}
-  <table class="t stack reflow">
+  <table class="t reflow">
     <thead>
       <tr>
         <th scope="col">Answer</th>
@@ -45,10 +45,10 @@
     <tbody>
       {{range .Checks}}
       <tr>
-        <td data-l="Answer">{{if .Check.Deployable}}<a class="mx-st ok" href="/checks/{{.Check.ID}}">{{template "icon_check" 14}}Can deploy</a>{{else}}<a class="mx-st bad" href="/checks/{{.Check.ID}}">{{template "icon_x" 14}}Blocked</a>{{if .Breaking.Any}}<span class="mx-why">{{template "blocking" .Breaking}}</span>{{end}}{{end}}</td>
-        <td data-l="Participant"><a class="name" href="{{.ParticipantURL}}">{{.Check.ParticipantName}}</a></td>
-        <td data-l="Version">{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Check.Version}}</a>{{else}}<span class="ver">{{.Check.Version}}</span>{{end}}</td>
-        <td data-l="Asked">{{listTime .Check.CreatedAt}}</td>
+        <td>{{if .Check.Deployable}}<a class="mx-st ok" href="/checks/{{.Check.ID}}">{{template "icon_check" 14}}Can deploy</a>{{else}}<a class="mx-st bad" href="/checks/{{.Check.ID}}">{{template "icon_x" 14}}Blocked</a>{{if .Breaking.Any}}<span class="mx-why">{{template "blocking" .Breaking}}</span>{{end}}{{end}}</td>
+        <td><a class="name" href="{{.ParticipantURL}}">{{.Check.ParticipantName}}</a></td>
+        <td>{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Check.Version}}</a>{{else}}<span class="ver">{{.Check.Version}}</span>{{end}}</td>
+        <td>{{listTime .Check.CreatedAt}}</td>
       </tr>
       {{end}}
     </tbody>

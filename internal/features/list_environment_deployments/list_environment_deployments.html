@@ -27,7 +27,7 @@
 </div>
 <section class="sheet">
   {{if .Deployments}}
-  <table class="t stack reflow">
+  <table class="t reflow">
     <thead>
       <tr>
         <th scope="col">When</th>
@@ -38,9 +38,9 @@
     <tbody>
       {{range .Deployments}}
       <tr>
-        <td data-l="When">{{listTime .DeployedAt}}</td>
-        <td data-l="Participant"><a class="name" href="{{.ParticipantURL}}">{{.ParticipantName}}</a></td>
-        <td data-l="Version deployed">{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}{{if .Rollback}}<span class="mx-why">{{template "icon_rollback" 12}} rolled back: this version already ran here before</span>{{end}}</td>
+        <td>{{listTime .DeployedAt}}</td>
+        <td><a class="name" href="{{.ParticipantURL}}">{{.ParticipantName}}</a></td>
+        <td>{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}{{if .Rollback}}<span class="mx-why">{{template "icon_rollback" 12}} rolled back: this version already ran here before</span>{{end}}</td>
       </tr>
       {{end}}
     </tbody>

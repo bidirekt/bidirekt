@@ -17,10 +17,10 @@ const (
 	listUsersSubtitle   = `<p class="sub">Everyone with an account on this broker.</p>`
 )
 
-var listUsersRowInPage = regexp.MustCompile(`<td data-l="Email"><span class="mono">([^<]+)</span></td>`)
+var listUsersRowInPage = regexp.MustCompile(`<td><span class="mono">([^<]+)</span></td>`)
 
 func listUsersRow(email string, permission model.Permission, state model.UserState) string {
-	return fmt.Sprintf("<tr data-state=\"%s\">\n        <td data-l=\"Email\"><span class=\"mono\">%s</span></td>\n        <td data-l=\"Permission\"><span class=\"badge perm\">%s</span></td>", state, email, permission)
+	return fmt.Sprintf("<tr data-state=\"%s\">\n        <td><span class=\"mono\">%s</span></td>\n        <td><span class=\"badge perm\">%s</span></td>", state, email, permission)
 }
 
 func (this *IntegrationSuite) listUsersCreateInvited(count int) {

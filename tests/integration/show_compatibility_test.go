@@ -71,7 +71,7 @@ const showCompatibilityReviewsContract = `provides:
 `
 
 var (
-	showCompatibilityRowName    = regexp.MustCompile(`<a class="name" href="/participants/[a-z0-9_]+">([a-z0-9_]+)</a></span></th>\s*<td data-l="Newest">`)
+	showCompatibilityRowName    = regexp.MustCompile(`<span class="sr">checked against</span></a><a class="name" href="/participants/[a-z0-9_]+">([a-z0-9_]+)</a>`)
 	showCompatibilityColumnName = regexp.MustCompile(`<th scope="col"><a class="badge env" href="/environments/[0-9]+">([a-z0-9_]+)</a></th>`)
 )
 
@@ -166,7 +166,7 @@ func (this *IntegrationSuite) TestShowCompatibility_AllListsEveryPublishedPartic
 	this.Contains(body, `<th scope="col">Newest</th>`)
 	this.Contains(body, `<th scope="col"><a class="badge env" href="/environments/`+matrix.stagingID+`">staging</a></th>`)
 	this.Contains(body, `<a class="name" href="/participants/petstore_api">petstore_api</a></span></th>
-        <td data-l="Newest"><a class="ver" href="/participants/petstore_api/versions/1.5.0">1.5.0</a></td>`)
+        <td><a class="ver" href="/participants/petstore_api/versions/1.5.0">1.5.0</a></td>`)
 	this.Contains(body, `<span>Showing 1–4 of 4</span>`)
 	this.NotContains(body, `class="scroll"`)
 	this.NotContains(body, `<select class="select" id="participant"`)
@@ -177,11 +177,11 @@ func (this *IntegrationSuite) TestShowCompatibility_CellsSayTheStateWhyAndWhenCh
 
 	_, _, body := this.getPage("/compatibility?tab=all", this.signInAsAdmin())
 
-	this.Regexp(`<td data-l="production"><a class="mx-st bad" href="/checks/`+matrix.blockedID+`"><svg[^>]*><path[^>]*/></svg>Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span> · needs <span class="name">petstore_reviews</span> deployed · checked <time class="time" datetime="`, body)
-	this.Regexp(`<td data-l="staging"><a class="mx-st ready" href="/checks/`+matrix.readyID+`"><svg.*?</svg>Ready</a><span class="mx-why">can deploy, not deployed now · checked <time class="time" datetime="`, body)
-	this.Regexp(`<td data-l="staging"><a class="mx-st ok" href="/checks/`+matrix.upToDate+`"><svg.*?</svg>Up to date</a><span class="mx-why">newest is deployed</span></td>`, body)
-	this.Regexp(`<td data-l="production"><span class="mx-st ok"><svg.*?</svg>Up to date</span><span class="mx-why">newest is deployed</span></td>`, body)
-	this.Regexp(`<td data-l="staging"><span class="mx-st none"><svg.*?</svg>Not asked</span><span class="mx-why">no can-i-deploy yet</span></td>`, body)
+	this.Regexp(`<td><a class="mx-st bad" href="/checks/`+matrix.blockedID+`"><svg[^>]*><path[^>]*/></svg>Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span> · needs <span class="name">petstore_reviews</span> deployed · checked <time class="time" datetime="`, body)
+	this.Regexp(`<td><a class="mx-st ready" href="/checks/`+matrix.readyID+`"><svg.*?</svg>Ready</a><span class="mx-why">can deploy, not deployed now · checked <time class="time" datetime="`, body)
+	this.Regexp(`<td><a class="mx-st ok" href="/checks/`+matrix.upToDate+`"><svg.*?</svg>Up to date</a><span class="mx-why">newest is deployed</span></td>`, body)
+	this.Regexp(`<td><span class="mx-st ok"><svg.*?</svg>Up to date</span><span class="mx-why">newest is deployed</span></td>`, body)
+	this.Regexp(`<td><span class="mx-st none"><svg.*?</svg>Not asked</span><span class="mx-why">no can-i-deploy yet</span></td>`, body)
 	this.NotContains(body, `#`+matrix.blockedID)
 }
 
@@ -281,14 +281,13 @@ func (this *IntegrationSuite) TestShowCompatibility_OpenRowListsWhatTheNewestWas
 	this.Contains(body, `<a class="mx-tog" href="/compatibility?open=petstore_web&amp;tab=all" aria-expanded="false">`)
 	this.Contains(body, `<tr class="mx-nbh"><td colspan="4">Checked against</td></tr>`)
 
-	opened := body[strings.Index(body, `<tr class="mx-nbh">`):strings.Index(body, `petstore_reviews</a></span></th>
-        <td data-l="Newest">`)]
+	opened := body[strings.Index(body, `<tr class="mx-nbh">`):strings.Index(body, `<span class="sr">checked against</span></a><a class="name" href="/participants/petstore_reviews">`)]
 	this.Contains(opened, `<span class="mx-pn"><span class="role">CONSUMER</span><a class="name" href="/participants/petstore_web">petstore_web</a></span></th>
-        <td data-l="staging"><span class="mx-pv none">– not checked</span></td><td data-l="production"><a class="mx-pv bad" href="/checks/`+matrix.blockedID+`">✗ 1 break</a></td>`)
+        <td><span class="mx-pv none">– not checked</span></td><td><a class="mx-pv bad" href="/checks/`+matrix.blockedID+`">✗ 1 break</a></td>`)
 	this.Contains(opened, `<span class="mx-pn"><span class="role">CONSUMER</span><a class="name" href="/participants/petstore_admin">petstore_admin</a></span></th>
-        <td data-l="staging"><span class="mx-pv none">– not checked</span></td><td data-l="production"><a class="mx-pv ok" href="/checks/`+matrix.blockedID+`">✓ compatible</a></td>`)
+        <td><span class="mx-pv none">– not checked</span></td><td><a class="mx-pv ok" href="/checks/`+matrix.blockedID+`">✓ compatible</a></td>`)
 	this.Contains(opened, `<span class="role">PROVIDER</span><a class="name" href="/participants/petstore_reviews">petstore_reviews</a></span></th>
-        <td data-l="staging"><a class="mx-pv ok" href="/checks/`+matrix.readyID+`">✓ compatible</a></td>`)
+        <td><a class="mx-pv ok" href="/checks/`+matrix.readyID+`">✓ compatible</a></td>`)
 	this.Less(strings.Index(opened, `petstore_admin`), strings.Index(opened, `petstore_reviews`))
 	this.Less(strings.Index(opened, `petstore_reviews`), strings.Index(opened, `petstore_web`))
 }

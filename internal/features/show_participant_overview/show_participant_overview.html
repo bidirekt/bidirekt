@@ -23,7 +23,7 @@
         {{range .Rows}}
         <tr>
           <th scope="row"><a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}}</a></th>
-          <td data-l="State">{{template "cell" .}}{{with .Links}}<span class="badges">{{range .}}<a class="badge wrap" href="{{.URL}}">{{.Label}}</a>{{end}}</span>{{end}}</td>
+          <td>{{template "cell" .}}{{with .Links}}<span class="badges">{{range .}}<a class="badge wrap" href="{{.URL}}">{{.Label}}</a>{{end}}</span>{{end}}</td>
         </tr>
         {{end}}
       </tbody>

@@ -31,7 +31,7 @@
 </div>
 <section class="sheet">
   {{if .Participants}}
-  <table class="t stack reflow">
+  <table class="t reflow">
     <thead>
       <tr>
         <th scope="col">Participant</th>
@@ -43,16 +43,16 @@
     <tbody>
       {{range .Participants}}
       <tr>
-        <td data-l="Participant"><a class="name" href="{{.URL}}">{{.Name}}</a></td>
+        <td><a class="name" href="{{.URL}}">{{.Name}}</a></td>
         {{if not .LatestVersion.Valid}}
         <td colspan="3"><span class="muted">never published — nothing to show yet</span></td>
         {{else if and (eq .Calls 0) (eq .CalledBy 0)}}
         <td colspan="2"><span class="muted">shares no resource with anyone</span></td>
-        <td data-l="Newest published">{{listTime .PublishedAt.Time}}</td>
+        <td>{{listTime .PublishedAt.Time}}</td>
         {{else}}
-        <td data-l="Calls">{{if .Calls}}<a href="{{.URL}}">{{template "participant_count" .Calls}}</a>{{else}}<span class="muted">none</span>{{end}}</td>
-        <td data-l="Called by">{{if .CalledBy}}<a href="{{.URL}}">{{template "participant_count" .CalledBy}}</a>{{else}}<span class="muted">none</span>{{end}}</td>
-        <td data-l="Newest published">{{listTime .PublishedAt.Time}}</td>
+        <td>{{if .Calls}}<a href="{{.URL}}">{{template "participant_count" .Calls}}</a>{{else}}<span class="muted">none</span>{{end}}</td>
+        <td>{{if .CalledBy}}<a href="{{.URL}}">{{template "participant_count" .CalledBy}}</a>{{else}}<span class="muted">none</span>{{end}}</td>
+        <td>{{listTime .PublishedAt.Time}}</td>
         {{end}}
       </tr>
       {{end}}
