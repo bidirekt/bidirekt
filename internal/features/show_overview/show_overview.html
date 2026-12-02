@@ -30,7 +30,7 @@
   <div class="pad">
     <ol class="steps">
       <li><p><a href="/profile/api-keys/new">Create an API key in your Profile</a>, then run <code>bidirekt login</code>.</p></li>
-      <li><p>Register each service once, by its snake_case name.</p><code class="cmd">bidirekt create-participant</code></li>
+      <li><p>Register each service once, by a name like <span class="mono">orders-api</span>.</p><code class="cmd">bidirekt create-participant</code></li>
       <li><p>Create the environments you deploy to, like staging and production.</p><code class="cmd">bidirekt create-environment</code></li>
       <li><p>Publish a version of a participant's contract from your CI.</p><code class="cmd">bidirekt publish</code></li>
       <li><p>Before a deploy, ask whether this version is compatible with what's deployed.</p><code class="cmd">bidirekt can-i-deploy</code></li>
