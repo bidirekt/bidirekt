@@ -14,9 +14,10 @@
     <div class="top-in">
       <a class="brand" href="/">{{template "mark"}}Bidirekt</a>
       <nav class="nav" aria-label="Main">
+        <a href="/"{{if eq .Section "overview"}} aria-current="page"{{end}}>Overview</a>
+        <a href="/compatibility"{{if eq .Section "compatibility"}} aria-current="page"{{end}}>Compatibility</a>
         <a href="/participants"{{if eq .Section "participants"}} aria-current="page"{{end}}>Participants</a>
         <a href="/environments"{{if eq .Section "environments"}} aria-current="page"{{end}}>Environments</a>
-        <a href="/compatibility"{{if eq .Section "compatibility"}} aria-current="page"{{end}}>Compatibility</a>
         {{if .ManagesUsers}}
         <a href="/users"{{if eq .Section "users"}} aria-current="page"{{end}}>Users</a>
         {{end}}
