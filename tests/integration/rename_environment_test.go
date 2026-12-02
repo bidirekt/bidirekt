@@ -49,6 +49,19 @@ func (this *IntegrationSuite) TestRenameEnvironment_RenamesAndKeepsTheIdentity()
 	this.Zero(this.renameEnvironmentID("production"))
 }
 
+func (this *IntegrationSuite) TestRenameEnvironment_KeepsItsPlaceInTheOrder() {
+	for _, name := range []string{"dev", "staging", "production"} {
+		this.renameEnvironmentCreate(name)
+	}
+
+	status, body := this.post(renameEnvironmentPath, `{"oldName":"dev","newName":"zz-dev"}`)
+	this.Require().Equal(http.StatusOK, status, body)
+
+	status, body = this.get("/api/environments")
+	this.Equal(http.StatusOK, status)
+	this.JSONEq(`{"message":"environments listed successfully","environments":["zz-dev","staging","production"]}`, body)
+}
+
 func (this *IntegrationSuite) TestRenameEnvironment_SameNameAnswersRenamedAndChangesNothing() {
 	productionID := this.renameEnvironmentCreate("production")
 

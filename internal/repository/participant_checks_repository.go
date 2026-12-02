@@ -71,7 +71,7 @@ const (
 		WHERE
 			cd.participant_id = $1
 		ORDER BY
-			e.name COLLATE "C"
+			e.position
 	`
 
 	countParticipantChecksQuery = `

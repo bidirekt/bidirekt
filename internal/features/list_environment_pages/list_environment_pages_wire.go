@@ -23,6 +23,8 @@ type EnvironmentRow struct {
 	Name                     string
 	DeployedParticipantCount int
 	LastDeployment           *LastDeploymentRow
+	IsFirst                  bool
+	IsLast                   bool
 }
 
 type LastDeploymentRow struct {
@@ -35,8 +37,15 @@ type LastDeploymentRow struct {
 
 func newListEnvironmentPagesPage(output ListEnvironmentPagesOutput, pager pages.Pager) ListEnvironmentPagesPage {
 	page := ListEnvironmentPagesPage{Environments: make([]EnvironmentRow, 0, len(output.Environments)), Pager: pager}
-	for _, environment := range output.Environments {
-		row := EnvironmentRow{ID: environment.ID, Name: environment.Name, DeployedParticipantCount: environment.DeployedParticipantCount}
+	for index, environment := range output.Environments {
+		item := pager.First + index
+		row := EnvironmentRow{
+			ID:                       environment.ID,
+			Name:                     environment.Name,
+			DeployedParticipantCount: environment.DeployedParticipantCount,
+			IsFirst:                  item == 1,
+			IsLast:                   item == output.Total,
+		}
 		if last := environment.LastDeployment; last != nil {
 			row.LastDeployment = &LastDeploymentRow{
 				Participant:    last.Participant.Name,

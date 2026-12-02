@@ -4,7 +4,7 @@
 <div class="head">
   <div>
     <h1>Environments</h1>
-    <p class="sub">Where pipelines deploy, and what can-i-deploy compares against.</p>
+    <p class="sub">In the order a version goes through them. Compatibility and the Overview flow follow this order.</p>
   </div>
   {{if .CanWrite}}<div class="acts"><a class="btn primary" href="/environments/new-environment">Create environment</a></div>{{end}}
 </div>
@@ -13,6 +13,7 @@
   <div class="scroll"><table class="t stack dep">
     <thead>
       <tr>
+        {{if $.CanWrite}}<th scope="col">Order</th>{{end}}
         <th scope="col">Environment</th>
         <th scope="col">Participants deployed</th>
         <th scope="col">Last deployment</th>
@@ -21,6 +22,10 @@
     <tbody>
       {{range .Page.Environments}}
       <tr>
+        {{if $.CanWrite}}<td data-l="Order"><div class="actions">
+          {{if not .IsFirst}}<form method="post" action="/environments/{{.ID}}/move-up"><button type="submit" class="btn sm" aria-label="Move {{.Name}} up">↑</button></form>{{end}}
+          {{if not .IsLast}}<form method="post" action="/environments/{{.ID}}/move-down"><button type="submit" class="btn sm" aria-label="Move {{.Name}} down">↓</button></form>{{end}}
+        </div></td>{{end}}
         <td data-l="Environment"><a class="name" href="/environments/{{.ID}}">{{.Name}}</a></td>
         <td data-l="Participants deployed">{{.DeployedParticipantCount}}</td>
         {{with .LastDeployment}}

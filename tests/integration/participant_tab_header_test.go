@@ -115,7 +115,7 @@ func (this *IntegrationSuite) TestParticipantTabHeader_EveryTabRendersTheSameHea
 				`    <div class="sub badges">`,
 				`      <span>Latest <a class="ver" href="/participants/orders_web/versions/1.0.0&#43;build">1.0.0&#43;build</a></span>`,
 				`      <span aria-hidden="true">·</span>`,
-				`      <a class="badge env" href="` + production + `">production <span class="v">1.0.0</span></a><a class="badge env" href="` + staging + `">staging <span class="v">1.0.0&#43;build</span></a>`,
+				`      <a class="badge env" href="` + staging + `">staging <span class="v">1.0.0&#43;build</span></a><a class="badge env" href="` + production + `">production <span class="v">1.0.0</span></a>`,
 				`    </div>`,
 				`    `,
 				`  </div>`,

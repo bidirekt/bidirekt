@@ -18,5 +18,5 @@ func (this *IntegrationSuite) TestListEnvironments_SortedByteWise() {
 
 	status, body := this.get("/api/environments")
 	this.Equal(http.StatusOK, status)
-	this.JSONEq(`{"message":"environments listed successfully","environments":["QA","production","staging"]}`, body)
+	this.JSONEq(`{"message":"environments listed successfully","environments":["staging","production","QA"]}`, body)
 }

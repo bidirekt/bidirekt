@@ -24,13 +24,85 @@ const (
 			name = $1
 	`
 
+	lockEnvironmentsQuery = `
+		SELECT
+			id
+		FROM
+			environments
+		ORDER BY
+			position
+		FOR UPDATE
+	`
+
+	environmentNameExistsQuery = `
+		SELECT EXISTS(SELECT 1 FROM environments WHERE name = $1)
+	`
+
+	environmentIDExistsQuery = `
+		SELECT EXISTS(SELECT 1 FROM environments WHERE id = $1)
+	`
+
+	findEnvironmentPositionByNameQuery = `
+		SELECT position FROM environments WHERE name = $1
+	`
+
+	findLastEnvironmentPositionQuery = `
+		SELECT COALESCE(MAX(position), 0) FROM environments
+	`
+
+	shiftEnvironmentsBehindQuery = `
+		UPDATE
+			environments
+		SET
+			position = position + 1
+		WHERE
+			position > $1
+	`
+
 	insertEnvironmentQuery = `
 		INSERT INTO environments
-			(name)
+			(name, position)
 		VALUES
-			($1)
+			($1, $2)
 		ON CONFLICT (name) DO NOTHING
 		RETURNING id
+	`
+
+	findEnvironmentNeighbourAboveQuery = `
+		SELECT
+			neighbour.id
+		FROM
+			environments target
+			JOIN environments neighbour ON neighbour.position < target.position
+		WHERE
+			target.id = $1
+		ORDER BY
+			neighbour.position DESC
+		LIMIT 1
+	`
+
+	findEnvironmentNeighbourBelowQuery = `
+		SELECT
+			neighbour.id
+		FROM
+			environments target
+			JOIN environments neighbour ON neighbour.position > target.position
+		WHERE
+			target.id = $1
+		ORDER BY
+			neighbour.position
+		LIMIT 1
+	`
+
+	swapEnvironmentPositionsQuery = `
+		UPDATE
+			environments target
+		SET
+			position = other.position
+		FROM
+			environments other
+		WHERE
+			(target.id, other.id) IN (($1, $2), ($2, $1))
 	`
 
 	listEnvironmentsQuery = `
@@ -39,7 +111,7 @@ const (
 		FROM
 			environments
 		ORDER BY
-			name COLLATE "C"
+			position
 	`
 
 	listEnvironmentNamesQuery = `
@@ -48,7 +120,7 @@ const (
 		FROM
 			environments
 		ORDER BY
-			name COLLATE "C"
+			position
 	`
 
 	renameEnvironmentByNameQuery = `
@@ -104,17 +176,126 @@ func (this *EnvironmentRepository) FindByID(ctx context.Context, id int64) (*mod
 	return e, true
 }
 
-func (this *EnvironmentRepository) Create(ctx context.Context, e *model.Environment) (created bool) {
-	err := this.pool.QueryRow(ctx, insertEnvironmentQuery, e.Name).Scan(&e.ID)
+func (this *EnvironmentRepository) Create(ctx context.Context, e *model.Environment, after string) CreateEnvironmentOutcome {
+	tx, err := this.pool.Begin(ctx)
+	if err != nil {
+		panic(fmt.Errorf("error starting transaction: %w", err))
+	}
+
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	lockEnvironments(ctx, tx)
+
+	var exists bool
+	if err := tx.QueryRow(ctx, environmentNameExistsQuery, e.Name).Scan(&exists); err != nil {
+		panic(fmt.Errorf("error checking environment name: %w", err))
+	}
+
+	if exists {
+		return EnvironmentExists
+	}
+
+	position, found := positionAfter(ctx, tx, after)
+	if !found {
+		return EnvironmentAfterNotFound
+	}
+
+	if _, err := tx.Exec(ctx, shiftEnvironmentsBehindQuery, position-1); err != nil {
+		panic(fmt.Errorf("error shifting environments: %w", err))
+	}
+
+	err = tx.QueryRow(ctx, insertEnvironmentQuery, e.Name, position).Scan(&e.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false
+		return EnvironmentExists
 	}
 
 	if err != nil {
 		panic(fmt.Errorf("error inserting environment: %w", err))
 	}
 
+	if err := tx.Commit(ctx); err != nil {
+		panic(fmt.Errorf("error committing transaction: %w", err))
+	}
+
+	return EnvironmentCreated
+}
+
+func (this *EnvironmentRepository) MoveUp(ctx context.Context, id int64) (found bool) {
+	return this.swapWithNeighbour(ctx, id, findEnvironmentNeighbourAboveQuery)
+}
+
+func (this *EnvironmentRepository) MoveDown(ctx context.Context, id int64) (found bool) {
+	return this.swapWithNeighbour(ctx, id, findEnvironmentNeighbourBelowQuery)
+}
+
+func (this *EnvironmentRepository) swapWithNeighbour(ctx context.Context, id int64, findNeighbourQuery string) (found bool) {
+	tx, err := this.pool.Begin(ctx)
+	if err != nil {
+		panic(fmt.Errorf("error starting transaction: %w", err))
+	}
+
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	lockEnvironments(ctx, tx)
+
+	var exists bool
+	if err := tx.QueryRow(ctx, environmentIDExistsQuery, id).Scan(&exists); err != nil {
+		panic(fmt.Errorf("error finding environment: %w", err))
+	}
+
+	if !exists {
+		return false
+	}
+
+	var neighbourID int64
+	err = tx.QueryRow(ctx, findNeighbourQuery, id).Scan(&neighbourID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return true
+	}
+
+	if err != nil {
+		panic(fmt.Errorf("error finding neighbouring environment: %w", err))
+	}
+
+	if _, err := tx.Exec(ctx, swapEnvironmentPositionsQuery, id, neighbourID); err != nil {
+		panic(fmt.Errorf("error swapping environment positions: %w", err))
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		panic(fmt.Errorf("error committing transaction: %w", err))
+	}
+
 	return true
+}
+
+// lockEnvironments serializes the writes to the order; the statements after it see what the previous holder committed.
+func lockEnvironments(ctx context.Context, tx pgx.Tx) {
+	if _, err := tx.Exec(ctx, lockEnvironmentsQuery); err != nil {
+		panic(fmt.Errorf("error locking environments: %w", err))
+	}
+}
+
+func positionAfter(ctx context.Context, tx pgx.Tx, after string) (position int, found bool) {
+	if after == "" {
+		var last int
+		if err := tx.QueryRow(ctx, findLastEnvironmentPositionQuery).Scan(&last); err != nil {
+			panic(fmt.Errorf("error finding last environment position: %w", err))
+		}
+
+		return last + 1, true
+	}
+
+	var afterPosition int
+	err := tx.QueryRow(ctx, findEnvironmentPositionByNameQuery, after).Scan(&afterPosition)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, false
+	}
+
+	if err != nil {
+		panic(fmt.Errorf("error finding environment position: %w", err))
+	}
+
+	return afterPosition + 1, true
 }
 
 func (this *EnvironmentRepository) List(ctx context.Context) []model.Environment {

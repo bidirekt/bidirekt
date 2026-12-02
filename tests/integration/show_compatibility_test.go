@@ -422,7 +422,7 @@ func (this *IntegrationSuite) TestShowCompatibility_EnvironmentColumnsSortedByte
 	for _, match := range showCompatibilityColumnName.FindAllStringSubmatch(body, -1) {
 		names = append(names, match[1])
 	}
-	this.Equal([]string{"staging2", "staging_us", "stagingeu"}, names)
+	this.Equal([]string{"stagingeu", "staging_us", "staging2"}, names)
 }
 
 func (this *IntegrationSuite) TestShowCompatibility_ReadUserSeesThePageWithoutWriteActions() {

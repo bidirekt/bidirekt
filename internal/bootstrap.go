@@ -28,6 +28,7 @@ import (
 	"github.com/bidirekt/broker/internal/features/list_participants"
 	"github.com/bidirekt/broker/internal/features/list_user_api_keys"
 	"github.com/bidirekt/broker/internal/features/list_users"
+	"github.com/bidirekt/broker/internal/features/move_environment"
 	"github.com/bidirekt/broker/internal/features/publish_contract"
 	"github.com/bidirekt/broker/internal/features/reactivate_user"
 	"github.com/bidirekt/broker/internal/features/record_deployment"
@@ -163,6 +164,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 	can_i_deploy.Register(kernel, protocols, hooks)
 	record_deployment.Register(kernel)
 	rename_environment.Register(kernel)
+	move_environment.Register(kernel)
 	health.Register(kernel)
 	list_participants.Register(kernel)
 	list_environments.Register(kernel)

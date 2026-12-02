@@ -30,7 +30,9 @@ func (this *CreateEnvironmentUiHandler) ShowForm(ctx fiber.Ctx) error {
 		return this.respondForbidden(ctx)
 	}
 
-	return pages.Render(ctx, fiber.StatusOK, pageFiles, createEnvironmentTemplate, CreateEnvironmentPage{})
+	page := CreateEnvironmentPage{Environments: this.useCase.ListEnvironmentNames(ctx.Context())}
+
+	return pages.Render(ctx, fiber.StatusOK, pageFiles, createEnvironmentTemplate, page)
 }
 
 func (this *CreateEnvironmentUiHandler) Create(ctx fiber.Ctx) error {
@@ -38,16 +40,18 @@ func (this *CreateEnvironmentUiHandler) Create(ctx fiber.Ctx) error {
 		return this.respondForbidden(ctx)
 	}
 
-	page := CreateEnvironmentPage{Name: ctx.FormValue(nameFormField)}
+	page := CreateEnvironmentPage{Name: ctx.FormValue(nameFormField), After: ctx.FormValue(afterFormField)}
 	if validations.UnpaddedValue(page.Name) != nil {
-		return this.respondProblem(ctx, fiber.StatusBadRequest, page, EnvironmentInvalidInputMessage)
+		return this.respondProblem(ctx, fiber.StatusBadRequest, page, nameFormField, EnvironmentInvalidInputMessage)
 	}
 
-	output := this.useCase.Execute(ctx.Context(), CreateEnvironmentInput{Environment: page.Name})
+	output := this.useCase.Execute(ctx.Context(), CreateEnvironmentInput{Environment: page.Name, After: page.After})
 
 	switch output.Status {
 	case EnvironmentAlreadyExists:
-		return this.respondProblem(ctx, fiber.StatusConflict, page, EnvironmentAlreadyExistsMessage)
+		return this.respondProblem(ctx, fiber.StatusConflict, page, nameFormField, EnvironmentAlreadyExistsMessage)
+	case EnvironmentAfterNotFound:
+		return this.respondProblem(ctx, fiber.StatusBadRequest, page, afterFormField, environmentNotFoundMessage(page.After))
 	}
 
 	this.sessionKeeper.AddMessage(ctx, model.MessageSuccess, EnvironmentCreatedMessage)
@@ -58,8 +62,9 @@ func (this *CreateEnvironmentUiHandler) respondForbidden(ctx fiber.Ctx) error {
 	return respond.Problem(ctx, fiber.StatusForbidden, access.NoAccessMessage)
 }
 
-func (this *CreateEnvironmentUiHandler) respondProblem(ctx fiber.Ctx, status int, page CreateEnvironmentPage, message string) error {
-	page.Field = nameFormField
+func (this *CreateEnvironmentUiHandler) respondProblem(ctx fiber.Ctx, status int, page CreateEnvironmentPage, field, message string) error {
+	page.Environments = this.useCase.ListEnvironmentNames(ctx.Context())
+	page.Field = field
 	page.Message = message
 	return pages.Render(ctx, status, pageFiles, createEnvironmentTemplate, page)
 }

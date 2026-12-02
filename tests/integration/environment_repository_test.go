@@ -11,7 +11,7 @@ import (
 
 const duplicatedEnvironmentName = "sandbox"
 
-func (this *IntegrationSuite) TestEnvironmentRepository_CreateWithAnExistingName_ReturnsNotCreatedLeavesOneRowAndRaisesNoError() {
+func (this *IntegrationSuite) TestEnvironmentRepository_CreateWithAnExistingName_ReturnsExistsLeavesOneRowAndRaisesNoError() {
 	ctx := context.Background()
 
 	var queryErrors []any
@@ -28,11 +28,11 @@ func (this *IntegrationSuite) TestEnvironmentRepository_CreateWithAnExistingName
 
 	repo := repository.NewEnvironmentRepository(pool)
 
-	created := repo.Create(ctx, model.NewEnvironment(duplicatedEnvironmentName))
-	this.Require().True(created)
+	outcome := repo.Create(ctx, model.NewEnvironment(duplicatedEnvironmentName), "")
+	this.Require().Equal(repository.EnvironmentCreated, outcome)
 
-	created = repo.Create(ctx, model.NewEnvironment(duplicatedEnvironmentName))
-	this.False(created)
+	outcome = repo.Create(ctx, model.NewEnvironment(duplicatedEnvironmentName), "")
+	this.Equal(repository.EnvironmentExists, outcome)
 
 	this.Equal(1, this.countRows("environments"))
 	this.Empty(queryErrors)

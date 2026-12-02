@@ -30,7 +30,7 @@ const (
 		WHERE
 			cd.participant_id = $1 AND cd.version = $2
 		ORDER BY
-			e.name COLLATE "C"
+			e.position
 	`
 
 	countDeploymentsOfVersionQuery = `
@@ -56,7 +56,7 @@ const (
 	`
 
 	listLatestChecksOfVersionQuery = `
-		SELECT * FROM (
+		SELECT latest.* FROM (
 			SELECT DISTINCT ON (c.environment_id)
 				c.id, c.participant_id, p.name, c.contract_id, c.version, c.environment_id,
 				COALESCE(c.environment_name, e.name) AS environment_name, c.deployable, c.report, c.created_at
@@ -69,8 +69,9 @@ const (
 			ORDER BY
 				c.environment_id, c.created_at DESC, c.id DESC
 		) latest
+			JOIN environments e ON e.id = latest.environment_id
 		ORDER BY
-			environment_name COLLATE "C"
+			e.position
 	`
 
 	countChecksOfVersionQuery = `

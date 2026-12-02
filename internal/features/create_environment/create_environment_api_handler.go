@@ -31,11 +31,14 @@ func (this *CreateEnvironmentApiHandler) Handle(ctx fiber.Ctx) error {
 
 	output := this.useCase.Execute(ctx.Context(), CreateEnvironmentInput{
 		Environment: requestBody.Environment,
+		After:       requestBody.After,
 	})
 
 	switch output.Status {
 	case EnvironmentAlreadyExists:
 		return this.respondAlreadyExists(ctx)
+	case EnvironmentAfterNotFound:
+		return this.respondAfterNotFound(ctx, requestBody.After)
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(CreateEnvironmentResponseBody{
@@ -52,6 +55,12 @@ func (this *CreateEnvironmentApiHandler) respondForbidden(ctx fiber.Ctx) error {
 func (this *CreateEnvironmentApiHandler) respondInvalidInput(ctx fiber.Ctx) error {
 	return ctx.Status(fiber.StatusBadRequest).JSON(CreateEnvironmentResponseBody{
 		Message: EnvironmentInvalidInputMessage,
+	})
+}
+
+func (this *CreateEnvironmentApiHandler) respondAfterNotFound(ctx fiber.Ctx, after string) error {
+	return ctx.Status(fiber.StatusBadRequest).JSON(CreateEnvironmentResponseBody{
+		Message: environmentNotFoundMessage(after),
 	})
 }
 

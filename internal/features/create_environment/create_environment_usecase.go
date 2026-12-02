@@ -12,10 +12,12 @@ type CreateEnvironmentStatus int
 const (
 	EnvironmentCreated CreateEnvironmentStatus = iota
 	EnvironmentAlreadyExists
+	EnvironmentAfterNotFound
 )
 
 type CreateEnvironmentInput struct {
 	Environment string
+	After       string
 }
 
 type CreateEnvironmentOutput struct {
@@ -33,10 +35,17 @@ func NewCreateEnvironmentUseCase(environmentRepository *repository.EnvironmentRe
 
 func (this *CreateEnvironmentUseCase) Execute(ctx context.Context, input CreateEnvironmentInput) CreateEnvironmentOutput {
 	environment := model.NewEnvironment(input.Environment)
-	created := this.environmentRepository.Create(ctx, environment)
-	if !created {
+
+	switch this.environmentRepository.Create(ctx, environment, input.After) {
+	case repository.EnvironmentExists:
 		return CreateEnvironmentOutput{Status: EnvironmentAlreadyExists}
+	case repository.EnvironmentAfterNotFound:
+		return CreateEnvironmentOutput{Status: EnvironmentAfterNotFound}
 	}
 
 	return CreateEnvironmentOutput{Status: EnvironmentCreated, ID: environment.ID}
+}
+
+func (this *CreateEnvironmentUseCase) ListEnvironmentNames(ctx context.Context) []string {
+	return this.environmentRepository.ListNames(ctx)
 }

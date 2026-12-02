@@ -103,6 +103,51 @@ func (this *IntegrationSuite) TestCreateEnvironmentUi_FieldErrorsKeepTheTypedVal
 	this.Equal(1, this.countRows("environments"))
 }
 
+func (this *IntegrationSuite) TestCreateEnvironmentUi_ComesAfterListsTheEnvironmentsInOrderAfterAtTheEnd() {
+	for _, name := range []string{"staging", "dev"} {
+		status, response := this.post("/api/environments", `{"environment":"`+name+`"}`)
+		this.Require().Equal(http.StatusOK, status, response)
+	}
+
+	status, _, body := this.getPage(createEnvironmentUiPath, this.signInAsUser(suiteWriterEmail, suiteWriterPassword))
+
+	this.Require().Equal(http.StatusOK, status, body)
+	this.Contains(body, `<label for="after">Comes after</label>`)
+	this.Contains(body, `<select class="select" id="after" name="after">
+          <option value="">At the end</option>
+          <option value="staging">staging</option><option value="dev">dev</option>
+        </select>`)
+}
+
+func (this *IntegrationSuite) TestCreateEnvironmentUi_CreatesRightAfterTheChosenEnvironment() {
+	for _, name := range []string{"dev", "production"} {
+		status, response := this.post("/api/environments", `{"environment":"`+name+`"}`)
+		this.Require().Equal(http.StatusOK, status, response)
+	}
+	cookie := this.signInAsUser(suiteWriterEmail, suiteWriterPassword)
+	_, _, form := this.getPage(createEnvironmentUiPath, cookie)
+
+	status, _, body := this.postForm(createEnvironmentUiPath, cookie, this.csrfTokenFrom(form), url.Values{"name": {"staging"}, "after": {"dev"}})
+
+	this.Require().Equal(http.StatusSeeOther, status, body)
+	_, list := this.get("/api/environments")
+	this.JSONEq(`{"message":"environments listed successfully","environments":["dev","staging","production"]}`, list)
+}
+
+func (this *IntegrationSuite) TestCreateEnvironmentUi_AnUnknownComesAfterIsAFieldErrorKeepingTheName() {
+	cookie := this.signInAsUser(suiteWriterEmail, suiteWriterPassword)
+	_, _, form := this.getPage(createEnvironmentUiPath, cookie)
+
+	status, _, body := this.postForm(createEnvironmentUiPath, cookie, this.csrfTokenFrom(form), url.Values{"name": {"production"}, "after": {"staging"}})
+
+	this.Equal(http.StatusBadRequest, status)
+	this.Contains(body, `value="production" required autofocus>`)
+	this.Contains(body, `<select class="select" id="after" name="after" aria-invalid="true" aria-describedby="after-err">`)
+	this.Contains(body, `<p class="err" id="after-err">`)
+	this.Contains(body, `<span>environment staging not found</span>`)
+	this.Equal(0, this.countRows("environments"))
+}
+
 func (this *IntegrationSuite) TestCreateEnvironmentUi_ReadUserIsForbidden() {
 	this.createActiveUser(createEnvironmentUiReaderEmail, model.PermissionRead, createEnvironmentUiReaderPassword)
 	cookie := this.signInAsUser(createEnvironmentUiReaderEmail, createEnvironmentUiReaderPassword)

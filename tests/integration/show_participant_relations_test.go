@@ -178,8 +178,8 @@ func (this *IntegrationSuite) TestShowParticipantRelations_ConsumesListsTheLates
 	this.Contains(body, `<span class="muted">from the latest version, 2.3.0</span>`)
 	ghost := `<li><span class="name">ghost</span><span class="badges"><span class="badge quiet">not a participant</span></span></li>`
 	admin := `<li><a class="name" href="/participants/petstore_admin">petstore_admin</a><span class="badges"><span class="badge quiet">never published</span></span></li>`
-	api := `<li><a class="name" href="/participants/petstore_api">petstore_api</a><span class="badges"><a class="badge env" href="` + production + `">production <span class="v">1.4.0</span></a><a class="badge env" href="` + staging + `">staging <span class="v">1.5.0</span></a></span></li>`
-	reviews := `<li><a class="name" href="/participants/petstore_reviews">petstore_reviews</a><span class="badges"><a class="badge env" href="` + production + `">production <span class="v">1.0.0</span></a><a class="badge env" href="` + staging + `">staging <span class="v">1.1.0</span></a></span></li>`
+	api := `<li><a class="name" href="/participants/petstore_api">petstore_api</a><span class="badges"><a class="badge env" href="` + staging + `">staging <span class="v">1.5.0</span></a><a class="badge env" href="` + production + `">production <span class="v">1.4.0</span></a></span></li>`
+	reviews := `<li><a class="name" href="/participants/petstore_reviews">petstore_reviews</a><span class="badges"><a class="badge env" href="` + staging + `">staging <span class="v">1.1.0</span></a><a class="badge env" href="` + production + `">production <span class="v">1.0.0</span></a></span></li>`
 	for _, row := range []string{ghost, admin, api, reviews} {
 		this.Equal(1, strings.Count(body, row), row)
 	}

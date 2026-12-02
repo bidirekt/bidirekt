@@ -41,7 +41,7 @@ const (
 			) d ON true
 			LEFT JOIN participants p ON p.id = d.participant_id
 		ORDER BY
-			e.name COLLATE "C"
+			e.position
 		LIMIT $1 OFFSET $2
 	`
 )

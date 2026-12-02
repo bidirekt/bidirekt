@@ -99,8 +99,8 @@ func (this *IntegrationSuite) TestCurrentDeploymentsMigration_BackfillsTheNewest
 
 	apiID := this.backfillSeed(ctx, pool, `INSERT INTO participants (name) VALUES ('api') RETURNING id`)
 	frontID := this.backfillSeed(ctx, pool, `INSERT INTO participants (name) VALUES ('front') RETURNING id`)
-	productionID := this.backfillSeed(ctx, pool, `INSERT INTO environments (name) VALUES ('production') RETURNING id`)
-	stagingID := this.backfillSeed(ctx, pool, `INSERT INTO environments (name) VALUES ('staging') RETURNING id`)
+	productionID := this.backfillSeed(ctx, pool, `INSERT INTO environments (name, position) VALUES ('production', 1) RETURNING id`)
+	stagingID := this.backfillSeed(ctx, pool, `INSERT INTO environments (name, position) VALUES ('staging', 2) RETURNING id`)
 
 	contractIDs := map[int64]map[string]int64{apiID: {}, frontID: {}}
 	for _, participantID := range []int64{apiID, frontID} {
