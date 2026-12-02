@@ -177,12 +177,16 @@ func (this *IntegrationSuite) TestShowParticipantOverview_NeverPublishedSaysTher
 	this.NotContains(body, `<table`)
 }
 
-func (this *IntegrationSuite) TestShowParticipantOverview_UnknownParticipantIsNotFound() {
-	status, header, body := this.getPage("/participants/ghost", this.signInAsAdmin())
+func (this *IntegrationSuite) TestShowParticipantOverview_UnknownParticipantAndTheRelationsTabAreNotFound() {
+	this.mustPostForParticipantOverview("/api/participants", `{"participant":"petstore_web"}`)
+	cookie := this.signInAsAdmin()
 
-	this.Equal(http.StatusNotFound, status)
-	this.Equal("text/html; charset=utf-8", header.Get("Content-Type"))
-	this.Contains(body, "Not Found")
+	for _, path := range []string{"/participants/ghost", "/participants/petstore_web/relations"} {
+		status, header, body := this.getPage(path, cookie)
+		this.Equal(http.StatusNotFound, status, path)
+		this.Equal("text/html; charset=utf-8", header.Get("Content-Type"), path)
+		this.Contains(body, "Not Found", path)
+	}
 }
 
 func (this *IntegrationSuite) TestShowParticipantOverview_SignedOutIsRedirectedToSignIn() {

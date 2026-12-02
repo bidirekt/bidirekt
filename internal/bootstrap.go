@@ -44,7 +44,6 @@ import (
 	"github.com/bidirekt/broker/internal/features/show_graph"
 	"github.com/bidirekt/broker/internal/features/show_overview"
 	"github.com/bidirekt/broker/internal/features/show_participant_overview"
-	"github.com/bidirekt/broker/internal/features/show_participant_relations"
 	"github.com/bidirekt/broker/internal/features/show_participant_versions"
 	"github.com/bidirekt/broker/internal/features/sign_in"
 	"github.com/bidirekt/broker/internal/features/sign_out"
@@ -191,7 +190,6 @@ func RunWith(modules []Module) (*components.Components, error) {
 	list_participant_deployments.Register(kernel, links)
 	list_participant_checks.Register(kernel, links)
 	show_contract_version.Register(kernel)
-	show_participant_relations.Register(kernel)
 	list_environment_pages.Register(kernel)
 	show_environment.Register(kernel, reportReader)
 	show_compatibility.Register(kernel, reportReader)

@@ -41,7 +41,6 @@ components:
   feature_validate_contract:  { in: internal/features/validate_contract }
   feature_list_participant_deployments: { in: internal/features/list_participant_deployments }
   feature_list_participant_checks: { in: internal/features/list_participant_checks }
-  feature_show_participant_relations: { in: internal/features/show_participant_relations }
   feature_list_environment_pages: { in: internal/features/list_environment_pages }
   feature_show_environment: { in: internal/features/show_environment }
   feature_show_compatibility: { in: internal/features/show_compatibility }
@@ -153,7 +152,6 @@ deps:
       - feature_validate_contract
       - feature_list_participant_deployments
       - feature_list_participant_checks
-      - feature_show_participant_relations
       - feature_list_environment_pages
       - feature_show_environment
       - feature_show_compatibility
@@ -258,9 +256,6 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber, guregu_null]
   feature_list_participant_checks:
-    mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
-    canUse: [fiber]
-  feature_show_participant_relations:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_show_environment:
