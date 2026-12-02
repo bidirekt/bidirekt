@@ -243,11 +243,6 @@
 
 /* ---------- check report ---------- */
 .head .res{margin-bottom:6px}
-.stats{display:flex;flex-wrap:wrap;border-top:1px solid var(--rule)}
-.stats div{flex:1 1 140px;padding:16px 24px;border-left:1px solid var(--rule)}
-.stats div:first-child{border-left:0}
-.stats b{display:block;margin-bottom:2px;font-size:20px;font-weight:650}
-.stats span{font-size:13px;color:var(--muted)}
 .against>*{border-top:1px solid var(--rule)}
 .against>:first-child{border-top:0}
 .cp>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:14px 20px}
