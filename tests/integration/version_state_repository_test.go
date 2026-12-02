@@ -125,3 +125,26 @@ func (this *IntegrationSuite) TestVersionStateRepository_ListsTheStatesOfAnyVers
 	this.Equal("1.0.0", states[1].Version)
 	this.Empty(repository.NewVersionStateRepository(this.Pool).ListVersionStates(context.Background(), api.ID, "9.9.9"))
 }
+
+func (this *IntegrationSuite) TestVersionStateRepository_ListsTheNewestVersionOfEveryPublishedParticipantInOneEnvironment() {
+	for _, environment := range []string{"staging", "production"} {
+		this.mustPostForVersionState("/api/environments", `{"environment":"`+environment+`"}`)
+	}
+	for _, participant := range []string{"petstore_web", "petstore_api"} {
+		this.mustPostForVersionState("/api/participants", `{"participant":"`+participant+`"}`)
+	}
+	this.mustPostForVersionState("/api/contracts", this.publishBody("petstore_api", "1.0.0", contractFragment{"contract.yaml", versionStateAPIContract}))
+	this.mustPostForVersionState("/api/contracts", this.publishBody("petstore_web", "1.0.0", contractFragment{"contract.yaml", versionStateWebContract}))
+	this.deployForVersionState("petstore_api", "1.0.0", "production")
+	production := model.Environment{ID: this.idForVersionState(`SELECT id FROM environments WHERE name = $1`, "production"), Name: "production"}
+
+	states := repository.NewVersionStateRepository(this.Pool).ListNewestVersionStatesIn(context.Background(), production.ID)
+
+	this.Require().Len(states, 2)
+	this.Equal("petstore_api", states[0].Participant.Name)
+	this.Equal(production, states[0].Environment)
+	this.True(states[0].Running)
+	this.Equal("petstore_web", states[1].Participant.Name)
+	this.Equal(production, states[1].Environment)
+	this.False(states[1].Running)
+}

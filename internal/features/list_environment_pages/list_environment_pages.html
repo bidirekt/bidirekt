@@ -10,33 +10,33 @@
 </div>
 <section class="sheet">
   {{if .Page.Environments}}
-  <div class="scroll"><table class="t stack dep">
+  <table class="t stack reflow">
     <thead>
       <tr>
-        {{if $.CanWrite}}<th scope="col">Order</th>{{end}}
+        <th scope="col">Order</th>
         <th scope="col">Environment</th>
-        <th scope="col">Participants deployed</th>
+        <th scope="col">Running</th>
         <th scope="col">Last deployment</th>
       </tr>
     </thead>
     <tbody>
       {{range .Page.Environments}}
       <tr>
-        {{if $.CanWrite}}<td data-l="Order"><div class="actions">
-          {{if not .IsFirst}}<form method="post" action="/environments/{{.ID}}/move-up"><button type="submit" class="btn sm" aria-label="Move {{.Name}} up">↑</button></form>{{end}}
-          {{if not .IsLast}}<form method="post" action="/environments/{{.ID}}/move-down"><button type="submit" class="btn sm" aria-label="Move {{.Name}} down">↓</button></form>{{end}}
-        </div></td>{{end}}
+        <td data-l="Order"><div class="ord"><span class="pos">{{.Position}}</span>{{if $.CanWrite}}
+          {{if .IsFirst}}<span class="btn sm" aria-disabled="true" aria-hidden="true">↑</span>{{else}}<form method="post" action="/environments/{{.ID}}/move-up"><button type="submit" class="btn sm" aria-label="Move {{.Name}} up">↑</button></form>{{end}}
+          {{if .IsLast}}<span class="btn sm" aria-disabled="true" aria-hidden="true">↓</span>{{else}}<form method="post" action="/environments/{{.ID}}/move-down"><button type="submit" class="btn sm" aria-label="Move {{.Name}} down">↓</button></form>{{end}}
+        {{end}}</div></td>
         <td data-l="Environment"><a class="name" href="/environments/{{.ID}}">{{.Name}}</a></td>
-        <td data-l="Participants deployed">{{.DeployedParticipantCount}}</td>
+        <td data-l="Running">{{if .Running}}<a href="/environments/{{.ID}}">{{if eq .Running 1}}1 participant{{else}}{{.Running}} participants{{end}}</a>{{else}}<span class="muted">none</span>{{end}}</td>
         {{with .LastDeployment}}
-        <td data-l="Last deployment"><div class="v2"><span><a class="name" href="{{.ParticipantURL}}">{{.Participant}}</a> {{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}</span><span class="time">{{listTime .DeployedAt}}</span></div></td>
+        <td data-l="Last deployment"><a class="name" href="{{.ParticipantURL}}">{{.Participant}}</a> <span class="muted">· {{listTime .DeployedAt}}</span></td>
         {{else}}
-        <td data-l="Last deployment"><span class="muted">not deployed</span></td>
+        <td data-l="Last deployment"><span class="muted">nothing deployed yet</span></td>
         {{end}}
       </tr>
       {{end}}
     </tbody>
-  </table></div>
+  </table>
   {{template "pager" .Page.Pager}}
   {{else}}
   <div class="empty">

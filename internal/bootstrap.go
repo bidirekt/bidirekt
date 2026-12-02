@@ -20,6 +20,8 @@ import (
 	"github.com/bidirekt/broker/internal/features/generate_link"
 	"github.com/bidirekt/broker/internal/features/health"
 	"github.com/bidirekt/broker/internal/features/invite_user"
+	"github.com/bidirekt/broker/internal/features/list_environment_checks"
+	"github.com/bidirekt/broker/internal/features/list_environment_deployments"
 	"github.com/bidirekt/broker/internal/features/list_environment_pages"
 	"github.com/bidirekt/broker/internal/features/list_environments"
 	"github.com/bidirekt/broker/internal/features/list_participant_checks"
@@ -191,7 +193,9 @@ func RunWith(modules []Module) (*components.Components, error) {
 	list_participant_checks.Register(kernel, links)
 	show_contract_version.Register(kernel)
 	list_environment_pages.Register(kernel)
-	show_environment.Register(kernel, reportReader)
+	show_environment.Register(kernel)
+	list_environment_deployments.Register(kernel)
+	list_environment_checks.Register(kernel)
 	show_compatibility.Register(kernel, reportReader)
 	show_overview.Register(kernel, reportReader)
 
