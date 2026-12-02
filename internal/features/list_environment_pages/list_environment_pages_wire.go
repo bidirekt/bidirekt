@@ -38,7 +38,7 @@ type LastDeploymentRow struct {
 func newListEnvironmentPagesPage(output ListEnvironmentPagesOutput, pager pages.Pager) ListEnvironmentPagesPage {
 	page := ListEnvironmentPagesPage{Environments: make([]EnvironmentRow, 0, len(output.Environments)), Pager: pager}
 	for index, environment := range output.Environments {
-		item := pager.First + index
+		item := pager.FirstItem + index
 		row := EnvironmentRow{
 			ID:                       environment.ID,
 			Name:                     environment.Name,

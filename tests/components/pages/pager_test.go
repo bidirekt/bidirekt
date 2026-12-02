@@ -88,11 +88,11 @@ func TestRequestedPageRefusesAPageWhoseOffsetWouldOverflow(t *testing.T) {
 func TestPagerShowsTwentyFiveItemsAPage(t *testing.T) {
 	first := pagerFor(t, "/things", 60)
 	require.True(t, first.ok)
-	assert.Equal(t, pages.Pager{Page: 1, First: 1, Last: 25, Total: 60, NextURL: "/things?versions_page=2"}, first.pager)
+	assert.Equal(t, pages.Pager{Page: 1, FirstItem: 1, LastItem: 25, Total: 60, NextURL: "/things?versions_page=2"}, first.pager)
 
 	last := pagerFor(t, "/things?"+pagerParam+"=3", 60)
 	require.True(t, last.ok)
-	assert.Equal(t, pages.Pager{Page: 3, First: 51, Last: 60, Total: 60, PreviousURL: "/things?versions_page=2"}, last.pager)
+	assert.Equal(t, pages.Pager{Page: 3, FirstItem: 51, LastItem: 60, Total: 60, PreviousURL: "/things?versions_page=2"}, last.pager)
 
 	assert.Equal(t, 50, pages.Offset(3))
 }
@@ -111,8 +111,8 @@ func TestPagerOfSizeShowsThatManyItemsAPage(t *testing.T) {
 	_, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/things", nil))
 	require.NoError(t, err)
 
-	assert.Equal(t, pages.Pager{Page: 1, First: 1, Last: 20, Total: 45, NextURL: "/things?versions_page=2"}, first)
-	assert.Equal(t, pages.Pager{Page: 3, First: 41, Last: 45, Total: 45, PreviousURL: "/things?versions_page=2"}, last)
+	assert.Equal(t, pages.Pager{Page: 1, FirstItem: 1, LastItem: 20, Total: 45, NextURL: "/things?versions_page=2"}, first)
+	assert.Equal(t, pages.Pager{Page: 3, FirstItem: 41, LastItem: 45, Total: 45, PreviousURL: "/things?versions_page=2"}, last)
 	assert.False(t, pastLastOK)
 	assert.Equal(t, 40, pages.OffsetOfSize(3, 20))
 }

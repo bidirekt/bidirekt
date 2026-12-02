@@ -12,8 +12,8 @@ const PageSize = 25
 
 type Pager struct {
 	Page        int64
-	First       int
-	Last        int
+	FirstItem   int
+	LastItem    int
 	Total       int
 	PreviousURL string
 	NextURL     string
@@ -52,9 +52,9 @@ func NewPagerOfSize(ctx fiber.Ctx, param string, page int64, total, size int) (p
 		return Pager{}, false
 	}
 
-	pager = Pager{Page: page, Last: min(OffsetOfSize(page, size)+size, total), Total: total}
+	pager = Pager{Page: page, LastItem: min(OffsetOfSize(page, size)+size, total), Total: total}
 	if total > 0 {
-		pager.First = OffsetOfSize(page, size) + 1
+		pager.FirstItem = OffsetOfSize(page, size) + 1
 	}
 	if page > 1 {
 		pager.PreviousURL = pageURL(ctx, param, page-1)
