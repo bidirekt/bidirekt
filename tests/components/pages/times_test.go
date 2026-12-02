@@ -15,19 +15,17 @@ import (
 
 var referenceNow = time.Date(2026, 11, 4, 15, 30, 0, 0, time.UTC)
 
-func TestRelativeTimeFollowsTheAgeLadder(t *testing.T) {
+func TestRelativeTimeCountsMinutesAndHoursWithinTheSameUTCDay(t *testing.T) {
 	cases := map[time.Duration]string{
 		-2 * time.Hour:                  "just now",
 		0:                               "just now",
-		59*time.Minute + 59*time.Second: "just now",
+		59 * time.Second:                "just now",
+		time.Minute:                     "1 minute ago",
+		59*time.Minute + 59*time.Second: "59 minutes ago",
 		time.Hour:                       "1 hour ago",
 		2*time.Hour - time.Second:       "1 hour ago",
 		2 * time.Hour:                   "2 hours ago",
-		24*time.Hour - time.Second:      "23 hours ago",
-		24 * time.Hour:                  "yesterday",
-		48*time.Hour - time.Second:      "yesterday",
-		48 * time.Hour:                  "2 days ago",
-		10 * 24 * time.Hour:             "10 days ago",
+		15*time.Hour + 30*time.Minute:   "15 hours ago",
 	}
 
 	for age, expected := range cases {
@@ -35,10 +33,39 @@ func TestRelativeTimeFollowsTheAgeLadder(t *testing.T) {
 	}
 }
 
-func TestListTimeIsRelativeUpToThreeDaysThenTheDate(t *testing.T) {
-	assert.Equal(t, "just now", pages.ListTime(referenceNow.Add(time.Hour), referenceNow))
-	assert.Equal(t, "3 days ago", pages.ListTime(referenceNow.Add(-4*24*time.Hour+time.Second), referenceNow))
-	assert.Equal(t, "2026-10-31", pages.ListTime(referenceNow.Add(-4*24*time.Hour), referenceNow))
+func TestRelativeTimeCountsUTCCalendarDaysNotPeriodsOf24Hours(t *testing.T) {
+	justAfterMidnight := time.Date(2026, 11, 4, 0, 10, 0, 0, time.UTC)
+
+	assert.Equal(t, "10 minutes ago", pages.RelativeTime(time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC), justAfterMidnight))
+	assert.Equal(t, "yesterday", pages.RelativeTime(time.Date(2026, 11, 3, 23, 59, 0, 0, time.UTC), justAfterMidnight))
+	assert.Equal(t, "yesterday", pages.RelativeTime(time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC), referenceNow))
+	assert.Equal(t, "2 days ago", pages.RelativeTime(time.Date(2026, 11, 2, 23, 59, 0, 0, time.UTC), referenceNow))
+	assert.Equal(t, "3 days ago", pages.RelativeTime(time.Date(2026, 11, 1, 23, 59, 0, 0, time.UTC), justAfterMidnight))
+}
+
+func TestRelativeTimeCountsTheUTCDayWhateverTheZoneOfTheTimes(t *testing.T) {
+	saoPaulo := time.FixedZone("BRT", -3*60*60)
+
+	assert.Equal(t, "14 hours ago", pages.RelativeTime(time.Date(2026, 11, 3, 22, 0, 0, 0, saoPaulo), referenceNow.In(saoPaulo)))
+	assert.Equal(t, "yesterday", pages.RelativeTime(time.Date(2026, 11, 3, 20, 0, 0, 0, saoPaulo), time.Date(2026, 11, 3, 22, 0, 0, 0, saoPaulo)))
+}
+
+func TestRelativeTimeCountsDaysUpToThirtyThenMonthsThenYears(t *testing.T) {
+	cases := map[time.Time]string{
+		time.Date(2026, 10, 5, 23, 0, 0, 0, time.UTC): "30 days ago",
+		time.Date(2026, 10, 4, 23, 0, 0, 0, time.UTC): "1 month ago",
+		time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC):   "1 month ago",
+		time.Date(2026, 9, 4, 0, 0, 0, 0, time.UTC):   "2 months ago",
+		time.Date(2025, 11, 5, 0, 0, 0, 0, time.UTC):  "11 months ago",
+		time.Date(2025, 11, 4, 0, 0, 0, 0, time.UTC):  "1 year ago",
+		time.Date(2024, 11, 5, 0, 0, 0, 0, time.UTC):  "1 year ago",
+		time.Date(2024, 11, 4, 0, 0, 0, 0, time.UTC):  "2 years ago",
+		time.Date(2016, 1, 1, 0, 0, 0, 0, time.UTC):   "10 years ago",
+	}
+
+	for at, expected := range cases {
+		assert.Equal(t, expected, pages.RelativeTime(at, referenceNow), "at %s", at)
+	}
 }
 
 func TestExpiryTimeShowsTheMinuteInUTCWithoutTheRelative(t *testing.T) {
@@ -55,7 +82,7 @@ func TestMachineTimeIsTheExactInstantInUTCWithZ(t *testing.T) {
 }
 
 func TestRenderedPagesFormatTimesAsTimeElements(t *testing.T) {
-	at := time.Now().Add(-2*time.Hour - 30*time.Minute)
+	at := time.Now()
 	expiry := time.Date(2026, 11, 5, 15, 30, 0, 0, time.UTC)
 	page := fstest.MapFS{"page.html": {Data: []byte(
 		`{{define "title"}}Times{{end}}{{define "content"}}{{listTime .Page.At}}|{{detailTime .Page.At}}|{{expiryTime .Page.Expiry}}{{end}}`,
@@ -72,13 +99,13 @@ func TestRenderedPagesFormatTimesAsTimeElements(t *testing.T) {
 	require.NoError(t, err)
 
 	open := `<time class="time" datetime="` + pages.MachineTime(at) + `" title="` + pages.ExpiryTime(at) + `">`
-	assert.Contains(t, string(body), open+`2 hours ago</time>|`+open+pages.ExpiryTime(at)+`</time> <span class="time">· 2 hours ago</span>|`)
+	assert.Contains(t, string(body), open+`just now</time>|`+open+pages.ExpiryTime(at)+`</time> <span class="time">· just now</span>|`)
 	assert.Contains(t, string(body), `<time class="time" datetime="2026-11-05T15:30:00Z" title="2026-11-05 15:30 UTC">2026-11-05 15:30 UTC</time>`)
 }
 
 func TestDetailTimeShowsTheMinuteInUTCAndTheRelativeAtAnyAgeAsTwoUnitsThatWrapApart(t *testing.T) {
 	saoPaulo := time.FixedZone("BRT", -3*60*60)
-	at := time.Now().Add(-365 * 24 * time.Hour).In(saoPaulo)
+	at := time.Now().Add(-400 * 24 * time.Hour).In(saoPaulo)
 	page := fstest.MapFS{"page.html": {Data: []byte(
 		`{{define "title"}}Times{{end}}{{define "content"}}{{detailTime .Page}}{{end}}`,
 	)}}
@@ -94,5 +121,5 @@ func TestDetailTimeShowsTheMinuteInUTCAndTheRelativeAtAnyAgeAsTwoUnitsThatWrapAp
 	require.NoError(t, err)
 
 	minute := pages.ExpiryTime(at)
-	assert.Contains(t, string(body), `<time class="time" datetime="`+pages.MachineTime(at)+`" title="`+minute+`">`+minute+`</time> <span class="time">· 365 days ago</span>`)
+	assert.Contains(t, string(body), `<time class="time" datetime="`+pages.MachineTime(at)+`" title="`+minute+`">`+minute+`</time> <span class="time">· 1 year ago</span>`)
 }

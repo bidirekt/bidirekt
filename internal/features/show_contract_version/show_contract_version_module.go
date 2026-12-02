@@ -7,7 +7,11 @@ import (
 )
 
 func Register(kernel *components.Components, reportReader *breakreport.Reader) {
-	useCase := NewShowContractVersionUseCase(repository.NewContractVersionPageRepository(kernel.Pool), reportReader)
+	useCase := NewShowContractVersionUseCase(
+		repository.NewContractVersionPageRepository(kernel.Pool),
+		repository.NewCompatibilityRepository(kernel.Pool),
+		reportReader,
+	)
 	uiHandler := NewShowContractVersionUiHandler(useCase)
 	kernel.Server.Get("/participants/:name/versions/:version", uiHandler.Handle)
 }

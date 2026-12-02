@@ -307,7 +307,7 @@ func (this *IntegrationSuite) TestListParticipantChecks_PaginatesNewestFirstAndR
 	this.Contains(first, `href="/participants/petstore_reviews/checks?page=2" rel="next"`)
 	this.Less(strings.Index(first, `href="/checks/26"`), strings.Index(first, `href="/checks/25"`))
 	this.NotContains(first, `href="/checks/1"`)
-	this.Contains(first, `2026-01-01</time>`)
+	this.Contains(first, `datetime="2026-01-01T00:00:00Z"`)
 
 	status, _, second := this.getPage("/participants/petstore_reviews/checks?page=2", cookie)
 	this.Require().Equal(http.StatusOK, status, second)

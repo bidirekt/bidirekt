@@ -112,6 +112,4 @@
 
 {{define "answer"}}{{if .Check.Deployable}}<span class="badge yes">{{template "icon_check" 12}}yes</span>{{else if .Report.Stored}}<span class="badge no">{{template "icon_x" 12}}no · {{template "breaks" .Report.Breaks}}</span>{{else}}<span class="badge no">{{template "icon_x" 12}}no</span>{{end}}{{end}}
 
-{{define "role"}}{{if eq . "both"}}<span class="role">PROVIDER · CONSUMER</span>{{else if eq . "provider"}}<span class="role">PROVIDER</span>{{else if eq . "consumer"}}<span class="role">CONSUMER</span>{{end}}{{end}}
-
 {{define "breaks"}}{{.}} {{if eq . 1}}break{{else}}breaks{{end}}{{end}}

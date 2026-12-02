@@ -41,14 +41,20 @@ type ShowContractVersionOutput struct {
 
 type ShowContractVersionUseCase struct {
 	contractVersionPageRepository *repository.ContractVersionPageRepository
+	compatibilityRepository       *repository.CompatibilityRepository
 	reportReader                  *breakreport.Reader
 }
 
 func NewShowContractVersionUseCase(
 	contractVersionPageRepository *repository.ContractVersionPageRepository,
+	compatibilityRepository *repository.CompatibilityRepository,
 	reportReader *breakreport.Reader,
 ) *ShowContractVersionUseCase {
-	return &ShowContractVersionUseCase{contractVersionPageRepository: contractVersionPageRepository, reportReader: reportReader}
+	return &ShowContractVersionUseCase{
+		contractVersionPageRepository: contractVersionPageRepository,
+		compatibilityRepository:       compatibilityRepository,
+		reportReader:                  reportReader,
+	}
 }
 
 func (this *ShowContractVersionUseCase) Execute(ctx context.Context, input ShowContractVersionInput) ShowContractVersionOutput {
@@ -64,7 +70,7 @@ func (this *ShowContractVersionUseCase) Execute(ctx context.Context, input ShowC
 	checks, checksTotal := this.contractVersionPageRepository.ListChecksOfVersion(
 		ctx, contractVersion.ParticipantID, contractVersion.Version, pages.PageSize, pages.Offset(input.ChecksPage),
 	)
-	results := this.contractVersionPageRepository.ListResultsOfChecks(ctx, checkIDs(latestChecks, checks))
+	results := this.compatibilityRepository.ListResultsOfChecks(ctx, checkIDs(latestChecks, checks))
 
 	return ShowContractVersionOutput{
 		Status:             ContractVersionFound,

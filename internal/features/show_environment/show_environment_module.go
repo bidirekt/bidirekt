@@ -10,6 +10,7 @@ func Register(kernel *components.Components, reportReader *breakreport.Reader) {
 	useCase := NewShowEnvironmentUseCase(
 		repository.NewEnvironmentPageRepository(kernel.Pool),
 		repository.NewDeploymentRepository(kernel.Pool),
+		repository.NewCompatibilityRepository(kernel.Pool),
 		reportReader,
 	)
 	uiHandler := NewShowEnvironmentUiHandler(useCase)

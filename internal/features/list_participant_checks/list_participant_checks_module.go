@@ -8,7 +8,7 @@ import (
 
 func Register(kernel *components.Components, reportReader *breakreport.Reader) {
 	participantChecksRepository := repository.NewParticipantChecksRepository(kernel.Pool)
-	useCase := NewListParticipantChecksUseCase(participantChecksRepository, reportReader)
+	useCase := NewListParticipantChecksUseCase(participantChecksRepository, repository.NewCompatibilityRepository(kernel.Pool), reportReader)
 	uiHandler := NewListParticipantChecksUiHandler(useCase)
 	kernel.Server.Get("/participants/:name/checks", uiHandler.Handle)
 }

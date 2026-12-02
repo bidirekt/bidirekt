@@ -40,17 +40,20 @@ type ShowEnvironmentOutput struct {
 type ShowEnvironmentUseCase struct {
 	environmentPageRepository *repository.EnvironmentPageRepository
 	deploymentRepository      *repository.DeploymentRepository
+	compatibilityRepository   *repository.CompatibilityRepository
 	reportReader              *breakreport.Reader
 }
 
 func NewShowEnvironmentUseCase(
 	environmentPageRepository *repository.EnvironmentPageRepository,
 	deploymentRepository *repository.DeploymentRepository,
+	compatibilityRepository *repository.CompatibilityRepository,
 	reportReader *breakreport.Reader,
 ) *ShowEnvironmentUseCase {
 	return &ShowEnvironmentUseCase{
 		environmentPageRepository: environmentPageRepository,
 		deploymentRepository:      deploymentRepository,
+		compatibilityRepository:   compatibilityRepository,
 		reportReader:              reportReader,
 	}
 }
@@ -84,7 +87,7 @@ func (this *ShowEnvironmentUseCase) toReportedChecks(ctx context.Context, checks
 	for _, check := range checks {
 		checkIDs = append(checkIDs, check.ID)
 	}
-	resultsByCheck := this.environmentPageRepository.ListResultsByCheck(ctx, checkIDs)
+	resultsByCheck := this.compatibilityRepository.ListResultsOfChecks(ctx, checkIDs)
 
 	reported := make([]ReportedCheck, 0, len(checks))
 	for _, check := range checks {
