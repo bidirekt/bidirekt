@@ -22,19 +22,12 @@ var tabLabels = map[Tab]string{
 
 type ListParticipantPagesPage struct {
 	Tab           Tab
-	Tabs          []TabLink
+	Tabs          []pages.TabLink
 	Name          string
 	NoParticipant bool
 	NothingListed string
 	Participants  []ParticipantRow
 	Pager         pages.Pager
-}
-
-type TabLink struct {
-	Label   string
-	URL     string
-	Count   int
-	Current bool
 }
 
 type ParticipantRow struct {
@@ -53,7 +46,7 @@ func newListParticipantPagesPage(input ListParticipantPagesInput, output ListPar
 	}
 
 	for _, tab := range tabs {
-		page.Tabs = append(page.Tabs, TabLink{
+		page.Tabs = append(page.Tabs, pages.TabLink{
 			Label:   tabLabels[tab],
 			URL:     participantsURL(tab, input.Name),
 			Count:   output.Counts[tab],

@@ -68,14 +68,5 @@ func (this *ShowContractVersionUseCase) breakingOf(ctx context.Context, states [
 		}
 	}
 
-	breaking := make(map[int64][]string, len(blockedIDs))
-	if len(blockedIDs) == 0 {
-		return breaking
-	}
-
-	for checkID, results := range this.compatibilityRepository.ListResultsOfChecks(ctx, blockedIDs) {
-		breaking[checkID] = model.BreakingCounterparts(results)
-	}
-
-	return breaking
+	return this.compatibilityRepository.ListBreakingCounterparts(ctx, blockedIDs)
 }

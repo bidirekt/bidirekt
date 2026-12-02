@@ -90,11 +90,6 @@
 {{end}}
 {{end}}
 
-{{define "cell"}}{{if eq .State "ok"}}{{if .CheckURL}}<a class="mx-st ok" href="{{.CheckURL}}">{{template "icon_check" 14}}Up to date</a>{{else}}<span class="mx-st ok">{{template "icon_check" 14}}Up to date</span>{{end}}<span class="mx-why">newest is deployed</span>
-{{- else if eq .State "bad"}}<a class="mx-st bad" href="{{.CheckURL}}">{{template "icon_x" 14}}Blocked</a><span class="mx-why">{{with .Breaking}}breaks {{range $i, $name := .}}{{if $i}}, {{end}}<span class="name">{{$name}}</span>{{end}} · {{end}}checked {{listTime .CheckedAt}}</span>
-{{- else if eq .State "ready"}}<a class="mx-st ready" href="{{.CheckURL}}">{{template "icon_deploy" 14}}Ready</a><span class="mx-why">can deploy, not deployed now · checked {{listTime .CheckedAt}}</span>
-{{- else}}<span class="mx-st none">{{template "icon_deactivated" 14}}Not asked</span><span class="mx-why">no can-i-deploy yet</span>{{end}}{{end}}
-
 {{define "counterpart"}}{{if not .Checked}}<span class="mx-pv none">– not checked</span>
 {{- else if .Deployable}}<a class="mx-pv ok" href="{{.CheckURL}}">✓ compatible</a>
 {{- else if and .Stored .Breaks}}<a class="mx-pv bad" href="{{.CheckURL}}">✗ {{.Breaks}} {{if eq .Breaks 1}}break{{else}}breaks{{end}}</a>

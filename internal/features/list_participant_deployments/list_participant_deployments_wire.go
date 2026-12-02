@@ -20,16 +20,11 @@ const (
 type ListParticipantDeploymentsPage struct {
 	Header         *model.ParticipantHeader
 	ParticipantURL string
-	Tabs           []TabLink
+	ParticipantTab string
+	Tabs           []pages.TabLink
 	Environment    *model.Environment
 	Deployments    []DeploymentRow
 	Pager          pages.Pager
-}
-
-type TabLink struct {
-	Label   string
-	URL     string
-	Current bool
 }
 
 type DeploymentRow struct {
@@ -45,13 +40,14 @@ func newListParticipantDeploymentsPage(output ListParticipantDeploymentsOutput, 
 	page := ListParticipantDeploymentsPage{
 		Header:         output.Header,
 		ParticipantURL: participantURL(participantName),
-		Tabs:           []TabLink{{Label: "All", URL: participantURL(participantName) + "/deployments", Current: output.Environment == nil}},
+		ParticipantTab: "deployments",
+		Tabs:           []pages.TabLink{{Label: "All", URL: participantURL(participantName) + "/deployments", Current: output.Environment == nil}},
 		Environment:    output.Environment,
 		Deployments:    make([]DeploymentRow, 0, len(output.Deployments)),
 		Pager:          pager,
 	}
 	for _, environment := range output.Environments {
-		page.Tabs = append(page.Tabs, TabLink{
+		page.Tabs = append(page.Tabs, pages.TabLink{
 			Label:   environment.Name,
 			URL:     participantURL(participantName) + "/deployments?" + environmentParam + "=" + strconv.FormatInt(environment.ID, 10),
 			Current: output.Environment != nil && output.Environment.ID == environment.ID,

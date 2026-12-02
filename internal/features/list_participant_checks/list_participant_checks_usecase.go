@@ -73,14 +73,11 @@ func (this *ListParticipantChecksUseCase) Execute(ctx context.Context, input Lis
 		}
 	}
 
-	var resultsByCheck map[int64][]model.CompatibilityCheckResult
-	if len(blockedIDs) > 0 {
-		resultsByCheck = this.compatibilityRepository.ListResultsOfChecks(ctx, blockedIDs)
-	}
+	breaking := this.compatibilityRepository.ListBreakingCounterparts(ctx, blockedIDs)
 
 	listed := make([]ListedCheck, 0, len(checks))
 	for _, check := range checks {
-		listed = append(listed, ListedCheck{Check: check, Breaking: model.BreakingCounterparts(resultsByCheck[check.ID])})
+		listed = append(listed, ListedCheck{Check: check, Breaking: breaking[check.ID]})
 	}
 
 	return ListParticipantChecksOutput{Status: ParticipantChecksListed, Header: header, Checks: listed, Total: total}

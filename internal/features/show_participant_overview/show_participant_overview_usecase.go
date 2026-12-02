@@ -73,12 +73,15 @@ func (this *ShowParticipantOverviewUseCase) Execute(ctx context.Context, input S
 	}
 
 	providers := this.participantOverviewRepository.ListCalls(ctx, header.Participant.ID, pages.PageSize, pages.Offset(input.CallsPage))
+	var unregistered []string
 	for _, provider := range providers {
-		listed := Provider{DeclaredProvider: provider}
 		if !provider.Registered {
-			listed.URL, _ = this.protocolLinks.CounterpartURL(ctx, provider.Name)
+			unregistered = append(unregistered, provider.Name)
 		}
-		output.Calls = append(output.Calls, listed)
+	}
+	urls := this.protocolLinks.CounterpartURLs(ctx, unregistered)
+	for _, provider := range providers {
+		output.Calls = append(output.Calls, Provider{DeclaredProvider: provider, URL: urls[provider.Name]})
 	}
 	output.CallsTotal = header.Calls
 	output.CalledBy, output.CalledByTotal = this.participantOverviewRepository.ListCalledBy(
@@ -96,14 +99,5 @@ func (this *ShowParticipantOverviewUseCase) breakingOf(ctx context.Context, stat
 		}
 	}
 
-	breaking := make(map[int64][]string, len(blockedIDs))
-	if len(blockedIDs) == 0 {
-		return breaking
-	}
-
-	for checkID, results := range this.compatibilityRepository.ListResultsOfChecks(ctx, blockedIDs) {
-		breaking[checkID] = model.BreakingCounterparts(results)
-	}
-
-	return breaking
+	return this.compatibilityRepository.ListBreakingCounterparts(ctx, blockedIDs)
 }

@@ -183,6 +183,19 @@ func (this *CompatibilityRepository) ListResultsOfChecks(ctx context.Context, ch
 	return resultsByCheck
 }
 
+func (this *CompatibilityRepository) ListBreakingCounterparts(ctx context.Context, checkIDs []int64) map[int64][]string {
+	breaking := make(map[int64][]string, len(checkIDs))
+	if len(checkIDs) == 0 {
+		return breaking
+	}
+
+	for checkID, results := range this.ListResultsOfChecks(ctx, checkIDs) {
+		breaking[checkID] = model.BreakingCounterparts(results)
+	}
+
+	return breaking
+}
+
 func (this *CompatibilityRepository) GetVerdict(
 	ctx context.Context,
 	one, two int64,

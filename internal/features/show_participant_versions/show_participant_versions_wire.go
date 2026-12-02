@@ -17,6 +17,7 @@ const (
 type ShowParticipantVersionsPage struct {
 	Header         *model.ParticipantHeader
 	ParticipantURL string
+	ParticipantTab string
 	Versions       []VersionRow
 	Pager          pages.Pager
 }
@@ -32,6 +33,7 @@ func newShowParticipantVersionsPage(output ShowParticipantVersionsOutput, pager 
 	page := ShowParticipantVersionsPage{
 		Header:         header,
 		ParticipantURL: participantURL(header.Participant.Name),
+		ParticipantTab: "versions",
 		Versions:       make([]VersionRow, len(versions)),
 		Pager:          pager,
 	}

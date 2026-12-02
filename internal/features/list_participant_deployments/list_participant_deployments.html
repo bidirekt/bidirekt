@@ -2,20 +2,7 @@
 
 {{define "content"}}
 {{with .Page}}
-{{$name := .Header.Participant.Name}}
-<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><span aria-current="page">{{$name}}</span></nav>
-<div class="head">
-  <div>
-    <h1 class="mono">{{$name}}</h1>
-    <p class="sub">Calls {{template "participants" .Header.Calls}} · called by {{template "participants" .Header.CalledBy}} · {{if .Header.PublishedAt.Valid}}newest published {{listTime .Header.PublishedAt.Time}}{{else}}never published{{end}}</p>
-  </div>
-</div>
-<nav class="tabs" aria-label="Participant">
-  <a href="{{.ParticipantURL}}">Overview <span class="count">{{.Header.Environments}}</span></a>
-  <a href="{{.ParticipantURL}}/versions">Versions <span class="count">{{.Header.Versions}}</span></a>
-  <a href="{{.ParticipantURL}}/deployments" aria-current="page">Deployments <span class="count">{{.Header.Deployments}}</span></a>
-  <a href="{{.ParticipantURL}}/checks">Checks <span class="count">{{.Header.Checks}}</span></a>
-</nav>
+{{template "participant_header" .}}
 {{if eq .Header.Versions 0}}
 <section class="sheet">
   <div class="empty">
@@ -65,5 +52,3 @@
 {{end}}
 {{end}}
 {{end}}
-
-{{define "participants"}}{{if eq . 0}}none{{else if eq . 1}}1 participant{{else}}{{.}} participants{{end}}{{end}}

@@ -305,6 +305,12 @@ func (this *PluginSuite) TestCounterpartURLIsTheGraphPageOfAGraphNameOnly() {
 	this.False(participantFound)
 }
 
+func (this *PluginSuite) TestCounterpartURLsAreTheGraphPagesOfTheGraphNamesOnly() {
+	urls := this.plugin.CounterpartURLs(context.Background(), this.pool, []string{"petstore_graph", "pets_api", "ghost_api"})
+
+	this.Equal(map[string]string{"petstore_graph": "/graphs/petstore_graph"}, urls)
+}
+
 func (this *PluginSuite) TestParticipantLinksAreNoneWithoutADeployedVersion() {
 	this.Empty(this.plugin.ParticipantLinks(context.Background(), this.pool, 1))
 }

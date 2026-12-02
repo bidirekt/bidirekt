@@ -23,16 +23,11 @@ var tabLabels = map[Tab]string{
 type ListParticipantChecksPage struct {
 	Header         *model.ParticipantHeader
 	ParticipantURL string
+	ParticipantTab string
 	Tab            Tab
-	Tabs           []TabLink
+	Tabs           []pages.TabLink
 	Checks         []CheckRow
 	Pager          pages.Pager
-}
-
-type TabLink struct {
-	Label   string
-	URL     string
-	Current bool
 }
 
 type CheckRow struct {
@@ -45,11 +40,12 @@ func newListParticipantChecksPage(tab Tab, output ListParticipantChecksOutput, p
 	page := ListParticipantChecksPage{
 		Header:         output.Header,
 		ParticipantURL: participantURL(participantName),
+		ParticipantTab: "checks",
 		Tab:            tab,
 		Pager:          pager,
 	}
 	for _, each := range tabs {
-		page.Tabs = append(page.Tabs, TabLink{
+		page.Tabs = append(page.Tabs, pages.TabLink{
 			Label:   tabLabels[each],
 			URL:     participantURL(participantName) + "/checks?" + url.Values{tabParam: {string(each)}}.Encode(),
 			Current: each == tab,

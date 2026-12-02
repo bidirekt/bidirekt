@@ -8,6 +8,10 @@ import (
 	"github.com/bidirekt/broker/internal/repository"
 )
 
+const graphsNamedQuery = `
+	SELECT DISTINCT graph_name FROM graphql_graph_members WHERE graph_name = ANY($1)
+`
+
 const deployedGraphsQuery = `
 	SELECT
 		cd.participant_id, e.id, gm.graph_name
@@ -44,6 +48,32 @@ func (this Plugin) CounterpartURL(ctx context.Context, q repository.Querier, nam
 	}
 
 	return graphURL(name), true
+}
+
+func (this Plugin) CounterpartURLs(ctx context.Context, q repository.Querier, names []string) map[string]string {
+	rows, err := q.Query(ctx, graphsNamedQuery, names)
+	if err != nil {
+		panic(fmt.Errorf("error listing graph names: %w", err))
+	}
+
+	defer rows.Close()
+
+	urls := map[string]string{}
+
+	for rows.Next() {
+		var graph string
+		if err := rows.Scan(&graph); err != nil {
+			panic(fmt.Errorf("error scanning graph name: %w", err))
+		}
+
+		urls[graph] = graphURL(graph)
+	}
+
+	if err := rows.Err(); err != nil {
+		panic(fmt.Errorf("error reading graph names: %w", err))
+	}
+
+	return urls
 }
 
 func deployedGraphs(ctx context.Context, q repository.Querier, participantIDs []int64) map[int64][]repository.EnvironmentName {

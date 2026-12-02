@@ -18,16 +18,10 @@ const (
 	showParticipantOverviewTemplate = "show_participant_overview.html"
 )
 
-var cellStates = map[model.CellState]string{
-	model.CellUpToDate: "ok",
-	model.CellBlocked:  "bad",
-	model.CellReady:    "ready",
-	model.CellNotAsked: "none",
-}
-
 type ShowParticipantOverviewPage struct {
 	Header         *model.ParticipantHeader
 	ParticipantURL string
+	ParticipantTab string
 	Rows           []EnvironmentRow
 	Calls          []Provider
 	CallsPager     pages.Pager
@@ -53,6 +47,7 @@ func newShowParticipantOverviewPage(output ShowParticipantOverviewOutput, callsP
 	page := ShowParticipantOverviewPage{
 		Header:         output.Header,
 		ParticipantURL: participantURL(output.Header.Participant.Name),
+		ParticipantTab: "overview",
 		Calls:          make([]Provider, 0, len(output.Calls)),
 		CallsPager:     callsPager,
 		CalledBy:       make([]Consumer, 0, len(output.CalledBy)),
@@ -60,7 +55,7 @@ func newShowParticipantOverviewPage(output ShowParticipantOverviewOutput, callsP
 	}
 
 	for _, state := range output.States {
-		row := EnvironmentRow{Environment: state.Environment, State: cellStates[state.ToCellState()]}
+		row := EnvironmentRow{Environment: state.Environment, State: pages.CellState(state.ToCellState())}
 		if state.LatestCheck != nil {
 			row.CheckURL = checkURL(state.LatestCheck.ID)
 			row.CheckedAt = state.LatestCheck.CreatedAt

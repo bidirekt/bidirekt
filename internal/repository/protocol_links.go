@@ -34,3 +34,20 @@ func (this *ProtocolLinks) CounterpartURL(ctx context.Context, name string) (str
 
 	return "", false
 }
+
+func (this *ProtocolLinks) CounterpartURLs(ctx context.Context, names []string) map[string]string {
+	urls := map[string]string{}
+	if len(names) == 0 {
+		return urls
+	}
+
+	for _, protocol := range this.links {
+		for name, url := range protocol.CounterpartURLs(ctx, this.pool, names) {
+			if _, found := urls[name]; !found {
+				urls[name] = url
+			}
+		}
+	}
+
+	return urls
+}

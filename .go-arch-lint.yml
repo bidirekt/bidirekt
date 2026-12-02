@@ -298,7 +298,7 @@ deps:
     canUse: [fiber, fasthttp]
   components_pages:
     mayDependOn: [components_access, model]
-    canUse: [fiber]
+    canUse: [fiber, guregu_null]
   components_passwords:
     canUse: [x_crypto]
   components_respond:

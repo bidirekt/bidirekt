@@ -193,11 +193,22 @@ func (this *IntegrationSuite) TestListParticipantDeployments_FiltersByEnvironmen
 	this.Contains(body, `Deployments <span class="count">4</span>`)
 }
 
+func (this *IntegrationSuite) TestListParticipantDeployments_EmptyEnvironmentListsEveryEnvironment() {
+	this.historyForParticipantDeployments()
+
+	status, _, body := this.getPage(participantDeploymentsPath+"?environment=", this.signInAsAdmin())
+
+	this.Equal(http.StatusOK, status)
+	environments, _, _ := this.deploymentRowsForParticipantDeployments(body)
+	this.Equal([]string{"staging", "production", "production", "production"}, environments)
+	this.Contains(body, `<a class="chip" href="/participants/petstore_api/deployments" aria-current="page">All</a>`)
+}
+
 func (this *IntegrationSuite) TestListParticipantDeployments_InvalidOrUnknownEnvironmentIsNotFound() {
 	this.historyForParticipantDeployments()
 	cookie := this.signInAsAdmin()
 
-	for _, query := range []string{"?environment=999", "?environment=0", "?environment=01", "?environment=%2B1", "?environment=", "?environment=abc"} {
+	for _, query := range []string{"?environment=999", "?environment=0", "?environment=01", "?environment=%2B1", "?environment=abc"} {
 		status, header, body := this.getPage(participantDeploymentsPath+query, cookie)
 		this.Equal(http.StatusNotFound, status, query)
 		this.Equal("text/html; charset=utf-8", header.Get("Content-Type"), query)
