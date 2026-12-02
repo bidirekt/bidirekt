@@ -42,14 +42,6 @@ func (this Plugin) ProviderAliases(ctx context.Context, q repository.Querier, pa
 	return deployedGraphs(ctx, q, participantIDs)
 }
 
-func (this Plugin) CounterpartURL(ctx context.Context, q repository.Querier, name string) (string, bool) {
-	if !NewGraphLoader(q).GraphNamed(ctx, name) {
-		return "", false
-	}
-
-	return graphURL(name), true
-}
-
 func (this Plugin) CounterpartURLs(ctx context.Context, q repository.Querier, names []string) map[string]string {
 	rows, err := q.Query(ctx, graphsNamedQuery, names)
 	if err != nil {

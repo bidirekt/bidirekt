@@ -296,15 +296,6 @@ func (this *PluginSuite) TestReservedParticipantNameReservesAGraphName() {
 	this.False(freeReserved)
 }
 
-func (this *PluginSuite) TestCounterpartURLIsTheGraphPageOfAGraphNameOnly() {
-	url, found := this.plugin.CounterpartURL(context.Background(), this.pool, "petstore_graph")
-	_, participantFound := this.plugin.CounterpartURL(context.Background(), this.pool, "pets_api")
-
-	this.True(found)
-	this.Equal("/graphs/petstore_graph", url)
-	this.False(participantFound)
-}
-
 func (this *PluginSuite) TestCounterpartURLsAreTheGraphPagesOfTheGraphNamesOnly() {
 	urls := this.plugin.CounterpartURLs(context.Background(), this.pool, []string{"petstore_graph", "pets_api", "ghost_api"})
 

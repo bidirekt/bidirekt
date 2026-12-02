@@ -84,9 +84,8 @@ func (this *ShowParticipantOverviewUseCase) Execute(ctx context.Context, input S
 		output.Calls = append(output.Calls, Provider{DeclaredProvider: provider, URL: urls[provider.Name]})
 	}
 	output.CallsTotal = header.Calls
-	output.CalledBy, output.CalledByTotal = this.participantOverviewRepository.ListCalledBy(
-		ctx, header.Participant.ID, pages.PageSize, pages.Offset(input.CalledByPage),
-	)
+	output.CalledBy = this.participantOverviewRepository.ListCalledBy(ctx, header.Participant.ID, pages.PageSize, pages.Offset(input.CalledByPage))
+	output.CalledByTotal = header.CalledBy
 
 	return output
 }

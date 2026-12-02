@@ -108,11 +108,7 @@ func (this *ParticipantOverviewRepository) ListCalls(ctx context.Context, partic
 	return providers
 }
 
-func (this *ParticipantOverviewRepository) ListCalledBy(
-	ctx context.Context,
-	participantID int64,
-	limit, offset int,
-) (consumers []string, total int) {
+func (this *ParticipantOverviewRepository) ListCalledBy(ctx context.Context, participantID int64, limit, offset int) []string {
 	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		panic(fmt.Errorf("error starting transaction: %w", err))
@@ -120,7 +116,5 @@ func (this *ParticipantOverviewRepository) ListCalledBy(
 
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	calledBy := calledByOf(ctx, tx, this.links, []int64{participantID})
-
-	return listCalledBy(ctx, tx, calledBy, limit, offset), countCalledBy(ctx, tx, calledBy)[participantID]
+	return listCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{participantID}), limit, offset)
 }

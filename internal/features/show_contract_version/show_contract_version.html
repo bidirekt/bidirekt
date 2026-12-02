@@ -53,4 +53,4 @@
 {{- else if eq .State "bad"}}{{template "cell_blocked" .}}
 {{- else if eq .State "ready"}}{{template "cell_ready" .}}
 {{- else if eq .State "was"}}<span class="mx-st none">{{template "icon_rollback" 14}}Not deployed</span><span class="mx-why">ran here before</span>
-{{- else}}<span class="mx-st none">{{template "icon_deactivated" 14}}Not asked</span><span class="mx-why">no can-i-deploy yet</span>{{end}}{{end}}
+{{- else}}{{template "cell_not_asked"}}{{end}}{{end}}

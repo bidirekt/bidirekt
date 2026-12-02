@@ -50,8 +50,8 @@
         <td colspan="2"><span class="muted">shares no resource with anyone</span></td>
         <td data-l="Newest published">{{listTime .PublishedAt.Time}}</td>
         {{else}}
-        <td data-l="Calls">{{if .Calls}}<a href="{{.URL}}">{{template "participants" .Calls}}</a>{{else}}<span class="muted">none</span>{{end}}</td>
-        <td data-l="Called by">{{if .CalledBy}}<a href="{{.URL}}">{{template "participants" .CalledBy}}</a>{{else}}<span class="muted">none</span>{{end}}</td>
+        <td data-l="Calls">{{if .Calls}}<a href="{{.URL}}">{{template "participant_count" .Calls}}</a>{{else}}<span class="muted">none</span>{{end}}</td>
+        <td data-l="Called by">{{if .CalledBy}}<a href="{{.URL}}">{{template "participant_count" .CalledBy}}</a>{{else}}<span class="muted">none</span>{{end}}</td>
         <td data-l="Newest published">{{listTime .PublishedAt.Time}}</td>
         {{end}}
       </tr>
@@ -68,5 +68,3 @@
 {{end}}
 {{end}}
 {{end}}
-
-{{define "participants"}}{{.}} {{if eq . 1}}participant{{else}}participants{{end}}{{end}}

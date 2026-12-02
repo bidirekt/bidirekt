@@ -37,7 +37,7 @@
     {{if .Calls}}
     <ul class="list">
       {{range .Calls}}
-      <li><span class="role">PROVIDER</span>{{if .URL}}<a class="name" href="{{.URL}}">{{.Name}}</a>{{else}}<span class="name">{{.Name}}</span>{{end}}</li>
+      <li>{{template "role" "provider"}}{{if .URL}}<a class="name" href="{{.URL}}">{{.Name}}</a>{{else}}<span class="name">{{.Name}}</span>{{end}}</li>
       {{end}}
     </ul>
     {{template "pager" .CallsPager}}
@@ -50,7 +50,7 @@
     {{if .CalledBy}}
     <ul class="list">
       {{range .CalledBy}}
-      <li><span class="role">CONSUMER</span><a class="name" href="{{.URL}}">{{.Name}}</a></li>
+      <li>{{template "role" "consumer"}}<a class="name" href="{{.URL}}">{{.Name}}</a></li>
       {{end}}
     </ul>
     {{template "pager" .CalledByPager}}
