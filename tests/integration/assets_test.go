@@ -51,6 +51,32 @@ func (this *IntegrationSuite) TestHappyPath_StylesheetIsServedAsCSS() {
 	this.Contains(contentType, "text/css")
 }
 
+func (this *IntegrationSuite) TestHappyPath_FaviconIsServedAsSVG() {
+	status, contentType, body := this.fetchAsset("/assets/favicon.svg")
+	this.Equal(http.StatusOK, status)
+	this.Contains(contentType, "image/svg+xml")
+	this.Contains(body, "🤝")
+}
+
+func (this *IntegrationSuite) TestHappyPath_SignedOutPagesLinkTheFavicon() {
+	_, _, body := this.fetchAsset("/sign-in")
+	this.Contains(body, `<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">`)
+}
+
+func (this *IntegrationSuite) TestHappyPath_SignedInPagesLinkTheFavicon() {
+	req := httptest.NewRequest("GET", "/", nil)
+	req.AddCookie(&http.Cookie{Name: "bidirekt_session", Value: this.signInAsAdmin()})
+
+	resp, err := this.Components.Server.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
+	this.Require().NoError(err)
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(resp.Body)
+	this.Require().NoError(err)
+
+	this.Equal(http.StatusOK, resp.StatusCode)
+	this.Contains(string(body), `<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">`)
+}
+
 func (this *IntegrationSuite) TestUnhappyPath_AssetsAreServedOnlyAtTheirExactPath() {
 	req := httptest.NewRequest("GET", "/ASSETS/bundle.css", nil)
 	req.AddCookie(&http.Cookie{Name: "bidirekt_session", Value: this.signInAsAdmin()})
