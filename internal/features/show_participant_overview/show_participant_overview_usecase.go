@@ -2,7 +2,6 @@ package show_participant_overview
 
 import (
 	"context"
-	"slices"
 
 	"github.com/bidirekt/broker/internal/components/pages"
 	"github.com/bidirekt/broker/internal/model"
@@ -103,12 +102,7 @@ func (this *ShowParticipantOverviewUseCase) breakingOf(ctx context.Context, stat
 	}
 
 	for checkID, results := range this.compatibilityRepository.ListResultsOfChecks(ctx, blockedIDs) {
-		for _, result := range results {
-			if !result.Deployable {
-				breaking[checkID] = append(breaking[checkID], result.CounterpartName)
-			}
-		}
-		slices.Sort(breaking[checkID])
+		breaking[checkID] = model.BreakingCounterparts(results)
 	}
 
 	return breaking

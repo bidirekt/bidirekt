@@ -2,7 +2,6 @@ package show_contract_version
 
 import (
 	"context"
-	"slices"
 
 	"github.com/bidirekt/broker/internal/model"
 	"github.com/bidirekt/broker/internal/repository"
@@ -75,12 +74,7 @@ func (this *ShowContractVersionUseCase) breakingOf(ctx context.Context, states [
 	}
 
 	for checkID, results := range this.compatibilityRepository.ListResultsOfChecks(ctx, blockedIDs) {
-		for _, result := range results {
-			if !result.Deployable {
-				breaking[checkID] = append(breaking[checkID], result.CounterpartName)
-			}
-		}
-		slices.Sort(breaking[checkID])
+		breaking[checkID] = model.BreakingCounterparts(results)
 	}
 
 	return breaking

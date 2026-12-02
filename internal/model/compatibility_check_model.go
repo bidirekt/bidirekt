@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/guregu/null"
@@ -30,4 +31,16 @@ type CompatibilityCheckResult struct {
 	VerdictContractIDTwo     null.Int
 	Deployable               bool
 	Role                     CounterpartRole
+}
+
+func BreakingCounterparts(results []CompatibilityCheckResult) []string {
+	var names []string
+	for _, result := range results {
+		if !result.Deployable {
+			names = append(names, result.CounterpartName)
+		}
+	}
+	slices.Sort(names)
+
+	return names
 }

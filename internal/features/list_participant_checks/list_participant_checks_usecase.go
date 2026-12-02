@@ -2,7 +2,6 @@ package list_participant_checks
 
 import (
 	"context"
-	"slices"
 
 	"github.com/bidirekt/broker/internal/components/pages"
 	"github.com/bidirekt/broker/internal/model"
@@ -81,14 +80,7 @@ func (this *ListParticipantChecksUseCase) Execute(ctx context.Context, input Lis
 
 	listed := make([]ListedCheck, 0, len(checks))
 	for _, check := range checks {
-		var breaking []string
-		for _, result := range resultsByCheck[check.ID] {
-			if !result.Deployable {
-				breaking = append(breaking, result.CounterpartName)
-			}
-		}
-		slices.Sort(breaking)
-		listed = append(listed, ListedCheck{Check: check, Breaking: breaking})
+		listed = append(listed, ListedCheck{Check: check, Breaking: model.BreakingCounterparts(resultsByCheck[check.ID])})
 	}
 
 	return ListParticipantChecksOutput{Status: ParticipantChecksListed, Header: header, Checks: listed, Total: total}
