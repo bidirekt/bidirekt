@@ -48,21 +48,12 @@ const (
 			cd.version
 		FROM (
 			SELECT DISTINCT
-				r.consumed_provider AS provider
+				dp.provider
 			FROM
 				latest_contract_versions l
-				JOIN resources r ON r.participant_id = l.participant_id
-				JOIN LATERAL (
-					SELECT change_type
-					FROM resource_versions
-					WHERE resource_id = r.id AND contract_id <= l.contract_id
-					ORDER BY contract_id DESC
-					LIMIT 1
-				) rv ON true
+				JOIN declared_providers dp ON dp.contract_id = l.contract_id
 			WHERE
 				l.participant_id = $1
-				AND r.direction = 'consumes'
-				AND rv.change_type = 'added'
 		) consumed
 			LEFT JOIN participants p ON p.name = consumed.provider
 			LEFT JOIN current_deployments cd ON cd.participant_id = p.id
@@ -82,19 +73,10 @@ const (
 			EXISTS (
 				SELECT 1
 				FROM
-					resources r
-					JOIN LATERAL (
-						SELECT change_type
-						FROM resource_versions
-						WHERE resource_id = r.id AND contract_id <= cd.contract_id
-						ORDER BY contract_id DESC
-						LIMIT 1
-					) rv ON true
+					declared_providers dp
 				WHERE
-					r.participant_id = cd.participant_id
-					AND r.direction = 'consumes'
-					AND r.consumed_provider = $1
-					AND rv.change_type = 'added'
+					dp.contract_id = cd.contract_id
+					AND dp.provider = $1
 			)
 		ORDER BY
 			e.position, p.name COLLATE "C"

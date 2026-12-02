@@ -22,38 +22,20 @@ const (
 			(SELECT count(*) FROM compatibility_checks WHERE participant_id = p.id),
 			(SELECT count(*) FROM (
 				SELECT
-					r.consumed_provider
+					dp.provider
 				FROM
-					resources r
-					JOIN LATERAL (
-						SELECT change_type
-						FROM resource_versions
-						WHERE resource_id = r.id AND contract_id <= lcv.contract_id
-						ORDER BY contract_id DESC
-						LIMIT 1
-					) rv ON true
+					declared_providers dp
 				WHERE
-					r.participant_id = p.id
-					AND r.direction = 'consumes'
-					AND rv.change_type = 'added'
+					dp.contract_id = lcv.contract_id
 				UNION
 				SELECT
 					consumer.name
 				FROM
 					current_deployments cd
 					JOIN participants consumer ON consumer.id = cd.participant_id
-					JOIN resources r ON r.participant_id = cd.participant_id
-					JOIN LATERAL (
-						SELECT change_type
-						FROM resource_versions
-						WHERE resource_id = r.id AND contract_id <= cd.contract_id
-						ORDER BY contract_id DESC
-						LIMIT 1
-					) rv ON true
+					JOIN declared_providers dp ON dp.contract_id = cd.contract_id
 				WHERE
-					r.direction = 'consumes'
-					AND r.consumed_provider = p.name
-					AND rv.change_type = 'added'
+					dp.provider = p.name
 			) relations)
 		FROM
 			participants p
