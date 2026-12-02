@@ -291,7 +291,9 @@
 .mx thead th{border-top:0;font-size:12px;font-weight:600;color:var(--muted);background:var(--raised)}
 .mx tbody th{font-weight:400}
 .mx-pn{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
-.mx-tog{display:inline-flex;color:var(--muted)!important;transition:transform .15s}
+.mx-pt{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.mx-pt .name{min-width:0;overflow-wrap:break-word}
+.mx-tog{display:inline-flex;flex:none;color:var(--muted)!important;transition:transform .15s}
 .mx-row.open .mx-tog{transform:rotate(90deg)}
 .mx-st{display:inline-flex;align-items:center;gap:6px;font-weight:600}
 .mx-st.ok{color:var(--status-ink)}

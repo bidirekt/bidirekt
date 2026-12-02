@@ -178,7 +178,7 @@ func (this *IntegrationSuite) TestShowCompatibility_CellsSayTheStateWhyAndWhenCh
 	_, _, body := this.getPage("/compatibility?tab=all", this.signInAsAdmin())
 
 	this.Regexp(`<td data-l="production"><a class="mx-st bad" href="/checks/`+matrix.blockedID+`"><svg[^>]*><path[^>]*/></svg>Blocked</a><span class="mx-why">breaks [^<]*(<span class="name">[a-z_]+</span>, )*<span class="name">petstore_web</span> · checked <time class="time" datetime="`, body)
-	this.Regexp(`<td data-l="staging"><a class="mx-st ready" href="/checks/`+matrix.readyID+`"><svg.*?</svg>Ready</a><span class="mx-why">can deploy, not deployed yet · checked <time class="time" datetime="`, body)
+	this.Regexp(`<td data-l="staging"><a class="mx-st ready" href="/checks/`+matrix.readyID+`"><svg.*?</svg>Ready</a><span class="mx-why">can deploy, not deployed now · checked <time class="time" datetime="`, body)
 	this.Regexp(`<td data-l="staging"><a class="mx-st ok" href="/checks/`+matrix.upToDate+`"><svg.*?</svg>Up to date</a><span class="mx-why">newest is deployed</span></td>`, body)
 	this.Regexp(`<td data-l="production"><span class="mx-st ok"><svg.*?</svg>Up to date</span><span class="mx-why">newest is deployed</span></td>`, body)
 	this.Regexp(`<td data-l="staging"><span class="mx-st none"><svg.*?</svg>Not asked</span><span class="mx-why">no can-i-deploy yet</span></td>`, body)
