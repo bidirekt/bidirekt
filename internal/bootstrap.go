@@ -20,6 +20,7 @@ import (
 	"github.com/bidirekt/broker/internal/features/generate_link"
 	"github.com/bidirekt/broker/internal/features/health"
 	"github.com/bidirekt/broker/internal/features/invite_user"
+	"github.com/bidirekt/broker/internal/features/list_activity"
 	"github.com/bidirekt/broker/internal/features/list_environment_checks"
 	"github.com/bidirekt/broker/internal/features/list_environment_deployments"
 	"github.com/bidirekt/broker/internal/features/list_environment_pages"
@@ -197,7 +198,8 @@ func RunWith(modules []Module) (*components.Components, error) {
 	list_environment_deployments.Register(kernel)
 	list_environment_checks.Register(kernel)
 	show_compatibility.Register(kernel, reportReader)
-	show_overview.Register(kernel, reportReader)
+	show_overview.Register(kernel)
+	list_activity.Register(kernel)
 
 	for _, module := range modules {
 		if module.RegisterRoutes != nil {

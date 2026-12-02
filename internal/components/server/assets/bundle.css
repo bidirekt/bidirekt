@@ -198,27 +198,73 @@
 .statstrip div:first-child{border-left:0}
 .statstrip b{display:block;font-size:20px;font-weight:650;line-height:1.2}
 .statstrip span{font-size:13px;color:var(--muted)}
-.attn{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:14px 20px;border-top:1px solid var(--rule)}
-.attn:first-of-type{border-top:0}
-.attn .ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--alert-bg);color:var(--alert-ink);border:1px solid var(--alert-line);flex:none}
-.attn .what{flex:1 1 260px;min-width:0;font-size:14px}
-.attn .what b{font-weight:600}
-.dep td .v2{display:flex;flex-direction:column;gap:2px}
-.dep td .v2 .time{font-size:12px}
-.feed{list-style:none;margin:0;padding:0}
-.feed li{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:8px 14px;align-items:center;padding:12px 20px;border-top:1px solid var(--rule);font-size:14px}
-.feed li:first-child{border-top:0}
-.feed .ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--raised);border:1px solid var(--border);color:var(--muted)}
-.feed .ic.yes{background:var(--status-bg);color:var(--status-ink);border-color:var(--status-line)}
-.feed .ic.no{background:var(--alert-bg);color:var(--alert-ink);border-color:var(--alert-line)}
-.feed .ic.rb{background:var(--notice-bg);color:var(--notice-ink);border-color:var(--notice)}
-.feed .what{min-width:0;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
-.feed .arrow{color:var(--muted)}
-.feed .ev{white-space:nowrap}
-.feed .time{text-align:right}
+.headline{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:16px 20px;border-radius:var(--r-sheet);border:1px solid var(--border);background:var(--surface);font-size:15px}
+.headline b{font-weight:650}
+.headline .big{font-size:32px;font-weight:650;line-height:1}
+.headline .btn{margin-left:auto}
+.headline.bad{background:var(--alert-bg);border-color:var(--alert-line);color:var(--alert-ink)}
+.headline.ok{background:var(--status-bg);border-color:var(--status-line);color:var(--status-ink)}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+.flow-env{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--border);border-radius:var(--r-sheet);background:var(--surface);color:var(--muted);font-size:13px}
+.flow-env .badge.env{display:block;overflow-wrap:anywhere}
+.flow-env .big{font-size:24px;font-weight:650;line-height:1;color:var(--text)}
+.flow-step{flex:0 1 160px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px;text-align:center;font-size:12px;color:var(--muted)}
+.flow-step .name{font-size:12px}
+.flow-arrow{color:var(--control)}
+.bk .flow-step a.bad{color:var(--alert-ink)}
+.bk .flow-step a.ready{color:var(--accent)}
 @media (max-width:640px){
-  .feed li{grid-template-columns:28px minmax(0,1fr)}
-  .feed .ev,.feed .time{grid-column:2;text-align:left}
+  .flow{flex-direction:column}
+  .flow-env,.flow-step{flex:none}
+  .flow-arrow{transform:rotate(90deg);margin:14px 0}
+}
+/* chart bars: the fills are fixed (#4c9bff yes, #f85149 no); heights come as SVG geometry because the CSP forbids inline styles */
+.chart{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px 20px;border:1px solid var(--border);border-radius:var(--r-sheet);background:var(--surface)}
+.chart-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+.chart .legend{margin:0;font-size:12px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px}
+.sw.yes,.bar .yes{background:#4c9bff;fill:#4c9bff}
+.sw.no,.bar .no{background:#f85149;fill:#f85149}
+.plot{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:6px;margin-top:8px}
+.ticks{display:flex;flex-direction:column;justify-content:space-between;height:140px;font-size:11px;line-height:1;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.ticks span{margin:-.5em 0}
+.bars{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:2px;height:140px;border-bottom:1px solid var(--control);background:linear-gradient(var(--rule),var(--rule)) 0 0/100% 1px no-repeat,linear-gradient(var(--rule),var(--rule)) 0 50%/100% 1px no-repeat}
+.bar{position:relative;display:flex;justify-content:center;min-width:0;height:140px}
+.bar svg{display:block;width:min(24px,100%);height:140px}
+.bars:hover .bar:not(:hover) svg,.bars:focus-within .bar:not(:focus) svg{opacity:.5}
+.bar .tip{display:none;position:absolute;bottom:calc(100% + 6px);z-index:2;padding:6px 10px;border:1px solid var(--border);border-radius:var(--r-ctl);background:var(--surface);box-shadow:0 4px 12px rgb(0 0 0/.15);font-size:12px;white-space:nowrap;color:var(--text)}
+.bar:nth-child(-n+7) .tip{left:0}
+.bar:nth-child(n+8) .tip{right:0}
+.bar:hover .tip,.bar:focus .tip{display:block}
+.days{grid-column:2;display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:2px;font-size:11px;color:var(--muted)}
+.days span{white-space:nowrap}
+.days span:first-child{justify-self:start}
+.days span:nth-child(8){justify-self:center}
+.days span:last-child{justify-self:end}
+.chart-table summary{cursor:pointer;color:var(--accent);font-size:13px}
+.chart-table .t{margin-top:8px}
+.chart-table .t th,.chart-table .t td{padding:6px 12px;font-variant-numeric:tabular-nums}
+.chart-table tbody th{background:none;border-bottom:0;border-top:1px solid var(--rule);color:var(--text);font-weight:400;font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px}
+.card{display:flex;flex-direction:column;gap:10px;padding:16px 20px;border:1px solid var(--border);border-radius:var(--r-sheet);background:var(--surface)}
+.card .k{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.card .big{font-size:28px;font-weight:650;line-height:1}
+.lines{display:flex;flex-direction:column;gap:6px;margin:0;font-size:13px}
+.lines div{display:flex;justify-content:space-between;gap:8px}
+.lines dt{color:var(--muted)}
+.lines dd{margin:0;font-weight:600}
+.overview-foot{text-align:right;font-size:13px}
+
+/* ---------- activity ---------- */
+.act-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.act-bar .mx-filter{padding-bottom:0}
+.t .day th{padding:8px 20px;border-top:1px solid var(--border)}
+.t tbody:first-of-type .day th{border-top:0}
+.mx-st.dep{color:var(--accent)}
+@media (max-width:640px){
+  .t.stack .day{padding:0}
+  .t.stack .day th{display:block}
+  .t.stack td:empty{display:none}
 }
 
 /* ---------- code ---------- */

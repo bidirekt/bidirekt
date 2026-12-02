@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/bidirekt/broker/internal/model"
 	"github.com/jackc/pgx/v5"
@@ -19,96 +20,43 @@ const (
 			(SELECT COUNT(*) FROM compatibility_checks WHERE created_at >= date_trunc('month', now(), 'UTC'))
 	`
 
-	listOverviewSaidNoChecksQuery = `
-		SELECT
-			c.id, p.id, p.name, c.contract_id, c.version, e.id,
-			COALESCE(c.environment_name, e.name), c.deployable, c.report, c.created_at,
-			EXISTS (
-				SELECT 1
-				FROM deployments d
-				WHERE d.participant_id = p.id
-					AND d.environment_id = e.id
-					AND d.version = c.version
-					AND d.deployed_at > c.created_at
-			),
-			COUNT(*) OVER ()
-		FROM
-			participants p
-			CROSS JOIN environments e
-			CROSS JOIN LATERAL (
-				SELECT
-					id, contract_id, version, environment_name, deployable, report, created_at
-				FROM
-					compatibility_checks
-				WHERE
-					participant_id = p.id
-					AND environment_id = e.id
-				ORDER BY
-					created_at DESC, id DESC
-				LIMIT 1
-			) c
-		WHERE
-			NOT c.deployable
-		ORDER BY
-			c.created_at DESC, c.id DESC
-		LIMIT $1
-	`
-
 	listOverviewEnvironmentsQuery = `
 		SELECT
-			id, name
+			e.id, e.name, (SELECT COUNT(*) FROM current_deployments c WHERE c.environment_id = e.id)
 		FROM
-			environments
+			environments e
 		ORDER BY
-			position
+			e.position
 	`
 
-	listOverviewCurrentDeploymentsQuery = `
-		WITH shown AS (
+	listOverviewDaysQuery = `
+		WITH checks AS (
 			SELECT
-				c.participant_id, p.name, MAX(c.deployed_at) AS last_deployed_at, COUNT(*) OVER () AS total
+				date_trunc('day', created_at AT TIME ZONE 'UTC') AS day,
+				COUNT(*) FILTER (WHERE deployable) AS deployable,
+				COUNT(*) FILTER (WHERE NOT deployable) AS blocked
 			FROM
-				current_deployments c
-				JOIN participants p ON p.id = c.participant_id
+				compatibility_checks
+			WHERE
+				created_at >= $1
 			GROUP BY
-				c.participant_id, p.name
-			ORDER BY
-				last_deployed_at DESC, p.name COLLATE "C"
-			LIMIT $1
+				1
+		), deployed AS (
+			SELECT
+				date_trunc('day', deployed_at AT TIME ZONE 'UTC') AS day,
+				COUNT(*) AS deployments
+			FROM
+				deployments
+			WHERE
+				deployed_at >= $1
+			GROUP BY
+				1
 		)
 		SELECT
-			s.participant_id, s.name, e.id, e.name, c.version, c.deployed_at, s.total
+			COALESCE(c.day, d.day), COALESCE(c.deployable, 0), COALESCE(c.blocked, 0), COALESCE(d.deployments, 0)
 		FROM
-			shown s
-			JOIN current_deployments c ON c.participant_id = s.participant_id
-			JOIN environments e ON e.id = c.environment_id
-		ORDER BY
-			s.last_deployed_at DESC, s.name COLLATE "C", e.position
-	`
-
-	listOverviewRecentDeploymentsQuery = `
-		SELECT
-			d.id, p.id, p.name, d.version, e.id, e.name, d.rollback, d.deployed_at
-		FROM
-			deployments d
-			JOIN participants p ON p.id = d.participant_id
-			JOIN environments e ON e.id = d.environment_id
-		ORDER BY
-			d.deployed_at DESC, d.id DESC
-		LIMIT $1
-	`
-
-	listOverviewRecentChecksQuery = `
-		SELECT
-			c.id, c.participant_id, p.name, c.contract_id, c.version, c.environment_id,
-			COALESCE(c.environment_name, e.name), c.deployable, c.report, c.created_at
-		FROM
-			compatibility_checks c
-			JOIN participants p ON p.id = c.participant_id
-			JOIN environments e ON e.id = c.environment_id
-		ORDER BY
-			c.created_at DESC, c.id DESC
-		LIMIT $1
+			checks c
+			FULL JOIN deployed d ON d.day = c.day
 	`
 )
 
@@ -120,63 +68,34 @@ func NewOverviewRepository(pool *pgxpool.Pool) *OverviewRepository {
 	return &OverviewRepository{pool: pool}
 }
 
-func (this *OverviewRepository) CountNumbers(ctx context.Context) model.OverviewNumbers {
-	var numbers model.OverviewNumbers
-	err := this.pool.QueryRow(ctx, countOverviewNumbersQuery).Scan(
-		&numbers.Participants,
-		&numbers.NeverPublished,
-		&numbers.Environments,
-		&numbers.VersionsPublished,
-		&numbers.ChecksThisMonth,
+func (this *OverviewRepository) Read(ctx context.Context, since time.Time) model.Overview {
+	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		panic(fmt.Errorf("error starting transaction: %w", err))
+	}
+
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var overview model.Overview
+	err = tx.QueryRow(ctx, countOverviewNumbersQuery).Scan(
+		&overview.Numbers.Participants,
+		&overview.Numbers.NeverPublished,
+		&overview.Numbers.Environments,
+		&overview.Numbers.VersionsPublished,
+		&overview.Numbers.ChecksThisMonth,
 	)
 	if err != nil {
 		panic(fmt.Errorf("error counting overview numbers: %w", err))
 	}
 
-	return numbers
-}
-
-func (this *OverviewRepository) ListSaidNoChecks(ctx context.Context, limit int) (checks []model.OverviewSaidNoCheck, total int) {
-	rows, err := this.pool.Query(ctx, listOverviewSaidNoChecksQuery, limit)
-	if err != nil {
-		panic(fmt.Errorf("error listing checks that said no: %w", err))
-	}
-
-	checks, err = pgx.AppendRows(make([]model.OverviewSaidNoCheck, 0), rows, func(row pgx.CollectableRow) (model.OverviewSaidNoCheck, error) {
-		var check model.OverviewSaidNoCheck
-		err := row.Scan(
-			&check.ID,
-			&check.ParticipantID,
-			&check.ParticipantName,
-			&check.ContractID,
-			&check.Version,
-			&check.EnvironmentID,
-			&check.EnvironmentName,
-			&check.Deployable,
-			&check.Report,
-			&check.CreatedAt,
-			&check.DeployedThereAnyway,
-			&total,
-		)
-
-		return check, err
-	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning checks that said no: %w", err))
-	}
-
-	return checks, total
-}
-
-func (this *OverviewRepository) ListEnvironments(ctx context.Context) []model.Environment {
-	rows, err := this.pool.Query(ctx, listOverviewEnvironmentsQuery)
+	rows, err := tx.Query(ctx, listOverviewEnvironmentsQuery)
 	if err != nil {
 		panic(fmt.Errorf("error listing overview environments: %w", err))
 	}
 
-	environments, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.Environment, error) {
-		var environment model.Environment
-		err := row.Scan(&environment.ID, &environment.Name)
+	overview.Environments, err = pgx.AppendRows(make([]model.OverviewEnvironment, 0), rows, func(row pgx.CollectableRow) (model.OverviewEnvironment, error) {
+		var environment model.OverviewEnvironment
+		err := row.Scan(&environment.Environment.ID, &environment.Environment.Name, &environment.Running)
 
 		return environment, err
 	})
@@ -184,90 +103,20 @@ func (this *OverviewRepository) ListEnvironments(ctx context.Context) []model.En
 		panic(fmt.Errorf("error scanning overview environments: %w", err))
 	}
 
-	return environments
-}
-
-func (this *OverviewRepository) ListCurrentDeployments(ctx context.Context, participantLimit int) (deployments []model.Deployment, participantsTotal int) {
-	rows, err := this.pool.Query(ctx, listOverviewCurrentDeploymentsQuery, participantLimit)
+	rows, err = tx.Query(ctx, listOverviewDaysQuery, since)
 	if err != nil {
-		panic(fmt.Errorf("error listing current deployments: %w", err))
+		panic(fmt.Errorf("error listing overview days: %w", err))
 	}
 
-	deployments, err = pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-		deployment := model.Deployment{Participant: &model.Participant{}, Environment: &model.Environment{}}
-		err := row.Scan(
-			&deployment.Participant.ID,
-			&deployment.Participant.Name,
-			&deployment.Environment.ID,
-			&deployment.Environment.Name,
-			&deployment.Version,
-			&deployment.DeployedAt,
-			&participantsTotal,
-		)
+	overview.Days, err = pgx.AppendRows(make([]model.OverviewDay, 0), rows, func(row pgx.CollectableRow) (model.OverviewDay, error) {
+		var day model.OverviewDay
+		err := row.Scan(&day.Day, &day.Deployable, &day.Blocked, &day.Deployments)
 
-		return deployment, err
+		return day, err
 	})
 	if err != nil {
-		panic(fmt.Errorf("error scanning current deployments: %w", err))
+		panic(fmt.Errorf("error scanning overview days: %w", err))
 	}
 
-	return deployments, participantsTotal
-}
-
-func (this *OverviewRepository) ListRecentDeployments(ctx context.Context, limit int) []model.Deployment {
-	rows, err := this.pool.Query(ctx, listOverviewRecentDeploymentsQuery, limit)
-	if err != nil {
-		panic(fmt.Errorf("error listing recent deployments: %w", err))
-	}
-
-	deployments, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-		deployment := model.Deployment{Participant: &model.Participant{}, Environment: &model.Environment{}}
-		err := row.Scan(
-			&deployment.ID,
-			&deployment.Participant.ID,
-			&deployment.Participant.Name,
-			&deployment.Version,
-			&deployment.Environment.ID,
-			&deployment.Environment.Name,
-			&deployment.Rollback,
-			&deployment.DeployedAt,
-		)
-
-		return deployment, err
-	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning recent deployments: %w", err))
-	}
-
-	return deployments
-}
-
-func (this *OverviewRepository) ListRecentChecks(ctx context.Context, limit int) []model.CompatibilityCheck {
-	rows, err := this.pool.Query(ctx, listOverviewRecentChecksQuery, limit)
-	if err != nil {
-		panic(fmt.Errorf("error listing recent checks: %w", err))
-	}
-
-	checks, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.CompatibilityCheck, error) {
-		var check model.CompatibilityCheck
-		err := row.Scan(
-			&check.ID,
-			&check.ParticipantID,
-			&check.ParticipantName,
-			&check.ContractID,
-			&check.Version,
-			&check.EnvironmentID,
-			&check.EnvironmentName,
-			&check.Deployable,
-			&check.Report,
-			&check.CreatedAt,
-		)
-
-		return check, err
-	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning recent checks: %w", err))
-	}
-
-	return checks
+	return overview
 }

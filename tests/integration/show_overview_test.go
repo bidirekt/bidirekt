@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/bidirekt/broker/internal/model"
 )
@@ -23,7 +24,15 @@ const showOverviewAPIContract = `provides:
           200: ~
 `
 
-const showOverviewWebCompatibleContract = `consumes:
+const showOverviewAPIWithoutPetsContract = `provides:
+  rest:
+    /dogs:
+      get:
+        responses:
+          200: ~
+`
+
+const showOverviewConsumerContract = `consumes:
   petstore_api:
     rest:
       /pets:
@@ -32,16 +41,7 @@ const showOverviewWebCompatibleContract = `consumes:
             200: ~
 `
 
-const showOverviewGhostConsumerContract = `consumes:
-  ghost:
-    rest:
-      /ghosts:
-        get:
-          responses:
-            200: ~
-`
-
-var showOverviewColumnName = regexp.MustCompile(`<th scope="col"><a class="badge env" href="/environments/[0-9]+">([a-z0-9_]+)</a></th>`)
+var showOverviewFlowEnvironment = regexp.MustCompile(`<div class="flow-env">\s*<a class="badge env" href="/environments/[0-9]+">([a-z0-9_]+)</a>`)
 
 func (this *IntegrationSuite) mustPostForShowOverview(path, body string) {
 	status, response := this.post(path, body)
@@ -61,9 +61,11 @@ func (this *IntegrationSuite) publishForShowOverview(participant, version, conte
 	this.mustPostForShowOverview("/api/contracts", this.publishBody(participant, version, contractFragment{"contract.yaml", content}))
 }
 
-func (this *IntegrationSuite) deployForShowOverview(participant, version, environment string) {
-	this.mustPostForShowOverview("/api/deployments",
-		`{"participant":"`+participant+`","version":"`+version+`","environment":"`+environment+`"}`)
+func (this *IntegrationSuite) deployForShowOverview(participant, version string, environments ...string) {
+	for _, environment := range environments {
+		this.mustPostForShowOverview("/api/deployments",
+			`{"participant":"`+participant+`","version":"`+version+`","environment":"`+environment+`"}`)
+	}
 }
 
 func (this *IntegrationSuite) checkForShowOverview(participant, version, environment string) (checkID string) {
@@ -83,36 +85,37 @@ func (this *IntegrationSuite) environmentIDForShowOverview(environment string) s
 	return strconv.FormatInt(environmentID, 10)
 }
 
-func (this *IntegrationSuite) sectionOfShowOverview(body, heading, nextHeading string) string {
+func (this *IntegrationSuite) chartOfShowOverview(body, heading string) string {
 	start := strings.Index(body, `<h2 class="h2">`+heading+`</h2>`)
-	this.Require().NotEqual(-1, start, "no section %q", heading)
-	section := body[start:]
-	if nextHeading == "" {
-		return section
-	}
+	this.Require().NotEqual(-1, start, "no chart %q", heading)
+	chart := body[start:]
+	end := strings.Index(chart, `</section>`)
+	this.Require().NotEqual(-1, end, "chart %q has no end", heading)
 
-	end := strings.Index(section, `<h2 class="h2">`+nextHeading+`</h2>`)
-	this.Require().NotEqual(-1, end, "no section %q", nextHeading)
-
-	return section[:end]
+	return chart[:end]
 }
 
-func (this *IntegrationSuite) TestShowOverview_ShowsTheNumbersTheLastNoChecksWhatIsDeployedAndTheActivity() {
-	this.createForShowOverview([]string{"production", "staging", "qa"}, []string{"petstore_api", "petstore_web", "petstore_admin"})
+func (this *IntegrationSuite) blockedProviderForShowOverview() {
+	this.createForShowOverview([]string{"dev", "staging", "production"}, []string{"petstore_api", "petstore_web", "petstore_admin", "petstore_docs"})
 	this.publishForShowOverview("petstore_api", "1.0.0", showOverviewAPIContract)
-	this.deployForShowOverview("petstore_api", "1.0.0", "production")
-	this.deployForShowOverview("petstore_api", "1.0.0", "qa")
-	this.publishForShowOverview("petstore_web", "2.0.0", showOverviewWebCompatibleContract)
-	this.publishForShowOverview("petstore_web", "2.1.0", showOverviewGhostConsumerContract)
+	this.deployForShowOverview("petstore_api", "1.0.0", "dev", "staging", "production")
+	this.publishForShowOverview("petstore_web", "2.0.0", showOverviewConsumerContract)
+	this.deployForShowOverview("petstore_web", "2.0.0", "dev", "staging", "production")
+	this.publishForShowOverview("petstore_admin", "1.0.0", showOverviewConsumerContract)
+	this.publishForShowOverview("petstore_api", "2.0.0", showOverviewAPIWithoutPetsContract)
+	this.deployForShowOverview("petstore_api", "2.0.0", "dev")
+}
 
-	stagingNo := this.checkForShowOverview("petstore_web", "2.1.0", "staging")
-	this.deployForShowOverview("petstore_web", "2.1.0", "staging")
-	productionYes := this.checkForShowOverview("petstore_web", "2.0.0", "production")
-	productionNo := this.checkForShowOverview("petstore_web", "2.1.0", "production")
-	qaNo := this.checkForShowOverview("petstore_web", "2.1.0", "qa")
-	qaYes := this.checkForShowOverview("petstore_web", "2.0.0", "qa")
-	lastMonth := this.checkForShowOverview("petstore_web", "2.0.0", "production")
-	_, err := this.Pool.Exec(context.Background(), `UPDATE compatibility_checks SET created_at = now() - interval '40 days' WHERE id = $1`, lastMonth)
+func (this *IntegrationSuite) TestShowOverview_ShowsTheHeadlineTheFlowTheChartsAndTheCards() {
+	this.blockedProviderForShowOverview()
+	this.checkForShowOverview("petstore_api", "2.0.0", "staging")
+	this.checkForShowOverview("petstore_api", "2.0.0", "production")
+	this.checkForShowOverview("petstore_admin", "1.0.0", "production")
+	tenDaysAgo := this.checkForShowOverview("petstore_web", "2.0.0", "dev")
+	twentyDaysAgo := this.checkForShowOverview("petstore_web", "2.0.0", "dev")
+	_, err := this.Pool.Exec(context.Background(), `UPDATE compatibility_checks SET created_at = now() - interval '10 days' WHERE id = $1`, tenDaysAgo)
+	this.Require().NoError(err)
+	_, err = this.Pool.Exec(context.Background(), `UPDATE compatibility_checks SET created_at = now() - interval '20 days' WHERE id = $1`, twentyDaysAgo)
 	this.Require().NoError(err)
 
 	status, header, body := this.getPage("/", this.signInAsAdmin())
@@ -121,135 +124,123 @@ func (this *IntegrationSuite) TestShowOverview_ShowsTheNumbersTheLastNoChecksWha
 	this.Equal("text/html; charset=utf-8", header.Get("Content-Type"))
 	this.Equal("no-store", header.Get("Cache-Control"))
 	this.Contains(body, `<h1>Overview</h1>`)
-	this.Contains(body, `<p class="sub">What is deployed, what the last checks said, and what happened last.</p>`)
+	this.NotContains(body, `class="statstrip"`)
+	this.Contains(body, `<div class="headline bad"><span class="big">1</span><b>newest version can't move on</b><a class="btn" href="/compatibility?tab=blocked">Open in Compatibility</a></div>`)
 
-	this.Contains(body, `<div><b>3</b><span>participants · 1 never published</span></div>`)
-	this.Contains(body, `<div><b>3</b><span>environments</span></div>`)
-	this.Contains(body, `<div><b>3</b><span>versions published</span></div>`)
-	this.Contains(body, `<div><b>5</b><span>checks this month</span></div>`)
-
-	production := this.environmentIDForShowOverview("production")
 	staging := this.environmentIDForShowOverview("staging")
-	qa := this.environmentIDForShowOverview("qa")
-
-	saidNo := this.sectionOfShowOverview(body, "Last check said no", "Deployed now")
-	this.Equal(2, strings.Count(saidNo, `<div class="attn">`))
-	productionRow := `<div class="what"><a class="name" href="/participants/petstore_web">petstore_web</a> <a class="ver" href="/participants/petstore_web/versions/2.1.0">2.1.0</a><br><b>cannot be deployed</b> to <a class="name" href="/environments/` + production + `">production</a></div>
-      <a class="badge no" href="/checks/` + productionNo + `">`
-	stagingRow := `<div class="what"><a class="name" href="/participants/petstore_web">petstore_web</a> <a class="ver" href="/participants/petstore_web/versions/2.1.0">2.1.0</a><br><b>cannot be deployed</b> to <a class="name" href="/environments/` + staging + `">staging</a> <span class="muted">· deployed there anyway</span></div>
-      <a class="badge no" href="/checks/` + stagingNo + `">`
-	this.Contains(saidNo, productionRow)
-	this.Contains(saidNo, stagingRow)
-	this.Less(strings.Index(saidNo, productionRow), strings.Index(saidNo, stagingRow))
-	this.Contains(saidNo, `1 break · check #`+productionNo+`</a>`)
-	this.NotContains(saidNo, `href="/checks/`+qaNo+`"`)
-	this.NotContains(saidNo, `href="/environments/`+qa+`"`)
-	this.NotContains(saidNo, `badge more`)
-
-	deployed := this.sectionOfShowOverview(body, "Deployed now", "Recent activity")
-	this.Contains(deployed, `<div class="scroll"><table class="t stack dep">`)
-	this.Contains(deployed, `<th scope="col">Participant</th>
-        <th scope="col"><a class="badge env" href="/environments/`+production+`">production</a></th><th scope="col"><a class="badge env" href="/environments/`+staging+`">staging</a></th><th scope="col"><a class="badge env" href="/environments/`+qa+`">qa</a></th>`)
-	webRow := `<td data-l="Participant"><a class="name" href="/participants/petstore_web">petstore_web</a></td>
-        <td data-l="production"><span class="muted">not deployed</span></td><td data-l="staging"><div class="v2"><a class="ver" href="/participants/petstore_web/versions/2.1.0">2.1.0</a><span class="time">`
-	webNotInQA := `<td data-l="qa"><span class="muted">not deployed</span></td>
-      </tr>`
-	apiRow := `<td data-l="Participant"><a class="name" href="/participants/petstore_api">petstore_api</a></td>
-        <td data-l="production"><div class="v2"><a class="ver" href="/participants/petstore_api/versions/1.0.0">1.0.0</a><span class="time">`
-	apiNotInStaging := `<td data-l="staging"><span class="muted">not deployed</span></td><td data-l="qa"><div class="v2"><a class="ver" href="/participants/petstore_api/versions/1.0.0">1.0.0</a><span class="time">`
-	this.Contains(deployed, webRow)
-	this.Contains(deployed, webNotInQA)
-	this.Contains(deployed, apiRow)
-	this.Contains(deployed, apiNotInStaging)
-	this.Less(strings.Index(deployed, webRow), strings.Index(deployed, apiRow))
-	this.NotContains(deployed, `petstore_admin`)
-	this.Contains(deployed, `<span>2 of 3 participants are deployed · 1 never published</span>`)
-	this.NotContains(deployed, `badge more`)
-
-	activity := this.sectionOfShowOverview(body, "Recent activity", "")
-	this.Equal(9, strings.Count(activity, "<li>"))
-	order := []string{
-		`<a class="badge yes" href="/checks/` + qaYes + `">`,
-		`<a class="badge no" href="/checks/` + qaNo + `">`,
-		`<a class="badge no" href="/checks/` + productionNo + `">`,
-		`<a class="badge yes" href="/checks/` + productionYes + `">`,
-		`<a class="name" href="/environments/` + staging + `">staging</a></div>
-      <span class="ev"><span class="badges"><span class="badge">deployed</span>`,
-		`<a class="badge no" href="/checks/` + stagingNo + `">`,
-		`<a class="name" href="/environments/` + qa + `">qa</a></div>
-      <span class="ev"><span class="badges"><span class="badge">deployed</span>`,
-		`<a class="name" href="/environments/` + production + `">production</a></div>
-      <span class="ev"><span class="badges"><span class="badge">deployed</span>`,
-		`<a class="badge yes" href="/checks/` + lastMonth + `">`,
-	}
-	for index := 1; index < len(order); index++ {
-		this.Require().Contains(activity, order[index])
-		this.Less(strings.Index(activity, order[index-1]), strings.Index(activity, order[index]), order[index])
-	}
-	this.Contains(activity, `<a class="badge no" href="/checks/`+productionNo+`"><svg`)
-	this.Contains(activity, `can-i-deploy no · 1 break</a>`)
-	this.Contains(activity, `can-i-deploy yes</a>`)
-	this.Contains(activity, `<div class="what"><a class="name" href="/participants/petstore_web">petstore_web</a> <a class="ver" href="/participants/petstore_web/versions/2.1.0">2.1.0</a> <span class="arrow" aria-hidden="true">→</span><span class="sr">to</span> <a class="name" href="/environments/`+qa+`">qa</a></div>`)
-}
-
-func (this *IntegrationSuite) TestShowOverview_PanelsShowTenRowsAndLinkTheRest() {
-	this.createForShowOverview([]string{"production"}, nil)
-	for letter := 'a'; letter <= 'k'; letter++ {
-		name := "consumer_" + string(letter)
-		this.createForShowOverview(nil, []string{name})
-		this.publishForShowOverview(name, "1.0.0", showOverviewGhostConsumerContract)
-		this.checkForShowOverview(name, "1.0.0", "production")
-		this.deployForShowOverview(name, "1.0.0", "production")
-	}
-
-	_, _, body := this.getPage("/", this.signInAsAdmin())
-
-	saidNo := this.sectionOfShowOverview(body, "Last check said no", "Deployed now")
-	this.Equal(10, strings.Count(saidNo, `<div class="attn">`))
-	this.Contains(saidNo, `<div class="sheet-foot"><a class="badge more" href="/environments">+1 more</a></div>`)
-	this.Less(strings.Index(saidNo, `>consumer_k</a>`), strings.Index(saidNo, `>consumer_j</a>`))
-	this.NotContains(saidNo, `>consumer_a</a>`)
-
-	deployed := this.sectionOfShowOverview(body, "Deployed now", "Recent activity")
-	this.Equal(10, strings.Count(deployed, `<td data-l="Participant">`))
-	this.Contains(deployed, `<a class="badge more" href="/participants">+1 more</a>`)
-	this.Contains(deployed, `<span>11 of 11 participants are deployed · 0 never published</span>`)
-	this.Less(strings.Index(deployed, `>consumer_k</a>`), strings.Index(deployed, `>consumer_j</a>`))
-	this.NotContains(deployed, `>consumer_a</a>`)
-
-	activity := this.sectionOfShowOverview(body, "Recent activity", "")
-	this.Equal(10, strings.Count(activity, "<li>"))
-	this.NotContains(activity, "badge more")
-}
-
-func (this *IntegrationSuite) TestShowOverview_EnvironmentColumnsInConfiguredOrder() {
-	this.createForShowOverview([]string{"stagingeu", "staging_us", "staging2"}, []string{"petstore_api"})
-	this.publishForShowOverview("petstore_api", "1.0.0", showOverviewAPIContract)
-	this.deployForShowOverview("petstore_api", "1.0.0", "stagingeu")
-
-	_, _, body := this.getPage("/", this.signInAsAdmin())
-
+	production := this.environmentIDForShowOverview("production")
+	flow := body[strings.Index(body, `<div class="flow">`):strings.Index(body, `<div class="grid2">`)]
 	var names []string
-	for _, match := range showOverviewColumnName.FindAllStringSubmatch(this.sectionOfShowOverview(body, "Deployed now", "Recent activity"), -1) {
+	for _, match := range showOverviewFlowEnvironment.FindAllStringSubmatch(flow, -1) {
 		names = append(names, match[1])
 	}
-	this.Equal([]string{"stagingeu", "staging_us", "staging2"}, names)
+	this.Equal([]string{"dev", "staging", "production"}, names)
+	this.Equal(3, strings.Count(flow, `<span><b class="big">2</b> running</span>`))
+	this.Equal(2, strings.Count(flow, `<div class="flow-step">`))
+	this.Contains(flow, `<span><a class="bad" href="/compatibility?tab=blocked&amp;environment=`+staging+`">1 blocked</a> to enter <span class="name">staging</span></span>`)
+	this.Contains(flow, `<span><a class="bad" href="/compatibility?tab=blocked&amp;environment=`+production+`">1 blocked</a> · <a class="ready" href="/compatibility?tab=ready&amp;environment=`+production+`">1 ready</a> to enter <span class="name">production</span></span>`)
+	this.NotContains(flow, `tab=ready&amp;environment=`+staging)
+	this.Less(strings.Index(flow, `>dev</a>`), strings.Index(flow, `to enter <span class="name">staging</span>`))
+
+	today := time.Now().UTC()
+	answers := this.chartOfShowOverview(body, "can-i-deploy answers")
+	this.Contains(answers, `<span class="muted">last 7 days 1 yes · 2 no</span>`)
+	this.Contains(answers, `<div class="ticks" aria-hidden="true"><span>4</span><span>2</span><span>0</span></div>`)
+	this.Equal(14, strings.Count(answers, `<div class="bar" tabindex="0"`))
+	this.Contains(answers, `<div class="bar" tabindex="0" aria-label="`+today.Format("Jan 2")+`: 1 yes · 2 no"><svg viewBox="0 0 24 140" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="yes" d="M0 105 H24 V140 H0 Z"/><path class="no" d="M0 103 V37 Q0 33 4 33 H20 Q24 33 24 37 V103 Z"/></svg><span class="tip" aria-hidden="true"><b>`+today.Format("Jan 2")+`</b> 1 yes · 2 no</span></div>`)
+	this.Equal(14, strings.Count(answers, `<th scope="row">`))
+	this.Contains(answers, `<tr><th scope="row">`+today.Format("Jan 2")+`</th><td>1</td><td>2</td></tr>`)
+	this.Contains(answers, `<tr><th scope="row">`+today.AddDate(0, 0, -10).Format("Jan 2")+`</th><td>0</td><td>1</td></tr>`)
+	this.Contains(answers, `<tr><th scope="row">`+today.AddDate(0, 0, -13).Format("Jan 2")+`</th><td>0</td><td>0</td></tr>`)
+	this.NotContains(answers, `>`+today.AddDate(0, 0, -14).Format("Jan 2")+`<`)
+	this.Contains(answers, `<details class="chart-table">
+      <summary>View as table</summary>`)
+
+	deployments := this.chartOfShowOverview(body, "Deployments")
+	this.Contains(deployments, `<span class="muted">last 7 days 7</span>`)
+	this.Contains(deployments, `aria-label="`+today.Format("Jan 2")+`: 7 deployments"`)
+	this.Contains(deployments, `<tr><th scope="row">`+today.Format("Jan 2")+`</th><td>7</td></tr>`)
+
+	this.Contains(body, `<h2 class="k">Participants</h2>
+    <b class="big">4</b>`)
+	this.Contains(body, `<div><dt>Deployments</dt><dd>7</dd></div>
+      <div><dt>can-i-deploy answers</dt><dd>3</dd></div>`)
+	this.Contains(body, `<h2 class="k">Would be broken</h2>
+    <b class="big">1</b>`)
+	this.Contains(body, `<p class="overview-foot"><a href="/activity">See all activity</a></p>`)
 }
 
-func (this *IntegrationSuite) TestShowOverview_EmptyPanelsInABrokerWithData() {
+func (this *IntegrationSuite) TestShowOverview_WouldBeBrokenCountsEachRunningParticipantOnce() {
+	this.blockedProviderForShowOverview()
+	this.createForShowOverview(nil, []string{"petstore_shop"})
+	this.publishForShowOverview("petstore_shop", "1.0.0", showOverviewConsumerContract)
+	this.deployForShowOverview("petstore_shop", "1.0.0", "production")
+	this.checkForShowOverview("petstore_api", "2.0.0", "staging")
+	this.checkForShowOverview("petstore_api", "2.0.0", "production")
+
+	_, _, body := this.getPage("/", this.signInAsAdmin())
+
+	this.Contains(body, `<h2 class="k">Would be broken</h2>
+    <b class="big">2</b>`)
+}
+
+func (this *IntegrationSuite) TestShowOverview_EveryNewestVersionCanMoveOn() {
+	this.createForShowOverview([]string{"staging", "production"}, []string{"petstore_api"})
+	this.publishForShowOverview("petstore_api", "1.0.0", showOverviewAPIContract)
+	this.deployForShowOverview("petstore_api", "1.0.0", "staging", "production")
+
+	status, _, body := this.getPage("/", this.signInAsAdmin())
+
+	this.Require().Equal(http.StatusOK, status, body)
+	this.Contains(body, `<div class="headline ok">`)
+	this.Contains(body, `<b>Every newest version can move on</b></div>`)
+	this.NotContains(body, `/compatibility?tab=`)
+	this.NotContains(body, `to enter <span`)
+	this.Contains(body, `<h2 class="k">Would be broken</h2>
+    <b class="big">0</b>`)
+}
+
+func (this *IntegrationSuite) TestShowOverview_NothingPublishedYet() {
 	this.createForShowOverview([]string{"production"}, []string{"petstore_api"})
 
 	status, _, body := this.getPage("/", this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<p class="pad muted">No check said no.</p>`)
-	this.Contains(body, `<p class="pad muted">Nothing deployed yet.</p>`)
-	this.Contains(body, `<p class="pad muted">No activity yet.</p>`)
-	this.Contains(body, `<div><b>1</b><span>participant · 1 never published</span></div>`)
-	this.Contains(body, `<div><b>1</b><span>environment</span></div>`)
-	this.Contains(body, `<div><b>0</b><span>versions published</span></div>`)
-	this.Contains(body, `<div><b>0</b><span>checks this month</span></div>`)
+	this.Contains(body, `<div class="headline"><b>Nothing published yet</b>`)
+	this.Contains(body, `<span class="muted">last 7 days 0 yes · 0 no</span>`)
+	this.Contains(body, `<span class="muted">last 7 days 0</span>`)
+	this.Contains(body, `<div class="ticks" aria-hidden="true"><span>2</span><span>1</span><span>0</span></div>`)
+	this.NotContains(body, `<path class=`)
 	this.NotContains(body, `class="steps"`)
+	this.NotContains(body, `class="statstrip"`)
+}
+
+func (this *IntegrationSuite) TestShowOverview_FlowFollowsTheConfiguredOrder() {
+	this.createForShowOverview([]string{"stagingeu", "staging_us", "staging2"}, []string{"petstore_api"})
+	this.publishForShowOverview("petstore_api", "1.0.0", showOverviewAPIContract)
+
+	_, _, body := this.getPage("/", this.signInAsAdmin())
+
+	var names []string
+	for _, match := range showOverviewFlowEnvironment.FindAllStringSubmatch(body, -1) {
+		names = append(names, match[1])
+	}
+	this.Equal([]string{"stagingeu", "staging_us", "staging2"}, names)
+}
+
+func (this *IntegrationSuite) TestShowOverview_ReadUserSeesTheDashboardWithoutWriteActions() {
+	this.createForShowOverview([]string{"production"}, []string{"petstore_api"})
+	this.publishForShowOverview("petstore_api", "1.0.0", showOverviewAPIContract)
+	this.deployForShowOverview("petstore_api", "1.0.0", "production")
+	this.createActiveUser(showOverviewReaderEmail, model.PermissionRead, showOverviewReaderPassword)
+
+	status, _, body := this.getPage("/", this.signInAsUser(showOverviewReaderEmail, showOverviewReaderPassword))
+
+	this.Require().Equal(http.StatusOK, status, body)
+	this.Contains(body, `<b>Every newest version can move on</b>`)
+	this.NotContains(body, `new-participant`)
+	this.NotContains(body, `new-environment`)
+	this.NotContains(body, `/rename"`)
 }
 
 func (this *IntegrationSuite) TestShowOverview_EmptyBrokerShowsTheCliStepsInOrderAndTheCreateButtons() {
@@ -280,8 +271,9 @@ func (this *IntegrationSuite) TestShowOverview_EmptyBrokerShowsTheCliStepsInOrde
 
 	this.Contains(body, `<a class="btn" href="/participants/new-participant">Create participant</a>`)
 	this.Contains(body, `<a class="btn" href="/environments/new-environment">Create environment</a>`)
-	this.NotContains(body, `Last check said no`)
-	this.NotContains(body, `Recent activity`)
+	this.NotContains(body, `class="headline`)
+	this.NotContains(body, `class="flow"`)
+	this.NotContains(body, `See all activity`)
 }
 
 func (this *IntegrationSuite) TestShowOverview_BrokerWithoutEnvironmentsIsEmptyAndReadSeesNoCreateButtons() {
@@ -309,22 +301,6 @@ func (this *IntegrationSuite) TestShowOverview_BrokerWithoutParticipantsIsEmpty(
 	this.Contains(body, `<p class="sub">This broker has no data yet.</p>`)
 	this.Contains(body, `<div><b>1</b><span>environment</span></div>`)
 	this.Contains(body, `class="steps"`)
-}
-
-func (this *IntegrationSuite) TestShowOverview_ReadUserSeesThePanelsWithoutWriteActions() {
-	this.createForShowOverview([]string{"production"}, []string{"petstore_api"})
-	this.publishForShowOverview("petstore_api", "1.0.0", showOverviewAPIContract)
-	this.deployForShowOverview("petstore_api", "1.0.0", "production")
-	this.createActiveUser(showOverviewReaderEmail, model.PermissionRead, showOverviewReaderPassword)
-
-	status, _, body := this.getPage("/", this.signInAsUser(showOverviewReaderEmail, showOverviewReaderPassword))
-
-	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<h2 class="h2">Deployed now</h2>`)
-	this.Contains(body, `<a class="ver" href="/participants/petstore_api/versions/1.0.0">1.0.0</a>`)
-	this.NotContains(body, `new-participant`)
-	this.NotContains(body, `new-environment`)
-	this.NotContains(body, `/rename"`)
 }
 
 func (this *IntegrationSuite) TestShowOverview_SignedOutIsRedirectedToSignIn() {
