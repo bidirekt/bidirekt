@@ -187,7 +187,7 @@ func (this *ShowCompatibilityUseCase) reportsOf(ctx context.Context, checkIDs []
 	}
 
 	results := this.compatibilityRepository.ListResultsOfChecks(ctx, checkIDs)
-	for _, check := range this.compatibilityPageRepository.ListChecks(ctx, checkIDs) {
+	for _, check := range this.compatibilityRepository.ListChecks(ctx, checkIDs) {
 		reports[check.ID] = this.reportReader.FromStoredCheck(check, results[check.ID])
 	}
 

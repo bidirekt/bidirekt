@@ -37,7 +37,7 @@ const (
 		ON CONFLICT DO NOTHING
 	`
 
-	findCompatibilityCheckQuery = `
+	listCompatibilityChecksQuery = `
 		SELECT
 			c.id, c.participant_id, p.name, c.contract_id, c.version, c.environment_id,
 			COALESCE(c.environment_name, e.name), c.deployable, c.report, c.created_at
@@ -46,7 +46,7 @@ const (
 			JOIN participants p ON p.id = c.participant_id
 			JOIN environments e ON e.id = c.environment_id
 		WHERE
-			c.id = $1
+			c.id = ANY($1)
 	`
 
 	listResultsOfChecksQuery = `
@@ -109,28 +109,21 @@ func (this *CompatibilityRepository) RecordCheck(
 }
 
 func (this *CompatibilityRepository) FindCheck(ctx context.Context, checkID int64) (*model.CompatibilityCheck, bool) {
-	check := &model.CompatibilityCheck{}
-
-	err := this.pool.QueryRow(ctx, findCompatibilityCheckQuery, checkID).Scan(
-		&check.ID,
-		&check.ParticipantID,
-		&check.ParticipantName,
-		&check.ContractID,
-		&check.Version,
-		&check.EnvironmentID,
-		&check.EnvironmentName,
-		&check.Deployable,
-		&check.Report,
-		&check.CreatedAt,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
+	checks := this.ListChecks(ctx, []int64{checkID})
+	if len(checks) == 0 {
 		return nil, false
 	}
+
+	return &checks[0], true
+}
+
+func (this *CompatibilityRepository) ListChecks(ctx context.Context, checkIDs []int64) []model.CompatibilityCheck {
+	rows, err := this.pool.Query(ctx, listCompatibilityChecksQuery, checkIDs)
 	if err != nil {
-		panic(fmt.Errorf("error finding compatibility check: %w", err))
+		panic(fmt.Errorf("error listing compatibility checks: %w", err))
 	}
 
-	return check, true
+	return collectCompatibilityChecks(rows)
 }
 
 func (this *CompatibilityRepository) ListResultsOfChecks(ctx context.Context, checkIDs []int64) map[int64][]model.CompatibilityCheckResult {
