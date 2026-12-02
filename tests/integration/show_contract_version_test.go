@@ -57,7 +57,7 @@ const contractVersionSchemasFile = `schemas:
 var (
 	contractVersionCodeBlock = regexp.MustCompile(`(?s)<pre class="code">(.*?)</pre>`)
 	contractVersionCodeLine  = regexp.MustCompile(`(?s)<span class="l">(.*?)</span>`)
-	contractVersionBreaks    = regexp.MustCompile(`<div><b>(\d+)</b><span>breaks?</span></div>`)
+	contractVersionBreaks    = regexp.MustCompile(`(\d+) breaks?</span></summary>`)
 	contractVersionCheckRow  = regexp.MustCompile(`<td data-l="Check"><a href="/checks/\d+">`)
 )
 

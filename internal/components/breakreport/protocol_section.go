@@ -26,5 +26,4 @@ type CheckedCounterpart struct {
 type Section struct {
 	Display any
 	Breaks  int
-	Places  int
 }

@@ -73,7 +73,7 @@ const showCompatibilityReviewsContract = `provides:
 var (
 	showCompatibilityColumnName  = regexp.MustCompile(`<th scope="col"><a class="badge env" href="/environments/[0-9]+">([a-z0-9_]+)</a></th>`)
 	showCompatibilityRowVersion  = regexp.MustCompile(`<th scope="row"><span class="vh"><a class="ver" href="/participants/petstore_api/versions/[0-9]+">([0-9]+)</a></span>`)
-	showCompatibilityBreakCount  = regexp.MustCompile(`<div><b>([0-9]+)</b><span>breaks?</span></div>`)
+	showCompatibilityBreakCount  = regexp.MustCompile(`([0-9]+) breaks?</span></summary>`)
 	showCompatibilityVerdictText = regexp.MustCompile(`no · ([0-9]+) breaks?</a>`)
 )
 
@@ -263,10 +263,15 @@ func (this *IntegrationSuite) TestShowCompatibility_CountsTheSameBreaksAsTheChec
 	_, _, check := this.getPage("/checks/"+breakingID, cookie)
 
 	tableCount := showCompatibilityVerdictText.FindStringSubmatch(table)
-	checkCount := showCompatibilityBreakCount.FindStringSubmatch(check)
 	this.Require().NotNil(tableCount)
-	this.Require().NotNil(checkCount)
-	this.Equal(checkCount[1], tableCount[1])
+	checkCount := 0
+	for _, counterpartCount := range showCompatibilityBreakCount.FindAllStringSubmatch(check, -1) {
+		breaks, err := strconv.Atoi(counterpartCount[1])
+		this.Require().NoError(err)
+		checkCount += breaks
+	}
+	this.Require().Positive(checkCount)
+	this.Equal(tableCount[1], strconv.Itoa(checkCount))
 }
 
 func (this *IntegrationSuite) TestShowCompatibility_PagesFiveVersionsAtATime() {

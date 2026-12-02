@@ -227,12 +227,6 @@
   .feed .ev,.feed .time{grid-column:2;text-align:left}
 }
 
-/* ---------- key/value ---------- */
-.kv{display:flex;flex-wrap:wrap;gap:10px 32px;margin:0}
-.kv div{display:flex;flex-direction:column;min-width:0}
-.kv dt{font-size:12px;color:var(--muted);margin-bottom:2px}
-.kv dd{margin:0;font-size:14px;font-weight:500}
-
 /* ---------- code ---------- */
 .files{display:flex;flex-direction:column}
 .files a{display:flex;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--rule);font-family:var(--mono);font-size:14px}
@@ -248,43 +242,31 @@
 .secret{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:var(--r-ctl);border:1px dashed var(--control);background:var(--raised)}
 
 /* ---------- check report ---------- */
-.verdict{display:flex;gap:16px;align-items:flex-start;padding:24px}
-.verdict .ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none}
-.verdict.no .ic{background:var(--alert-bg);color:var(--alert-ink);border:1px solid var(--alert-line)}
-.verdict.yes .ic{background:var(--status-bg);color:var(--status-ink);border:1px solid var(--status-line)}
-.verdict .word{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
-.verdict.no .word{color:var(--alert-ink)}
-.verdict.yes .word{color:var(--status-ink)}
-.verdict h1{margin-top:4px;font-size:20px;line-height:1.35;font-weight:650;overflow-wrap:anywhere}
-.verdict .kv{margin-top:20px}
+.head .res{margin-bottom:6px}
 .stats{display:flex;flex-wrap:wrap;border-top:1px solid var(--rule)}
 .stats div{flex:1 1 140px;padding:16px 24px;border-left:1px solid var(--rule)}
 .stats div:first-child{border-left:0}
 .stats b{display:block;margin-bottom:2px;font-size:20px;font-weight:650}
 .stats span{font-size:13px;color:var(--muted)}
-.cp{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-sheet);overflow:hidden}
-.cp>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:16px 20px;border-radius:calc(var(--r-sheet) - 1px)}
+.against>*{border-top:1px solid var(--rule)}
+.against>:first-child{border-top:0}
+.cp>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:14px 20px}
 .cp>summary:hover{background:var(--raised)}
 .cp>summary::-webkit-details-marker{display:none}
 .cp>summary .chev{display:flex;color:var(--muted);transition:transform .15s}
 .cp[open]>summary .chev{transform:rotate(90deg)}
-.cp[open]>summary{border-bottom:1px solid var(--border);border-bottom-left-radius:0;border-bottom-right-radius:0}
-.cp .who-cp{font-family:var(--mono);font-weight:650;font-size:15px;overflow-wrap:anywhere}
-.cp .nb{margin-left:auto}
+.cp[open]>summary{border-bottom:1px solid var(--rule)}
+.cp>summary .res,.cp-row .res{margin-left:auto}
+.cp-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:14px 20px}
 .cp-links{display:flex;flex-wrap:wrap;gap:6px 16px;padding:12px 20px;background:var(--raised);border-bottom:1px solid var(--rule);font-size:13px}
 .group-label{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:20px 20px 4px}
 .fixes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:14px 0 0}
-.fix{border:1px solid var(--border);border-radius:var(--r-ctl);padding:12px 14px;background:var(--raised);display:flex;flex-direction:column;gap:4px;min-width:0}
-.fix>span:last-child{font-size:14px}
-.fix .side{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:0 6px;align-items:center;overflow-wrap:anywhere}
-.fix .side b{font-family:var(--mono);color:var(--text);font-weight:600}
-.fix.self{border-top:3px solid var(--accent)}
-.fix.other{border-top:3px solid var(--muted)}
-.fix.only{grid-column:1 / -1;max-width:520px}
+.fix{border:1px solid var(--border);border-radius:var(--r-ctl);padding:12px 14px;background:var(--raised);display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;font-size:14px;overflow-wrap:anywhere}
+.fix b{font-family:var(--mono);font-size:.93em;font-weight:600}
+.fix.self{border-color:var(--accent)}
+.fix-tag{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);border:1px solid currentColor;border-radius:3px;padding:0 4px}
 .legend{display:flex;flex-wrap:wrap;gap:20px;margin:4px 0;font-size:13px;color:var(--muted)}
 .legend>span{display:flex;gap:6px;align-items:center}
-.sw{display:inline-block;width:12px;height:3px;border-radius:2px;background:var(--accent)}
-.sw.o{background:var(--muted)}
 /* a counterpart's role relative to the participant under check */
 .role{font-family:var(--sans);font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);border:1px solid var(--border);border-radius:3px;padding:0 4px;margin-right:2px}
 

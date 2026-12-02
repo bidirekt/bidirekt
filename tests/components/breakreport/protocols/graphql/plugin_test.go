@@ -37,7 +37,6 @@ func TestToSection_DrawsNoBreakWithoutATree(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Zero(t, section.Breaks)
-	assert.Zero(t, section.Places)
 }
 
 func TestToSection_CountsOperationBreaksAndFieldBlocks(t *testing.T) {
@@ -54,7 +53,6 @@ func TestToSection_CountsOperationBreaksAndFieldBlocks(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, 3, section.Breaks)
-	assert.Equal(t, 2, section.Places)
 
 	display := section.Display.(graphqlbreakreport.Operations)
 	require.Len(t, display.Operations, 1)
@@ -134,7 +132,7 @@ func TestToSection_ResourceBreaksReadAsTheOperation(t *testing.T) {
 	}, operation.Breaks[0].Fixes)
 }
 
-func TestToSection_AGraphThatDoesNotCompose_RendersEveryCauseAndLinksTheDeployedGraph(t *testing.T) {
+func TestToSection_AGraphThatDoesNotCompose_RendersEveryCauseAndLinksTheDeployedGraphOnItsFix(t *testing.T) {
 	checked := breakreport.CheckedCounterpart{Participant: "petstore_web", Environment: "production", Counterpart: breakreport.Counterpart{Name: "petstore_graph"}}
 	tree := []byte(`{"query": {"pet": {"returns": [{"reason": "provider_graph_not_composable", "role": "consumer", "details": {
 		"graph": "petstore_graph",
@@ -147,8 +145,34 @@ func TestToSection_AGraphThatDoesNotCompose_RendersEveryCauseAndLinksTheDeployed
 
 	page := renderOperations(t, section)
 	assert.Contains(t, page, `<ul class="op-causes"><li>petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!</li><li>petstore_api 1.4.0 resolves Money.currency as String!, but petstore_orders 1.0.0 as Int!</li></ul>`)
-	assert.Contains(t, page, `<p class="op-see">Deployed graph: <a href="/graphs/petstore_graph">/graphs/petstore_graph</a></p>`)
 	assert.NotContains(t, page, "See ")
+
+	broken := section.Display.(graphqlbreakreport.Operations).Operations[0].Breaks[0]
+	assert.Equal(t, []breakreport.Fix{{
+		Participant: "petstore_graph subgraphs",
+		Action:      "make it compose",
+		Link:        &breakreport.Link{Text: "deployed graph: /graphs/petstore_graph", URL: "/graphs/petstore_graph"},
+	}}, broken.Fixes)
+}
+
+func TestToSection_ASubgraphThatBreaksItsGraph_LinksTheDeployedGraphOnItsOwnFix(t *testing.T) {
+	checked := breakreport.CheckedCounterpart{Participant: "petstore_reviews", Environment: "production", Counterpart: breakreport.Counterpart{Name: "petstore_web"}}
+	tree := []byte(`{"query": {"pet": {"returns": [{"reason": "provider_graph_not_composable", "role": "provider", "details": {
+		"graph": "petstore_graph",
+		"cause": "petstore_api 1.4.0 resolves Pet.name as String!, but petstore_reviews 2.1.0 as Int!"
+	}}]}}}`)
+
+	section, err := graphqlbreakreport.New().ToSection(checked, tree)
+	require.NoError(t, err)
+
+	broken := section.Display.(graphqlbreakreport.Operations).Operations[0].Breaks[0]
+	assert.Equal(t, "petstore_reviews (via petstore_graph) makes petstore_graph fail to compose in production, and petstore_web calls query pet", broken.Sentence.String())
+	assert.Equal(t, []breakreport.Fix{{
+		Participant: "petstore_reviews",
+		Action:      "make petstore_graph compose",
+		Checked:     true,
+		Link:        &breakreport.Link{Text: "deployed graph: /graphs/petstore_graph", URL: "/graphs/petstore_graph"},
+	}}, broken.Fixes)
 }
 
 func TestToSection_AGraphWithMoreThanFiveCauses_RendersTheFirstFiveAndCountsTheRest(t *testing.T) {

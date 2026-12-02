@@ -220,7 +220,8 @@ func (this *IntegrationSuite) TestListParticipantChecks_CountsTheSameBreaksAsThe
 	_, _, check := this.getPage("/checks/"+strconv.FormatInt(breakingID, 10), cookie)
 
 	this.Contains(list, `no · 5 breaks</span>`)
-	this.Contains(check, `<div><b>5</b><span>breaks</span></div>`)
+	this.Contains(check, `2 breaks</span></summary>`)
+	this.Equal(3, strings.Count(check, `1 break</span></summary>`))
 }
 
 func (this *IntegrationSuite) TestListParticipantChecks_RelationsCountsOnlyDeployedConsumers() {

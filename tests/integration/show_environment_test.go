@@ -219,7 +219,13 @@ func (this *IntegrationSuite) TestShowEnvironment_CountsTheSameBreaksAsTheCheckP
 	_, _, check := this.getPage("/checks/"+strconv.FormatInt(breakingID, 10), cookie)
 
 	this.Contains(environment, `no · 5 breaks</span>`)
-	this.Contains(check, `<div><b>5</b><span>breaks</span></div>`)
+	checkBreaks := 0
+	for _, counterpartBreaks := range regexp.MustCompile(`(\d+) breaks?</span></summary>`).FindAllStringSubmatch(check, -1) {
+		breaks, err := strconv.Atoi(counterpartBreaks[1])
+		this.Require().NoError(err)
+		checkBreaks += breaks
+	}
+	this.Equal(5, checkBreaks)
 }
 
 func (this *IntegrationSuite) TestShowEnvironment_VersionLinksArePathEscapedAndDotVersionsHaveNoURL() {

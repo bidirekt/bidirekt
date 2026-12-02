@@ -150,18 +150,14 @@ func (this *IntegrationSuite) TestOldFormatDatabase_AnswersTheSameAfterTheProtoc
 	status, _, page := this.getPage("/checks/1", this.signInAsAdmin())
 	this.Require().Equal(http.StatusOK, status, page)
 	for _, line := range []string{
-		`<div><b>3</b><span>breaks</span></div>`,
-		`<div><b>1 of 1</b><span>counterpart breaks</span></div>`,
-		`<div><b>3</b><span>places in the contracts</span></div>`,
-		`no · 3 breaks</span></summary>`,
+		`3 breaks</span></summary>`,
 		`<div class="ep-title"><span class="meth">GET</span><span>/pets</span></div>`,
 		`<p class="ix-name">response 404</p>`,
 		`<span><b class="name">petstore_web</b> reads response 404, but <b class="name">petstore_api</b> answers only 200</span>`,
-		`<p class="muted">petstore_api 1.0.0, deployed in production, declares the endpoint but not this interaction (declared: 200)</p>`,
-		`<div class="fixes"><div class="fix self"><span class="side">Fix in <b>petstore_web</b></span><span>read response 200</span></div><div class="fix other"><span class="side">or fix in <b>petstore_api</b></span><span>answer 404</span></div></div>`,
-		`<div class="ep-title"><span class="prop">FIELD</span><span>NewPet.name</span><span class="badge">1 place</span></div>`,
+		`<div class="fixes"><div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: read response 200</p></div><div class="fix"><p><b>petstore_api</b>: answer 404</p></div></div>`,
+		`<div class="ep-title"><span class="prop">FIELD</span><span>NewPet.name</span></div>`,
 		`<span><b class="name">petstore_web</b> sends it as <code>integer</code>, but <b class="name">petstore_api</b> expects <code>string</code></span>`,
-		`<div class="fixes"><div class="fix self"><span class="side">Fix in <b>petstore_web</b></span><span>send string</span></div><div class="fix other"><span class="side">or fix in <b>petstore_api</b></span><span>accept integer there</span></div></div>`,
+		`<div class="fixes"><div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: send string</p></div><div class="fix"><p><b>petstore_api</b>: accept integer there</p></div></div>`,
 		`<li><span class="meth">POST</span><span>/pets</span><span class="at">request</span><span>at &#34;$.name&#34;</span><span class="cf">(petstore_api: NewPet.name)</span></li>`,
 		`<div class="ep-title"><span class="prop">FIELD</span><span>Pet.photoUrl</span><span class="badge">2 places</span></div>`,
 		`<span><b class="name">petstore_web</b> reads it, but <b class="name">petstore_api</b> doesn&#39;t provide it</span>`,
