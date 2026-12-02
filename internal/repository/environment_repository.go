@@ -25,13 +25,7 @@ const (
 	`
 
 	lockEnvironmentsQuery = `
-		SELECT
-			id
-		FROM
-			environments
-		ORDER BY
-			id
-		FOR UPDATE
+		LOCK TABLE environments IN SHARE ROW EXCLUSIVE MODE
 	`
 
 	environmentNameExistsQuery = `
@@ -268,7 +262,7 @@ func (this *EnvironmentRepository) swapWithNeighbour(ctx context.Context, id int
 	return true
 }
 
-// lockEnvironments serializes the writes to the order, locking in id order because id never changes; the statements after it see what the previous holder committed.
+// lockEnvironments serializes the writes to the order even on an empty table, where no row exists to lock; the statements after it see what the previous holder committed.
 func lockEnvironments(ctx context.Context, tx pgx.Tx) {
 	if _, err := tx.Exec(ctx, lockEnvironmentsQuery); err != nil {
 		panic(fmt.Errorf("error locking environments: %w", err))

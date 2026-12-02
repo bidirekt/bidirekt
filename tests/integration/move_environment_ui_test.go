@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -132,5 +133,35 @@ func (this *IntegrationSuite) TestMoveEnvironmentUi_AnUnknownIdIsNotFound() {
 
 		this.Equal(http.StatusNotFound, status, path)
 		this.Contains(body, moveEnvironmentUiNotFound, path)
+	}
+}
+
+func (this *IntegrationSuite) TestMoveEnvironmentUi_KeepsThePageTheMoveWasMadeFrom() {
+	names := make([]string, 27)
+	for index := range names {
+		names[index] = fmt.Sprintf("env-%02d", index+1)
+	}
+	ids := this.moveEnvironmentUiCreate(names...)
+	cookie := this.signInAsUser(suiteWriterEmail, suiteWriterPassword)
+
+	_, _, page := this.getPage("/environments?page=2", cookie)
+	this.Contains(page, `<form method="post" action="`+moveEnvironmentUiPath(ids["env-27"], "move-up")+`"><input type="hidden" name="page" value="2">`)
+
+	status, header, _ := this.postForm(moveEnvironmentUiPath(ids["env-27"], "move-up"), cookie, this.csrfTokenFrom(page), url.Values{"page": {"2"}})
+
+	this.Equal(http.StatusSeeOther, status)
+	this.Equal("/environments?page=2", header.Get("Location"))
+}
+
+func (this *IntegrationSuite) TestMoveEnvironmentUi_GoesToTheBareListFromTheFirstPageOrAnInvalidPage() {
+	ids := this.moveEnvironmentUiCreate("dev", "staging")
+	cookie := this.signInAsUser(suiteWriterEmail, suiteWriterPassword)
+
+	for _, raw := range []string{"1", "0", "-2", "02", "abc"} {
+		_, _, page := this.getPage("/environments", cookie)
+		status, header, _ := this.postForm(moveEnvironmentUiPath(ids["staging"], "move-up"), cookie, this.csrfTokenFrom(page), url.Values{"page": {raw}})
+
+		this.Equal(http.StatusSeeOther, status, raw)
+		this.Equal("/environments", header.Get("Location"), raw)
 	}
 }
