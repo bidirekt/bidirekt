@@ -74,7 +74,7 @@
 .crumbs span[aria-hidden]{color:var(--control)}
 .head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
 .head h1{font-size:22px;line-height:1.3;font-weight:650;letter-spacing:-.01em;overflow-wrap:anywhere}
-.head .sub{color:var(--muted);font-size:13px;margin-top:6px}
+.head .sub{color:var(--muted);font-size:13px;margin-top:6px;overflow-wrap:anywhere}
 .head .acts{display:flex;flex-wrap:wrap;gap:8px}
 .h2{font-size:15px;font-weight:650}
 .sec{display:flex;flex-direction:column;gap:10px}
@@ -253,7 +253,7 @@
 .cp[open]>summary{border-bottom:1px solid var(--rule)}
 .cp>summary .res,.cp-row .res{margin-left:auto}
 .cp-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:14px 20px}
-.cp-links{display:flex;flex-wrap:wrap;gap:6px 16px;padding:12px 20px;background:var(--raised);border-bottom:1px solid var(--rule);font-size:13px}
+.cp-links{display:flex;flex-wrap:wrap;gap:6px 16px;padding:12px 20px;background:var(--raised);border-bottom:1px solid var(--rule);font-size:13px;overflow-wrap:anywhere}
 .group-label{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:20px 20px 4px}
 .fixes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:14px 0 0}
 .fix{border:1px solid var(--border);border-radius:var(--r-ctl);padding:12px 14px;background:var(--raised);display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;font-size:14px;overflow-wrap:anywhere}
