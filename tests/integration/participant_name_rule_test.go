@@ -33,10 +33,10 @@ func (this *IntegrationSuite) TestParticipantNameRule_AHyphenatedParticipantPubl
 	this.JSONEq(`{"message":"contract publish successful"}`, body)
 
 	cookie := this.signInAsUser(suiteWriterEmail, suiteWriterPassword)
-	status, _, page := this.getPage("/participants/orders-api", cookie)
+	status, _, page := this.getPage("/participants/orders-api/versions", cookie)
 
 	this.Equal(http.StatusOK, status, page)
-	this.Contains(page, "orders-api")
+	this.Contains(page, `<h1 class="mono">orders-api</h1>`)
 	this.Contains(page, "1.0.0")
 }
 
