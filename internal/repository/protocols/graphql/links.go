@@ -20,7 +20,7 @@ const deployedGraphsQuery = `
 	WHERE
 		cd.participant_id = $1
 	ORDER BY
-		e.name COLLATE "C"
+		e.position
 `
 
 // ParticipantLinks are the graph of each environment's deployed version of the participant.

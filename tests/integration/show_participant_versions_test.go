@@ -124,7 +124,7 @@ func (this *IntegrationSuite) TestShowParticipantVersions_ShowsTheHeaderWithLate
 	this.Equal("no-store", header.Get("Cache-Control"))
 	this.Contains(body, `<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><span aria-current="page">petstore_web</span></nav>`)
 	this.Contains(body, `<h1 class="mono">petstore_web</h1>`)
-	this.Contains(body, `<span>Latest <a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a></span>`+"\n      "+`<span aria-hidden="true">·</span>`+"\n      "+`<a class="badge env" href="`+production+`">production <span class="v">2.2.0</span></a><a class="badge env" href="`+staging+`">staging <span class="v">2.3.0</span></a>`)
+	this.Contains(body, `<span>Latest <a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a></span>`+"\n      "+`<span aria-hidden="true">·</span>`+"\n      "+`<a class="badge env" href="`+staging+`">staging <span class="v">2.3.0</span></a><a class="badge env" href="`+production+`">production <span class="v">2.2.0</span></a>`)
 	this.Contains(body, `<a href="/participants/petstore_web" aria-current="page">Versions <span class="count">3</span></a>`)
 	this.Contains(body, `<a href="/participants/petstore_web/deployments">Deployments <span class="count">3</span></a>`)
 	this.Contains(body, `<a href="/participants/petstore_web/checks">Checks <span class="count">1</span></a>`)

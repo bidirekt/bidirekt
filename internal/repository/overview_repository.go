@@ -60,7 +60,7 @@ const (
 		FROM
 			environments
 		ORDER BY
-			name COLLATE "C"
+			position
 	`
 
 	listOverviewCurrentDeploymentsQuery = `
@@ -83,7 +83,7 @@ const (
 			JOIN current_deployments c ON c.participant_id = s.participant_id
 			JOIN environments e ON e.id = c.environment_id
 		ORDER BY
-			s.last_deployed_at DESC, s.name COLLATE "C", e.name COLLATE "C"
+			s.last_deployed_at DESC, s.name COLLATE "C", e.position
 	`
 
 	listOverviewRecentDeploymentsQuery = `

@@ -78,7 +78,7 @@ const (
 		WHERE
 			cd.participant_id = $1
 		ORDER BY
-			e.name COLLATE "C"
+			e.position
 	`
 
 	countParticipantPublishedVersionsQuery = `
@@ -94,8 +94,8 @@ const (
 		SELECT
 			cv.version,
 			cv.created_at,
-			COALESCE(array_agg(e.id ORDER BY e.name COLLATE "C") FILTER (WHERE e.id IS NOT NULL), '{}'),
-			COALESCE(array_agg(e.name ORDER BY e.name COLLATE "C") FILTER (WHERE e.id IS NOT NULL), '{}')
+			COALESCE(array_agg(e.id ORDER BY e.position) FILTER (WHERE e.id IS NOT NULL), '{}'),
+			COALESCE(array_agg(e.name ORDER BY e.position) FILTER (WHERE e.id IS NOT NULL), '{}')
 		FROM
 			contract_versions cv
 		LEFT JOIN

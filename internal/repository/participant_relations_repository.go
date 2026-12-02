@@ -35,7 +35,7 @@ const (
 		WHERE
 			cd.participant_id = $1
 		ORDER BY
-			e.name COLLATE "C"
+			e.position
 	`
 
 	listConsumedProvidersQuery = `
@@ -68,7 +68,7 @@ const (
 			LEFT JOIN current_deployments cd ON cd.participant_id = p.id
 			LEFT JOIN environments e ON e.id = cd.environment_id
 		ORDER BY
-			consumed.provider COLLATE "C", e.name COLLATE "C"
+			consumed.provider COLLATE "C", e.position
 	`
 
 	listConsumersByEnvironmentQuery = `
@@ -97,7 +97,7 @@ const (
 					AND rv.change_type = 'added'
 			)
 		ORDER BY
-			e.name COLLATE "C", p.name COLLATE "C"
+			e.position, p.name COLLATE "C"
 	`
 )
 

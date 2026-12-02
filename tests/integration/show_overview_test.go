@@ -149,14 +149,16 @@ func (this *IntegrationSuite) TestShowOverview_ShowsTheNumbersTheLastNoChecksWha
 	deployed := this.sectionOfShowOverview(body, "Deployed now", "Recent activity")
 	this.Contains(deployed, `<div class="scroll"><table class="t stack dep">`)
 	this.Contains(deployed, `<th scope="col">Participant</th>
-        <th scope="col"><a class="badge env" href="/environments/`+production+`">production</a></th><th scope="col"><a class="badge env" href="/environments/`+qa+`">qa</a></th><th scope="col"><a class="badge env" href="/environments/`+staging+`">staging</a></th>`)
+        <th scope="col"><a class="badge env" href="/environments/`+production+`">production</a></th><th scope="col"><a class="badge env" href="/environments/`+staging+`">staging</a></th><th scope="col"><a class="badge env" href="/environments/`+qa+`">qa</a></th>`)
 	webRow := `<td data-l="Participant"><a class="name" href="/participants/petstore_web">petstore_web</a></td>
-        <td data-l="production"><span class="muted">not deployed</span></td><td data-l="qa"><span class="muted">not deployed</span></td><td data-l="staging"><div class="v2"><a class="ver" href="/participants/petstore_web/versions/2.1.0">2.1.0</a><span class="time">`
+        <td data-l="production"><span class="muted">not deployed</span></td><td data-l="staging"><div class="v2"><a class="ver" href="/participants/petstore_web/versions/2.1.0">2.1.0</a><span class="time">`
+	webNotInQA := `<td data-l="qa"><span class="muted">not deployed</span></td>
+      </tr>`
 	apiRow := `<td data-l="Participant"><a class="name" href="/participants/petstore_api">petstore_api</a></td>
         <td data-l="production"><div class="v2"><a class="ver" href="/participants/petstore_api/versions/1.0.0">1.0.0</a><span class="time">`
-	apiNotInStaging := `<td data-l="staging"><span class="muted">not deployed</span></td>
-      </tr>`
+	apiNotInStaging := `<td data-l="staging"><span class="muted">not deployed</span></td><td data-l="qa"><div class="v2"><a class="ver" href="/participants/petstore_api/versions/1.0.0">1.0.0</a><span class="time">`
 	this.Contains(deployed, webRow)
+	this.Contains(deployed, webNotInQA)
 	this.Contains(deployed, apiRow)
 	this.Contains(deployed, apiNotInStaging)
 	this.Less(strings.Index(deployed, webRow), strings.Index(deployed, apiRow))
@@ -220,7 +222,7 @@ func (this *IntegrationSuite) TestShowOverview_PanelsShowTenRowsAndLinkTheRest()
 	this.NotContains(activity, "badge more")
 }
 
-func (this *IntegrationSuite) TestShowOverview_EnvironmentColumnsSortedByteWise() {
+func (this *IntegrationSuite) TestShowOverview_EnvironmentColumnsInConfiguredOrder() {
 	this.createForShowOverview([]string{"stagingeu", "staging_us", "staging2"}, []string{"petstore_api"})
 	this.publishForShowOverview("petstore_api", "1.0.0", showOverviewAPIContract)
 	this.deployForShowOverview("petstore_api", "1.0.0", "stagingeu")
@@ -231,7 +233,7 @@ func (this *IntegrationSuite) TestShowOverview_EnvironmentColumnsSortedByteWise(
 	for _, match := range showOverviewColumnName.FindAllStringSubmatch(this.sectionOfShowOverview(body, "Deployed now", "Recent activity"), -1) {
 		names = append(names, match[1])
 	}
-	this.Equal([]string{"staging2", "staging_us", "stagingeu"}, names)
+	this.Equal([]string{"stagingeu", "staging_us", "staging2"}, names)
 }
 
 func (this *IntegrationSuite) TestShowOverview_EmptyPanelsInABrokerWithData() {

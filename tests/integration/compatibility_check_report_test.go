@@ -228,7 +228,7 @@ func (this *IntegrationSuite) TestCheckReportMigration_LeavesEarlierChecksNull()
 	}
 
 	participantID := seed(`INSERT INTO participants (name) VALUES ('front') RETURNING id`)
-	environmentID := seed(`INSERT INTO environments (name) VALUES ('production') RETURNING id`)
+	environmentID := seed(`INSERT INTO environments (name, position) VALUES ('production', 1) RETURNING id`)
 	contractID := seed(`INSERT INTO contracts (participant_id, checksum) VALUES ($1, 'v1') RETURNING id`, participantID)
 	checkID := seed(
 		`INSERT INTO compatibility_checks (participant_id, contract_id, version, environment_id, deployable)

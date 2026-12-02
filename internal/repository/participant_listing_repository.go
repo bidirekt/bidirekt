@@ -37,7 +37,7 @@ const (
 		WHERE
 			c.participant_id = ANY($1)
 		ORDER BY
-			e.name COLLATE "C"
+			e.position
 	`
 )
 

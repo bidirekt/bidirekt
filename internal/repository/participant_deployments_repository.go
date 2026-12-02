@@ -59,14 +59,14 @@ const (
 		FROM current_deployments cd
 		JOIN environments e ON e.id = cd.environment_id
 		WHERE cd.participant_id = $1
-		ORDER BY e.name COLLATE "C"
+		ORDER BY e.position
 	`
 
 	listParticipantDeployedEnvironmentsQuery = `
 		SELECT e.id, e.name
 		FROM environments e
 		WHERE EXISTS (SELECT 1 FROM deployments d WHERE d.participant_id = $1 AND d.environment_id = e.id)
-		ORDER BY e.name COLLATE "C"
+		ORDER BY e.position
 	`
 
 	countParticipantDeploymentsQuery = `

@@ -93,7 +93,7 @@ func (this *IntegrationSuite) TestListParticipantPages_ShowsLatestVersionAndWher
 	this.Contains(rows[1], `<a class="name" href="/participants/petstore_api">petstore_api</a>`)
 	this.Contains(rows[1], `<span class="ver">1.5.0</span>`)
 	this.Contains(rows[1], `just now</time>`)
-	this.Contains(rows[1], `<div class="badges"><a class="badge env" href="`+production+`">production <span class="v">1.4.0</span></a><a class="badge env" href="`+staging+`">staging <span class="v">1.5.0</span></a></div>`)
+	this.Contains(rows[1], `<div class="badges"><a class="badge env" href="`+staging+`">staging <span class="v">1.5.0</span></a><a class="badge env" href="`+production+`">production <span class="v">1.4.0</span></a></div>`)
 
 	this.Contains(rows[2], `<a class="name" href="/participants/petstore_reviews">petstore_reviews</a>`)
 	this.Contains(rows[2], `<span class="ver">1.0.0</span>`)

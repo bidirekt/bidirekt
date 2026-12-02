@@ -22,6 +22,7 @@ components:
   feature_list_participant_pages: { in: internal/features/list_participant_pages }
   feature_list_user_api_keys: { in: internal/features/list_user_api_keys }
   feature_list_users:         { in: internal/features/list_users }
+  feature_move_environment:   { in: internal/features/move_environment }
   feature_publish_contract:   { in: internal/features/publish_contract }
   feature_reactivate_user:    { in: internal/features/reactivate_user }
   feature_record_deployment:  { in: internal/features/record_deployment }
@@ -132,6 +133,7 @@ deps:
       - feature_list_participant_pages
       - feature_list_user_api_keys
       - feature_list_users
+      - feature_move_environment
       - feature_publish_contract
       - feature_reactivate_user
       - feature_record_deployment
@@ -197,6 +199,9 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
     canUse: [fiber, guregu_null]
   feature_list_users:
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
+    canUse: [fiber]
+  feature_move_environment:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
     canUse: [fiber]
   feature_publish_contract:

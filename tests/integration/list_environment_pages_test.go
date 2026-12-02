@@ -56,7 +56,7 @@ func (this *IntegrationSuite) environmentIDForListEnvironmentPages(name string) 
 
 func (this *IntegrationSuite) insertEnvironmentsForListEnvironmentPages(count int) {
 	_, err := this.Pool.Exec(context.Background(),
-		`INSERT INTO environments (name) SELECT 'env_' || lpad(n::text, 2, '0') FROM generate_series(1, $1) n`, count)
+		`INSERT INTO environments (name, position) SELECT 'env_' || lpad(n::text, 2, '0'), n FROM generate_series(1, $1) n`, count)
 	this.Require().NoError(err)
 }
 
@@ -83,26 +83,26 @@ func (this *IntegrationSuite) TestListEnvironmentPages_ShowsDeployedCountAndLast
 	rows := strings.Split(body, "<tr>")[2:]
 	this.Require().Len(rows, 3)
 
-	this.Contains(rows[0], `<a class="name" href="/environments/`+this.environmentIDForListEnvironmentPages("production")+`">production</a>`)
-	this.Contains(rows[0], `<td data-l="Participants deployed">1</td>`)
-	this.Contains(rows[0], `<a class="name" href="/participants/petstore_api">petstore_api</a> <a class="ver" href="/participants/petstore_api/versions/1.4.0">1.4.0</a>`)
-	this.Contains(rows[0], `just now</time>`)
+	this.Contains(rows[0], `<a class="name" href="/environments/`+this.environmentIDForListEnvironmentPages("staging")+`">staging</a>`)
+	this.Contains(rows[0], `<td data-l="Participants deployed">2</td>`)
+	this.Contains(rows[0], `<a class="name" href="/participants/petstore_api">petstore_api</a> <a class="ver" href="/participants/petstore_api/versions/1.5.0">1.5.0</a>`)
+	this.NotContains(rows[0], `petstore_web`)
 
-	this.Contains(rows[1], `<a class="name" href="/environments/`+this.environmentIDForListEnvironmentPages("qa")+`">qa</a>`)
-	this.Contains(rows[1], `<td data-l="Participants deployed">0</td>`)
-	this.Contains(rows[1], `<td data-l="Last deployment"><span class="muted">not deployed</span></td>`)
-	this.NotContains(rows[1], `<time`)
+	this.Contains(rows[1], `<a class="name" href="/environments/`+this.environmentIDForListEnvironmentPages("production")+`">production</a>`)
+	this.Contains(rows[1], `<td data-l="Participants deployed">1</td>`)
+	this.Contains(rows[1], `<a class="name" href="/participants/petstore_api">petstore_api</a> <a class="ver" href="/participants/petstore_api/versions/1.4.0">1.4.0</a>`)
+	this.Contains(rows[1], `just now</time>`)
 
-	this.Contains(rows[2], `<a class="name" href="/environments/`+this.environmentIDForListEnvironmentPages("staging")+`">staging</a>`)
-	this.Contains(rows[2], `<td data-l="Participants deployed">2</td>`)
-	this.Contains(rows[2], `<a class="name" href="/participants/petstore_api">petstore_api</a> <a class="ver" href="/participants/petstore_api/versions/1.5.0">1.5.0</a>`)
-	this.NotContains(rows[2], `petstore_web`)
+	this.Contains(rows[2], `<a class="name" href="/environments/`+this.environmentIDForListEnvironmentPages("qa")+`">qa</a>`)
+	this.Contains(rows[2], `<td data-l="Participants deployed">0</td>`)
+	this.Contains(rows[2], `<td data-l="Last deployment"><span class="muted">not deployed</span></td>`)
+	this.NotContains(rows[2], `<time`)
 
 	this.Contains(body, `showing 1–3 of 3`)
 	this.NotContains(body, `bidirekt create-environment`)
 }
 
-func (this *IntegrationSuite) TestListEnvironmentPages_SortedByteWise() {
+func (this *IntegrationSuite) TestListEnvironmentPages_InConfiguredOrder() {
 	this.createEnvironmentsForListEnvironmentPages("stagingeu", "staging_us", "staging2")
 
 	_, _, body := this.getPage("/environments", this.signInAsAdmin())
@@ -111,7 +111,7 @@ func (this *IntegrationSuite) TestListEnvironmentPages_SortedByteWise() {
 	for _, match := range listEnvironmentPagesRowName.FindAllStringSubmatch(body, -1) {
 		names = append(names, match[1])
 	}
-	this.Equal([]string{"staging2", "staging_us", "stagingeu"}, names)
+	this.Equal([]string{"stagingeu", "staging_us", "staging2"}, names)
 }
 
 func (this *IntegrationSuite) TestListEnvironmentPages_EmptyListShowsTheCliCommand() {
