@@ -336,14 +336,14 @@ func (this *IntegrationSuite) TestShowContractVersion_PaginatesTheChecks() {
 
 	_, _, first := this.getPage(contractVersionPath, cookie)
 	this.Len(contractVersionCheckRow.FindAllString(first, -1), 25)
-	this.Contains(first, `showing 1–25 of 26`)
-	this.Contains(first, `<a href="`+contractVersionPath+`?checks_page=2" rel="next">Next</a>`)
+	this.Contains(first, `Showing 1–25 of 26`)
+	this.Contains(first, `<a href="`+contractVersionPath+`?checks_page=2" rel="next">Next ›</a>`)
 	this.Contains(first, `<a href="/checks/26">#26</a>`)
 
 	status, _, second := this.getPage(contractVersionPath+"?checks_page=2", cookie)
 	this.Require().Equal(http.StatusOK, status)
 	this.Len(contractVersionCheckRow.FindAllString(second, -1), 1)
-	this.Contains(second, `showing 26–26 of 26`)
+	this.Contains(second, `Showing 26–26 of 26`)
 	this.Contains(second, `<a href="/checks/1">#1</a>`)
 
 	for _, query := range []string{"?checks_page=3", "?checks_page=0", "?checks_page=01", "?checks_page=+1", "?checks_page=", "?checks_page=x"} {
@@ -380,17 +380,17 @@ func (this *IntegrationSuite) TestShowContractVersion_PaginatesTheDeploymentHist
 	status, _, first := this.getPage(contractVersionPath, cookie)
 	this.Require().Equal(http.StatusOK, status, first)
 	this.Equal(25, strings.Count(first, contractVersionDeploymentRow))
-	this.Contains(first, `showing 1–25 of 26`)
-	this.Contains(first, `<a href="`+contractVersionPath+`?deployments_page=2" rel="next">Next</a>`)
+	this.Contains(first, `Showing 1–25 of 26`)
+	this.Contains(first, `<a href="`+contractVersionPath+`?deployments_page=2" rel="next">Next ›</a>`)
 	this.Contains(first, `datetime="2026-01-01T00:26:00Z"`)
 	this.NotContains(first, `datetime="2026-01-01T00:01:00Z"`)
 
 	status, _, second := this.getPage(contractVersionPath+"?deployments_page=2", cookie)
 	this.Require().Equal(http.StatusOK, status, second)
 	this.Equal(1, strings.Count(second, contractVersionDeploymentRow))
-	this.Contains(second, `showing 26–26 of 26`)
+	this.Contains(second, `Showing 26–26 of 26`)
 	this.Contains(second, `datetime="2026-01-01T00:01:00Z"`)
-	this.Contains(second, `<a href="`+contractVersionPath+`?deployments_page=1" rel="prev">Previous</a>`)
+	this.Contains(second, `<a href="`+contractVersionPath+`?deployments_page=1" rel="prev">‹ Previous</a>`)
 
 	for _, query := range []string{"?deployments_page=3", "?deployments_page=0", "?deployments_page=01", "?deployments_page=+1", "?deployments_page=", "?deployments_page=x"} {
 		status, _, _ := this.getPage(contractVersionPath+query, cookie)
@@ -408,14 +408,14 @@ func (this *IntegrationSuite) TestShowContractVersion_PaginatesDeploymentsAndChe
 	this.Require().Equal(http.StatusOK, status, deploymentsSecond)
 	this.Equal(1, strings.Count(deploymentsSecond, contractVersionDeploymentRow))
 	this.Len(contractVersionCheckRow.FindAllString(deploymentsSecond, -1), 25)
-	this.Contains(deploymentsSecond, `<a href="`+contractVersionPath+`?checks_page=2&amp;deployments_page=2" rel="next">Next</a>`)
+	this.Contains(deploymentsSecond, `<a href="`+contractVersionPath+`?checks_page=2&amp;deployments_page=2" rel="next">Next ›</a>`)
 
 	status, _, bothSecond := this.getPage(contractVersionPath+"?checks_page=2&deployments_page=2", cookie)
 	this.Require().Equal(http.StatusOK, status, bothSecond)
 	this.Equal(1, strings.Count(bothSecond, contractVersionDeploymentRow))
 	this.Len(contractVersionCheckRow.FindAllString(bothSecond, -1), 1)
-	this.Contains(bothSecond, `<a href="`+contractVersionPath+`?checks_page=2&amp;deployments_page=1" rel="prev">Previous</a>`)
-	this.Contains(bothSecond, `<a href="`+contractVersionPath+`?checks_page=1&amp;deployments_page=2" rel="prev">Previous</a>`)
+	this.Contains(bothSecond, `<a href="`+contractVersionPath+`?checks_page=2&amp;deployments_page=1" rel="prev">‹ Previous</a>`)
+	this.Contains(bothSecond, `<a href="`+contractVersionPath+`?checks_page=1&amp;deployments_page=2" rel="prev">‹ Previous</a>`)
 }
 
 func (this *IntegrationSuite) TestShowContractVersion_UnknownOrUnreadableVersionIsNotFound() {

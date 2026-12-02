@@ -171,7 +171,7 @@ func (this *IntegrationSuite) TestListParticipantDeployments_ShowsTheHeaderAndTh
 	for _, row := range []string{rows[0], rows[2], rows[3]} {
 		this.NotContains(row, `<span class="badge rb">`)
 	}
-	this.Contains(body, "showing 1–4 of 4")
+	this.Contains(body, "Showing 1–4 of 4")
 }
 
 func (this *IntegrationSuite) TestListParticipantDeployments_FiltersByEnvironment() {
@@ -184,7 +184,7 @@ func (this *IntegrationSuite) TestListParticipantDeployments_FiltersByEnvironmen
 	environments, versions, _ := this.deploymentRowsForParticipantDeployments(body)
 	this.Equal([]string{"production", "production", "production"}, environments)
 	this.Equal([]string{"1.3.0", "1.4.0", "1.3.0"}, versions)
-	this.Contains(body, "showing 1–3 of 3")
+	this.Contains(body, "Showing 1–3 of 3")
 	this.Contains(body, `<a class="chip" href="/participants/petstore_api/deployments?environment=`+productionID+`" aria-current="page">production</a>`)
 	this.Contains(body, `<a class="chip" href="/participants/petstore_api/deployments">All</a>`)
 	this.Contains(body, `Deployments <span class="count">4</span>`)
@@ -224,19 +224,19 @@ func (this *IntegrationSuite) TestListParticipantDeployments_PaginatesAndKeepsTh
 	this.Equal(http.StatusOK, status)
 	_, versions, _ := this.deploymentRowsForParticipantDeployments(body)
 	this.Len(versions, 25)
-	this.Contains(body, "showing 1–25 of 26")
+	this.Contains(body, "Showing 1–25 of 26")
 	this.Contains(body, `href="/participants/petstore_api/deployments?environment=`+productionID+`&amp;page=2" rel="next"`)
 
 	status, _, body = this.getPage(filtered+"&page=2", cookie)
 	this.Equal(http.StatusOK, status)
 	_, versions, _ = this.deploymentRowsForParticipantDeployments(body)
 	this.Len(versions, 1)
-	this.Contains(body, "showing 26–26 of 26")
+	this.Contains(body, "Showing 26–26 of 26")
 	this.Contains(body, `href="/participants/petstore_api/deployments?environment=`+productionID+`&amp;page=1" rel="prev"`)
 
 	status, _, body = this.getPage(participantDeploymentsPath+"?page=2", cookie)
 	this.Equal(http.StatusOK, status)
-	this.Contains(body, "showing 26–27 of 27")
+	this.Contains(body, "Showing 26–27 of 27")
 
 	for _, path := range []string{filtered + "&page=3", participantDeploymentsPath + "?page=0", participantDeploymentsPath + "?page=01"} {
 		status, _, _ = this.getPage(path, cookie)
@@ -307,7 +307,7 @@ func (this *IntegrationSuite) TestListParticipantDeployments_ReadUserSeesTheHist
 		this.signInAsUser(participantDeploymentsReaderEmail, participantDeploymentsReaderPassword))
 
 	this.Equal(http.StatusOK, status)
-	this.Contains(body, "showing 1–4 of 4")
+	this.Contains(body, "Showing 1–4 of 4")
 	this.NotContains(body, `method="post" action="/participants`)
 }
 

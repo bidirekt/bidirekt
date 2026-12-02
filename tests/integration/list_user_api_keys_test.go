@@ -76,7 +76,7 @@ func (this *IntegrationSuite) TestListUserAPIKeys_AdminSeesOnlyThatUsersKeysWith
 	}
 	this.NotContains(body, listUserAPIKeysNewKeyPath)
 	this.NotContains(body, listUserAPIKeysPasswordField)
-	this.Contains(body, "showing 1–2 of 2")
+	this.Contains(body, "Showing 1–2 of 2")
 }
 
 func (this *IntegrationSuite) TestListUserAPIKeys_PermissionIsTheEffectiveOneAgainstThatUsersPermission() {
@@ -112,13 +112,14 @@ func (this *IntegrationSuite) TestListUserAPIKeys_PagesTwentyFiveKeysAtATime() {
 	_, _, first := this.getPage(listUserAPIKeysPath(anaID), cookie)
 	this.Contains(first, `<td data-l="Name">key-26</td>`)
 	this.NotContains(first, `<td data-l="Name">key-01</td>`)
-	this.Contains(first, "showing 1–25 of 26")
-	this.Contains(first, fmt.Sprintf(`<a href="/users/%d/api-keys?page=2" rel="next">Next</a>`, anaID))
+	this.Contains(first, "Showing 1–25 of 26")
+	this.Contains(first, fmt.Sprintf(`<a href="/users/%d/api-keys?page=2">2</a>`, anaID))
+	this.Contains(first, fmt.Sprintf(`<a href="/users/%d/api-keys?page=2" rel="next">Next ›</a>`, anaID))
 
 	status, _, second := this.getPage(listUserAPIKeysPath(anaID)+"?page=2", cookie)
 	this.Equal(http.StatusOK, status)
 	this.Contains(second, `<td data-l="Name">key-01</td>`)
-	this.Contains(second, "showing 26–26 of 26")
+	this.Contains(second, "Showing 26–26 of 26")
 
 	for _, page := range []string{"3", "0"} {
 		status, _, body := this.getPage(listUserAPIKeysPath(anaID)+"?page="+page, cookie)

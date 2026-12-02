@@ -92,18 +92,21 @@ func (this *IntegrationSuite) TestListUsers_PagesTwentyFiveUsersAtATime() {
 
 	this.Require().Equal(http.StatusOK, status)
 	this.Len(listUsersRowInPage.FindAllString(first, -1), 25)
-	this.Contains(first, "<span>showing 1–25 of 32</span>")
-	this.Contains(first, `<span class="off">Previous</span>`)
+	this.Contains(first, "<span>Showing 1–25 of 32</span>")
+	this.Contains(first, `<span class="off">‹ Previous</span>`)
 	this.Contains(first, `<span aria-current="page">1</span>`)
-	this.Contains(first, `<a href="/users?page=2" rel="next">Next</a>`)
+	this.Contains(first, `<a href="/users?page=2">2</a>`)
+	this.Contains(first, `<a href="/users?page=2" rel="next">Next ›</a>`)
 
 	status, _, second := this.getPage("/users?page=2", cookie)
 
 	this.Require().Equal(http.StatusOK, status)
 	this.Equal([]string{"user24@x.com", "user25@x.com", "user26@x.com", "user27@x.com", "user28@x.com", "user29@x.com", "user30@x.com"}, listUsersEmailsIn(second))
-	this.Contains(second, "<span>showing 26–32 of 32</span>")
-	this.Contains(second, `<a href="/users?page=1" rel="prev">Previous</a>`)
-	this.Contains(second, `<span class="off">Next</span>`)
+	this.Contains(second, "<span>Showing 26–32 of 32</span>")
+	this.Contains(second, `<a href="/users?page=1" rel="prev">‹ Previous</a>`)
+	this.Contains(second, `<a href="/users?page=1">1</a>`)
+	this.Contains(second, `<span aria-current="page">2</span>`)
+	this.Contains(second, `<span class="off">Next ›</span>`)
 }
 
 func listUsersEmailsIn(body string) (emails []string) {
@@ -118,9 +121,9 @@ func (this *IntegrationSuite) TestListUsers_OnePageIsShownWithBothDirectionsOff(
 	status, _, body := this.getPage("/users", this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status)
-	this.Contains(body, "<span>showing 1–2 of 2</span>")
-	this.Contains(body, `<span class="off">Previous</span>`)
-	this.Contains(body, `<span class="off">Next</span>`)
+	this.Contains(body, "<span>Showing 1–2 of 2</span>")
+	this.Contains(body, `<span class="off">‹ Previous</span>`)
+	this.Contains(body, `<span class="off">Next ›</span>`)
 }
 
 func (this *IntegrationSuite) TestListUsers_AnswersNotFoundForAPagePastTheLastOrNotCanonical() {

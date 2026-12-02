@@ -209,7 +209,7 @@ func (this *IntegrationSuite) TestListParticipantChecks_ShowsTheHeaderAndThePart
 	this.Contains(body, `yes</span>`)
 	this.Contains(body, `<span><span class="role">PROVIDER</span><span class="badge cpb">petstore_api <span class="v">1.4.0</span></span></span>`)
 	this.Contains(body, `just now</time>`)
-	this.Contains(body, `showing 1–2 of 2`)
+	this.Contains(body, `Showing 1–2 of 2`)
 }
 
 func (this *IntegrationSuite) TestListParticipantChecks_CountsTheSameBreaksAsTheCheckPage() {
@@ -302,7 +302,7 @@ func (this *IntegrationSuite) TestListParticipantChecks_PaginatesNewestFirstAndR
 	status, _, first := this.getPage("/participants/petstore_reviews/checks", cookie)
 	this.Require().Equal(http.StatusOK, status, first)
 	this.Equal(25, strings.Count(first, `<a class="mono" href="/checks/`))
-	this.Contains(first, `showing 1–25 of 26`)
+	this.Contains(first, `Showing 1–25 of 26`)
 	this.Contains(first, `href="/participants/petstore_reviews/checks?page=2" rel="next"`)
 	this.Less(strings.Index(first, `href="/checks/26"`), strings.Index(first, `href="/checks/25"`))
 	this.NotContains(first, `href="/checks/1"`)
@@ -312,7 +312,7 @@ func (this *IntegrationSuite) TestListParticipantChecks_PaginatesNewestFirstAndR
 	this.Require().Equal(http.StatusOK, status, second)
 	this.Equal(1, strings.Count(second, `<a class="mono" href="/checks/`))
 	this.Contains(second, `href="/checks/1"`)
-	this.Contains(second, `showing 26–26 of 26`)
+	this.Contains(second, `Showing 26–26 of 26`)
 
 	for _, page := range []string{"3", "0", "01", "+1", "", "abc"} {
 		status, _, _ := this.getPage("/participants/petstore_reviews/checks?page="+page, cookie)

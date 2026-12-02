@@ -187,7 +187,7 @@ func (this *IntegrationSuite) TestShowEnvironment_ShowsWhatIsDeployedTheHistoryA
 
 	this.Contains(body, `<span class="muted">5 deployments, newest first</span>`)
 	this.Equal(2, strings.Count(body, `<span class="badge rb">`))
-	this.Contains(body, `showing 1–5 of 5`)
+	this.Contains(body, `Showing 1–5 of 5`)
 
 	breakingLink := `<a class="mono" href="/checks/` + strconv.FormatInt(breakingID, 10) + `">#` + strconv.FormatInt(breakingID, 10) + `</a>`
 	compatibleLink := `<a class="mono" href="/checks/` + strconv.FormatInt(compatibleID, 10) + `">#` + strconv.FormatInt(compatibleID, 10) + `</a>`
@@ -207,7 +207,7 @@ func (this *IntegrationSuite) TestShowEnvironment_ShowsWhatIsDeployedTheHistoryA
 	this.Contains(body, `<a class="badge more" href="/checks/`+strconv.FormatInt(breakingID, 10)+`">+1 more</a>`)
 	this.Contains(body, `yes</span>`)
 	this.Contains(body, `<span><span class="role">PROVIDER</span><a class="badge cpb" href="/participants/petstore_api">petstore_api <span class="v">1.4.0</span></a></span>`)
-	this.Contains(body, `showing 1–2 of 2`)
+	this.Contains(body, `Showing 1–2 of 2`)
 	this.Contains(body, `just now</time>`)
 }
 
@@ -327,7 +327,7 @@ func (this *IntegrationSuite) TestShowEnvironment_PaginatesHistoryAndChecksIndep
 	status, _, first := this.getPage(path, cookie)
 	this.Require().Equal(http.StatusOK, status, first)
 	this.Contains(first, `<span class="muted">26 deployments, newest first</span>`)
-	this.Contains(first, `showing 1–25 of 26`)
+	this.Contains(first, `Showing 1–25 of 26`)
 	this.Equal(25, strings.Count(first, `<a class="mono" href="/checks/`))
 	this.Contains(first, `href="`+path+`?history_page=2" rel="next"`)
 	this.Contains(first, `href="`+path+`?checks_page=2" rel="next"`)
@@ -337,7 +337,7 @@ func (this *IntegrationSuite) TestShowEnvironment_PaginatesHistoryAndChecksIndep
 	status, _, second := this.getPage(path+"?history_page=2&checks_page=2", cookie)
 	this.Require().Equal(http.StatusOK, status, second)
 	this.Equal(1, strings.Count(second, `<span class="badge rb">`))
-	this.Contains(second, `showing 26–26 of 26`)
+	this.Contains(second, `Showing 26–26 of 26`)
 	this.Equal(1, strings.Count(second, `<a class="mono" href="/checks/`))
 	this.Contains(second, `href="/checks/1"`)
 	this.Contains(second, `href="`+path+`?checks_page=2&amp;history_page=1" rel="prev"`)

@@ -104,7 +104,7 @@ func (this *IntegrationSuite) TestListParticipantPages_ShowsLatestVersionAndWher
 	this.Contains(rows[3], `<a class="badge env" href="`+staging+`">staging <span class="v">2.3.0</span></a>`)
 	this.NotContains(rows[3], `production`)
 
-	this.Contains(body, `showing 1–4 of 4`)
+	this.Contains(body, `Showing 1–4 of 4`)
 	this.NotContains(body, `class="badge env stg"`)
 	this.NotContains(body, `bidirekt create-participant`)
 }
@@ -136,14 +136,14 @@ func (this *IntegrationSuite) TestListParticipantPages_PaginatesTwentyFiveAPage(
 
 	_, _, first := this.getPage("/participants", cookie)
 	this.Equal(25, len(listParticipantPagesRowName.FindAllString(first, -1)))
-	this.Contains(first, `showing 1–25 of 26`)
-	this.Contains(first, `<a href="/participants?page=2" rel="next">Next</a>`)
+	this.Contains(first, `Showing 1–25 of 26`)
+	this.Contains(first, `<a href="/participants?page=2" rel="next">Next ›</a>`)
 
 	status, _, second := this.getPage("/participants?page=2", cookie)
 	this.Require().Equal(http.StatusOK, status)
 	this.Equal([]string{`<a class="name" href="/participants/service_26">`}, listParticipantPagesRowName.FindAllString(second, -1))
-	this.Contains(second, `showing 26–26 of 26`)
-	this.Contains(second, `<a href="/participants?page=1" rel="prev">Previous</a>`)
+	this.Contains(second, `Showing 26–26 of 26`)
+	this.Contains(second, `<a href="/participants?page=1" rel="prev">‹ Previous</a>`)
 }
 
 func (this *IntegrationSuite) TestListParticipantPages_InvalidOrPastTheLastPageIsNotFound() {
