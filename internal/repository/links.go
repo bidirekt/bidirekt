@@ -20,6 +20,6 @@ type Links interface {
 	ParticipantLinks(ctx context.Context, q Querier, participantID int64) []Link
 	// CounterpartURL is the page of a counterpart that is not a participant.
 	CounterpartURL(ctx context.Context, q Querier, name string) (url string, found bool)
-	// ProviderAliases are the other names a consumer calls the participant by, each in the environment where its running version answers to it.
-	ProviderAliases(ctx context.Context, q Querier, participantID int64) []EnvironmentName
+	// ProviderAliases are, by participant, the other names a consumer calls each participant by, each in the environment where its running version answers to it.
+	ProviderAliases(ctx context.Context, q Querier, participantIDs []int64) map[int64][]EnvironmentName
 }

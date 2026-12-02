@@ -39,9 +39,10 @@ const (
 func calledByOf(ctx context.Context, q Querier, links []Links, participantIDs []int64) []any {
 	var aliasParticipantIDs, aliasEnvironmentIDs []int64
 	var aliasNames []string
-	for _, participantID := range participantIDs {
-		for _, protocol := range links {
-			for _, alias := range protocol.ProviderAliases(ctx, q, participantID) {
+	for _, protocol := range links {
+		aliases := protocol.ProviderAliases(ctx, q, participantIDs)
+		for _, participantID := range participantIDs {
+			for _, alias := range aliases[participantID] {
 				aliasParticipantIDs = append(aliasParticipantIDs, participantID)
 				aliasEnvironmentIDs = append(aliasEnvironmentIDs, alias.EnvironmentID)
 				aliasNames = append(aliasNames, alias.Name)

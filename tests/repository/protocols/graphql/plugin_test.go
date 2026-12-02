@@ -310,5 +310,5 @@ func (this *PluginSuite) TestParticipantLinksAreNoneWithoutADeployedVersion() {
 }
 
 func (this *PluginSuite) TestProviderAliasesAreNoneWithoutADeployedVersion() {
-	this.Empty(this.plugin.ProviderAliases(context.Background(), this.pool, 1))
+	this.Empty(this.plugin.ProviderAliases(context.Background(), this.pool, []int64{1}))
 }
