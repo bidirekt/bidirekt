@@ -283,13 +283,32 @@ func (this *IntegrationSuite) TestShowCompatibility_OpenRowListsWhatTheNewestWas
 
 	opened := body[strings.Index(body, `<tr class="mx-nbh">`):strings.Index(body, `<span class="sr">checked against</span></a><a class="name" href="/participants/petstore_reviews">`)]
 	this.Contains(opened, `<span class="mx-pn"><span class="role">CONSUMER</span><a class="name" href="/participants/petstore_web">petstore_web</a></span></th>
-        <td><span class="mx-pv none">– not checked</span></td><td><a class="mx-pv bad" href="/checks/`+matrix.blockedID+`">✗ 1 break</a></td>`)
+        <td></td><td><a class="mx-pv bad" href="/checks/`+matrix.blockedID+`">✗ 1 break</a></td>`)
 	this.Contains(opened, `<span class="mx-pn"><span class="role">CONSUMER</span><a class="name" href="/participants/petstore_admin">petstore_admin</a></span></th>
-        <td><span class="mx-pv none">– not checked</span></td><td><a class="mx-pv ok" href="/checks/`+matrix.blockedID+`">✓ compatible</a></td>`)
+        <td></td><td><a class="mx-pv ok" href="/checks/`+matrix.blockedID+`">✓ compatible</a></td>`)
 	this.Contains(opened, `<span class="role">PROVIDER</span><a class="name" href="/participants/petstore_reviews">petstore_reviews</a></span></th>
         <td><a class="mx-pv ok" href="/checks/`+matrix.readyID+`">✓ compatible</a></td>`)
 	this.Less(strings.Index(opened, `petstore_admin`), strings.Index(opened, `petstore_reviews`))
 	this.Less(strings.Index(opened, `petstore_reviews`), strings.Index(opened, `petstore_web`))
+	this.NotContains(opened, `not checked`)
+}
+
+func (this *IntegrationSuite) TestShowCompatibility_OpenRowListsEveryEnvironmentItWasComparedIn() {
+	this.createForShowCompatibility([]string{"staging", "production", "sandbox"}, []string{"petstore_api", "petstore_web"})
+	this.publishForShowCompatibility("petstore_api", "1.4.0", showCompatibilityAPIContract)
+	this.publishForShowCompatibility("petstore_web", "2.2.0", showCompatibilityWebContract)
+	this.deployForShowCompatibility("petstore_web", "2.2.0", "production")
+	comparedID := this.checkForShowCompatibility("petstore_api", "1.4.0", "production")
+	this.checkForShowCompatibility("petstore_api", "1.4.0", "sandbox")
+
+	_, _, body := this.getPage("/compatibility?tab=all&open=petstore_api", this.signInAsAdmin())
+
+	opened := body[strings.Index(body, `<tr class="mx-nbh">`):]
+	this.Contains(opened, `<a class="name" href="/participants/petstore_web">petstore_web</a></span></th>
+        <td></td><td><a class="mx-pv ok" href="/checks/`+comparedID+`">✓ compatible</a></td><td></td>`)
+	this.Contains(opened, `<tr class="mx-nb"><td colspan="5"><span class="muted">nothing deployed in sandbox to compare with</span></td></tr>`)
+	this.NotContains(opened, `not checked`)
+	this.NotContains(opened, `No can-i-deploy for 1.4.0 yet.`)
 }
 
 func (this *IntegrationSuite) TestShowCompatibility_OpenRowWithoutChecksSaysSo() {

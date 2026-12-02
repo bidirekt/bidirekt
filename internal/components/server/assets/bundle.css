@@ -328,7 +328,6 @@
 .mx-pv{font-size:13px}
 .mx-pv.ok{color:var(--status-ink)}
 .mx-pv.bad{color:var(--alert-ink)}
-.mx-pv.none{color:var(--muted)}
 .mx td>.badges{margin-top:6px}
 
 /* ---------- auth + error ---------- */

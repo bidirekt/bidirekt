@@ -49,7 +49,7 @@
 {{end}}
 {{end}}
 
-{{define "state"}}{{if eq .State "ok"}}{{if .CheckURL}}<a class="mx-st ok" href="{{.CheckURL}}">{{template "icon_check" 14}}Deployed now</a>{{else}}<span class="mx-st ok">{{template "icon_check" 14}}Deployed now</span>{{end}}<span class="mx-why">since {{listTime .DeployedAt}}</span>
+{{define "state"}}{{if eq .State "ok"}}{{if .CheckURL}}<a class="mx-st ok" href="{{.CheckURL}}">{{template "icon_check" 14}}Deployed now</a>{{else}}<span class="mx-st ok">{{template "icon_check" 14}}Deployed now</span>{{end}}<span class="mx-why">deployed {{listTime .DeployedAt}}</span>
 {{- else if eq .State "bad"}}{{template "cell_blocked" .}}
 {{- else if eq .State "ready"}}{{template "cell_ready" .}}
 {{- else if eq .State "was"}}<span class="mx-st none">{{template "icon_rollback" 14}}Not deployed</span><span class="mx-why">ran here before</span>
