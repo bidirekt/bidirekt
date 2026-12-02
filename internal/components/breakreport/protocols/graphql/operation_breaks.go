@@ -3,6 +3,7 @@ package graphql
 import (
 	"fmt"
 	"maps"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -20,7 +21,6 @@ func toOperationBreak(checked checkedOperation, contractBreak model.ReportBreak)
 	}
 
 	if contractBreak.Reason == graphqlmodel.ReasonProviderGraphNotComposable {
-		broken.Graph = contractBreak.Details[graphqlmodel.GraphKey]
 		broken.Causes, broken.MoreCauses = shownCauses(compositionCauses(contractBreak.Details))
 	}
 
@@ -54,11 +54,11 @@ func operationBreakLine(checked checkedOperation, contractBreak model.ReportBrea
 
 	switch {
 	case reason == graphqlmodel.ReasonProviderGraphNotComposable && asConsumer:
-		return breakreport.Phrase{breakreport.Name(me), breakreport.Plain(" calls "), breakreport.Code(resource), breakreport.Plain(", but "), breakreport.Name(other), breakreport.Plain(" can't be built in "), breakreport.Name(checked.Environment)},
-			[]breakreport.Fix{{Participant: other + " subgraphs", Action: "make it compose"}}
+		return breakreport.Phrase{breakreport.Name(me), breakreport.Plain(" calls "), breakreport.Code(resource), breakreport.Plain(", but "), breakreport.Name(graph), breakreport.Plain(" can't be built in "), breakreport.Name(checked.Environment)},
+			[]breakreport.Fix{{Participant: graph + " subgraphs", Action: "make it compose", Link: deployedGraphLink(graph)}}
 	case reason == graphqlmodel.ReasonProviderGraphNotComposable && asProvider:
 		return append(subject, breakreport.Plain(" makes "), breakreport.Name(graph), breakreport.Plain(" fail to compose in "), breakreport.Name(checked.Environment), breakreport.Plain(", and "), breakreport.Name(other), breakreport.Plain(" calls "), breakreport.Code(resource)),
-			[]breakreport.Fix{{Participant: me, Action: "make " + graph + " compose", Checked: true}}
+			[]breakreport.Fix{{Participant: me, Action: "make " + graph + " compose", Checked: true, Link: deployedGraphLink(graph)}}
 	case reason == model.ReasonProviderResourceNotFound && asConsumer:
 		return breakreport.Phrase{breakreport.Name(me), breakreport.Plain(" calls "), breakreport.Code(resource), breakreport.Plain(", but "), breakreport.Name(other), breakreport.Plain(" doesn't provide it")},
 			fixes("stop calling it", "publish it")
@@ -90,6 +90,10 @@ func compositionCauses(details map[string]string) []string {
 	}
 
 	return []string{details[graphqlmodel.CauseKey]}
+}
+
+func deployedGraphLink(graph string) *breakreport.Link {
+	return &breakreport.Link{Text: "deployed graph: /graphs/" + graph, URL: "/graphs/" + url.PathEscape(graph)}
 }
 
 // A subgraph under check breaks a consumer through the graph it belongs to.

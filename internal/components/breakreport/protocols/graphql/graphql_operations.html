@@ -10,7 +10,6 @@
       <p class="op-brk">{{template "icon_x" 14}}<span>{{template "phrase" .Sentence}}</span></p>
       {{if .Causes}}<ul class="op-causes">{{range .Causes}}<li>{{.}}</li>{{end}}{{with .MoreCauses}}<li>and {{.}} more</li>{{end}}</ul>{{end}}
       {{template "fixes" .Fixes}}
-      {{with .Graph}}<p class="op-see">Deployed graph: <a href="/graphs/{{.}}">/graphs/{{.}}</a></p>{{end}}
     </div>
     {{end}}
   </div>
@@ -20,7 +19,7 @@
   <p class="group-label">Fields</p>
   {{range .Fields}}
   <div class="op">
-    <div class="op-title"><span class="op-prop">FIELD</span><span>{{.Field}}</span><span class="badge">{{len .Places}} {{if eq (len .Places) 1}}place{{else}}places{{end}}</span></div>
+    <div class="op-title"><span class="op-prop">FIELD</span><span>{{.Field}}</span>{{if gt (len .Places) 1}}<span class="badge">{{len .Places}} places</span>{{end}}</div>
     <p class="op-brk">{{template "icon_x" 14}}<span>{{template "phrase" .Sentence}}</span></p>
     {{template "fixes" .Fixes}}
     <ul class="op-places">

@@ -7,5 +7,6 @@ type ParticipantListing struct {
 	Name          string
 	LatestVersion null.String
 	PublishedAt   null.Time
-	Deployments   []Deployment
+	Calls         int
+	CalledBy      int
 }

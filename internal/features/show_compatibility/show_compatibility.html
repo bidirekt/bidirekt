@@ -5,120 +5,92 @@
 <div class="head">
   <div>
     <h1>Compatibility</h1>
-    <p class="sub">Can each version of a participant be deployed to each environment? A cell is the latest can-i-deploy answer for that version there, with every counterpart it was compared with.</p>
+    <p class="sub">Can the newest version of each participant go to each environment? A cell is its state there, from the latest can-i-deploy.</p>
   </div>
 </div>
-{{if not .Participants}}
-<section class="sheet">
-  <div class="empty">
-    <div class="ic">{{template "icon_matrix" 20}}</div>
-    <h2 class="h2">No participants yet</h2>
-    <p>Create a participant and publish its contract, and its versions show up here.</p>
-    <code class="cmd">bidirekt create-participant</code>
-  </div>
-</section>
-{{else}}
-{{$participant := .Participant.Name}}
-<section class="sheet">
-  <form method="get" action="/compatibility" class="filters compact">
-    <div class="field">
-      <label for="participant">Participant</label>
-      <select class="select" id="participant" name="participant">
-        {{range .Participants}}<option value="{{.Name}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}
-      </select>
-    </div>
-    <div><button type="submit" class="btn primary">Show</button></div>
-  </form>
-  <p class="filters-note">Newest first, 5 versions per page.</p>
-</section>
-{{if not .Rows}}
-<section class="sheet">
-  <div class="empty">
-    <div class="ic">{{template "icon_matrix" 20}}</div>
-    <h2 class="h2">Nothing to compare</h2>
-    <p><a class="name" href="{{.ParticipantURL}}">{{$participant}}</a> was never published, so it has no versions yet.</p>
-    <code class="cmd">bidirekt publish</code>
-  </div>
-</section>
-{{else if not .Environments}}
+{{if not .Environments}}
 <section class="sheet">
   <div class="empty">
     <div class="ic">{{template "icon_matrix" 20}}</div>
     <h2 class="h2">No environments yet</h2>
-    <p>Create one for each place you deploy to, and every version of <span class="name">{{$participant}}</span> gets a column per environment.</p>
+    <p>Create one for each place you deploy to, and every participant gets a column per environment.</p>
     <code class="cmd">bidirekt create-environment</code>
   </div>
 </section>
-{{else}}
+{{else if .NothingPublished}}
 <section class="sheet">
-  <div class="sheet-head">
-    <h2 class="h2"><a class="name" href="{{.ParticipantURL}}">{{$participant}}</a> <span class="muted">· {{.VersionsCount}} {{if eq .VersionsCount 1}}version{{else}}versions{{end}}</span></h2>
-    <p class="legend"><span>{{template "icon_check" 14}}yes, can deploy</span><span>{{template "icon_x" 14}}no · breaks</span><span>{{template "icon_deactivated" 14}}not checked yet</span></p>
+  <div class="empty">
+    <div class="ic">{{template "icon_matrix" 20}}</div>
+    <h2 class="h2">Nothing published yet</h2>
+    <p>Publish a participant's contract, and its newest version shows up here.</p>
+    <code class="cmd">bidirekt publish</code>
   </div>
-  <div class="scroll"><table class="mt">
+</section>
+{{else}}
+<div class="mx-bar">
+  <nav class="tabs" aria-label="Compatibility">
+    {{range .Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}} <span class="count">{{.Count}}</span></a>{{end}}
+  </nav>
+  <form method="get" action="/compatibility" class="mx-filter">
+    <input type="hidden" name="tab" value="{{.Tab}}">
+    <label class="sr" for="environment">Environment</label>
+    <select class="select" id="environment" name="environment">
+      <option value="">All environments</option>
+      {{range .Environments}}<option value="{{.ID}}"{{if and $.Page.Environment (eq $.Page.Environment.ID .ID)}} selected{{end}}>{{.Name}}</option>{{end}}
+    </select>
+    <label class="sr" for="name">Filter by name</label>
+    <input class="input" type="search" id="name" name="name" value="{{.Name}}" placeholder="Filter by name">
+    <button type="submit" class="btn">Filter</button>
+  </form>
+</div>
+<section class="sheet">
+  {{if .Rows}}
+  <table class="mx">
     <thead>
       <tr>
-        <th scope="col"><span class="muted">Version of</span> <span class="name">{{$participant}}</span></th>
+        <th scope="col">Participant</th>
+        <th scope="col">Newest</th>
         {{range .Environments}}<th scope="col"><a class="badge env" href="/environments/{{.ID}}">{{.Name}}</a></th>{{end}}
       </tr>
     </thead>
     <tbody>
       {{range .Rows}}
-      {{$version := .Version}}
-      <tr>
-        <th scope="row"><span class="vh">{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}</span><span class="time">published {{listTime .PublishedAt}}</span><span class="dep-l">Deployed in</span><span class="badges dep">{{range .DeployedIn}}<span class="badge env">{{.Name}}</span>{{else}}<span class="muted">not deployed</span>{{end}}</span></th>
-        {{range .Cells}}
-        {{$environment := .Environment.Name}}
-        {{with .Check}}
-        <td class="mc {{if .Check.Deployable}}ok{{else}}bad{{end}}" data-env="{{$environment}}">{{if .Check.Deployable}}<a class="res ok" href="/checks/{{.Check.ID}}">{{template "icon_check" 14}}yes</a>{{else}}<a class="res bad" href="/checks/{{.Check.ID}}">{{template "icon_x" 14}}no{{if .Report.Stored}} · {{template "breaks" .Report.Breaks}}{{end}}</a>{{end}}<span class="mc-sub">check <a href="/checks/{{.Check.ID}}">#{{.Check.ID}}</a> · {{listTime .Check.CreatedAt}}</span></td>
-        {{else}}
-        <td class="mc none" data-env="{{$environment}}"><span class="res none">{{template "icon_deactivated" 14}}not checked yet</span><span class="mc-sub">no can-i-deploy for {{$version}} in {{$environment}} yet</span></td>
-        {{end}}
-        {{end}}
+      <tr class="mx-row{{if .Open}} open{{end}}">
+        <th scope="row"><span class="mx-pt"><a class="mx-tog" href="{{.ToggleURL}}" aria-expanded="{{if .Open}}true{{else}}false{{end}}">{{template "icon_chevron" 12}}<span class="sr">checked against</span></a><a class="name" href="{{.ParticipantURL}}">{{.Name}}</a></span></th>
+        <td data-l="Newest">{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}</td>
+        {{range .Cells}}<td data-l="{{.Environment.Name}}">{{template "cell" .}}</td>{{end}}
       </tr>
-      <tr class="mrow-det">
-        <td colspan="{{$.Page.Columns}}">
-          <details class="mdets"{{if .Open}} open{{end}}>
-            <summary><span class="chev">{{template "icon_chevron" 12}}</span>compared with · <span class="ver">{{.Version}}</span></summary>
-            <div class="mdet-grid {{$.Page.DetailGrid}}">
-              {{range .Cells}}
-              {{$environment := .Environment.Name}}
-              <div class="mdet">
-                <p class="group-label"><span class="badge env">{{$environment}}</span></p>
-                {{with .Check}}
-                {{if .Counterparts}}
-                {{$stored := .Report.Stored}}
-                <table class="cpt">
-                  <tbody>
-                    {{range .Counterparts}}
-                    <tr>
-                      <td>{{if .ParticipantURL}}<a class="name" href="{{.ParticipantURL}}">{{.Name}}</a>{{else}}<span class="name">{{.Name}}</span>{{end}} <span class="ver">{{if .Version}}{{.Version}}{{else}}no version{{end}}</span></td>
-                      <td class="st-cell">{{if .Deployable}}<span class="st ok">{{template "icon_check" 12}}compatible</span>{{else if and $stored .Breaks}}<span class="st bad">{{template "icon_x" 12}}{{template "breaks" .Breaks}}</span>{{else}}<span class="st bad">{{template "icon_x" 12}}not compatible</span>{{end}}</td>
-                    </tr>
-                    {{end}}
-                  </tbody>
-                </table>
-                {{if .VersionMissing}}<p class="muted small">no version: not deployed in {{$environment}}</p>{{end}}
-                {{else if .Report.Stored}}
-                <p class="muted small">nothing deployed in {{$environment}} shares a resource</p>
-                {{end}}
-                {{else}}
-                <p class="muted small">not checked yet</p>
-                {{end}}
-              </div>
-              {{end}}
-            </div>
-          </details>
-        </td>
+      {{if .Open}}
+      <tr class="mx-nbh"><td colspan="{{$.Page.Columns}}">Checked against</td></tr>
+      {{range .Counterparts}}
+      <tr class="mx-nb">
+        <th scope="row" colspan="2"><span class="mx-pn">{{template "role" .Role}}{{if .ParticipantURL}}<a class="name" href="{{.ParticipantURL}}">{{.Name}}</a>{{else}}<span class="name">{{.Name}}</span>{{end}}</span></th>
+        {{range .Cells}}<td data-l="{{.Environment.Name}}">{{template "counterpart" .}}</td>{{end}}
       </tr>
+      {{else}}
+      {{range .Uncompared}}
+      <tr class="mx-nb"><td colspan="{{$.Page.Columns}}"><span class="muted">nothing deployed in {{.}} to compare with</span></td></tr>
+      {{else}}
+      <tr class="mx-nb"><td colspan="{{$.Page.Columns}}"><span class="muted">No can-i-deploy for {{.Version}} yet.</span></td></tr>
+      {{end}}
+      {{end}}
+      {{end}}
       {{end}}
     </tbody>
-  </table></div>
-  <div class="sheet-foot">{{template "pager_nav" .Pager}}</div>
+  </table>
+  {{template "pager" .Pager}}
+  {{else}}
+  <div class="empty">
+    <div class="ic">{{template "icon_matrix" 20}}</div>
+    <p>{{.NothingListed}}</p>
+  </div>
+  {{end}}
 </section>
 {{end}}
 {{end}}
 {{end}}
-{{end}}
 
-{{define "breaks"}}{{.}} {{if eq . 1}}break{{else}}breaks{{end}}{{end}}
+{{define "counterpart"}}{{if not .Checked}}<span class="mx-pv none">– not checked</span>
+{{- else if .Deployable}}<a class="mx-pv ok" href="{{.CheckURL}}">✓ compatible</a>
+{{- else if and .Stored .Breaks}}<a class="mx-pv bad" href="{{.CheckURL}}">✗ {{.Breaks}} {{if eq .Breaks 1}}break{{else}}breaks{{end}}</a>
+{{- else}}<a class="mx-pv bad" href="{{.CheckURL}}">✗ not compatible</a>{{end}}{{end}}

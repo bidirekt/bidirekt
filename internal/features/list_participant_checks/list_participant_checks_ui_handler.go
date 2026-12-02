@@ -32,12 +32,17 @@ func (this *ListParticipantChecksUiHandler) Handle(ctx fiber.Ctx) error {
 		return respond.NotFound(ctx)
 	}
 
+	tab, ok := pages.RequestedTab(ctx, tabParam, tabs)
+	if !ok {
+		return respond.NotFound(ctx)
+	}
+
 	page, ok := pages.RequestedPage(ctx, pageParam)
 	if !ok {
 		return respond.NotFound(ctx)
 	}
 
-	output := this.useCase.Execute(ctx.Context(), ListParticipantChecksInput{Name: name, Page: page})
+	output := this.useCase.Execute(ctx.Context(), ListParticipantChecksInput{Name: name, Tab: tab, Page: page})
 	if output.Status == ParticipantNotFound {
 		return respond.NotFound(ctx)
 	}
@@ -47,5 +52,5 @@ func (this *ListParticipantChecksUiHandler) Handle(ctx fiber.Ctx) error {
 		return respond.NotFound(ctx)
 	}
 
-	return pages.Render(ctx, fiber.StatusOK, pageFiles, listParticipantChecksTemplate, newListParticipantChecksPage(output, pager))
+	return pages.Render(ctx, fiber.StatusOK, pageFiles, listParticipantChecksTemplate, newListParticipantChecksPage(tab, output, pager))
 }

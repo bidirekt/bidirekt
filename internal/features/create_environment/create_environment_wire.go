@@ -5,7 +5,8 @@ const (
 	EnvironmentInvalidInputMessage  string = "environment invalid input"
 	EnvironmentAlreadyExistsMessage string = "environment already exists"
 
-	nameFormField = "name"
+	nameFormField  = "name"
+	afterFormField = "after"
 
 	environmentPathPrefix = "/environments/"
 
@@ -14,6 +15,7 @@ const (
 
 type CreateEnvironmentRequestBody struct {
 	Environment string `json:"environment"`
+	After       string `json:"after,omitempty"`
 }
 
 type CreateEnvironmentResponseBody struct {
@@ -21,7 +23,13 @@ type CreateEnvironmentResponseBody struct {
 }
 
 type CreateEnvironmentPage struct {
-	Name    string
-	Field   string
-	Message string
+	Name         string
+	After        string
+	Environments []string
+	Field        string
+	Message      string
+}
+
+func environmentNotFoundMessage(name string) string {
+	return "environment " + name + " not found"
 }

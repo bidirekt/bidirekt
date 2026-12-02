@@ -31,34 +31,25 @@ func (this *ShowEnvironmentUiHandler) Handle(ctx fiber.Ctx) error {
 		return respond.NotFound(ctx)
 	}
 
-	historyPage, ok := pages.RequestedPage(ctx, historyPageParam)
+	page, ok := pages.RequestedPage(ctx, pageParam)
 	if !ok {
 		return respond.NotFound(ctx)
 	}
 
-	checksPage, ok := pages.RequestedPage(ctx, checksPageParam)
-	if !ok {
-		return respond.NotFound(ctx)
-	}
-
-	output := this.useCase.Execute(ctx.Context(), ShowEnvironmentInput{
+	input := ShowEnvironmentInput{
 		EnvironmentID: environmentID,
-		HistoryPage:   historyPage,
-		ChecksPage:    checksPage,
-	})
+		Name:          string(ctx.Request().URI().QueryArgs().Peek(nameParam)),
+		Page:          page,
+	}
+	output := this.useCase.Execute(ctx.Context(), input)
 	if output.Status == EnvironmentNotFound {
 		return respond.NotFound(ctx)
 	}
 
-	historyPager, ok := pages.NewPager(ctx, historyPageParam, historyPage, output.DeploymentsTotal)
+	pager, ok := pages.NewPager(ctx, pageParam, page, output.Total)
 	if !ok {
 		return respond.NotFound(ctx)
 	}
 
-	checksPager, ok := pages.NewPager(ctx, checksPageParam, checksPage, output.ChecksTotal)
-	if !ok {
-		return respond.NotFound(ctx)
-	}
-
-	return pages.Render(ctx, fiber.StatusOK, pageFiles, showEnvironmentTemplate, newShowEnvironmentPage(output, historyPager, checksPager))
+	return pages.Render(ctx, fiber.StatusOK, pageFiles, showEnvironmentTemplate, newShowEnvironmentPage(input, output, pager))
 }

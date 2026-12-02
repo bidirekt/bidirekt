@@ -22,6 +22,7 @@ components:
   feature_list_participant_pages: { in: internal/features/list_participant_pages }
   feature_list_user_api_keys: { in: internal/features/list_user_api_keys }
   feature_list_users:         { in: internal/features/list_users }
+  feature_move_environment:   { in: internal/features/move_environment }
   feature_publish_contract:   { in: internal/features/publish_contract }
   feature_reactivate_user:    { in: internal/features/reactivate_user }
   feature_record_deployment:  { in: internal/features/record_deployment }
@@ -31,6 +32,7 @@ components:
   feature_set_password:       { in: internal/features/set_password }
   feature_setup_admin:        { in: internal/features/setup_admin }
   feature_show_check:         { in: internal/features/show_check }
+  feature_show_participant_overview: { in: internal/features/show_participant_overview }
   feature_show_participant_versions: { in: internal/features/show_participant_versions }
   feature_show_contract_version: { in: internal/features/show_contract_version }
   feature_sign_in:            { in: internal/features/sign_in }
@@ -39,11 +41,13 @@ components:
   feature_validate_contract:  { in: internal/features/validate_contract }
   feature_list_participant_deployments: { in: internal/features/list_participant_deployments }
   feature_list_participant_checks: { in: internal/features/list_participant_checks }
-  feature_show_participant_relations: { in: internal/features/show_participant_relations }
   feature_list_environment_pages: { in: internal/features/list_environment_pages }
   feature_show_environment: { in: internal/features/show_environment }
+  feature_list_environment_deployments: { in: internal/features/list_environment_deployments }
+  feature_list_environment_checks: { in: internal/features/list_environment_checks }
   feature_show_compatibility: { in: internal/features/show_compatibility }
   feature_show_overview: { in: internal/features/show_overview }
+  feature_list_activity: { in: internal/features/list_activity }
   feature_show_graph:         { in: internal/features/show_graph }
   components:                 { in: internal/components }
   components_config:        { in: internal/components/config }
@@ -132,6 +136,7 @@ deps:
       - feature_list_participant_pages
       - feature_list_user_api_keys
       - feature_list_users
+      - feature_move_environment
       - feature_publish_contract
       - feature_reactivate_user
       - feature_record_deployment
@@ -141,6 +146,7 @@ deps:
       - feature_set_password
       - feature_setup_admin
       - feature_show_check
+      - feature_show_participant_overview
       - feature_show_participant_versions
       - feature_show_contract_version
       - feature_sign_in
@@ -149,11 +155,13 @@ deps:
       - feature_validate_contract
       - feature_list_participant_deployments
       - feature_list_participant_checks
-      - feature_show_participant_relations
       - feature_list_environment_pages
       - feature_show_environment
+      - feature_list_environment_deployments
+      - feature_list_environment_checks
       - feature_show_compatibility
       - feature_show_overview
+      - feature_list_activity
       - feature_show_graph
     canUse: [fiber]
 
@@ -199,6 +207,9 @@ deps:
   feature_list_users:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
     canUse: [fiber]
+  feature_move_environment:
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
+    canUse: [fiber]
   feature_publish_contract:
     mayDependOn: [contracts, components, components_access, repository, model, validations]
     canUse: [fiber]
@@ -226,11 +237,14 @@ deps:
   feature_show_check:
     mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model]
     canUse: [fiber]
+  feature_show_participant_overview:
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
+    canUse: [fiber]
   feature_show_participant_versions:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_show_contract_version:
-    mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model, validations]
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_sign_in:
     mayDependOn: [components, components_access, components_bearer, components_config, components_pages, components_passwords, components_respond, components_sessions, repository, model]
@@ -248,13 +262,16 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber, guregu_null]
   feature_list_participant_checks:
-    mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model, validations]
-    canUse: [fiber]
-  feature_show_participant_relations:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_show_environment:
-    mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model]
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
+    canUse: [fiber]
+  feature_list_environment_deployments:
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
+    canUse: [fiber]
+  feature_list_environment_checks:
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
     canUse: [fiber]
 
   feature_list_environment_pages:
@@ -262,10 +279,13 @@ deps:
     canUse: [fiber]
   feature_show_compatibility:
     mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model]
-    canUse: [fiber]
+    canUse: [fiber, guregu_null]
   feature_show_overview:
-    mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model]
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
     canUse: [fiber]
+  feature_list_activity:
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
+    canUse: [fiber, guregu_null]
   feature_show_graph:
     mayDependOn: [components, components_access, components_pages, components_respond, contracts_protocols_graphql, repository, repository_protocols_graphql, model, validations]
     canUse: [fiber]
@@ -293,7 +313,7 @@ deps:
     canUse: [fiber, fasthttp]
   components_pages:
     mayDependOn: [components_access, model]
-    canUse: [fiber]
+    canUse: [fiber, guregu_null]
   components_passwords:
     canUse: [x_crypto]
   components_respond:

@@ -2,14 +2,11 @@
 
 {{define "content"}}
 {{with .Page}}
+{{if .Empty}}
 <div class="head">
   <div>
     <h1>Overview</h1>
-    {{if .Empty}}
     <p class="sub">This broker has no data yet.</p>
-    {{else}}
-    <p class="sub">What is deployed, what the last checks said, and what happened last.</p>
-    {{end}}
   </div>
 </div>
 <section class="sheet">
@@ -20,7 +17,6 @@
     <div><b>{{.Numbers.ChecksThisMonth}}</b><span>{{if eq .Numbers.ChecksThisMonth 1}}check{{else}}checks{{end}} this month</span></div>
   </div>
 </section>
-{{if .Empty}}
 <section class="sheet">
   <div class="empty">
     <div class="ic">{{template "icon_terminal" 20}}</div>
@@ -46,70 +42,86 @@
   {{end}}
 </section>
 {{else}}
-<section class="sheet">
-  <div class="sheet-head"><h2 class="h2">Last check said no</h2><span class="muted">the latest can-i-deploy of each participant and environment whose answer was no</span></div>
-  {{if .SaidNo}}
+<div class="head">
   <div>
-    {{range .SaidNo}}
-    <div class="attn">
-      <span class="ic">{{template "icon_x" 14}}</span>
-      <div class="what"><a class="name" href="{{.ParticipantURL}}">{{.Check.ParticipantName}}</a> {{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Check.Version}}</a>{{else}}<span class="ver">{{.Check.Version}}</span>{{end}}<br><b>cannot be deployed</b> to <a class="name" href="/environments/{{.Check.EnvironmentID}}">{{.Check.EnvironmentName}}</a>{{if .DeployedThereAnyway}} <span class="muted">· deployed there anyway</span>{{end}}</div>
-      <a class="badge no" href="/checks/{{.Check.ID}}">{{template "icon_x" 12}}{{if .Report.Stored}}{{template "breaks" .Report.Breaks}} · {{end}}check #{{.Check.ID}}</a>
-      <span class="time">{{listTime .Check.CreatedAt}}</span>
+    <h1>Overview</h1>
+  </div>
+</div>
+{{if not .Published}}
+<div class="headline"><b>Nothing published yet</b><span class="muted">Publish a participant's contract from CI and its newest version shows up here.</span></div>
+{{else if .Stuck}}
+<div class="headline bad"><span class="big">{{.Stuck}}</span><b>{{if eq .Stuck 1}}newest version can't move on{{else}}newest versions can't move on{{end}}</b><a class="btn" href="/compatibility?tab=blocked">Open in Compatibility</a></div>
+{{else}}
+<div class="headline ok">{{template "icon_check" 20}}<b>Every newest version can move on</b></div>
+{{end}}
+<section class="sec">
+  <h2 class="h2">Between environments</h2>
+  <div class="flow">
+    {{range .Flow}}
+    {{if .BlockedURL}}
+    <div class="flow-step">
+      <svg class="flow-arrow" width="40" height="12" viewBox="0 0 40 12" aria-hidden="true" focusable="false"><path d="M0 6h36M30 1l6 5-6 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      {{if or .Blocked .Ready}}<span>{{if .Blocked}}<a class="bad" href="{{.BlockedURL}}">{{.Blocked}} blocked</a>{{end}}{{if and .Blocked .Ready}} · {{end}}{{if .Ready}}<a class="ready" href="{{.ReadyURL}}">{{.Ready}} ready</a>{{end}} to enter <span class="name">{{.Environment.Name}}</span></span>{{end}}
+    </div>
+    {{end}}
+    <div class="flow-env">
+      <a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}}</a>
+      <span><b class="big">{{.Running}}</b> running</span>
     </div>
     {{end}}
   </div>
-  {{if .SaidNoMore}}<div class="sheet-foot"><a class="badge more" href="/environments">+{{.SaidNoMore}} more</a></div>{{end}}
-  {{else}}
-  <p class="pad muted">No check said no.</p>
-  {{end}}
+  <p class="muted">Between two environments: the newest versions waiting to enter the next one.</p>
 </section>
-<section class="sheet">
-  <div class="sheet-head"><h2 class="h2">Deployed now</h2></div>
-  {{if .Deployed}}
-  <div class="scroll"><table class="t stack dep">
-    <thead>
-      <tr>
-        <th scope="col">Participant</th>
-        {{range .Environments}}<th scope="col"><a class="badge env" href="/environments/{{.ID}}">{{.Name}}</a></th>{{end}}
-      </tr>
-    </thead>
-    <tbody>
-      {{range .Deployed}}
-      <tr>
-        <td data-l="Participant"><a class="name" href="{{.ParticipantURL}}">{{.ParticipantName}}</a></td>
-        {{range .Cells}}<td data-l="{{.Environment.Name}}">{{if .Deployed}}<div class="v2">{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}<span class="time">{{listTime .DeployedAt}}</span></div>{{else}}<span class="muted">not deployed</span>{{end}}</td>{{end}}
-      </tr>
-      {{end}}
-    </tbody>
-  </table></div>
-  <div class="sheet-foot">
-    <span>{{.DeployedParticipantsTotal}} of {{.Numbers.Participants}} {{if eq .Numbers.Participants 1}}participant is{{else}}participants are{{end}} deployed · {{.Numbers.NeverPublished}} never published</span>
-    {{if .DeployedMore}}<a class="badge more" href="/participants">+{{.DeployedMore}} more</a>{{end}}
-  </div>
-  {{else}}
-  <p class="pad muted">Nothing deployed yet.</p>
-  {{end}}
-</section>
-<section class="sheet">
-  <div class="sheet-head"><h2 class="h2">Recent activity</h2><span class="muted">deployments and can-i-deploy answers, newest first</span></div>
-  {{if .Activity}}
-  <ul class="feed">
-    {{range .Activity}}
-    <li>
-      {{with .Deployment}}<span class="ic{{if .Rollback}} rb{{end}}">{{if .Rollback}}{{template "icon_rollback" 14}}{{else}}{{template "icon_deploy" 14}}{{end}}</span>{{else}}{{if .Check.Check.Deployable}}<span class="ic yes">{{template "icon_check" 14}}</span>{{else}}<span class="ic no">{{template "icon_x" 14}}</span>{{end}}{{end}}
-      <div class="what"><a class="name" href="{{.ParticipantURL}}">{{.ParticipantName}}</a> {{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}} <span class="arrow" aria-hidden="true">→</span><span class="sr">to</span> <a class="name" href="/environments/{{.EnvironmentID}}">{{.EnvironmentName}}</a></div>
-      <span class="ev">{{with .Deployment}}<span class="badges"><span class="badge">deployed</span>{{if .Rollback}}<span class="badge rb">{{template "icon_rollback" 12}}rollback</span>{{end}}</span>{{else}}{{with .Check}}{{if .Check.Deployable}}<a class="badge yes" href="/checks/{{.Check.ID}}">{{template "icon_check" 12}}can-i-deploy yes</a>{{else}}<a class="badge no" href="/checks/{{.Check.ID}}">{{template "icon_x" 12}}can-i-deploy no{{if .Report.Stored}} · {{template "breaks" .Report.Breaks}}{{end}}</a>{{end}}{{end}}{{end}}</span>
-      <span class="time">{{listTime .At}}</span>
-    </li>
-    {{end}}
-  </ul>
-  {{else}}
-  <p class="pad muted">No activity yet.</p>
-  {{end}}
-</section>
+<div class="grid2">
+  <section class="chart">
+    <div class="chart-head"><h2 class="h2">can-i-deploy answers</h2><span class="muted">last 7 days {{.WeekDeployable}} yes · {{.WeekBlocked}} no</span></div>
+    <div class="legend"><span><i class="sw yes"></i>yes</span><span><i class="sw no"></i>no</span></div>
+    {{template "chart" .Answers}}
+    <details class="chart-table">
+      <summary>View as table</summary>
+      <table class="t">
+        <thead><tr><th scope="col">Day</th><th scope="col">Yes</th><th scope="col">No</th></tr></thead>
+        <tbody>{{range .Answers.Bars}}<tr><th scope="row">{{.Day}}</th>{{range .Cells}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody>
+      </table>
+    </details>
+  </section>
+  <section class="chart">
+    <div class="chart-head"><h2 class="h2">Deployments</h2><span class="muted">last 7 days {{.WeekDeployments}}</span></div>
+    {{template "chart" .Deployments}}
+    <details class="chart-table">
+      <summary>View as table</summary>
+      <table class="t">
+        <thead><tr><th scope="col">Day</th><th scope="col">Deployments</th></tr></thead>
+        <tbody>{{range .Deployments.Bars}}<tr><th scope="row">{{.Day}}</th>{{range .Cells}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody>
+      </table>
+    </details>
+  </section>
+</div>
+<div class="cards">
+  <section class="card">
+    <h2 class="k">Participants</h2>
+    <b class="big">{{.Participants}}</b>
+  </section>
+  <section class="card">
+    <h2 class="k">Last 7 days</h2>
+    <dl class="lines">
+      <div><dt>Deployments</dt><dd>{{.WeekDeployments}}</dd></div>
+      <div><dt>can-i-deploy answers</dt><dd>{{.WeekChecks}}</dd></div>
+    </dl>
+  </section>
+  <section class="card">
+    <h2 class="k">Would be broken</h2>
+    <b class="big">{{.WouldBeBroken}}</b>
+    <span class="muted">running participants a blocked newest version would break</span>
+  </section>
+</div>
+<p class="overview-foot"><a href="/activity">See all activity</a></p>
 {{end}}
 {{end}}
 {{end}}
 
-{{define "breaks"}}{{.}} {{if eq . 1}}break{{else}}breaks{{end}}{{end}}
+{{define "chart"}}<div class="plot">
+  <div class="ticks" aria-hidden="true">{{range .Ticks}}<span>{{.}}</span>{{end}}</div>
+  <div class="bars">{{range .Bars}}<div class="bar" tabindex="0" aria-label="{{.Day}}: {{.Tip}}"><svg viewBox="0 0 24 140" preserveAspectRatio="none" aria-hidden="true" focusable="false">{{range .Segments}}<path class="{{.Class}}" d="{{.Path}}"/>{{end}}</svg><span class="tip" aria-hidden="true"><b>{{.Day}}</b> {{.Tip}}</span></div>{{end}}</div>
+  <div class="days" aria-hidden="true">{{range .Bars}}<span>{{.AxisLabel}}</span>{{end}}</div>
+</div>{{end}}

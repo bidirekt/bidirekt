@@ -2,118 +2,212 @@ package show_compatibility
 
 import (
 	"context"
+	"slices"
+	"strings"
 
 	"github.com/bidirekt/broker/internal/components/breakreport"
 	"github.com/bidirekt/broker/internal/components/pages"
 	"github.com/bidirekt/broker/internal/model"
 	"github.com/bidirekt/broker/internal/repository"
+	"github.com/guregu/null"
 )
 
 type ShowCompatibilityStatus int
 
 const (
 	CompatibilityShown ShowCompatibilityStatus = iota
-	NoParticipants
-	ParticipantNotFound
+	EnvironmentNotFound
 )
 
-const versionsPageSize = 5
+type Tab string
+
+const (
+	TabAttention Tab = "attention"
+	TabBlocked   Tab = "blocked"
+	TabReady     Tab = "ready"
+	TabAll       Tab = "all"
+)
+
+var tabs = []Tab{TabAttention, TabBlocked, TabReady, TabAll}
 
 type ShowCompatibilityInput struct {
-	Participant      string
-	ParticipantGiven bool
-	Page             int64
+	Tab           Tab
+	EnvironmentID null.Int
+	Name          string
+	Open          string
+	Page          int64
 }
 
-type ReportedCheck struct {
-	Check  model.CompatibilityCheck
-	Report breakreport.Report
+type MatrixRow struct {
+	Participant model.Participant
+	Version     string
+	Cells       []model.VersionState
 }
 
 type ShowCompatibilityOutput struct {
-	Status        ShowCompatibilityStatus
-	Participants  []string
-	Participant   *model.Participant
-	Environments  []model.Environment
-	Versions      []model.PublishedVersion
-	VersionsTotal int
-	Checks        []ReportedCheck
+	Status       ShowCompatibilityStatus
+	Environments []model.Environment
+	Environment  *model.Environment
+	Counts       map[Tab]int
+	Rows         []MatrixRow
+	Total        int
+	Breaking     map[int64]model.BlockingCounterparts
+	Reports      map[int64]breakreport.Report
 }
 
 type ShowCompatibilityUseCase struct {
-	participantRepository       *repository.ParticipantRepository
-	compatibilityPageRepository *repository.CompatibilityPageRepository
-	reportReader                *breakreport.Reader
+	versionStateRepository  *repository.VersionStateRepository
+	environmentRepository   *repository.EnvironmentRepository
+	compatibilityRepository *repository.CompatibilityRepository
+	reportReader            *breakreport.Reader
 }
 
 func NewShowCompatibilityUseCase(
-	participantRepository *repository.ParticipantRepository,
-	compatibilityPageRepository *repository.CompatibilityPageRepository,
+	versionStateRepository *repository.VersionStateRepository,
+	environmentRepository *repository.EnvironmentRepository,
+	compatibilityRepository *repository.CompatibilityRepository,
 	reportReader *breakreport.Reader,
 ) *ShowCompatibilityUseCase {
 	return &ShowCompatibilityUseCase{
-		participantRepository:       participantRepository,
-		compatibilityPageRepository: compatibilityPageRepository,
-		reportReader:                reportReader,
+		versionStateRepository:  versionStateRepository,
+		environmentRepository:   environmentRepository,
+		compatibilityRepository: compatibilityRepository,
+		reportReader:            reportReader,
 	}
 }
 
 func (this *ShowCompatibilityUseCase) Execute(ctx context.Context, input ShowCompatibilityInput) ShowCompatibilityOutput {
-	participants := this.participantRepository.ListNames(ctx)
-	if len(participants) == 0 && !input.ParticipantGiven {
-		return ShowCompatibilityOutput{Status: NoParticipants, Participants: participants}
+	environments := this.environmentRepository.List(ctx)
+
+	var environment *model.Environment
+	if input.EnvironmentID.Valid {
+		index := slices.IndexFunc(environments, func(environment model.Environment) bool {
+			return environment.ID == input.EnvironmentID.Int64
+		})
+		if index < 0 {
+			return ShowCompatibilityOutput{Status: EnvironmentNotFound}
+		}
+		environment = &environments[index]
 	}
 
-	name := input.Participant
-	if !input.ParticipantGiven {
-		name = participants[0]
+	counts := make(map[Tab]int, len(tabs))
+	var listed []MatrixRow
+	for _, row := range toMatrixRows(environments, this.versionStateRepository.ListNewestVersionStates(ctx)) {
+		if !strings.Contains(row.Participant.Name, strings.ToLower(input.Name)) {
+			continue
+		}
+		for _, tab := range tabs {
+			if row.isIn(tab, environment) {
+				counts[tab]++
+			}
+		}
+		if row.isIn(input.Tab, environment) {
+			listed = append(listed, row)
+		}
 	}
 
-	participant, found := this.compatibilityPageRepository.FindParticipant(ctx, name)
-	if !found {
-		return ShowCompatibilityOutput{Status: ParticipantNotFound}
-	}
+	shown := listed[min(pages.Offset(input.Page), len(listed)):min(pages.Offset(input.Page)+pages.PageSize, len(listed))]
 
-	versions, versionsTotal := this.compatibilityPageRepository.ListVersions(
-		ctx, participant.ID, versionsPageSize, pages.OffsetOfSize(input.Page, versionsPageSize),
-	)
-	environments := this.compatibilityPageRepository.ListEnvironments(ctx)
-
-	output := ShowCompatibilityOutput{
-		Status:        CompatibilityShown,
-		Participants:  participants,
-		Participant:   participant,
-		Environments:  environments,
-		Versions:      versions,
-		VersionsTotal: versionsTotal,
+	return ShowCompatibilityOutput{
+		Status:       CompatibilityShown,
+		Environments: environments,
+		Environment:  environment,
+		Counts:       counts,
+		Rows:         shown,
+		Total:        len(listed),
+		Breaking:     this.compatibilityRepository.ListBreakingCounterparts(ctx, blockedCheckIDs(shown)),
+		Reports:      this.reportsOf(ctx, openedCheckIDs(shown, input.Open)),
 	}
-	if len(versions) > 0 && len(environments) > 0 {
-		output.Checks = this.listReportedChecks(ctx, participant.ID, versions)
-	}
-
-	return output
 }
 
-func (this *ShowCompatibilityUseCase) listReportedChecks(ctx context.Context, participantID int64, versions []model.PublishedVersion) []ReportedCheck {
-	versionNames := make([]string, 0, len(versions))
-	for _, version := range versions {
-		versionNames = append(versionNames, version.Version)
+func toMatrixRows(environments []model.Environment, states []model.VersionState) []MatrixRow {
+	statesByParticipant := make(map[int64]map[int64]model.VersionState)
+	var rows []MatrixRow
+	for _, state := range states {
+		if _, seen := statesByParticipant[state.Participant.ID]; !seen {
+			statesByParticipant[state.Participant.ID] = map[int64]model.VersionState{}
+			rows = append(rows, MatrixRow{Participant: state.Participant, Version: state.Version})
+		}
+		statesByParticipant[state.Participant.ID][state.Environment.ID] = state
 	}
 
-	checks := this.compatibilityPageRepository.ListLatestChecks(ctx, participantID, versionNames)
-	checkIDs := make([]int64, 0, len(checks))
-	for _, check := range checks {
-		checkIDs = append(checkIDs, check.ID)
-	}
-	resultsByCheck := this.compatibilityPageRepository.ListResultsByCheck(ctx, checkIDs)
-
-	reported := make([]ReportedCheck, 0, len(checks))
-	for _, check := range checks {
-		reported = append(reported, ReportedCheck{
-			Check:  check,
-			Report: this.reportReader.FromStoredCheck(check, resultsByCheck[check.ID]),
-		})
+	for i, row := range rows {
+		for _, environment := range environments {
+			state, found := statesByParticipant[row.Participant.ID][environment.ID]
+			if !found {
+				state = model.VersionState{Participant: row.Participant, Version: row.Version, Environment: environment}
+			}
+			rows[i].Cells = append(rows[i].Cells, state)
+		}
 	}
 
-	return reported
+	return rows
+}
+
+func (this MatrixRow) isIn(tab Tab, environment *model.Environment) bool {
+	if tab == TabAll {
+		return true
+	}
+
+	for _, cell := range this.Cells {
+		if environment != nil && cell.Environment.ID != environment.ID {
+			continue
+		}
+
+		switch cell.ToCellState() {
+		case model.CellBlocked:
+			if tab != TabReady {
+				return true
+			}
+		case model.CellReady:
+			if tab != TabBlocked {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func blockedCheckIDs(rows []MatrixRow) []int64 {
+	var ids []int64
+	for _, row := range rows {
+		for _, cell := range row.Cells {
+			if cell.ToCellState() == model.CellBlocked {
+				ids = append(ids, cell.LatestCheck.ID)
+			}
+		}
+	}
+
+	return ids
+}
+
+func openedCheckIDs(rows []MatrixRow, open string) []int64 {
+	var ids []int64
+	for _, row := range rows {
+		if row.Participant.Name != open {
+			continue
+		}
+		for _, cell := range row.Cells {
+			if cell.LatestCheck != nil {
+				ids = append(ids, cell.LatestCheck.ID)
+			}
+		}
+	}
+
+	return ids
+}
+
+func (this *ShowCompatibilityUseCase) reportsOf(ctx context.Context, checkIDs []int64) map[int64]breakreport.Report {
+	reports := make(map[int64]breakreport.Report, len(checkIDs))
+	if len(checkIDs) == 0 {
+		return reports
+	}
+
+	results := this.compatibilityRepository.ListResultsOfChecks(ctx, checkIDs)
+	for _, check := range this.compatibilityRepository.ListChecks(ctx, checkIDs) {
+		reports[check.ID] = this.reportReader.FromStoredCheck(check, results[check.ID])
+	}
+
+	return reports
 }

@@ -2,13 +2,16 @@ package show_overview
 
 import (
 	"context"
+	"time"
 
-	"github.com/bidirekt/broker/internal/components/breakreport"
 	"github.com/bidirekt/broker/internal/model"
 	"github.com/bidirekt/broker/internal/repository"
 )
 
-const panelLimit = 10
+const (
+	day       = 24 * time.Hour
+	chartDays = 14
+)
 
 type ShowOverviewStatus int
 
@@ -17,122 +20,117 @@ const (
 	BrokerEmpty
 )
 
-type ShowOverviewInput struct{}
-
-type ReportedCheck struct {
-	Check  model.CompatibilityCheck
-	Report breakreport.Report
+type ShowOverviewInput struct {
+	Now time.Time
 }
 
-type SaidNoCheck struct {
-	ReportedCheck
-	DeployedThereAnyway bool
-}
-
-type DeployedParticipant struct {
-	Participant model.Participant
-	Deployments []model.Deployment
-}
-
-type Event struct {
-	Deployment *model.Deployment
-	Check      *ReportedCheck
+type FlowEnvironment struct {
+	model.OverviewEnvironment
+	Blocked int
+	Ready   int
 }
 
 type ShowOverviewOutput struct {
-	Status                    ShowOverviewStatus
-	Numbers                   model.OverviewNumbers
-	SaidNo                    []SaidNoCheck
-	SaidNoTotal               int
-	Environments              []model.Environment
-	Deployed                  []DeployedParticipant
-	DeployedParticipantsTotal int
-	Activity                  []Event
+	Status        ShowOverviewStatus
+	Numbers       model.OverviewNumbers
+	Published     bool
+	Stuck         int
+	Flow          []FlowEnvironment
+	Days          []model.OverviewDay
+	WouldBeBroken int
 }
 
 type ShowOverviewUseCase struct {
-	overviewRepository *repository.OverviewRepository
-	reportReader       *breakreport.Reader
+	overviewRepository      *repository.OverviewRepository
+	versionStateRepository  *repository.VersionStateRepository
+	compatibilityRepository *repository.CompatibilityRepository
 }
 
-func NewShowOverviewUseCase(overviewRepository *repository.OverviewRepository, reportReader *breakreport.Reader) *ShowOverviewUseCase {
-	return &ShowOverviewUseCase{overviewRepository: overviewRepository, reportReader: reportReader}
+func NewShowOverviewUseCase(
+	overviewRepository *repository.OverviewRepository,
+	versionStateRepository *repository.VersionStateRepository,
+	compatibilityRepository *repository.CompatibilityRepository,
+) *ShowOverviewUseCase {
+	return &ShowOverviewUseCase{
+		overviewRepository:      overviewRepository,
+		versionStateRepository:  versionStateRepository,
+		compatibilityRepository: compatibilityRepository,
+	}
 }
 
-func (this *ShowOverviewUseCase) Execute(ctx context.Context, _ ShowOverviewInput) ShowOverviewOutput {
-	numbers := this.overviewRepository.CountNumbers(ctx)
-	if numbers.Participants == 0 || numbers.Environments == 0 {
-		return ShowOverviewOutput{Status: BrokerEmpty, Numbers: numbers}
+func (this *ShowOverviewUseCase) Execute(ctx context.Context, input ShowOverviewInput) ShowOverviewOutput {
+	firstDay := input.Now.UTC().Truncate(day).Add(-(chartDays - 1) * day)
+	overview := this.overviewRepository.Read(ctx, firstDay)
+	if overview.Numbers.Participants == 0 || overview.Numbers.Environments == 0 {
+		return ShowOverviewOutput{Status: BrokerEmpty, Numbers: overview.Numbers}
 	}
 
-	saidNo, saidNoTotal := this.overviewRepository.ListSaidNoChecks(ctx, panelLimit)
-	deployments, deployedParticipantsTotal := this.overviewRepository.ListCurrentDeployments(ctx, panelLimit)
-	recentDeployments := this.overviewRepository.ListRecentDeployments(ctx, panelLimit)
-	recentChecks := this.overviewRepository.ListRecentChecks(ctx, panelLimit)
-
-	checkIDs := make([]int64, 0, len(saidNo)+len(recentChecks))
-	for _, check := range saidNo {
-		checkIDs = append(checkIDs, check.ID)
+	states := this.versionStateRepository.ListNewestVersionStates(ctx)
+	blockedIn := make(map[int64]int)
+	readyIn := make(map[int64]int)
+	stuck := make(map[int64]bool)
+	var blockedCheckIDs []int64
+	for _, state := range states {
+		switch state.ToCellState() {
+		case model.CellBlocked:
+			blockedIn[state.Environment.ID]++
+			stuck[state.Participant.ID] = true
+			blockedCheckIDs = append(blockedCheckIDs, state.LatestCheck.ID)
+		case model.CellReady:
+			readyIn[state.Environment.ID]++
+		}
 	}
-	for _, check := range recentChecks {
-		checkIDs = append(checkIDs, check.ID)
-	}
-	resultsByCheck := this.overviewRepository.ListResultsByCheck(ctx, checkIDs)
 
-	saidNoChecks := make([]SaidNoCheck, 0, len(saidNo))
-	for _, check := range saidNo {
-		saidNoChecks = append(saidNoChecks, SaidNoCheck{
-			ReportedCheck:       this.toReportedCheck(check.CompatibilityCheck, resultsByCheck[check.ID]),
-			DeployedThereAnyway: check.DeployedThereAnyway,
+	flow := make([]FlowEnvironment, 0, len(overview.Environments))
+	for _, environment := range overview.Environments {
+		flow = append(flow, FlowEnvironment{
+			OverviewEnvironment: environment,
+			Blocked:             blockedIn[environment.Environment.ID],
+			Ready:               readyIn[environment.Environment.ID],
 		})
 	}
 
-	reportedChecks := make([]ReportedCheck, 0, len(recentChecks))
-	for _, check := range recentChecks {
-		reportedChecks = append(reportedChecks, this.toReportedCheck(check, resultsByCheck[check.ID]))
-	}
-
 	return ShowOverviewOutput{
-		Status:                    BrokerFilled,
-		Numbers:                   numbers,
-		SaidNo:                    saidNoChecks,
-		SaidNoTotal:               saidNoTotal,
-		Environments:              this.overviewRepository.ListEnvironments(ctx),
-		Deployed:                  toDeployedParticipants(deployments),
-		DeployedParticipantsTotal: deployedParticipantsTotal,
-		Activity:                  toNewestEvents(recentDeployments, reportedChecks),
+		Status:        BrokerFilled,
+		Numbers:       overview.Numbers,
+		Published:     len(states) > 0,
+		Stuck:         len(stuck),
+		Flow:          flow,
+		Days:          toChartDays(overview.Days, firstDay),
+		WouldBeBroken: this.countWouldBeBroken(ctx, blockedCheckIDs),
 	}
 }
 
-func toDeployedParticipants(deployments []model.Deployment) []DeployedParticipant {
-	participants := make([]DeployedParticipant, 0)
-	for _, deployment := range deployments {
-		last := len(participants) - 1
-		if last < 0 || participants[last].Participant.ID != deployment.Participant.ID {
-			participants = append(participants, DeployedParticipant{Participant: *deployment.Participant})
-			last++
-		}
-		participants[last].Deployments = append(participants[last].Deployments, deployment)
+func (this *ShowOverviewUseCase) countWouldBeBroken(ctx context.Context, blockedCheckIDs []int64) int {
+	if len(blockedCheckIDs) == 0 {
+		return 0
 	}
 
-	return participants
-}
-
-func toNewestEvents(deployments []model.Deployment, checks []ReportedCheck) []Event {
-	events := make([]Event, 0, panelLimit)
-	for len(events) < panelLimit && (len(deployments) > 0 || len(checks) > 0) {
-		if len(checks) == 0 || (len(deployments) > 0 && !deployments[0].DeployedAt.Before(checks[0].Check.CreatedAt)) {
-			events = append(events, Event{Deployment: &deployments[0]})
-			deployments = deployments[1:]
-		} else {
-			events = append(events, Event{Check: &checks[0]})
-			checks = checks[1:]
+	broken := make(map[int64]bool)
+	for _, results := range this.compatibilityRepository.ListResultsOfChecks(ctx, blockedCheckIDs) {
+		for _, result := range results {
+			if !result.Deployable && result.CounterpartParticipantID.Valid && result.CounterpartVersion.Valid {
+				broken[result.CounterpartParticipantID.Int64] = true
+			}
 		}
 	}
 
-	return events
+	return len(broken)
 }
 
-func (this *ShowOverviewUseCase) toReportedCheck(check model.CompatibilityCheck, results []model.CompatibilityCheckResult) ReportedCheck {
-	return ReportedCheck{Check: check, Report: this.reportReader.FromStoredCheck(check, results)}
+func toChartDays(stored []model.OverviewDay, firstDay time.Time) []model.OverviewDay {
+	byDay := make(map[int64]model.OverviewDay, len(stored))
+	for _, storedDay := range stored {
+		byDay[storedDay.Day.Unix()] = storedDay
+	}
+
+	days := make([]model.OverviewDay, 0, chartDays)
+	for index := range chartDays {
+		at := firstDay.Add(time.Duration(index) * day)
+		chartDay := byDay[at.Unix()]
+		chartDay.Day = at
+		days = append(days, chartDay)
+	}
+
+	return days
 }

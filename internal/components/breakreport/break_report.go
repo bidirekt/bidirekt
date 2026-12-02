@@ -11,11 +11,9 @@ import (
 )
 
 type Report struct {
-	Stored               bool
-	Breaks               int
-	CounterpartsBreaking int
-	Places               int
-	Counterparts         []Counterpart
+	Stored       bool
+	Breaks       int
+	Counterparts []Counterpart
 }
 
 type Counterpart struct {
@@ -39,6 +37,12 @@ type Fix struct {
 	Participant string
 	Action      string
 	Checked     bool
+	Link        *Link
+}
+
+type Link struct {
+	Text string
+	URL  string
 }
 
 type Reader struct {
@@ -96,17 +100,12 @@ func (this *Reader) FromStoredCheck(check model.CompatibilityCheck, results []mo
 			}
 
 			counterpart.Breaks += reported.Breaks
-			report.Places += reported.Places
 			if reported.Breaks > 0 {
 				counterpart.Protocols = append(counterpart.Protocols, ProtocolBreaks{ReportKey: section.ReportKey(), Template: section.Template(), Display: reported.Display})
 			}
 		}
 
 		report.Breaks += counterpart.Breaks
-		if counterpart.Breaks > 0 {
-			report.CounterpartsBreaking++
-		}
-
 		report.Counterparts = append(report.Counterparts, counterpart)
 	}
 

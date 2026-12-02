@@ -26,11 +26,24 @@ func (this *ProtocolLinks) ParticipantLinks(ctx context.Context, participantID i
 }
 
 func (this *ProtocolLinks) CounterpartURL(ctx context.Context, name string) (string, bool) {
+	url, found := this.CounterpartURLs(ctx, []string{name})[name]
+
+	return url, found
+}
+
+func (this *ProtocolLinks) CounterpartURLs(ctx context.Context, names []string) map[string]string {
+	urls := map[string]string{}
+	if len(names) == 0 {
+		return urls
+	}
+
 	for _, protocol := range this.links {
-		if url, found := protocol.CounterpartURL(ctx, this.pool, name); found {
-			return url, true
+		for name, url := range protocol.CounterpartURLs(ctx, this.pool, names) {
+			if _, found := urls[name]; !found {
+				urls[name] = url
+			}
 		}
 	}
 
-	return "", false
+	return urls
 }

@@ -79,10 +79,53 @@ func (this *IntegrationSuite) TestGraphLinks_TheSubgraphPageLinksTheGraphOfEachE
 	status, _, body := this.getPage("/participants/petstore_api", this.signInAsAdmin())
 	this.Require().Equal(http.StatusOK, status, body)
 
-	this.Contains(body, `<a class="badge wrap" href="/graphs/petstore_graph">graph petstore_graph in development</a>`+
-		`<a class="badge wrap" href="/graphs/petstore_graph">graph petstore_graph in production</a>`+
-		`<a class="badge wrap" href="/graphs/petstore_legacy_graph">graph petstore_legacy_graph in staging</a></div></div>`)
+	rows := map[string]string{}
+	for _, row := range strings.Split(body, "<tr>")[2:] {
+		for _, environment := range []string{"development", "production", "staging"} {
+			if strings.Contains(row, `">`+environment+`</a></th>`) {
+				rows[environment] = row
+			}
+		}
+	}
+	this.Contains(rows["development"], `<span class="badges"><a class="badge wrap" href="/graphs/petstore_graph">graph petstore_graph</a></span>`)
+	this.Contains(rows["production"], `<span class="badges"><a class="badge wrap" href="/graphs/petstore_graph">graph petstore_graph</a></span>`)
+	this.Contains(rows["staging"], `<span class="badges"><a class="badge wrap" href="/graphs/petstore_legacy_graph">graph petstore_legacy_graph</a></span>`)
 	this.Equal(3, strings.Count(body, `<a class="badge wrap" href="/graphs/`))
+}
+
+func (this *IntegrationSuite) TestGraphLinks_TheSubgraphIsCalledByTheGraphsConsumersWhereItIsAMember() {
+	this.createForGraphLinks([]string{"production", "staging"}, []string{"petstore_api", "petstore_web"})
+	this.mustPostForGraphLinks("/api/contracts", this.publishBody("petstore_api", "1.4.0",
+		graphLinksGraphFile("petstore_graph"), contractFragment{"api.graphqls", graphLinksAPISDL}))
+	this.mustPostForGraphLinks("/api/contracts", this.publishBody("petstore_web", "3.0.0", contractFragment{"web.yaml", graphLinksWebContract}))
+	this.deployForGraphLinks("petstore_api", "1.4.0", "production")
+	this.deployForGraphLinks("petstore_web", "3.0.0", "staging")
+	cookie := this.signInAsAdmin()
+
+	_, _, body := this.getPage("/participants/petstore_api", cookie)
+	this.Contains(body, `called by none`)
+	this.Contains(body, `No participant calls <span class="name">petstore_api</span>.`)
+
+	this.deployForGraphLinks("petstore_web", "3.0.0", "production")
+
+	_, _, body = this.getPage("/participants/petstore_api", cookie)
+	this.Contains(body, `called by 1 participant`)
+	this.Contains(body, `<li><span class="role">CONSUMER</span><a class="name" href="/participants/petstore_web">petstore_web</a></li>`)
+
+	_, _, list := this.getPage("/participants", cookie)
+	this.Contains(list, `<td data-l="Called by"><a href="/participants/petstore_api">1 participant</a></td>`)
+}
+
+func (this *IntegrationSuite) TestGraphLinks_AGraphCountsAsOneProviderAndLinksItsPage() {
+	this.createForGraphLinks([]string{"production"}, []string{"petstore_api", "petstore_web"})
+	this.mustPostForGraphLinks("/api/contracts", this.publishBody("petstore_api", "1.4.0",
+		graphLinksGraphFile("petstore_graph"), contractFragment{"api.graphqls", graphLinksAPISDL}))
+	this.mustPostForGraphLinks("/api/contracts", this.publishBody("petstore_web", "3.0.0", contractFragment{"web.yaml", graphLinksWebContract}))
+
+	_, _, body := this.getPage("/participants/petstore_web", this.signInAsAdmin())
+
+	this.Contains(body, `Calls 1 participant · called by none`)
+	this.Contains(body, `<li><span class="role">PROVIDER</span><a class="name" href="/graphs/petstore_graph">petstore_graph</a></li>`)
 }
 
 func (this *IntegrationSuite) TestGraphLinks_TheCheckOfAGraphConsumerLinksTheGraphByName() {
@@ -107,5 +150,5 @@ func (this *IntegrationSuite) TestGraphLinks_ABreakingGraphCounterpartLinksTheGr
 	body := this.checkPageForGraphLinks("petstore_web", "3.0.0")
 
 	this.Contains(body, `</summary>
-  <div class="cp-links"><a href="/graphs/petstore_graph">petstore_graph</a></div>`)
+      <div class="cp-links"><a href="/graphs/petstore_graph">petstore_graph</a></div>`)
 }

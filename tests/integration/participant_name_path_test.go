@@ -39,10 +39,10 @@ func (this *IntegrationSuite) TestParticipantNamePath_AnInvalidUTF8ByteInTheName
 		name    string
 		request string
 	}{
-		{"versions", "GET /participants/pets\xff HTTP/1.1\r\n" + signedIn + "\r\n"},
+		{"overview", "GET /participants/pets\xff HTTP/1.1\r\n" + signedIn + "\r\n"},
+		{"versions", "GET /participants/pets\xff/versions HTTP/1.1\r\n" + signedIn + "\r\n"},
 		{"deployments", "GET /participants/pets\xff/deployments HTTP/1.1\r\n" + signedIn + "\r\n"},
 		{"checks", "GET /participants/pets\xff/checks HTTP/1.1\r\n" + signedIn + "\r\n"},
-		{"relations", "GET /participants/pets\xff/relations HTTP/1.1\r\n" + signedIn + "\r\n"},
 		{"version", "GET /participants/pets\xff/versions/1.0.0 HTTP/1.1\r\n" + signedIn + "\r\n"},
 	}
 

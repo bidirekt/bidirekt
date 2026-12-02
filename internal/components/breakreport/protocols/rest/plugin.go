@@ -32,7 +32,6 @@ type EndpointBreak struct {
 	Reason      model.BreakingReason
 	Interaction string
 	Sentence    breakreport.Phrase
-	ReasonLine  string
 	Fixes       []breakreport.Fix
 }
 
@@ -89,9 +88,6 @@ func (this *Plugin) ToSection(checked breakreport.CheckedCounterpart, tree json.
 	section := breakreport.Section{Display: resources, Breaks: len(resources.Fields)}
 	for _, endpoint := range resources.Endpoints {
 		section.Breaks += len(endpoint.Breaks)
-	}
-	for _, field := range resources.Fields {
-		section.Places += len(field.Places)
 	}
 
 	return section, nil

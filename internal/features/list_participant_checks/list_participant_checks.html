@@ -3,79 +3,55 @@
 {{define "content"}}
 {{with .Page}}
 {{$name := .Header.Participant.Name}}
-<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><span aria-current="page">{{$name}}</span></nav>
-<div class="head">
-  <div>
-    <h1 class="mono">{{$name}}</h1>
-    {{if .Header.LatestVersion.Valid}}
-    <div class="sub badges">
-      <span>Latest {{if .LatestURL}}<a class="ver" href="{{.LatestURL}}">{{.Header.LatestVersion.String}}</a>{{else}}<span class="ver">{{.Header.LatestVersion.String}}</span>{{end}}</span>
-      <span aria-hidden="true">·</span>
-      {{range .Header.Deployed}}<a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}} <span class="v">{{.Version}}</span></a>{{else}}<span class="badge quiet">not deployed</span>{{end}}
-    </div>
-    {{else}}
-    <p class="sub">never published</p>
-    {{end}}
-  </div>
-</div>
-<nav class="tabs" aria-label="Participant">
-  <a href="{{.ParticipantURL}}">Versions <span class="count">{{.Header.Versions}}</span></a>
-  <a href="{{.ParticipantURL}}/deployments">Deployments <span class="count">{{.Header.Deployments}}</span></a>
-  <a href="{{.ParticipantURL}}/checks" aria-current="page">Checks <span class="count">{{.Header.Checks}}</span></a>
-  <a href="{{.ParticipantURL}}/relations">Relations <span class="count">{{.Header.Relations}}</span></a>
+{{template "participant_header" .}}
+{{if .Header.LatestVersion.Valid}}
+<nav class="chips" aria-label="Answer">
+  {{range .Tabs}}<a class="chip" href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
 </nav>
+{{end}}
 <section class="sheet">
   {{if .Checks}}
-  <div class="scroll"><table class="t stack">
+  <table class="t stack reflow">
     <thead>
       <tr>
-        <th scope="col">Check</th>
+        <th scope="col">Answer</th>
         <th scope="col">Version</th>
         <th scope="col">Environment</th>
-        <th scope="col">Answer</th>
-        <th scope="col">Compared with</th>
         <th scope="col">Asked</th>
       </tr>
     </thead>
     <tbody>
       {{range .Checks}}
       <tr>
-        <td data-l="Check"><a class="mono" href="/checks/{{.Check.ID}}">#{{.Check.ID}}</a></td>
-        <td data-l="Version"><span class="ver">{{.Check.Version}}</span></td>
-        <td data-l="Environment"><a class="name" href="/environments/{{.Check.EnvironmentID}}">{{.Check.EnvironmentName}}</a></td>
-        <td data-l="Answer">{{if .Check.Deployable}}<span class="badge yes">{{template "icon_check" 12}}yes</span>{{else}}<span class="badge no">{{template "icon_x" 12}}no{{if .Report.Stored}} · {{template "breaks" .Report.Breaks}}{{end}}</span>{{end}}</td>
-        <td data-l="Compared with">
-          <div class="badges">
-            {{range .Shown}}<span>{{template "role" .Role}}<span class="badge cpb{{if .Breaks}} no{{else if not .Version}} quiet{{end}}">{{.Name}} <span class="v">{{if .Version}}{{.Version}}{{else}}no version{{end}}</span>{{if .Breaks}} · {{template "breaks" .Breaks}}{{end}}</span></span>{{end}}
-            {{if .More}}<a class="badge more" href="/checks/{{.Check.ID}}">+{{.More}} more</a>{{end}}
-            {{if and .Report.Stored (not .Report.Counterparts)}}<span class="muted">nothing deployed shares a resource</span>{{end}}
-          </div>
-        </td>
+        <td data-l="Answer">{{if .Check.Deployable}}<a class="mx-st ok" href="/checks/{{.Check.ID}}">{{template "icon_check" 14}}Can deploy</a>{{else}}<a class="mx-st bad" href="/checks/{{.Check.ID}}">{{template "icon_x" 14}}Blocked</a>{{if .Breaking.Any}}<span class="mx-why">{{template "blocking" .Breaking}}</span>{{end}}{{end}}</td>
+        <td data-l="Version">{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Check.Version}}</a>{{else}}<span class="ver">{{.Check.Version}}</span>{{end}}</td>
+        <td data-l="Environment"><a class="badge env" href="/environments/{{.Check.EnvironmentID}}">{{.Check.EnvironmentName}}</a></td>
         <td data-l="Asked">{{listTime .Check.CreatedAt}}</td>
       </tr>
       {{end}}
     </tbody>
-  </table></div>
+  </table>
   {{template "pager" .Pager}}
-  {{else if .Header.LatestVersion.Valid}}
-  <div class="empty">
-    <div class="ic">{{template "icon_check" 20}}</div>
-    <h2 class="h2">No checks yet</h2>
-    <p>Ask whether a version of <span class="name">{{$name}}</span> can be deployed, and the answer shows up here.</p>
-    <code class="cmd">bidirekt can-i-deploy</code>
-  </div>
-  {{else}}
+  {{else if not .Header.LatestVersion.Valid}}
   <div class="empty">
     <div class="ic">{{template "icon_check" 20}}</div>
     <h2 class="h2">Nothing published yet</h2>
     <p><span class="name">{{$name}}</span> has no contract versions, so it has no checks.</p>
     <code class="cmd">bidirekt publish</code>
   </div>
+  {{else if eq .Tab "blocked"}}
+  <div class="empty">
+    <div class="ic">{{template "icon_check" 20}}</div>
+    <p>Nothing blocked: no check of <span class="name">{{$name}}</span> said no.</p>
+  </div>
+  {{else}}
+  <div class="empty">
+    <div class="ic">{{template "icon_check" 20}}</div>
+    <h2 class="h2">No checks yet</h2>
+    <p>Ask whether a version of <span class="name">{{$name}}</span> can be deployed, and the answer shows up here.</p>
+    <code class="cmd">bidirekt can-i-deploy</code>
+  </div>
   {{end}}
 </section>
 {{end}}
 {{end}}
-
-{{define "role"}}{{if eq . "both"}}<span class="role">PROVIDER · CONSUMER</span>{{else if eq . "provider"}}<span class="role">PROVIDER</span>{{else if eq . "consumer"}}<span class="role">CONSUMER</span>{{end}}{{end}}
-
-{{define "breaks"}}{{.}} {{if eq . 1}}break{{else}}breaks{{end}}{{end}}

@@ -19,30 +19,37 @@ type ListEnvironmentPagesPage struct {
 }
 
 type EnvironmentRow struct {
-	ID                       int64
-	Name                     string
-	DeployedParticipantCount int
-	LastDeployment           *LastDeploymentRow
+	ID             int64
+	Name           string
+	Position       int
+	Running        int
+	LastDeployment *LastDeploymentRow
+	IsFirst        bool
+	IsLast         bool
 }
 
 type LastDeploymentRow struct {
 	Participant    string
 	ParticipantURL string
-	Version        string
-	VersionURL     string
 	DeployedAt     time.Time
 }
 
 func newListEnvironmentPagesPage(output ListEnvironmentPagesOutput, pager pages.Pager) ListEnvironmentPagesPage {
 	page := ListEnvironmentPagesPage{Environments: make([]EnvironmentRow, 0, len(output.Environments)), Pager: pager}
-	for _, environment := range output.Environments {
-		row := EnvironmentRow{ID: environment.ID, Name: environment.Name, DeployedParticipantCount: environment.DeployedParticipantCount}
+	for index, environment := range output.Environments {
+		item := pager.FirstItem + index
+		row := EnvironmentRow{
+			ID:       environment.ID,
+			Name:     environment.Name,
+			Position: item,
+			Running:  environment.Running,
+			IsFirst:  item == 1,
+			IsLast:   item == output.Total,
+		}
 		if last := environment.LastDeployment; last != nil {
 			row.LastDeployment = &LastDeploymentRow{
 				Participant:    last.Participant.Name,
 				ParticipantURL: participantURL(last.Participant.Name),
-				Version:        last.Version,
-				VersionURL:     versionURL(last.Participant.Name, last.Version),
 				DeployedAt:     last.DeployedAt,
 			}
 		}
@@ -54,12 +61,4 @@ func newListEnvironmentPagesPage(output ListEnvironmentPagesOutput, pager pages.
 
 func participantURL(participantName string) string {
 	return "/participants/" + url.PathEscape(participantName)
-}
-
-func versionURL(participantName, version string) string {
-	if version == "" || version == "." || version == ".." {
-		return ""
-	}
-
-	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
 }

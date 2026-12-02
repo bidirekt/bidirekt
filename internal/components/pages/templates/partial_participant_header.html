@@ -1,0 +1,15 @@
+{{define "participant_header"}}{{$name := .Header.Participant.Name}}<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><span aria-current="page">{{$name}}</span></nav>
+<div class="head">
+  <div>
+    <h1 class="mono">{{$name}}</h1>
+    <p class="sub">Calls {{template "participant_count" .Header.Calls}} · called by {{template "participant_count" .Header.CalledBy}} · {{if .Header.PublishedAt.Valid}}newest published {{listTime .Header.PublishedAt.Time}}{{else}}never published{{end}}</p>
+  </div>
+</div>
+<nav class="tabs" aria-label="Participant">
+  <a href="{{.ParticipantURL}}"{{if eq .ParticipantTab "overview"}} aria-current="page"{{end}}>Overview <span class="count">{{.Header.Environments}}</span></a>
+  <a href="{{.ParticipantURL}}/versions"{{if eq .ParticipantTab "versions"}} aria-current="page"{{end}}>Versions <span class="count">{{.Header.Versions}}</span></a>
+  <a href="{{.ParticipantURL}}/deployments"{{if eq .ParticipantTab "deployments"}} aria-current="page"{{end}}>Deployments <span class="count">{{.Header.Deployments}}</span></a>
+  <a href="{{.ParticipantURL}}/checks"{{if eq .ParticipantTab "checks"}} aria-current="page"{{end}}>Checks <span class="count">{{.Header.Checks}}</span></a>
+</nav>{{end}}
+
+{{define "participant_count"}}{{if eq . 0}}none{{else if eq . 1}}1 participant{{else}}{{.}} participants{{end}}{{end}}

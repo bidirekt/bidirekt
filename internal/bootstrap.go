@@ -20,6 +20,9 @@ import (
 	"github.com/bidirekt/broker/internal/features/generate_link"
 	"github.com/bidirekt/broker/internal/features/health"
 	"github.com/bidirekt/broker/internal/features/invite_user"
+	"github.com/bidirekt/broker/internal/features/list_activity"
+	"github.com/bidirekt/broker/internal/features/list_environment_checks"
+	"github.com/bidirekt/broker/internal/features/list_environment_deployments"
 	"github.com/bidirekt/broker/internal/features/list_environment_pages"
 	"github.com/bidirekt/broker/internal/features/list_environments"
 	"github.com/bidirekt/broker/internal/features/list_participant_checks"
@@ -28,6 +31,7 @@ import (
 	"github.com/bidirekt/broker/internal/features/list_participants"
 	"github.com/bidirekt/broker/internal/features/list_user_api_keys"
 	"github.com/bidirekt/broker/internal/features/list_users"
+	"github.com/bidirekt/broker/internal/features/move_environment"
 	"github.com/bidirekt/broker/internal/features/publish_contract"
 	"github.com/bidirekt/broker/internal/features/reactivate_user"
 	"github.com/bidirekt/broker/internal/features/record_deployment"
@@ -42,7 +46,7 @@ import (
 	"github.com/bidirekt/broker/internal/features/show_environment"
 	"github.com/bidirekt/broker/internal/features/show_graph"
 	"github.com/bidirekt/broker/internal/features/show_overview"
-	"github.com/bidirekt/broker/internal/features/show_participant_relations"
+	"github.com/bidirekt/broker/internal/features/show_participant_overview"
 	"github.com/bidirekt/broker/internal/features/show_participant_versions"
 	"github.com/bidirekt/broker/internal/features/sign_in"
 	"github.com/bidirekt/broker/internal/features/sign_out"
@@ -154,7 +158,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 		}
 	}
 
-	// registers /participants/new-participant, which must precede show_participant_versions' /participants/:name
+	// registers /participants/new-participant, which must precede show_participant_overview's /participants/:name
 	create_participant.Register(kernel, reserved)
 	// registers /environments/new-environment, which must precede show_environment's /environments/:id
 	create_environment.Register(kernel)
@@ -163,6 +167,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 	can_i_deploy.Register(kernel, protocols, hooks)
 	record_deployment.Register(kernel)
 	rename_environment.Register(kernel)
+	move_environment.Register(kernel)
 	health.Register(kernel)
 	list_participants.Register(kernel)
 	list_environments.Register(kernel)
@@ -182,16 +187,19 @@ func RunWith(modules []Module) (*components.Components, error) {
 	set_password.Register(kernel)
 	setup_admin.Register(kernel)
 	show_check.Register(kernel, reportReader, links)
-	list_participant_pages.Register(kernel)
+	list_participant_pages.Register(kernel, links)
+	show_participant_overview.Register(kernel, links)
 	show_participant_versions.Register(kernel, links)
-	list_participant_deployments.Register(kernel)
-	list_participant_checks.Register(kernel, reportReader)
-	show_contract_version.Register(kernel, reportReader)
-	show_participant_relations.Register(kernel)
+	list_participant_deployments.Register(kernel, links)
+	list_participant_checks.Register(kernel, links)
+	show_contract_version.Register(kernel)
 	list_environment_pages.Register(kernel)
-	show_environment.Register(kernel, reportReader)
+	show_environment.Register(kernel)
+	list_environment_deployments.Register(kernel)
+	list_environment_checks.Register(kernel)
 	show_compatibility.Register(kernel, reportReader)
-	show_overview.Register(kernel, reportReader)
+	show_overview.Register(kernel)
+	list_activity.Register(kernel)
 
 	for _, module := range modules {
 		if module.RegisterRoutes != nil {

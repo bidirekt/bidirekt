@@ -30,10 +30,8 @@ type OperationBreak struct {
 	Interaction string
 	Sentence    breakreport.Phrase
 	Fixes       []breakreport.Fix
-	// Graph names the page of the graph deployed in the environment.
-	Graph      string
-	Causes     []string
-	MoreCauses int
+	Causes      []string
+	MoreCauses  int
 }
 
 type FieldBlock struct {
@@ -90,9 +88,6 @@ func (this *Plugin) ToSection(checked breakreport.CheckedCounterpart, tree json.
 	section := breakreport.Section{Display: display, Breaks: len(display.Fields)}
 	for _, operation := range display.Operations {
 		section.Breaks += len(operation.Breaks)
-	}
-	for _, field := range display.Fields {
-		section.Places += len(field.Places)
 	}
 
 	return section, nil

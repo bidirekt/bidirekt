@@ -101,6 +101,7 @@ func (this *IntegrationSuite) TestSignIn_UserLandsOnTheOverview() {
 	status, _, body := this.getPage("/", cookie)
 	this.Equal(http.StatusOK, status)
 	this.Contains(body, "<h1>Overview</h1>")
+	this.Contains(body, `<a href="/" aria-current="page">Overview</a>`)
 }
 
 func (this *IntegrationSuite) TestSignIn_AdminNavigationLinksToUsersAndProfile() {

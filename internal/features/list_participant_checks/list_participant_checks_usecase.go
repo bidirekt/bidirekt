@@ -3,7 +3,6 @@ package list_participant_checks
 import (
 	"context"
 
-	"github.com/bidirekt/broker/internal/components/breakreport"
 	"github.com/bidirekt/broker/internal/components/pages"
 	"github.com/bidirekt/broker/internal/model"
 	"github.com/bidirekt/broker/internal/repository"
@@ -16,33 +15,46 @@ const (
 	ParticipantNotFound
 )
 
+type Tab string
+
+const (
+	TabAll     Tab = "all"
+	TabBlocked Tab = "blocked"
+)
+
+var tabs = []Tab{TabAll, TabBlocked}
+
 type ListParticipantChecksInput struct {
 	Name string
+	Tab  Tab
 	Page int64
 }
 
 type ListParticipantChecksOutput struct {
 	Status ListParticipantChecksStatus
-	Header *repository.ParticipantChecksHeader
+	Header *model.ParticipantHeader
 	Checks []ListedCheck
 	Total  int
 }
 
 type ListedCheck struct {
-	Check  model.CompatibilityCheck
-	Report breakreport.Report
+	Check    model.CompatibilityCheck
+	Breaking model.BlockingCounterparts
 }
 
 type ListParticipantChecksUseCase struct {
 	participantChecksRepository *repository.ParticipantChecksRepository
-	reportReader                *breakreport.Reader
+	compatibilityRepository     *repository.CompatibilityRepository
 }
 
 func NewListParticipantChecksUseCase(
 	participantChecksRepository *repository.ParticipantChecksRepository,
-	reportReader *breakreport.Reader,
+	compatibilityRepository *repository.CompatibilityRepository,
 ) *ListParticipantChecksUseCase {
-	return &ListParticipantChecksUseCase{participantChecksRepository: participantChecksRepository, reportReader: reportReader}
+	return &ListParticipantChecksUseCase{
+		participantChecksRepository: participantChecksRepository,
+		compatibilityRepository:     compatibilityRepository,
+	}
 }
 
 func (this *ListParticipantChecksUseCase) Execute(ctx context.Context, input ListParticipantChecksInput) ListParticipantChecksOutput {
@@ -51,16 +63,21 @@ func (this *ListParticipantChecksUseCase) Execute(ctx context.Context, input Lis
 		return ListParticipantChecksOutput{Status: ParticipantNotFound}
 	}
 
-	checks, total := this.participantChecksRepository.ListChecks(ctx, header.Participant.ID, pages.PageSize, pages.Offset(input.Page))
-	checkIDs := make([]int64, 0, len(checks))
+	checks, total := this.participantChecksRepository.ListChecks(
+		ctx, header.Participant.ID, input.Tab == TabBlocked, pages.PageSize, pages.Offset(input.Page),
+	)
+	var blockedIDs []int64
 	for _, check := range checks {
-		checkIDs = append(checkIDs, check.ID)
+		if !check.Deployable {
+			blockedIDs = append(blockedIDs, check.ID)
+		}
 	}
-	resultsByCheck := this.participantChecksRepository.ListResultsByCheck(ctx, checkIDs)
+
+	breaking := this.compatibilityRepository.ListBreakingCounterparts(ctx, blockedIDs)
 
 	listed := make([]ListedCheck, 0, len(checks))
 	for _, check := range checks {
-		listed = append(listed, ListedCheck{Check: check, Report: this.reportReader.FromStoredCheck(check, resultsByCheck[check.ID])})
+		listed = append(listed, ListedCheck{Check: check, Breaking: breaking[check.ID]})
 	}
 
 	return ListParticipantChecksOutput{Status: ParticipantChecksListed, Header: header, Checks: listed, Total: total}

@@ -108,8 +108,6 @@ func TestCountsOneBreakPerFieldBlockAndPerEndpointBreak(t *testing.T) {
 
 	assert.True(t, report.Stored)
 	assert.Equal(t, 3, report.Breaks)
-	assert.Equal(t, 2, report.CounterpartsBreaking)
-	assert.Equal(t, 2, report.Places)
 
 	api := counterpartNamed(t, report, "petstore_api")
 	assert.Equal(t, 2, api.Breaks)
@@ -154,7 +152,7 @@ func TestFieldBlockMergesPlacesAndNamesTheCounterpartField(t *testing.T) {
 	}, field.Places)
 }
 
-func TestEndpointBreakCarriesItsInteractionSentenceReasonAndFixes(t *testing.T) {
+func TestEndpointBreakCarriesItsInteractionSentenceAndFixes(t *testing.T) {
 	api := counterpartNamed(t, fromStoredCheck(consumerSideCheck()), "petstore_api")
 
 	require.Len(t, restResources(t, api).Endpoints, 1)
@@ -166,7 +164,6 @@ func TestEndpointBreakCarriesItsInteractionSentenceReasonAndFixes(t *testing.T) 
 	broken := endpoint.Breaks[0]
 	assert.Equal(t, "response 200", broken.Interaction)
 	assert.Equal(t, "petstore_web reads response 200, but petstore_api answers only 204 or 404", broken.Sentence.String())
-	assert.Equal(t, "petstore_api 1.4.0, deployed in production, declares the endpoint but not this interaction (declared: 204, 404)", broken.ReasonLine)
 	assert.Equal(t, []breakreport.Fix{
 		{Participant: "petstore_web", Action: "read response 204 or 404", Checked: true},
 		{Participant: "petstore_api", Action: "answer 200"},
@@ -178,7 +175,6 @@ func TestNotDeployedBreakHasOnlyTheCounterpartFix(t *testing.T) {
 
 	broken := restResources(t, reviews).Endpoints[0].Breaks[0]
 	assert.Equal(t, "petstore_web calls GET /reviews, but petstore_reviews is not deployed in production", broken.Sentence.String())
-	assert.Equal(t, "not deployed in production", broken.ReasonLine)
 	assert.Equal(t, []breakreport.Fix{{Participant: "petstore_reviews", Action: "deploy it to production first"}}, broken.Fixes)
 }
 
@@ -206,7 +202,6 @@ func TestRemovedCountsOncePerEndpointAndMethodAndInteractionRemovedOncePerIntera
 	}, []model.CompatibilityCheckResult{{CounterpartName: "petstore_web", Role: model.CounterpartConsumer, CounterpartVersion: null.StringFrom("2.2.0"), CounterpartParticipantID: null.IntFrom(1)}})
 
 	assert.Equal(t, 3, report.Breaks)
-	assert.Equal(t, 0, report.Places)
 
 	web := report.Counterparts[0]
 	require.Len(t, restResources(t, web).Endpoints, 2)
@@ -218,7 +213,6 @@ func TestRemovedCountsOncePerEndpointAndMethodAndInteractionRemovedOncePerIntera
 	assert.Equal(t, "response 404", interactionRemoved.Breaks[1].Interaction)
 	assert.Equal(t, restmodel.ReasonProviderResourceInteractionRemovedButStillConsumed, interactionRemoved.Breaks[0].Reason)
 	assert.Equal(t, "petstore_api now answers GET /pets only with 204, but petstore_web still reads response 200", interactionRemoved.Breaks[0].Sentence.String())
-	assert.Empty(t, interactionRemoved.Breaks[0].ReasonLine)
 
 	removed := restResources(t, web).Endpoints[1]
 	assert.Equal(t, "/pets/*/adopt", removed.Path)
@@ -263,40 +257,9 @@ func TestDistinctFieldBreaksCountSeparately(t *testing.T) {
 	}, []model.CompatibilityCheckResult{{CounterpartName: "petstore_api", Role: model.CounterpartProvider, CounterpartVersion: null.StringFrom("1.4.0"), CounterpartParticipantID: null.IntFrom(1)}})
 
 	assert.Equal(t, 2, report.Breaks)
-	assert.Equal(t, 2, report.Places)
 	assert.Empty(t, restResources(t, report.Counterparts[0]).Endpoints)
 	assert.Equal(t, "Pet.status", restResources(t, report.Counterparts[0]).Fields[0].Field)
 	assert.Equal(t, "provide it", restResources(t, report.Counterparts[0]).Fields[0].Fixes[1].Action)
-}
-
-func TestNotFoundReasonNamesTheDeployedVersion(t *testing.T) {
-	report := fromStoredCheck(model.CompatibilityCheck{
-		ParticipantName: checkedParticipant,
-		EnvironmentName: checkEnvironment,
-		Report: []byte(`{"petstore_api": {"deployable": false, "participantVersion": "1.4.0", "endpoints": {
-			"/pets": {"get": {"200": [{"reason": "provider_resource_not_found", "role": "consumer"}]}}
-		}}}`),
-	}, []model.CompatibilityCheckResult{{CounterpartName: "petstore_api", Role: model.CounterpartProvider, CounterpartVersion: null.StringFrom("1.4.0"), CounterpartParticipantID: null.IntFrom(1)}})
-
-	assert.Equal(t, "petstore_api 1.4.0, deployed in production, doesn't provide this endpoint",
-		restResources(t, report.Counterparts[0]).Endpoints[0].Breaks[0].ReasonLine)
-}
-
-func TestNotDeployedReasonIsTheSameWhetherTheCounterpartIsAParticipantOrNot(t *testing.T) {
-	notDeployed := `{"petstore_api": {"deployable": false, "participantVersion": null, "endpoints": {
-		"/pets": {"get": {"200": [{"reason": "provider_resource_not_deployed_in_environment", "role": "consumer"}]}}
-	}}}`
-	reasonFor := func(registered bool) string {
-		report := fromStoredCheck(model.CompatibilityCheck{
-			ParticipantName: checkedParticipant,
-			EnvironmentName: checkEnvironment,
-			Report:          []byte(notDeployed),
-		}, []model.CompatibilityCheckResult{{CounterpartName: "petstore_api", Role: model.CounterpartProvider, CounterpartParticipantID: null.NewInt(1, registered)}})
-		return restResources(t, report.Counterparts[0]).Endpoints[0].Breaks[0].ReasonLine
-	}
-
-	assert.Equal(t, "not deployed in production", reasonFor(true))
-	assert.Equal(t, "not deployed in production", reasonFor(false))
 }
 
 func TestUnknownBreakFallsBackToItsReasonAndDetails(t *testing.T) {
@@ -379,7 +342,6 @@ func TestMissingResponseValueFromTheConsumerMergesItsPlaces(t *testing.T) {
 		{Method: "GET", Endpoint: "/pets/*", Interaction: "response 200", Property: `"$.status"`, CounterpartField: "PetRecord.status"},
 	}, field.Places)
 	assert.Equal(t, 1, report.Breaks)
-	assert.Equal(t, 2, report.Places)
 }
 
 func TestTwoMissingValuesOfOneFieldStayInSeparateBlocks(t *testing.T) {
@@ -535,7 +497,6 @@ func TestASecondSectionCountsInTheBreaksOfTheCounterpart(t *testing.T) {
 	assert.Equal(t, 2, counterpartNamed(t, report, "petstore_reviews").Breaks)
 	assert.Equal(t, 0, counterpartNamed(t, report, "petstore_users").Breaks)
 	assert.Equal(t, 4, report.Breaks)
-	assert.Equal(t, 2, report.CounterpartsBreaking)
 }
 
 func TestSectionFilesFollowTheReportKeyOrder(t *testing.T) {

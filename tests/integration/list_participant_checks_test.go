@@ -181,70 +181,70 @@ func (this *IntegrationSuite) TestListParticipantChecks_ShowsTheHeaderAndThePart
 
 	this.Contains(body, `<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><span aria-current="page">petstore_web</span></nav>`)
 	this.Contains(body, `<h1 class="mono">petstore_web</h1>`)
-	this.Contains(body, `<span>Latest <a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a></span>`)
-	this.Contains(body, `<a class="badge env" href="`+production+`">production <span class="v">2.2.0</span></a>`)
-	this.NotContains(body, `not deployed`)
-	this.Contains(body, `<a href="/participants/petstore_web">Versions <span class="count">2</span></a>`)
+	this.Contains(body, `<p class="sub">Calls 4 participants · called by none · newest published <time`)
+	this.Contains(body, `<a href="/participants/petstore_web">Overview <span class="count">2</span></a>`)
+	this.Contains(body, `<a href="/participants/petstore_web/versions">Versions <span class="count">2</span></a>`)
 	this.Contains(body, `<a href="/participants/petstore_web/deployments">Deployments <span class="count">1</span></a>`)
 	this.Contains(body, `<a href="/participants/petstore_web/checks" aria-current="page">Checks <span class="count">2</span></a>`)
-	this.Contains(body, `<a href="/participants/petstore_web/relations">Relations <span class="count">4</span></a>`)
+	this.NotContains(body, `/relations`)
+	this.Contains(body, `<a class="chip" href="/participants/petstore_web/checks?tab=all" aria-current="page">All</a><a class="chip" href="/participants/petstore_web/checks?tab=blocked">Blocked</a>`)
 
-	breakingLink := `<a class="mono" href="/checks/` + strconv.FormatInt(breakingID, 10) + `">#` + strconv.FormatInt(breakingID, 10) + `</a>`
-	compatibleLink := `<a class="mono" href="/checks/` + strconv.FormatInt(compatibleID, 10) + `">#` + strconv.FormatInt(compatibleID, 10) + `</a>`
+	breakingLink := `<a class="mx-st bad" href="/checks/` + strconv.FormatInt(breakingID, 10) + `">`
+	compatibleLink := `<a class="mx-st ok" href="/checks/` + strconv.FormatInt(compatibleID, 10) + `">`
 	this.Contains(body, breakingLink)
 	this.Contains(body, compatibleLink)
 	this.Less(strings.Index(body, breakingLink), strings.Index(body, compatibleLink))
 	this.NotContains(body, `href="/checks/`+strconv.FormatInt(otherID, 10)+`"`)
+	this.NotContains(body, `>#`)
+	this.NotContains(body, `Compared with`)
 
-	this.Contains(body, `<span class="ver">2.3.0</span>`)
-	this.Contains(body, `<td data-l="Environment"><a class="name" href="`+production+`">production</a></td>`)
-
-	this.Contains(body, `no · 5 breaks</span>`)
-	this.Contains(body, `<span><span class="role">PROVIDER</span><span class="badge cpb no">ghost <span class="v">no version</span> · 1 break</span></span>`)
-	this.Contains(body, `<span><span class="role">PROVIDER</span><span class="badge cpb no">petstore_admin <span class="v">no version</span> · 1 break</span></span>`)
-	this.Contains(body, `<span><span class="role">PROVIDER</span><span class="badge cpb no">petstore_api <span class="v">1.4.0</span> · 2 breaks</span></span>`)
-	this.Contains(body, `<a class="badge more" href="/checks/`+strconv.FormatInt(breakingID, 10)+`">+1 more</a>`)
-	this.NotContains(body, `petstore_reviews <span class="v">`)
-
-	this.Contains(body, `yes</span>`)
-	this.Contains(body, `<span><span class="role">PROVIDER</span><span class="badge cpb">petstore_api <span class="v">1.4.0</span></span></span>`)
+	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">petstore_api</span> · needs <span class="name">ghost</span>, <span class="name">petstore_admin</span>, <span class="name">petstore_reviews</span> deployed</span></td>`)
+	this.Contains(body, `Can deploy</a></td>`)
+	this.Contains(body, `<td data-l="Version"><a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a></td>`)
+	this.Contains(body, `<td data-l="Environment"><a class="badge env" href="`+production+`">production</a></td>`)
 	this.Contains(body, `just now</time>`)
-	this.Contains(body, `showing 1–2 of 2`)
+	this.Contains(body, `Showing 1–2 of 2`)
 }
 
-func (this *IntegrationSuite) TestListParticipantChecks_CountsTheSameBreaksAsTheCheckPage() {
-	_, breakingID := this.webChecksForParticipantChecks()
+func (this *IntegrationSuite) TestListParticipantChecks_BlockedTabListsOnlyTheChecksThatSaidNo() {
+	compatibleID, breakingID := this.webChecksForParticipantChecks()
 	cookie := this.signInAsAdmin()
 
-	_, _, list := this.getPage("/participants/petstore_web/checks", cookie)
-	_, _, check := this.getPage("/checks/"+strconv.FormatInt(breakingID, 10), cookie)
+	status, _, body := this.getPage("/participants/petstore_web/checks?tab=blocked", cookie)
 
-	this.Contains(list, `no · 5 breaks</span>`)
-	this.Contains(check, `<div><b>5</b><span>breaks</span></div>`)
+	this.Require().Equal(http.StatusOK, status, body)
+	this.Contains(body, `<a class="chip" href="/participants/petstore_web/checks?tab=blocked" aria-current="page">Blocked</a>`)
+	this.Contains(body, `href="/checks/`+strconv.FormatInt(breakingID, 10)+`"`)
+	this.NotContains(body, `href="/checks/`+strconv.FormatInt(compatibleID, 10)+`"`)
+	this.Contains(body, `Showing 1–1 of 1`)
+	this.Contains(body, `Checks <span class="count">2</span>`)
+
+	status, _, _ = this.getPage("/participants/petstore_web/checks?tab=ready", cookie)
+	this.Equal(http.StatusNotFound, status)
 }
 
-func (this *IntegrationSuite) TestListParticipantChecks_RelationsCountsOnlyDeployedConsumers() {
+func (this *IntegrationSuite) TestListParticipantChecks_BlockedTabWithoutBlockedChecksSaysSo() {
+	this.createForParticipantChecks([]string{"production"}, []string{"petstore_reviews"})
+	this.publishForParticipantChecks("petstore_reviews", "1.0.0", participantChecksReviewsContract)
+	this.checkForParticipantChecks("petstore_reviews", "1.0.0")
+
+	_, _, body := this.getPage("/participants/petstore_reviews/checks?tab=blocked", this.signInAsAdmin())
+
+	this.Contains(body, `Nothing blocked: no check of <span class="name">petstore_reviews</span> said no.`)
+	this.NotContains(body, `<table`)
+}
+
+func (this *IntegrationSuite) TestListParticipantChecks_CalledByCountsOnlyRunningConsumers() {
 	this.webChecksForParticipantChecks()
 
 	status, _, body := this.getPage("/participants/petstore_api/checks", this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `Relations <span class="count">1</span>`)
+	this.Contains(body, `<p class="sub">Calls none · called by 1 participant · newest published`)
 	this.Contains(body, `Checks <span class="count">0</span>`)
 }
 
-func (this *IntegrationSuite) TestListParticipantChecks_YesWithNothingToCompareSaysNothingSharesAnEndpoint() {
-	this.createForParticipantChecks([]string{"production"}, []string{"petstore_reviews"})
-	this.publishForParticipantChecks("petstore_reviews", "1.0.0", participantChecksReviewsContract)
-	this.checkForParticipantChecks("petstore_reviews", "1.0.0")
-
-	_, _, body := this.getPage("/participants/petstore_reviews/checks", this.signInAsAdmin())
-
-	this.Contains(body, `<span class="muted">nothing deployed shares a resource</span>`)
-	this.Contains(body, `<span class="badge quiet">not deployed</span>`)
-}
-
-func (this *IntegrationSuite) TestListParticipantChecks_CheckWithoutAStoredReportShowsNoCountsOrRoles() {
+func (this *IntegrationSuite) TestListParticipantChecks_CheckWithoutAStoredReportStillNamesWhatItBreaks() {
 	this.webChecksForParticipantChecks()
 	_, err := this.Pool.Exec(context.Background(), `UPDATE compatibility_checks SET report = NULL, environment_name = NULL`)
 	this.Require().NoError(err)
@@ -254,13 +254,9 @@ func (this *IntegrationSuite) TestListParticipantChecks_CheckWithoutAStoredRepor
 	status, _, body := this.getPage("/participants/petstore_web/checks", this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<span class="badge no">`)
-	this.Contains(body, `no</span>`)
-	this.NotContains(body, ` break`)
+	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">petstore_api</span> · needs <span class="name">ghost</span>, <span class="name">petstore_admin</span>, <span class="name">petstore_reviews</span> deployed</span>`)
+	this.NotContains(body, ` break</`)
 	this.NotContains(body, `class="role"`)
-	this.NotContains(body, `nothing deployed shares a resource`)
-	this.Contains(body, `<span class="badge cpb">petstore_api <span class="v">1.4.0</span></span>`)
-	this.Contains(body, `<span class="badge cpb quiet">ghost <span class="v">no version</span></span>`)
 }
 
 func (this *IntegrationSuite) TestListParticipantChecks_NeverPublishedShowsThePublishEmptyState() {
@@ -269,11 +265,10 @@ func (this *IntegrationSuite) TestListParticipantChecks_NeverPublishedShowsThePu
 	status, _, body := this.getPage("/participants/petstore_admin/checks", this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<p class="sub">never published</p>`)
-	this.NotContains(body, `not deployed`)
+	this.Contains(body, `<p class="sub">Calls none · called by none · never published</p>`)
 	this.Contains(body, `<code class="cmd">bidirekt publish</code>`)
 	this.Contains(body, `Checks <span class="count">0</span>`)
-	this.Contains(body, `Relations <span class="count">0</span>`)
+	this.NotContains(body, `class="chip"`)
 	this.NotContains(body, `<table`)
 }
 
@@ -285,7 +280,6 @@ func (this *IntegrationSuite) TestListParticipantChecks_PublishedWithoutChecksSh
 	status, _, body := this.getPage("/participants/petstore_reviews/checks", cookie)
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<span class="badge quiet">not deployed</span>`)
 	this.Contains(body, `<code class="cmd">bidirekt can-i-deploy</code>`)
 	this.NotContains(body, `<table`)
 
@@ -301,18 +295,18 @@ func (this *IntegrationSuite) TestListParticipantChecks_PaginatesNewestFirstAndR
 
 	status, _, first := this.getPage("/participants/petstore_reviews/checks", cookie)
 	this.Require().Equal(http.StatusOK, status, first)
-	this.Equal(25, strings.Count(first, `<a class="mono" href="/checks/`))
-	this.Contains(first, `showing 1–25 of 26`)
+	this.Equal(25, strings.Count(first, `<a class="mx-st ok" href="/checks/`))
+	this.Contains(first, `Showing 1–25 of 26`)
 	this.Contains(first, `href="/participants/petstore_reviews/checks?page=2" rel="next"`)
 	this.Less(strings.Index(first, `href="/checks/26"`), strings.Index(first, `href="/checks/25"`))
 	this.NotContains(first, `href="/checks/1"`)
-	this.Contains(first, `2026-01-01</time>`)
+	this.Contains(first, `datetime="2026-01-01T00:00:00Z"`)
 
 	status, _, second := this.getPage("/participants/petstore_reviews/checks?page=2", cookie)
 	this.Require().Equal(http.StatusOK, status, second)
-	this.Equal(1, strings.Count(second, `<a class="mono" href="/checks/`))
+	this.Equal(1, strings.Count(second, `<a class="mx-st ok" href="/checks/`))
 	this.Contains(second, `href="/checks/1"`)
-	this.Contains(second, `showing 26–26 of 26`)
+	this.Contains(second, `Showing 26–26 of 26`)
 
 	for _, page := range []string{"3", "0", "01", "+1", "", "abc"} {
 		status, _, _ := this.getPage("/participants/petstore_reviews/checks?page="+page, cookie)
@@ -327,7 +321,7 @@ func (this *IntegrationSuite) TestListParticipantChecks_ReadUserSeesThePageWitho
 	status, _, body := this.getPage("/participants/petstore_web/checks", this.signInAsUser(participantChecksReaderEmail, participantChecksReaderPassword))
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `no · 5 breaks</span>`)
+	this.Contains(body, `Blocked</a>`)
 	this.NotContains(body, `action="/participants`)
 }
 

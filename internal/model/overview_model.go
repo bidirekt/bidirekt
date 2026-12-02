@@ -1,5 +1,7 @@
 package model
 
+import "time"
+
 type OverviewNumbers struct {
 	Participants      int
 	NeverPublished    int
@@ -8,7 +10,20 @@ type OverviewNumbers struct {
 	ChecksThisMonth   int
 }
 
-type OverviewSaidNoCheck struct {
-	CompatibilityCheck
-	DeployedThereAnyway bool
+type Overview struct {
+	Numbers      OverviewNumbers
+	Environments []OverviewEnvironment
+	Days         []OverviewDay
+}
+
+type OverviewEnvironment struct {
+	Environment Environment
+	Running     int
+}
+
+type OverviewDay struct {
+	Day         time.Time
+	Deployable  int
+	Blocked     int
+	Deployments int
 }

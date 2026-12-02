@@ -1,20 +1,6 @@
 package model
 
-import (
-	"time"
-
-	"github.com/guregu/null"
-)
-
-type ParticipantVersionsHeader struct {
-	Participant     Participant
-	LatestVersion   null.String
-	DeployedNow     []Deployment
-	VersionCount    int
-	DeploymentCount int
-	CheckCount      int
-	RelationCount   int
-}
+import "time"
 
 type PublishedVersion struct {
 	Version     string

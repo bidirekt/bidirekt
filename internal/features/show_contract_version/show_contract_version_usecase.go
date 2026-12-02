@@ -3,8 +3,6 @@ package show_contract_version
 import (
 	"context"
 
-	"github.com/bidirekt/broker/internal/components/breakreport"
-	"github.com/bidirekt/broker/internal/components/pages"
 	"github.com/bidirekt/broker/internal/model"
 	"github.com/bidirekt/broker/internal/repository"
 )
@@ -19,36 +17,31 @@ const (
 type ShowContractVersionInput struct {
 	ParticipantName string
 	Version         string
-	DeploymentsPage int64
-	ChecksPage      int64
-}
-
-type ReportedCheck struct {
-	Check  model.CompatibilityCheck
-	Report breakreport.Report
 }
 
 type ShowContractVersionOutput struct {
-	Status             ShowContractVersionStatus
-	ContractVersion    *model.ContractVersion
-	CurrentDeployments []model.Deployment
-	LatestChecks       []ReportedCheck
-	Deployments        []model.Deployment
-	DeploymentsTotal   int
-	Checks             []ReportedCheck
-	ChecksTotal        int
+	Status          ShowContractVersionStatus
+	ContractVersion *model.ContractVersion
+	States          []model.VersionState
+	Breaking        map[int64]model.BlockingCounterparts
 }
 
 type ShowContractVersionUseCase struct {
 	contractVersionPageRepository *repository.ContractVersionPageRepository
-	reportReader                  *breakreport.Reader
+	versionStateRepository        *repository.VersionStateRepository
+	compatibilityRepository       *repository.CompatibilityRepository
 }
 
 func NewShowContractVersionUseCase(
 	contractVersionPageRepository *repository.ContractVersionPageRepository,
-	reportReader *breakreport.Reader,
+	versionStateRepository *repository.VersionStateRepository,
+	compatibilityRepository *repository.CompatibilityRepository,
 ) *ShowContractVersionUseCase {
-	return &ShowContractVersionUseCase{contractVersionPageRepository: contractVersionPageRepository, reportReader: reportReader}
+	return &ShowContractVersionUseCase{
+		contractVersionPageRepository: contractVersionPageRepository,
+		versionStateRepository:        versionStateRepository,
+		compatibilityRepository:       compatibilityRepository,
+	}
 }
 
 func (this *ShowContractVersionUseCase) Execute(ctx context.Context, input ShowContractVersionInput) ShowContractVersionOutput {
@@ -57,43 +50,23 @@ func (this *ShowContractVersionUseCase) Execute(ctx context.Context, input ShowC
 		return ShowContractVersionOutput{Status: ContractVersionNotFound}
 	}
 
-	latestChecks := this.contractVersionPageRepository.ListLatestChecksOfVersion(ctx, contractVersion.ParticipantID, contractVersion.Version)
-	deployments, deploymentsTotal := this.contractVersionPageRepository.ListDeploymentsOfVersion(
-		ctx, contractVersion.ParticipantID, contractVersion.Version, pages.PageSize, pages.Offset(input.DeploymentsPage),
-	)
-	checks, checksTotal := this.contractVersionPageRepository.ListChecksOfVersion(
-		ctx, contractVersion.ParticipantID, contractVersion.Version, pages.PageSize, pages.Offset(input.ChecksPage),
-	)
-	results := this.contractVersionPageRepository.ListResultsOfChecks(ctx, checkIDs(latestChecks, checks))
+	states := this.versionStateRepository.ListVersionStates(ctx, contractVersion.ParticipantID, contractVersion.Version)
 
 	return ShowContractVersionOutput{
-		Status:             ContractVersionFound,
-		ContractVersion:    contractVersion,
-		CurrentDeployments: this.contractVersionPageRepository.ListCurrentDeploymentsOfVersion(ctx, contractVersion.ParticipantID, contractVersion.Version),
-		LatestChecks:       this.toReportedChecks(latestChecks, results),
-		Deployments:        deployments,
-		DeploymentsTotal:   deploymentsTotal,
-		Checks:             this.toReportedChecks(checks, results),
-		ChecksTotal:        checksTotal,
+		Status:          ContractVersionFound,
+		ContractVersion: contractVersion,
+		States:          states,
+		Breaking:        this.breakingOf(ctx, states),
 	}
 }
 
-func checkIDs(checkLists ...[]model.CompatibilityCheck) []int64 {
-	var ids []int64
-	for _, checks := range checkLists {
-		for _, check := range checks {
-			ids = append(ids, check.ID)
+func (this *ShowContractVersionUseCase) breakingOf(ctx context.Context, states []model.VersionState) map[int64]model.BlockingCounterparts {
+	var blockedIDs []int64
+	for _, state := range states {
+		if state.ToVersionPageState() == model.VersionBlocked {
+			blockedIDs = append(blockedIDs, state.LatestCheck.ID)
 		}
 	}
 
-	return ids
-}
-
-func (this *ShowContractVersionUseCase) toReportedChecks(checks []model.CompatibilityCheck, results map[int64][]model.CompatibilityCheckResult) []ReportedCheck {
-	reported := make([]ReportedCheck, 0, len(checks))
-	for _, check := range checks {
-		reported = append(reported, ReportedCheck{Check: check, Report: this.reportReader.FromStoredCheck(check, results[check.ID])})
-	}
-
-	return reported
+	return this.compatibilityRepository.ListBreakingCounterparts(ctx, blockedIDs)
 }

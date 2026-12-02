@@ -2,15 +2,14 @@ package show_environment
 
 import (
 	"github.com/bidirekt/broker/internal/components"
-	"github.com/bidirekt/broker/internal/components/breakreport"
 	"github.com/bidirekt/broker/internal/repository"
 )
 
-func Register(kernel *components.Components, reportReader *breakreport.Reader) {
+func Register(kernel *components.Components) {
 	useCase := NewShowEnvironmentUseCase(
+		repository.NewEnvironmentHeaderRepository(kernel.Pool),
+		repository.NewVersionStateRepository(kernel.Pool),
 		repository.NewEnvironmentPageRepository(kernel.Pool),
-		repository.NewDeploymentRepository(kernel.Pool),
-		reportReader,
 	)
 	uiHandler := NewShowEnvironmentUiHandler(useCase)
 	kernel.Server.Get("/environments/:id", uiHandler.Handle)

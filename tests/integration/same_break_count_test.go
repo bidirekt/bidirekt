@@ -114,21 +114,19 @@ func (this *IntegrationSuite) TestSameBreakCount_OneCheckShowsTheSameBreakCountO
 	this.Contains(checkPage, `<span class="prop">FIELD</span><span>Pet.status</span><span class="badge">2 places</span>`)
 	this.Contains(checkPage, `<b class="name">petstore_api</b> now answers <code>GET /pets/*</code> only with 200, but <b class="name">petstore_web</b> still reads response 404`)
 	this.Contains(checkPage, `<b class="name">petstore_api</b> removed <code>POST /pets/*/adopt</code>, but <b class="name">petstore_web</b> still calls it`)
-	this.Contains(checkPage, `<div><b>3</b><span>breaks</span></div>`)
+	this.Contains(checkPage, `<span class="name">petstore_web</span><span class="res bad">`)
+	this.Contains(checkPage, `3 breaks</span></summary>`)
 
 	screens := map[string]string{
-		"/participants/petstore_api/checks":                     `no · 3 breaks</span>`,
-		"/participants/petstore_api/versions/2.0.0":             `no · 3 breaks</span>`,
-		"/environments/" + strconv.FormatInt(environmentID, 10): `no · 3 breaks</span>`,
-		"/compatibility?participant=petstore_api":               `no · 3 breaks</a>`,
-		"/": `3 breaks · check #` + check + `</a>`,
+		"/participants/petstore_api/checks":                                 `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span></span>`,
+		"/participants/petstore_api/versions/2.0.0":                         `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span> · checked`,
+		"/environments/" + strconv.FormatInt(environmentID, 10) + "/checks": `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span></span>`,
+		"/compatibility?tab=all&open=petstore_api":                          `✗ 3 breaks</a>`,
+		"/activity": `<td class="muted">breaks <span class="name">petstore_web</span></td>`,
 	}
 	for path, count := range screens {
 		status, _, body := this.getPage(path, cookie)
 		this.Require().Equal(http.StatusOK, status, path)
 		this.Contains(body, count, path)
 	}
-
-	_, _, overview := this.getPage("/", cookie)
-	this.Contains(overview, `can-i-deploy no · 3 breaks</a>`)
 }

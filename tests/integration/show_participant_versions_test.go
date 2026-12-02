@@ -112,54 +112,53 @@ func (this *IntegrationSuite) environmentPathForShowParticipantVersions(name str
 	return "/environments/" + strconv.FormatInt(id, 10)
 }
 
-func (this *IntegrationSuite) TestShowParticipantVersions_ShowsTheHeaderWithLatestVersionDeployedNowAndTabCounts() {
+func (this *IntegrationSuite) TestShowParticipantVersions_ShowsTheHeaderWithCallsCalledByNewestPublishedAndTabCounts() {
 	this.seedForShowParticipantVersions()
-	production := this.environmentPathForShowParticipantVersions("production")
-	staging := this.environmentPathForShowParticipantVersions("staging")
 
-	status, header, body := this.getPage("/participants/petstore_web", this.signInAsAdmin())
+	status, header, body := this.getPage("/participants/petstore_web/versions", this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Equal("text/html; charset=utf-8", header.Get("Content-Type"))
 	this.Equal("no-store", header.Get("Cache-Control"))
 	this.Contains(body, `<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><span aria-current="page">petstore_web</span></nav>`)
 	this.Contains(body, `<h1 class="mono">petstore_web</h1>`)
-	this.Contains(body, `<span>Latest <a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a></span>`+"\n      "+`<span aria-hidden="true">·</span>`+"\n      "+`<a class="badge env" href="`+production+`">production <span class="v">2.2.0</span></a><a class="badge env" href="`+staging+`">staging <span class="v">2.3.0</span></a>`)
-	this.Contains(body, `<a href="/participants/petstore_web" aria-current="page">Versions <span class="count">3</span></a>`)
+	this.Contains(body, `<p class="sub">Calls 3 participants · called by 1 participant · newest published <time class="time" datetime="`)
+	this.Contains(body, `<a href="/participants/petstore_web">Overview <span class="count">2</span></a>`)
+	this.Contains(body, `<a href="/participants/petstore_web/versions" aria-current="page">Versions <span class="count">3</span></a>`)
 	this.Contains(body, `<a href="/participants/petstore_web/deployments">Deployments <span class="count">3</span></a>`)
 	this.Contains(body, `<a href="/participants/petstore_web/checks">Checks <span class="count">1</span></a>`)
-	this.Contains(body, `<a href="/participants/petstore_web/relations">Relations <span class="count">3</span></a>`)
+	this.NotContains(body, `/relations`)
 }
 
-func (this *IntegrationSuite) TestShowParticipantVersions_RelationsCountsOnlyDeployedConsumersOfTheirDeployedVersion() {
+func (this *IntegrationSuite) TestShowParticipantVersions_CalledByCountsOnlyConsumersWhoseRunningVersionCallsIt() {
 	this.createForShowParticipantVersions([]string{"production"}, []string{"petstore_web", "petstore_reviews"})
 	this.publishForShowParticipantVersions("petstore_web", "1.0.0", showParticipantVersionsAPIContract)
 	this.publishForShowParticipantVersions("petstore_reviews", "1.0.0", showParticipantVersionsWebConsumerContract)
 	this.publishForShowParticipantVersions("petstore_reviews", "2.0.0", showParticipantVersionsAPIContract)
 	this.deployForShowParticipantVersions("petstore_reviews", "2.0.0", "production")
 
-	_, _, body := this.getPage("/participants/petstore_web", this.signInAsAdmin())
+	_, _, body := this.getPage("/participants/petstore_web/versions", this.signInAsAdmin())
 
-	this.Contains(body, `Relations <span class="count">0</span>`)
+	this.Contains(body, `<p class="sub">Calls none · called by none · newest published`)
 
 	this.deployForShowParticipantVersions("petstore_reviews", "1.0.0", "production")
 
-	_, _, body = this.getPage("/participants/petstore_web", this.signInAsAdmin())
+	_, _, body = this.getPage("/participants/petstore_web/versions", this.signInAsAdmin())
 
-	this.Contains(body, `Relations <span class="count">1</span>`)
+	this.Contains(body, `<p class="sub">Calls none · called by 1 participant · newest published`)
 }
 
-func (this *IntegrationSuite) TestShowParticipantVersions_ListsVersionsNewestFirstWithPublishTimeAndWhereDeployedNow() {
+func (this *IntegrationSuite) TestShowParticipantVersions_ListsVersionsNewestFirstWithPublishTimeAndWhereRunningNow() {
 	this.seedForShowParticipantVersions()
 	production := this.environmentPathForShowParticipantVersions("production")
 	staging := this.environmentPathForShowParticipantVersions("staging")
 
-	_, _, body := this.getPage("/participants/petstore_web", this.signInAsAdmin())
+	_, _, body := this.getPage("/participants/petstore_web/versions", this.signInAsAdmin())
 
 	rows := []string{
-		`<td data-l="Version"><a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a></td>`,
-		`<td data-l="Version"><a class="ver" href="/participants/petstore_web/versions/2.2.0">2.2.0</a></td>`,
-		`<td data-l="Version"><a class="ver" href="/participants/petstore_web/versions/2.1.0">2.1.0</a></td>`,
+		`<td data-l="Version"><span class="badges"><a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a><span class="latest">newest</span></span></td>`,
+		`<td data-l="Version"><span class="badges"><a class="ver" href="/participants/petstore_web/versions/2.2.0">2.2.0</a></span></td>`,
+		`<td data-l="Version"><span class="badges"><a class="ver" href="/participants/petstore_web/versions/2.1.0">2.1.0</a></span></td>`,
 	}
 	previous := -1
 	for _, row := range rows {
@@ -169,10 +168,11 @@ func (this *IntegrationSuite) TestShowParticipantVersions_ListsVersionsNewestFir
 	}
 	this.Equal(3, strings.Count(body, `<td data-l="Published"><time class="time" datetime="`))
 	this.Contains(body, `just now</time></td>`)
-	this.Contains(body, `<td data-l="Deployed now"><span class="badges"><a class="badge env" href="`+staging+`">staging</a></span></td>`)
-	this.Contains(body, `<td data-l="Deployed now"><span class="badges"><a class="badge env" href="`+production+`">production</a></span></td>`)
-	this.Contains(body, `<td data-l="Deployed now"><span class="muted">not deployed</span></td>`)
-	this.Contains(body, `showing 1–3 of 3`)
+	this.Equal(1, strings.Count(body, `<span class="latest">newest</span>`))
+	this.Contains(body, `<td data-l="Running now in"><span class="badges"><a class="badge env" href="`+staging+`">staging</a></span></td>`)
+	this.Contains(body, `<td data-l="Running now in"><span class="badges"><a class="badge env" href="`+production+`">production</a></span></td>`)
+	this.Contains(body, `<td data-l="Running now in"><span class="muted">nowhere</span></td>`)
+	this.Contains(body, `Showing 1–3 of 3`)
 }
 
 func (this *IntegrationSuite) TestShowParticipantVersions_VersionLinksArePathEscapedAndDotVersionsHaveNoURL() {
@@ -181,41 +181,30 @@ func (this *IntegrationSuite) TestShowParticipantVersions_VersionLinksArePathEsc
 		this.publishForShowParticipantVersions("petstore_api", version, showParticipantVersionsAPIContract)
 	}
 
-	_, _, body := this.getPage("/participants/petstore_api", this.signInAsAdmin())
+	_, _, body := this.getPage("/participants/petstore_api/versions", this.signInAsAdmin())
 
 	this.Contains(body, `<a class="ver" href="/participants/petstore_api/versions/1.0%2Fbeta%3Frc">1.0/beta?rc</a>`)
-	this.Contains(body, `<td data-l="Version"><span class="ver">..</span></td>`)
-	this.Contains(body, `<td data-l="Version"><span class="ver">.</span></td>`)
-	this.Equal(2, strings.Count(body, `/participants/petstore_api/versions/`))
-}
-
-func (this *IntegrationSuite) TestShowParticipantVersions_PublishedButNotDeployedSaysNotDeployed() {
-	this.createForShowParticipantVersions([]string{"production"}, []string{"petstore_api"})
-	this.publishForShowParticipantVersions("petstore_api", "1.0.0", showParticipantVersionsAPIContract)
-
-	_, _, body := this.getPage("/participants/petstore_api", this.signInAsAdmin())
-
-	this.Contains(body, `<span>Latest <a class="ver" href="/participants/petstore_api/versions/1.0.0">1.0.0</a></span>`+"\n      "+`<span aria-hidden="true">·</span>`+"\n      "+`<span class="badge quiet">not deployed</span>`)
+	this.Contains(body, `<td data-l="Version"><span class="badges"><span class="ver">..</span></span></td>`)
+	this.Contains(body, `<td data-l="Version"><span class="badges"><span class="ver">.</span></span></td>`)
+	this.Equal(1, strings.Count(body, `/participants/petstore_api/versions/`))
 }
 
 func (this *IntegrationSuite) TestShowParticipantVersions_NeverPublishedShowsTheEmptyStateWithBidirektPublish() {
 	this.createForShowParticipantVersions(nil, []string{"petstore_admin"})
 	cookie := this.signInAsAdmin()
 
-	status, _, body := this.getPage("/participants/petstore_admin", cookie)
+	status, _, body := this.getPage("/participants/petstore_admin/versions", cookie)
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<p class="sub">never published</p>`)
-	this.NotContains(body, `Latest`)
+	this.Contains(body, `<p class="sub">Calls none · called by none · never published</p>`)
 	this.Contains(body, `Versions <span class="count">0</span>`)
 	this.Contains(body, `Deployments <span class="count">0</span>`)
 	this.Contains(body, `Checks <span class="count">0</span>`)
-	this.Contains(body, `Relations <span class="count">0</span>`)
 	this.Contains(body, `<h2 class="h2">No versions yet</h2>`)
 	this.Contains(body, `<code class="cmd">bidirekt publish</code>`)
 	this.NotContains(body, `<table`)
 
-	status, _, _ = this.getPage("/participants/petstore_admin?page=2", cookie)
+	status, _, _ = this.getPage("/participants/petstore_admin/versions?page=2", cookie)
 	this.Equal(http.StatusNotFound, status)
 }
 
@@ -226,31 +215,31 @@ func (this *IntegrationSuite) TestShowParticipantVersions_PaginatesTwentyFivePer
 	}
 	cookie := this.signInAsAdmin()
 
-	status, _, body := this.getPage("/participants/petstore_api", cookie)
+	status, _, body := this.getPage("/participants/petstore_api/versions", cookie)
 
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Equal(25, strings.Count(body, `<td data-l="Version">`))
 	this.Contains(body, `>1.26.0</a>`)
 	this.NotContains(body, `>1.1.0</a>`)
-	this.Contains(body, `showing 1–25 of 26`)
-	this.Contains(body, `<a href="/participants/petstore_api?page=2" rel="next">Next</a>`)
+	this.Contains(body, `Showing 1–25 of 26`)
+	this.Contains(body, `<a href="/participants/petstore_api/versions?page=2" rel="next">Next ›</a>`)
 
-	status, _, body = this.getPage("/participants/petstore_api?page=2", cookie)
+	status, _, body = this.getPage("/participants/petstore_api/versions?page=2", cookie)
 
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Equal(1, strings.Count(body, `<td data-l="Version">`))
 	this.Contains(body, `>1.1.0</a>`)
-	this.Contains(body, `showing 26–26 of 26`)
-	this.Contains(body, `<a href="/participants/petstore_api?page=1" rel="prev">Previous</a>`)
+	this.Contains(body, `Showing 26–26 of 26`)
+	this.Contains(body, `<a href="/participants/petstore_api/versions?page=1" rel="prev">‹ Previous</a>`)
 
 	for _, page := range []string{"3", "0", "01", "+1", "", "abc"} {
-		status, _, _ = this.getPage("/participants/petstore_api?page="+page, cookie)
+		status, _, _ = this.getPage("/participants/petstore_api/versions?page="+page, cookie)
 		this.Equal(http.StatusNotFound, status, page)
 	}
 }
 
 func (this *IntegrationSuite) TestShowParticipantVersions_UnknownParticipantIsNotFound() {
-	status, header, body := this.getPage("/participants/ghost", this.signInAsAdmin())
+	status, header, body := this.getPage("/participants/ghost/versions", this.signInAsAdmin())
 
 	this.Equal(http.StatusNotFound, status)
 	this.Equal("text/html; charset=utf-8", header.Get("Content-Type"))
@@ -261,7 +250,7 @@ func (this *IntegrationSuite) TestShowParticipantVersions_ReadUserSeesThePageWit
 	this.seedForShowParticipantVersions()
 	this.createActiveUser(showParticipantVersionsReaderEmail, model.PermissionRead, showParticipantVersionsReaderPassword)
 
-	status, _, body := this.getPage("/participants/petstore_web", this.signInAsUser(showParticipantVersionsReaderEmail, showParticipantVersionsReaderPassword))
+	status, _, body := this.getPage("/participants/petstore_web/versions", this.signInAsUser(showParticipantVersionsReaderEmail, showParticipantVersionsReaderPassword))
 
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Contains(body, `<h1 class="mono">petstore_web</h1>`)
@@ -271,29 +260,19 @@ func (this *IntegrationSuite) TestShowParticipantVersions_ReadUserSeesThePageWit
 func (this *IntegrationSuite) TestShowParticipantVersions_SignedOutIsRedirectedToSignIn() {
 	this.createForShowParticipantVersions(nil, []string{"petstore_web"})
 
-	status, header, _ := this.getPage("/participants/petstore_web", "")
+	status, header, _ := this.getPage("/participants/petstore_web/versions", "")
 
 	this.Equal(http.StatusSeeOther, status)
-	this.Equal("/sign-in?next=%2Fparticipants%2Fpetstore_web", header.Get("Location"))
+	this.Equal("/sign-in?next=%2Fparticipants%2Fpetstore_web%2Fversions", header.Get("Location"))
 }
 
 func (this *IntegrationSuite) TestShowParticipantVersions_CountsOnlyTheParticipantsOwnRows() {
 	this.seedForShowParticipantVersions()
 
-	_, _, body := this.getPage("/participants/petstore_reviews", this.signInAsAdmin())
+	_, _, body := this.getPage("/participants/petstore_reviews/versions", this.signInAsAdmin())
 
+	this.Contains(body, `<p class="sub">Calls 1 participant · called by 1 participant · newest published`)
 	this.Contains(body, `Versions <span class="count">1</span>`)
 	this.Contains(body, `Deployments <span class="count">1</span>`)
 	this.Contains(body, `Checks <span class="count">0</span>`)
-	this.Contains(body, `Relations <span class="count">1</span>`)
-}
-
-func (this *IntegrationSuite) TestShowParticipantVersions_RestParticipantHasNoGraphLinksRow() {
-	this.seedForShowParticipantVersions()
-
-	status, _, body := this.getPage("/participants/petstore_web", this.signInAsAdmin())
-
-	this.Require().Equal(http.StatusOK, status, body)
-	this.NotContains(body, `/graphs/`)
-	this.NotContains(body, `badge wrap`)
 }
