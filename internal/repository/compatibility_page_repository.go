@@ -74,18 +74,6 @@ const (
 		ORDER BY
 			c.version, c.environment_id, c.created_at DESC, c.id DESC
 	`
-
-	listCompatibilityPageCheckResultsQuery = `
-		SELECT
-			id, check_id, counterpart_name, counterpart_participant_id, counterpart_version,
-			verdict_contract_id_one, verdict_contract_id_two, deployable, COALESCE(role, '')
-		FROM
-			compatibility_check_results
-		WHERE
-			check_id = ANY($1)
-		ORDER BY
-			check_id, counterpart_name COLLATE "C"
-	`
 )
 
 type CompatibilityPageRepository struct {
@@ -204,38 +192,4 @@ func (this *CompatibilityPageRepository) ListLatestChecks(ctx context.Context, p
 	}
 
 	return checks
-}
-
-func (this *CompatibilityPageRepository) ListResultsByCheck(ctx context.Context, checkIDs []int64) map[int64][]model.CompatibilityCheckResult {
-	rows, err := this.pool.Query(ctx, listCompatibilityPageCheckResultsQuery, checkIDs)
-	if err != nil {
-		panic(fmt.Errorf("error listing compatibility check results: %w", err))
-	}
-
-	results, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.CompatibilityCheckResult, error) {
-		var result model.CompatibilityCheckResult
-		err := row.Scan(
-			&result.ID,
-			&result.CheckID,
-			&result.CounterpartName,
-			&result.CounterpartParticipantID,
-			&result.CounterpartVersion,
-			&result.VerdictContractIDOne,
-			&result.VerdictContractIDTwo,
-			&result.Deployable,
-			&result.Role,
-		)
-
-		return result, err
-	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning compatibility check results: %w", err))
-	}
-
-	resultsByCheck := make(map[int64][]model.CompatibilityCheckResult, len(checkIDs))
-	for _, result := range results {
-		resultsByCheck[result.CheckID] = append(resultsByCheck[result.CheckID], result)
-	}
-
-	return resultsByCheck
 }

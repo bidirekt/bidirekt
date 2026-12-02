@@ -43,17 +43,20 @@ type ShowCompatibilityOutput struct {
 type ShowCompatibilityUseCase struct {
 	participantRepository       *repository.ParticipantRepository
 	compatibilityPageRepository *repository.CompatibilityPageRepository
+	compatibilityRepository     *repository.CompatibilityRepository
 	reportReader                *breakreport.Reader
 }
 
 func NewShowCompatibilityUseCase(
 	participantRepository *repository.ParticipantRepository,
 	compatibilityPageRepository *repository.CompatibilityPageRepository,
+	compatibilityRepository *repository.CompatibilityRepository,
 	reportReader *breakreport.Reader,
 ) *ShowCompatibilityUseCase {
 	return &ShowCompatibilityUseCase{
 		participantRepository:       participantRepository,
 		compatibilityPageRepository: compatibilityPageRepository,
+		compatibilityRepository:     compatibilityRepository,
 		reportReader:                reportReader,
 	}
 }
@@ -105,7 +108,7 @@ func (this *ShowCompatibilityUseCase) listReportedChecks(ctx context.Context, pa
 	for _, check := range checks {
 		checkIDs = append(checkIDs, check.ID)
 	}
-	resultsByCheck := this.compatibilityPageRepository.ListResultsByCheck(ctx, checkIDs)
+	resultsByCheck := this.compatibilityRepository.ListResultsOfChecks(ctx, checkIDs)
 
 	reported := make([]ReportedCheck, 0, len(checks))
 	for _, check := range checks {

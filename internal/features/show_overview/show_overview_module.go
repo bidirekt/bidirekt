@@ -7,7 +7,7 @@ import (
 )
 
 func Register(kernel *components.Components, reportReader *breakreport.Reader) {
-	useCase := NewShowOverviewUseCase(repository.NewOverviewRepository(kernel.Pool), reportReader)
+	useCase := NewShowOverviewUseCase(repository.NewOverviewRepository(kernel.Pool), repository.NewCompatibilityRepository(kernel.Pool), reportReader)
 	uiHandler := NewShowOverviewUiHandler(useCase)
 	kernel.Server.Get("/", uiHandler.Handle)
 }

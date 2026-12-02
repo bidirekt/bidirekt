@@ -51,12 +51,17 @@ type ShowOverviewOutput struct {
 }
 
 type ShowOverviewUseCase struct {
-	overviewRepository *repository.OverviewRepository
-	reportReader       *breakreport.Reader
+	overviewRepository      *repository.OverviewRepository
+	compatibilityRepository *repository.CompatibilityRepository
+	reportReader            *breakreport.Reader
 }
 
-func NewShowOverviewUseCase(overviewRepository *repository.OverviewRepository, reportReader *breakreport.Reader) *ShowOverviewUseCase {
-	return &ShowOverviewUseCase{overviewRepository: overviewRepository, reportReader: reportReader}
+func NewShowOverviewUseCase(
+	overviewRepository *repository.OverviewRepository,
+	compatibilityRepository *repository.CompatibilityRepository,
+	reportReader *breakreport.Reader,
+) *ShowOverviewUseCase {
+	return &ShowOverviewUseCase{overviewRepository: overviewRepository, compatibilityRepository: compatibilityRepository, reportReader: reportReader}
 }
 
 func (this *ShowOverviewUseCase) Execute(ctx context.Context, _ ShowOverviewInput) ShowOverviewOutput {
@@ -77,7 +82,7 @@ func (this *ShowOverviewUseCase) Execute(ctx context.Context, _ ShowOverviewInpu
 	for _, check := range recentChecks {
 		checkIDs = append(checkIDs, check.ID)
 	}
-	resultsByCheck := this.overviewRepository.ListResultsByCheck(ctx, checkIDs)
+	resultsByCheck := this.compatibilityRepository.ListResultsOfChecks(ctx, checkIDs)
 
 	saidNoChecks := make([]SaidNoCheck, 0, len(saidNo))
 	for _, check := range saidNo {

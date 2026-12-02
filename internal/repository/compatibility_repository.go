@@ -49,16 +49,16 @@ const (
 			c.id = $1
 	`
 
-	listCompatibilityCheckResultsQuery = `
+	listResultsOfChecksQuery = `
 		SELECT
 			id, check_id, counterpart_name, counterpart_participant_id, counterpart_version,
 			verdict_contract_id_one, verdict_contract_id_two, deployable, COALESCE(role, '')
 		FROM
 			compatibility_check_results
 		WHERE
-			check_id = $1
+			check_id = ANY($1)
 		ORDER BY
-			counterpart_name COLLATE "C"
+			check_id, counterpart_name COLLATE "C"
 	`
 
 	findCompatibilityVerdictQuery = `
@@ -133,10 +133,10 @@ func (this *CompatibilityRepository) FindCheck(ctx context.Context, checkID int6
 	return check, true
 }
 
-func (this *CompatibilityRepository) ListCheckResults(ctx context.Context, checkID int64) []model.CompatibilityCheckResult {
-	rows, err := this.pool.Query(ctx, listCompatibilityCheckResultsQuery, checkID)
+func (this *CompatibilityRepository) ListResultsOfChecks(ctx context.Context, checkIDs []int64) map[int64][]model.CompatibilityCheckResult {
+	rows, err := this.pool.Query(ctx, listResultsOfChecksQuery, checkIDs)
 	if err != nil {
-		panic(fmt.Errorf("error listing compatibility check results: %w", err))
+		panic(fmt.Errorf("error listing results of checks: %w", err))
 	}
 
 	results, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.CompatibilityCheckResult, error) {
@@ -155,10 +155,15 @@ func (this *CompatibilityRepository) ListCheckResults(ctx context.Context, check
 		return result, err
 	})
 	if err != nil {
-		panic(fmt.Errorf("error scanning compatibility check results: %w", err))
+		panic(fmt.Errorf("error scanning results of checks: %w", err))
 	}
 
-	return results
+	resultsByCheck := make(map[int64][]model.CompatibilityCheckResult, len(checkIDs))
+	for _, result := range results {
+		resultsByCheck[result.CheckID] = append(resultsByCheck[result.CheckID], result)
+	}
+
+	return resultsByCheck
 }
 
 func (this *CompatibilityRepository) GetVerdict(

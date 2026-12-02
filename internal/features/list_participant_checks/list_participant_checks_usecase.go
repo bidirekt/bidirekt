@@ -35,14 +35,20 @@ type ListedCheck struct {
 
 type ListParticipantChecksUseCase struct {
 	participantChecksRepository *repository.ParticipantChecksRepository
+	compatibilityRepository     *repository.CompatibilityRepository
 	reportReader                *breakreport.Reader
 }
 
 func NewListParticipantChecksUseCase(
 	participantChecksRepository *repository.ParticipantChecksRepository,
+	compatibilityRepository *repository.CompatibilityRepository,
 	reportReader *breakreport.Reader,
 ) *ListParticipantChecksUseCase {
-	return &ListParticipantChecksUseCase{participantChecksRepository: participantChecksRepository, reportReader: reportReader}
+	return &ListParticipantChecksUseCase{
+		participantChecksRepository: participantChecksRepository,
+		compatibilityRepository:     compatibilityRepository,
+		reportReader:                reportReader,
+	}
 }
 
 func (this *ListParticipantChecksUseCase) Execute(ctx context.Context, input ListParticipantChecksInput) ListParticipantChecksOutput {
@@ -56,7 +62,7 @@ func (this *ListParticipantChecksUseCase) Execute(ctx context.Context, input Lis
 	for _, check := range checks {
 		checkIDs = append(checkIDs, check.ID)
 	}
-	resultsByCheck := this.participantChecksRepository.ListResultsByCheck(ctx, checkIDs)
+	resultsByCheck := this.compatibilityRepository.ListResultsOfChecks(ctx, checkIDs)
 
 	listed := make([]ListedCheck, 0, len(checks))
 	for _, check := range checks {

@@ -46,7 +46,7 @@ func (this *ShowCheckUseCase) Execute(ctx context.Context, input ShowCheckInput)
 		return ShowCheckOutput{Status: CheckNotFound}
 	}
 
-	report := this.reportReader.FromStoredCheck(*check, this.compatibilityRepository.ListCheckResults(ctx, check.ID))
+	report := this.reportReader.FromStoredCheck(*check, this.compatibilityRepository.ListResultsOfChecks(ctx, []int64{check.ID})[check.ID])
 
 	return ShowCheckOutput{Status: CheckFound, Check: check, Report: report, CounterpartURLs: this.counterpartURLs(ctx, report)}
 }
