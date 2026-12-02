@@ -45,7 +45,7 @@ func (this *CreateParticipantUiHandler) Create(ctx fiber.Ctx) error {
 
 	switch output.Status {
 	case ParticipantNameInvalid:
-		return this.respondProblem(ctx, fiber.StatusBadRequest, page, ParticipantNameNotSnakeCaseMessage)
+		return this.respondProblem(ctx, fiber.StatusBadRequest, page, output.Message)
 	case ParticipantAlreadyExists:
 		return this.respondProblem(ctx, fiber.StatusConflict, page, ParticipantAlreadyExistsMessage)
 	case ParticipantNameReserved:

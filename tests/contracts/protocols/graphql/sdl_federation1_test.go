@@ -74,7 +74,7 @@ func TestSDLFormat_Federation1_AGraphOutsideTheNameFormat_IsRefusedAtTheGraphNot
 	)
 
 	_, violations, readErr := interpreter.ToViolations([]model.ContractFile{
-		{Source: "graph.yaml", Content: "provides:\n  graphql:\n    graph: petstore-graph\n"},
+		{Source: "graph.yaml", Content: "provides:\n  graphql:\n    graph: petstore.graph\n"},
 		{Source: "reviews.graphqls", Content: federation1ReviewsSDL},
 	})
 
@@ -83,7 +83,7 @@ func TestSDLFormat_Federation1_AGraphOutsideTheNameFormat_IsRefusedAtTheGraphNot
 		ErrorCode: "graph.name_syntax",
 		Path:      "provides;graphql;graph",
 		Source:    "graph.yaml",
-		Details:   map[string]any{"graph": "petstore-graph", "error": "must be snake_case"},
+		Details:   map[string]any{"graph": "petstore.graph", "error": "must be lowercase letters and digits, words joined by _ or -"},
 	}}, violations)
 }
 

@@ -17,7 +17,7 @@ func TestServiceName_RequiresSnakeCase(t *testing.T) {
 	require.Len(t, violations, 1)
 	assert.Equal(t, "service.name_syntax", violations[0].ErrorCode)
 	assert.Equal(t, "Billing-API", violations[0].Path)
-	assert.Equal(t, map[string]any{"key": "Billing-API", "error": "must be snake_case"}, violations[0].Details)
+	assert.Equal(t, map[string]any{"key": "Billing-API", "error": "must be lowercase letters and digits, words joined by _ or -"}, violations[0].Details)
 }
 
 func TestSchemaType_AcceptsEveryAllowedType(t *testing.T) {

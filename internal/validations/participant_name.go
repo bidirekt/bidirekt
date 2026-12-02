@@ -2,20 +2,20 @@ package validations
 
 import (
 	"errors"
-	"strings"
+	"regexp"
 )
 
-func ParticipantName(value string) error {
-	for _, word := range strings.Split(value, "_") {
-		if word == "" {
-			return errors.New("must be snake_case")
-		}
+const participantNameMaxLength = 42
 
-		for _, character := range word {
-			if (character < 'a' || character > 'z') && (character < '0' || character > '9') {
-				return errors.New("must be snake_case")
-			}
-		}
+var participantNameShape = regexp.MustCompile(`^[a-z0-9]+([_-][a-z0-9]+)*$`)
+
+func ParticipantName(value string) error {
+	if !participantNameShape.MatchString(value) {
+		return errors.New("must be lowercase letters and digits, words joined by _ or -")
+	}
+
+	if len(value) > participantNameMaxLength {
+		return errors.New("must be at most 42 characters")
 	}
 
 	return nil
