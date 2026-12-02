@@ -39,5 +39,5 @@ func (this *MoveEnvironmentUiHandler) move(ctx fiber.Ctx, direction MoveEnvironm
 		return respond.NotFound(ctx)
 	}
 
-	return pages.Redirect(ctx, environmentsPath)
+	return pages.Redirect(ctx, environmentsPathFor(pages.ReturnPage(ctx, pageParam)))
 }
