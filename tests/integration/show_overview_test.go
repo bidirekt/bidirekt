@@ -222,7 +222,7 @@ func (this *IntegrationSuite) TestShowOverview_PanelsShowTenRowsAndLinkTheRest()
 	this.NotContains(activity, "badge more")
 }
 
-func (this *IntegrationSuite) TestShowOverview_EnvironmentColumnsSortedByteWise() {
+func (this *IntegrationSuite) TestShowOverview_EnvironmentColumnsInConfiguredOrder() {
 	this.createForShowOverview([]string{"stagingeu", "staging_us", "staging2"}, []string{"petstore_api"})
 	this.publishForShowOverview("petstore_api", "1.0.0", showOverviewAPIContract)
 	this.deployForShowOverview("petstore_api", "1.0.0", "stagingeu")

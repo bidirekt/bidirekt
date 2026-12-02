@@ -102,7 +102,7 @@ func (this *IntegrationSuite) TestListEnvironmentPages_ShowsDeployedCountAndLast
 	this.NotContains(body, `bidirekt create-environment`)
 }
 
-func (this *IntegrationSuite) TestListEnvironmentPages_SortedByteWise() {
+func (this *IntegrationSuite) TestListEnvironmentPages_InConfiguredOrder() {
 	this.createEnvironmentsForListEnvironmentPages("stagingeu", "staging_us", "staging2")
 
 	_, _, body := this.getPage("/environments", this.signInAsAdmin())

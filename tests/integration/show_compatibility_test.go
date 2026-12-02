@@ -412,7 +412,7 @@ func (this *IntegrationSuite) TestShowCompatibility_DetailGridFollowsTheEnvironm
 	this.Equal(7, strings.Count(body, `<div class="mdet">`))
 }
 
-func (this *IntegrationSuite) TestShowCompatibility_EnvironmentColumnsSortedByteWise() {
+func (this *IntegrationSuite) TestShowCompatibility_EnvironmentColumnsInConfiguredOrder() {
 	this.createForShowCompatibility([]string{"stagingeu", "staging_us", "staging2"}, []string{"petstore_api"})
 	this.publishForShowCompatibility("petstore_api", "1.4.0", showCompatibilityAPIContract)
 
