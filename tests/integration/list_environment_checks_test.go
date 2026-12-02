@@ -149,7 +149,7 @@ func (this *IntegrationSuite) TestListEnvironmentChecks_ShowsTheHeaderAndTheChec
 	this.NotContains(body, `>#`)
 	this.NotContains(body, `Compared with`)
 
-	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">ghost</span>, <span class="name">petstore_api</span></span></td>`)
+	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">petstore_api</span> · needs <span class="name">ghost</span> deployed</span></td>`)
 	this.Contains(body, `Can deploy</a></td>`)
 	this.Contains(body, `<td data-l="Participant"><a class="name" href="/participants/petstore_web">petstore_web</a></td>`)
 	this.Contains(body, `<td data-l="Version"><a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a></td>`)
@@ -194,6 +194,12 @@ func (this *IntegrationSuite) TestListEnvironmentChecks_FiltersByParticipantName
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Contains(body, `No blocked check of a participant matching "api" in <span class="name">production</span>.`)
 	this.NotContains(body, `<table`)
+
+	status, _, body = this.getPage(path+"?tab=all&name=Petstore", cookie)
+
+	this.Require().Equal(http.StatusOK, status, body)
+	this.Contains(body, `value="Petstore" placeholder="Filter by participant">`)
+	this.Contains(body, `>petstore_api</a></td>`)
 }
 
 func (this *IntegrationSuite) TestListEnvironmentChecks_BlockedTabWithoutBlockedChecksSaysSo() {
@@ -217,7 +223,7 @@ func (this *IntegrationSuite) TestListEnvironmentChecks_CheckWithoutAStoredRepor
 	status, _, body := this.getPage(this.pathForEnvironmentChecks("production")+"/checks", this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">ghost</span>, <span class="name">petstore_api</span></span>`)
+	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">petstore_api</span> · needs <span class="name">ghost</span> deployed</span>`)
 	this.NotContains(body, `class="role"`)
 }
 

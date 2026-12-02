@@ -116,6 +116,12 @@ func (this *IntegrationSuite) TestListEnvironmentDeployments_FiltersByParticipan
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Contains(body, `No deployment of a participant matching "pay" in <span class="name">production</span>.`)
 	this.NotContains(body, `<table`)
+
+	status, _, body = this.getPage(path+"?name=Petstore", cookie)
+
+	this.Require().Equal(http.StatusOK, status, body)
+	this.Contains(body, `value="Petstore" placeholder="Filter by participant">`)
+	this.Contains(body, `>petstore_api</a></td>`)
 }
 
 func (this *IntegrationSuite) TestListEnvironmentDeployments_NothingDeployedShowsTheRecordDeploymentEmptyState() {

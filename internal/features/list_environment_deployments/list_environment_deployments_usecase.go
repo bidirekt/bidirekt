@@ -2,6 +2,7 @@ package list_environment_deployments
 
 import (
 	"context"
+	"strings"
 
 	"github.com/bidirekt/broker/internal/components/pages"
 	"github.com/bidirekt/broker/internal/model"
@@ -57,25 +58,25 @@ func (this *ListEnvironmentDeploymentsUseCase) Execute(
 	}
 
 	deployments, total := this.environmentDeploymentsRepository.List(
-		ctx, header.Environment.ID, input.Name, pages.PageSize, pages.Offset(input.Page),
+		ctx, header.Environment.ID, strings.ToLower(input.Name), pages.PageSize, pages.Offset(input.Page),
 	)
 
 	return ListEnvironmentDeploymentsOutput{
 		Status:      DeploymentsListed,
 		Header:      header,
-		Blocked:     blockedIn(this.versionStateRepository.ListNewestVersionStates(ctx), header.Environment.ID),
+		Blocked:     blocked(this.versionStateRepository.ListNewestVersionStatesIn(ctx, header.Environment.ID)),
 		Deployments: deployments,
 		Total:       total,
 	}
 }
 
-func blockedIn(states []model.VersionState, environmentID int64) int {
-	blocked := 0
+func blocked(states []model.VersionState) int {
+	count := 0
 	for _, state := range states {
-		if state.Environment.ID == environmentID && state.ToCellState() == model.CellBlocked {
-			blocked++
+		if state.ToCellState() == model.CellBlocked {
+			count++
 		}
 	}
 
-	return blocked
+	return count
 }

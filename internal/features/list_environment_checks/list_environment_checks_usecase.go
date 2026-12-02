@@ -2,7 +2,7 @@ package list_environment_checks
 
 import (
 	"context"
-	"slices"
+	"strings"
 
 	"github.com/bidirekt/broker/internal/components/pages"
 	"github.com/bidirekt/broker/internal/model"
@@ -42,7 +42,7 @@ type ListEnvironmentChecksOutput struct {
 
 type ListedCheck struct {
 	Check    model.CompatibilityCheck
-	Breaking []string
+	Breaking model.BlockingCounterparts
 }
 
 type ListEnvironmentChecksUseCase struct {
@@ -73,13 +73,13 @@ func (this *ListEnvironmentChecksUseCase) Execute(ctx context.Context, input Lis
 	}
 
 	checks, total := this.environmentChecksRepository.ListChecks(
-		ctx, header.Environment.ID, input.Tab == TabBlocked, input.Name, pages.PageSize, pages.Offset(input.Page),
+		ctx, header.Environment.ID, input.Tab == TabBlocked, strings.ToLower(input.Name), pages.PageSize, pages.Offset(input.Page),
 	)
 
 	return ListEnvironmentChecksOutput{
 		Status:  EnvironmentChecksListed,
 		Header:  header,
-		Blocked: blockedIn(this.versionStateRepository.ListNewestVersionStates(ctx), header.Environment.ID),
+		Blocked: blocked(this.versionStateRepository.ListNewestVersionStatesIn(ctx, header.Environment.ID)),
 		Checks:  this.toListedChecks(ctx, checks),
 		Total:   total,
 	}
@@ -100,26 +100,19 @@ func (this *ListEnvironmentChecksUseCase) toListedChecks(ctx context.Context, ch
 
 	listed := make([]ListedCheck, 0, len(checks))
 	for _, check := range checks {
-		var breaking []string
-		for _, result := range resultsByCheck[check.ID] {
-			if !result.Deployable {
-				breaking = append(breaking, result.CounterpartName)
-			}
-		}
-		slices.Sort(breaking)
-		listed = append(listed, ListedCheck{Check: check, Breaking: breaking})
+		listed = append(listed, ListedCheck{Check: check, Breaking: model.ToBlockingCounterparts(resultsByCheck[check.ID])})
 	}
 
 	return listed
 }
 
-func blockedIn(states []model.VersionState, environmentID int64) int {
-	blocked := 0
+func blocked(states []model.VersionState) int {
+	count := 0
 	for _, state := range states {
-		if state.Environment.ID == environmentID && state.ToCellState() == model.CellBlocked {
-			blocked++
+		if state.ToCellState() == model.CellBlocked {
+			count++
 		}
 	}
 
-	return blocked
+	return count
 }
