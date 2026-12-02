@@ -55,28 +55,28 @@ type ShowCompatibilityOutput struct {
 }
 
 type ShowCompatibilityUseCase struct {
-	versionStateRepository      *repository.VersionStateRepository
-	compatibilityPageRepository *repository.CompatibilityPageRepository
-	compatibilityRepository     *repository.CompatibilityRepository
-	reportReader                *breakreport.Reader
+	versionStateRepository  *repository.VersionStateRepository
+	environmentRepository   *repository.EnvironmentRepository
+	compatibilityRepository *repository.CompatibilityRepository
+	reportReader            *breakreport.Reader
 }
 
 func NewShowCompatibilityUseCase(
 	versionStateRepository *repository.VersionStateRepository,
-	compatibilityPageRepository *repository.CompatibilityPageRepository,
+	environmentRepository *repository.EnvironmentRepository,
 	compatibilityRepository *repository.CompatibilityRepository,
 	reportReader *breakreport.Reader,
 ) *ShowCompatibilityUseCase {
 	return &ShowCompatibilityUseCase{
-		versionStateRepository:      versionStateRepository,
-		compatibilityPageRepository: compatibilityPageRepository,
-		compatibilityRepository:     compatibilityRepository,
-		reportReader:                reportReader,
+		versionStateRepository:  versionStateRepository,
+		environmentRepository:   environmentRepository,
+		compatibilityRepository: compatibilityRepository,
+		reportReader:            reportReader,
 	}
 }
 
 func (this *ShowCompatibilityUseCase) Execute(ctx context.Context, input ShowCompatibilityInput) ShowCompatibilityOutput {
-	environments := this.compatibilityPageRepository.ListEnvironments(ctx)
+	environments := this.environmentRepository.List(ctx)
 
 	var environment *model.Environment
 	if input.EnvironmentID.Valid {
