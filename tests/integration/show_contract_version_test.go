@@ -200,7 +200,7 @@ func (this *IntegrationSuite) TestShowContractVersion_EachEnvironmentShowsTheFir
 	this.Equal([]string{"production", "staging", "development", "qa", "sandbox"}, order)
 	this.Contains(rows["production"], `<a class="mx-st bad" href="/checks/`+strconv.FormatInt(blockedID, 10)+`">`)
 	this.Contains(rows["production"], `Blocked</a><span class="mx-why">breaks <span class="name">version_api</span> · checked <time`)
-	this.Contains(rows["staging"], `Deployed now</span><span class="mx-why">since <time`)
+	this.Contains(rows["staging"], `Deployed now</span><span class="mx-why">deployed <time`)
 	this.Contains(rows["development"], `Not deployed</span><span class="mx-why">ran here before</span>`)
 	this.Contains(rows["qa"], `<a class="mx-st ready" href="/checks/`+strconv.FormatInt(readyID, 10)+`">`)
 	this.Contains(rows["qa"], `Ready</a><span class="mx-why">can deploy, not deployed now · checked <time`)
@@ -208,6 +208,20 @@ func (this *IntegrationSuite) TestShowContractVersion_EachEnvironmentShowsTheFir
 	this.NotContains(body, `Deployment history`)
 	this.NotContains(body, `All checks`)
 	this.NotContains(body, `class="pager"`)
+}
+
+func (this *IntegrationSuite) TestShowContractVersion_DeployedNowSaysWhenItWasDeployed() {
+	this.publishForContractVersion()
+	this.deployForContractVersion("version_web", "release/2.0", "staging")
+	for _, table := range []string{"deployments", "current_deployments"} {
+		_, err := this.Pool.Exec(context.Background(), `UPDATE `+table+` SET deployed_at = now() - interval '7 days'`)
+		this.Require().NoError(err)
+	}
+
+	_, _, body := this.getPage(contractVersionPath, this.signInAsAdmin())
+
+	this.Regexp(`Deployed now</span><span class="mx-why">deployed <time[^>]*>7 days ago</time></span>`, body)
+	this.NotContains(body, `since <time`)
 }
 
 func (this *IntegrationSuite) TestShowContractVersion_UnknownOrUnreadableVersionIsNotFound() {

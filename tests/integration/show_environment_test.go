@@ -180,6 +180,7 @@ func (this *IntegrationSuite) TestShowEnvironment_ShowsTheHeaderTheTabsAndWhatRu
         <td><a class="ver" href="/participants/petstore_api/versions/1.4.0">1.4.0</a></td>`
 	webRunning := `<td><a class="name" href="/participants/petstore_web">petstore_web</a></td>
         <td><a class="ver" href="/participants/petstore_web/versions/2.2.0">2.2.0</a></td>`
+	this.Contains(body, `<th scope="col">Deployed</th>`)
 	this.Contains(body, apiRunning)
 	this.Contains(body, webRunning)
 	this.Less(strings.Index(body, apiRunning), strings.Index(body, webRunning))
