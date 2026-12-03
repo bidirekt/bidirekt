@@ -4,7 +4,6 @@ const assert = require('node:assert');
 process.env.CLA_ALLOWLIST = 'alefcastelo,dependabot[bot]';
 process.env.CLA_SIGNATURE_PHRASE = 'I have read the CLA Document and I hereby sign the CLA';
 process.env.CLA_RECHECK_KEYWORD = 'recheck';
-process.env.GITHUB_WORKFLOW_REF = 'bidirekt/broker/.github/workflows/cla.yml@refs/heads/main';
 
 const cla = require('./cla.js');
 
@@ -51,6 +50,10 @@ function makeWorld(options) {
         get: async (p) => ({
           data: { number: p.pull_number, head: { sha: 'headsha' } },
         }),
+        list: async (p) => {
+          world.calls.push(['listPulls', p.state, p.head]);
+          return { data: options.openPulls ?? [] };
+        },
       },
       repos: {
         getContent: async (p) => {
@@ -119,10 +122,28 @@ function makeWorld(options) {
 }
 
 const prContext = {
-  eventName: 'pull_request_target',
+  eventName: 'pull_request',
   repo,
   payload: { pull_request: { number: 5 }, repository: { default_branch: 'main' } },
 };
+
+function runContext(pullRequests, headRepository = 'bidirekt') {
+  return {
+    eventName: 'workflow_run',
+    repo,
+    payload: {
+      workflow_run: {
+        head_sha: 'headsha',
+        head_branch: 'feature',
+        head_repository: { owner: { login: headRepository } },
+        pull_requests: pullRequests,
+      },
+      repository: { default_branch: 'main' },
+    },
+  };
+}
+
+const sameRepoRun = runContext([{ number: 5 }]);
 
 function commentContext(body, user, isPr = true) {
   return {
@@ -153,7 +174,7 @@ test('github-actions[bot] author by id is dropped', async () => {
   assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'setFailed'), []);
 });
 
-test('pending + unidentifiable fails with one comment naming both', async () => {
+test('pending + unidentifiable fails the check naming both, without commenting', async () => {
   const { world, github, core } = makeWorld({
     commits: [identified('octo', 2), unlinked('Ghost', 'ghost@nowhere'), unlinked('Ghost', 'ghost@nowhere')],
     ledger: { signedContributors: [] },
@@ -162,17 +183,50 @@ test('pending + unidentifiable fails with one comment naming both', async () => 
   const failed = world.calls.find((c) => c[0] === 'setFailed')[1];
   assert.match(failed, /@octo/);
   assert.match(failed, /Ghost <ghost@nowhere>/);
+  assert.deepStrictEqual(world.comments, [], 'the read-only check never comments');
+});
+
+test('the finished check leaves one comment naming both, however often it runs', async () => {
+  const { world, github, core } = makeWorld({
+    commits: [identified('octo', 2), unlinked('Ghost', 'ghost@nowhere'), unlinked('Ghost', 'ghost@nowhere')],
+    ledger: { signedContributors: [] },
+  });
+  await cla({ github, context: sameRepoRun, core });
   assert.strictEqual(world.comments.length, 1);
   assert.match(world.comments[0].body, /<!-- cla-check -->/);
+  assert.match(world.comments[0].body, /@octo/);
   assert.match(world.comments[0].body, /### Commit authors with no linked GitHub account/);
   assert.strictEqual((world.comments[0].body.match(/Ghost <ghost@nowhere>/g) || []).length, 1);
+  assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'setFailed'), [], 'the comment run never fails');
 
   world.calls.length = 0;
-  await cla({ github, context: prContext, core });
-  await cla({ github, context: prContext, core });
+  await cla({ github, context: sameRepoRun, core });
+  await cla({ github, context: sameRepoRun, core });
   assert.strictEqual(world.comments.length, 1, 'three runs must leave exactly one comment');
   assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'createComment'), []);
   assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'updateComment'), [], 'identical body is not rewritten');
+});
+
+test('a fork run finds its open pull request by head branch and commit', async () => {
+  const { world, github, core } = makeWorld({
+    commits: [identified('octo', 2)],
+    ledger: { signedContributors: [] },
+    openPulls: [
+      { number: 5, head: { sha: 'headsha' } },
+      { number: 6, head: { sha: 'oldsha' } },
+    ],
+  });
+  await cla({ github, context: runContext([], 'octo'), core });
+  assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'listPulls'), [['listPulls', 'open', 'octo:feature']]);
+  assert.strictEqual(world.comments.length, 1);
+  assert.match(world.comments[0].body, /@octo/);
+});
+
+test('a run whose head is no open pull request comments nowhere', async () => {
+  const { world, github, core } = makeWorld({ commits: [identified('octo', 2)], ledger: { signedContributors: [] } });
+  await cla({ github, context: runContext([], 'octo'), core });
+  assert.deepStrictEqual(world.comments, []);
+  assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'listCommits'), []);
 });
 
 test('authors past the first page are gated', async () => {
@@ -186,8 +240,6 @@ test('authors past the first page are gated', async () => {
   const failed = world.calls.filter((c) => c[0] === 'setFailed');
   assert.strictEqual(failed.length, 1, 'the author found only on the last page must fail the check');
   assert.match(failed[0][1], /@lastpage/);
-  assert.strictEqual(world.comments.length, 1);
-  assert.match(world.comments[0].body, /@lastpage/);
   assert.deepStrictEqual(world.commitPages, [1, 2, 3]);
 });
 
@@ -199,6 +251,7 @@ test('signed author passes and the existing comment flips to the all-signed stat
   });
   await cla({ github, context: prContext, core });
   assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'setFailed'), []);
+  await cla({ github, context: sameRepoRun, core });
   assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'updateComment'), [['updateComment', 900]]);
   assert.match(world.comments[0].body, /Every commit author in this pull request has signed the CLA/);
 });
@@ -223,8 +276,8 @@ test('exact phrase from a pending author records six fields and re-runs the head
   assert.ok(!Number.isNaN(Date.parse(entry.signedAt)));
   assert.match(world.written, /^\{\n  "signedContributors": \[\n    \{\n      "login"/, 'indent must be 2 everywhere');
   assert.ok(world.written.endsWith('\n'));
-  assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'setFailed'), [], 'the PR passes right after signing');
-  assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'listRuns'), [['listRuns', 'pull_request_target', 'headsha']]);
+  assert.deepStrictEqual(world.comments, [], 'a pull request signed at once needs no comment');
+  assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'listRuns'), [['listRuns', 'pull_request', 'headsha']]);
   assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'reRunFailedJobs'), [['reRunFailedJobs', 42]]);
 });
 
@@ -269,7 +322,8 @@ test('recheck re-evaluates and re-runs without writing the ledger', async () => 
   await cla({ github, context, core });
   assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'writeLedger'), []);
   assert.strictEqual(world.comments.length, 1);
-  assert.ok(world.calls.some((c) => c[0] === 'setFailed'));
+  assert.match(world.comments[0].body, /@octo/);
+  assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'setFailed'), [], 'the gate runs in the re-run, not here');
   assert.deepStrictEqual(world.calls.filter((c) => c[0] === 'reRunFailedJobs'), [['reRunFailedJobs', 42]]);
 });
 

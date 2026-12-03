@@ -4,10 +4,15 @@ const DOCUMENT_PATH = 'CLA.md';
 const COMMENT_MARKER = '<!-- cla-check -->';
 const GITHUB_ACTIONS_BOT = 'github-actions[bot]';
 const GITHUB_ACTIONS_BOT_ID = 41898282;
+const CLA_WORKFLOW_PATH = '.github/workflows/cla.yml';
 
 module.exports = async ({ github, context, core }) => {
-  if (context.eventName === 'pull_request_target') {
-    await checkPullRequest(github, context, core, context.payload.pull_request.number);
+  if (context.eventName === 'pull_request') {
+    await gatePullRequest(github, context, core, context.payload.pull_request.number);
+    return;
+  }
+  if (context.eventName === 'workflow_run') {
+    await commentOnCheckedPullRequest(github, context, core);
     return;
   }
   if (context.eventName === 'issue_comment') {
@@ -17,21 +22,18 @@ module.exports = async ({ github, context, core }) => {
   core.info(`No CLA action for event ${context.eventName}.`);
 };
 
-async function checkPullRequest(github, context, core, pullNumber) {
+async function evaluate(github, context, pullNumber) {
   const { identified, unidentifiable } = await collectAuthors(github, context, pullNumber);
   const ledger = await readLedger(github, context);
   const pending = identified.filter(
     (author) => !ledger.signedContributors.some((signature) => signature.id === author.id),
   );
-  const satisfied = pending.length === 0 && unidentifiable.length === 0;
+  return { pending, unidentifiable, satisfied: pending.length === 0 && unidentifiable.length === 0 };
+}
 
-  await upsertComment(
-    github,
-    context,
-    pullNumber,
-    commentBody(context, pending, unidentifiable),
-    !satisfied,
-  );
+// Runs with a read-only token: it only passes or fails the check that branch protection requires.
+async function gatePullRequest(github, context, core, pullNumber) {
+  const { pending, unidentifiable, satisfied } = await evaluate(github, context, pullNumber);
 
   if (satisfied) {
     core.info('Every commit author in this pull request has signed the CLA.');
@@ -47,7 +49,39 @@ async function checkPullRequest(github, context, core, pullNumber) {
       `no GitHub account linked to ${unidentifiable.map(describeAuthor).join(', ')}`,
     );
   }
-  core.setFailed(`CLA check failed: ${missing.join('; ')}.`);
+  core.setFailed(`CLA check failed: ${missing.join('; ')}. The pull request comment says how to sign.`);
+}
+
+async function commentOnPullRequest(github, context, pullNumber) {
+  const { pending, unidentifiable, satisfied } = await evaluate(github, context, pullNumber);
+  await upsertComment(github, context, pullNumber, commentBody(context, pending, unidentifiable), !satisfied);
+}
+
+// A fork's run carries no pull request in its payload, so the pull request is found by its head branch.
+async function commentOnCheckedPullRequest(github, context, core) {
+  const run = context.payload.workflow_run;
+  const pullNumbers = run.pull_requests.length > 0
+    ? run.pull_requests.map((pullRequest) => pullRequest.number)
+    : await openPullNumbersAt(github, context, run);
+
+  if (pullNumbers.length === 0) {
+    core.info(`No open pull request has ${run.head_sha} as its head; nothing to comment on.`);
+    return;
+  }
+  for (const pullNumber of pullNumbers) {
+    await commentOnPullRequest(github, context, pullNumber);
+  }
+}
+
+async function openPullNumbersAt(github, context, run) {
+  const { data } = await github.rest.pulls.list({
+    ...context.repo,
+    state: 'open',
+    head: `${run.head_repository.owner.login}:${run.head_branch}`,
+  });
+  return data
+    .filter((pullRequest) => pullRequest.head.sha === run.head_sha)
+    .map((pullRequest) => pullRequest.number);
 }
 
 async function handleIssueComment(github, context, core) {
@@ -77,7 +111,7 @@ async function handleIssueComment(github, context, core) {
     return;
   }
 
-  await checkPullRequest(github, context, core, pullRequest.number);
+  await commentOnPullRequest(github, context, pullRequest.number);
   await rerunHeadCheck(github, context, core, pullRequest.head.sha);
 }
 
@@ -250,18 +284,18 @@ function commentBody(context, pending, unidentifiable) {
   return lines.join('\n');
 }
 
-// Only the run bound to the pull request head produces a check on the commit branch protection reads; an issue_comment run lands on the default branch.
+// Only the pull_request run produces the check on the head commit that branch protection reads, so signing re-runs it.
 async function rerunHeadCheck(github, context, core, headSha) {
   const { data } = await github.rest.actions.listWorkflowRunsForRepo({
     ...context.repo,
-    event: 'pull_request_target',
+    event: 'pull_request',
     head_sha: headSha,
     per_page: 100,
   });
-  const run = data.workflow_runs.find((candidate) => candidate.path === currentWorkflowPath());
+  const run = data.workflow_runs.find((candidate) => candidate.path === CLA_WORKFLOW_PATH);
 
   if (!run) {
-    core.info(`No pull_request_target run found for ${headSha}; nothing to re-run.`);
+    core.info(`No pull_request run of the CLA check found for ${headSha}; nothing to re-run.`);
     return;
   }
   if (run.conclusion === 'failure') {
@@ -269,10 +303,4 @@ async function rerunHeadCheck(github, context, core, headSha) {
     return;
   }
   await github.rest.actions.reRunWorkflow({ ...context.repo, run_id: run.id });
-}
-
-// GITHUB_WORKFLOW_REF is `owner/repo/.github/workflows/file.yml@ref`.
-function currentWorkflowPath() {
-  const reference = process.env.GITHUB_WORKFLOW_REF;
-  return reference.slice(0, reference.lastIndexOf('@')).split('/').slice(2).join('/');
 }
