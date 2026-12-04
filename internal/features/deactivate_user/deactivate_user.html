@@ -1,0 +1,14 @@
+{{define "title"}}Deactivate {{.Page.Email}}{{end}}
+
+{{define "content"}}
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="{{.Page.UsersPath}}">users</a><span aria-hidden="true">/</span><span aria-current="page">{{.Page.Email}}</span></nav>
+<div class="head"><h1>Deactivate {{.Page.Email}}?</h1></div>
+<form class="sheet formcard confirm" method="post" action="/users/{{.Page.UserID}}/deactivate">
+  <div class="form">
+    {{with .Page.ReturnPage}}<input type="hidden" name="page" value="{{.}}">{{end}}
+    <p>{{.Page.Email}} is signed out at once and can't sign in. Their API keys and any open invite or reset link stop working.</p>
+    <p>You can reactivate them later, but their API keys are deleted and can't be brought back.</p>
+  </div>
+  <div class="form-foot"><button type="submit" class="btn danger">Deactivate user</button><a class="btn" href="{{.Page.UsersPath}}">Cancel</a></div>
+</form>
+{{end}}

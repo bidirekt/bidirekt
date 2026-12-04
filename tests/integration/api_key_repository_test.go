@@ -296,6 +296,26 @@ func (this *IntegrationSuite) TestAPIKeyRepository_DeleteByIDAndUser_DeletesOnly
 	this.False(deleted)
 }
 
+func (this *IntegrationSuite) TestAPIKeyRepository_FindByIDAndUser_FindsOnlyTheOwnersKey() {
+	ctx := context.Background()
+	repo := repository.NewAPIKeyRepository(this.Pool)
+	ana := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
+	bob := this.apiKeyRepositoryCreateUser("bob@x.com", model.PermissionWrite)
+	key := apiKeyRepositoryKey("ana-laptop", ana, model.PermissionWrite)
+	this.Require().True(repo.Create(ctx, key))
+
+	_, found := repo.FindByIDAndUser(ctx, key.ID, bob)
+	this.False(found)
+
+	stored, found := repo.FindByIDAndUser(ctx, key.ID, ana)
+	this.Require().True(found)
+	this.Equal(key.ID, stored.ID)
+	this.Equal("ana-laptop", stored.Name)
+
+	_, found = repo.FindByIDAndUser(ctx, key.ID+1, ana)
+	this.False(found)
+}
+
 func (this *IntegrationSuite) TestAPIKeyRepository_MarkUsed_SetsLastUsedAtOfThatKeyOnly() {
 	ctx := context.Background()
 	repo := repository.NewAPIKeyRepository(this.Pool)

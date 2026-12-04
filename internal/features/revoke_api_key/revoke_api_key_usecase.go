@@ -11,6 +11,7 @@ type RevokeAPIKeyStatus int
 const (
 	APIKeyRevoked RevokeAPIKeyStatus = iota
 	APIKeyNotFound
+	APIKeyFound
 )
 
 type RevokeAPIKeyInput struct {
@@ -29,6 +30,15 @@ type RevokeAPIKeyUseCase struct {
 
 func NewRevokeAPIKeyUseCase(apiKeyRepository *repository.APIKeyRepository) *RevokeAPIKeyUseCase {
 	return &RevokeAPIKeyUseCase{apiKeyRepository: apiKeyRepository}
+}
+
+func (this *RevokeAPIKeyUseCase) FindAPIKey(ctx context.Context, input RevokeAPIKeyInput) RevokeAPIKeyOutput {
+	key, found := this.apiKeyRepository.FindByIDAndUser(ctx, input.APIKeyID, input.UserID)
+	if !found {
+		return RevokeAPIKeyOutput{Status: APIKeyNotFound}
+	}
+
+	return RevokeAPIKeyOutput{Status: APIKeyFound, Name: key.Name}
 }
 
 func (this *RevokeAPIKeyUseCase) Execute(ctx context.Context, input RevokeAPIKeyInput) RevokeAPIKeyOutput {

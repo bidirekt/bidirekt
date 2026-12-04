@@ -14,6 +14,7 @@ const (
 	UserNotFound
 	UserAlreadyDeactivated
 	TargetIsTheAdmin
+	UserFound
 )
 
 type DeactivateUserInput struct {
@@ -31,6 +32,23 @@ type DeactivateUserUseCase struct {
 
 func NewDeactivateUserUseCase(userRepository *repository.UserRepository) *DeactivateUserUseCase {
 	return &DeactivateUserUseCase{userRepository: userRepository}
+}
+
+func (this *DeactivateUserUseCase) FindUser(ctx context.Context, input DeactivateUserInput) DeactivateUserOutput {
+	user, found := this.userRepository.FindByID(ctx, input.UserID)
+	if !found {
+		return DeactivateUserOutput{Status: UserNotFound}
+	}
+
+	if user.Permission == model.PermissionAdmin {
+		return DeactivateUserOutput{Status: TargetIsTheAdmin}
+	}
+
+	if user.State() == model.UserDeactivated {
+		return DeactivateUserOutput{Status: UserAlreadyDeactivated, User: user}
+	}
+
+	return DeactivateUserOutput{Status: UserFound, User: user}
 }
 
 func (this *DeactivateUserUseCase) Execute(ctx context.Context, input DeactivateUserInput) DeactivateUserOutput {

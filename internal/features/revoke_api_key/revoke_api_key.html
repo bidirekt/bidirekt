@@ -1,0 +1,10 @@
+{{define "title"}}Revoke API key {{.Page.Name}}{{end}}
+
+{{define "content"}}
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="/profile">profile</a><span aria-hidden="true">/</span><span aria-current="page">{{.Page.Name}}</span></nav>
+<div class="head"><h1>Revoke the API key “{{.Page.Name}}”?</h1></div>
+<form class="sheet formcard confirm" method="post" action="/profile/api-keys/{{.Page.APIKeyID}}/revoke">
+  <div class="form"><p>CI jobs and machines using the API key “{{.Page.Name}}” stop working at once. This can't be undone.</p></div>
+  <div class="form-foot"><button type="submit" class="btn danger">Revoke API key</button><a class="btn" href="/profile">Cancel</a></div>
+</form>
+{{end}}

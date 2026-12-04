@@ -71,7 +71,7 @@ func (this *IntegrationSuite) TestListUserAPIKeys_AdminSeesOnlyThatUsersKeysWith
 	this.Contains(this.listUserAPIKeysRow(body, "ana-ci"), `<td><span class="mono">bdk_AnaFirst…</span></td>`)
 	this.Contains(this.listUserAPIKeysRow(body, "ana-ci"), "<td>never</td>\n        <td>never</td>\n        <td class=\"acts\">")
 	for _, keyID := range []int64{ciID, laptopID} {
-		this.Contains(body, fmt.Sprintf(`<td class="acts"><form method="post" action="/users/%d/api-keys/%d/revoke"><button type="submit" class="btn sm danger">Revoke</button></form></td>`, anaID, keyID))
+		this.Contains(body, fmt.Sprintf(`<td class="acts"><a class="btn sm danger" href="/users/%d/api-keys/%d/revoke">Revoke</a></td>`, anaID, keyID))
 	}
 	this.NotContains(body, listUserAPIKeysNewKeyPath)
 	this.NotContains(body, listUserAPIKeysPasswordField)

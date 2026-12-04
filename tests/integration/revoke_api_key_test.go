@@ -156,6 +156,47 @@ func (this *IntegrationSuite) TestRevokeAPIKey_ButtonIsOnEveryProfileRow() {
 
 	this.Require().Equal(http.StatusOK, status)
 	for _, keyID := range []int64{laptopID, ciID} {
-		this.Contains(body, fmt.Sprintf(`<td class="acts"><form method="post" action="/profile/api-keys/%d/revoke"><button type="submit" class="btn sm danger">Revoke</button></form></td>`, keyID))
+		this.Contains(body, fmt.Sprintf(`<td class="acts"><a class="btn sm danger" href="/profile/api-keys/%d/revoke">Revoke</a></td>`, keyID))
 	}
+}
+
+func (this *IntegrationSuite) TestRevokeAPIKey_ConfirmationNamesTheKeyItsEffectAndKeepsTheKey() {
+	userID := this.createActiveUser(revokeAPIKeyEmail, model.PermissionWrite, revokeAPIKeyPassword)
+	key, keyID := this.revokeAPIKeyCreate(userID, revokeAPIKeyName)
+
+	status, _, body := this.getPage(revokeAPIKeyPath(fmt.Sprint(keyID)), this.signInAsUser(revokeAPIKeyEmail, revokeAPIKeyPassword))
+
+	this.Require().Equal(http.StatusOK, status)
+	this.Contains(body, "<h1>Revoke the API key “"+revokeAPIKeyName+"”?</h1>")
+	this.Contains(body, "<p>CI jobs and machines using the API key “"+revokeAPIKeyName+"” stop working at once. This can't be undone.</p>")
+	this.Contains(body, fmt.Sprintf(`<form class="sheet formcard confirm" method="post" action="/profile/api-keys/%d/revoke">`, keyID))
+	this.Contains(body, `<button type="submit" class="btn danger">Revoke API key</button><a class="btn" href="/profile">Cancel</a>`)
+	this.True(this.revokeAPIKeyExists(keyID))
+	status, body = this.revokeAPIKeyCallAPI(key)
+	this.Equal(http.StatusOK, status, body)
+}
+
+func (this *IntegrationSuite) TestRevokeAPIKey_ConfirmationOfAnotherUsersOrAnUnknownKeyAnswersNotFound() {
+	this.createActiveUser(revokeAPIKeyEmail, model.PermissionWrite, revokeAPIKeyPassword)
+	otherID := this.createActiveUser(revokeAPIKeyOtherEmail, model.PermissionWrite, revokeAPIKeyOtherPassword)
+	_, keyID := this.revokeAPIKeyCreate(otherID, revokeAPIKeyName)
+	cookie := this.signInAsUser(revokeAPIKeyEmail, revokeAPIKeyPassword)
+
+	for _, id := range []string{fmt.Sprint(keyID), fmt.Sprint(keyID + 1), "abc", "0", "+" + fmt.Sprint(keyID)} {
+		status, _, body := this.getPage(revokeAPIKeyPath(id), cookie)
+
+		this.Equal(http.StatusNotFound, status, id)
+		this.Contains(body, revokeAPIKeyNotFoundPage, id)
+		this.NotContains(body, revokeAPIKeyName, id)
+	}
+}
+
+func (this *IntegrationSuite) TestRevokeAPIKey_ConfirmationWithoutASessionRedirectsToSignIn() {
+	userID := this.createActiveUser(revokeAPIKeyEmail, model.PermissionWrite, revokeAPIKeyPassword)
+	_, keyID := this.revokeAPIKeyCreate(userID, revokeAPIKeyName)
+
+	status, header, _ := this.getPage(revokeAPIKeyPath(fmt.Sprint(keyID)), "")
+
+	this.Equal(http.StatusSeeOther, status)
+	this.Contains(header.Get("Location"), "/sign-in")
 }
