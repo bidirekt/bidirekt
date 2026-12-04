@@ -309,7 +309,9 @@ func (this *IntegrationSuite) TestShowCheck_CrumbIsTheCheckedParticipantVersionA
 	_, _, body := this.getPage(checkPath, this.signInAsAdmin())
 
 	this.Contains(body, `<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><a href="/participants/petstore_web">petstore_web</a><span aria-hidden="true">/</span><a href="/participants/petstore_web/versions/2.3.0">2.3.0</a><span aria-hidden="true">/</span><span aria-current="page">production</span></nav>`)
-	this.Contains(body, `<h1><span class="name">petstore_web</span> <a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a> can't go to`)
+	this.Contains(body, `<div class="head">
+  <div>`)
+	this.Contains(body, `<h1><span class="name">petstore_web</span> <a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a> can't go to <a class="name" href="`+this.environmentPathForShowCheck("production")+`">production</a></h1>`)
 }
 
 func (this *IntegrationSuite) TestShowCheck_LinksRegisteredCounterpartsOutsideTheSummaryAndTheirVersionsOnlyWhenTheyHaveOne() {
