@@ -185,6 +185,8 @@ func (this *IntegrationSuite) TestListActivity_FiltersCombineAndStayAcrossTheOth
 	this.Contains(body, `<input type="hidden" name="type" value="checks">`)
 	this.Contains(body, `<input type="hidden" name="environment" value="`+history.productionID+`">`)
 	this.Contains(body, `value="web" placeholder="Filter by participant">`)
+	this.Contains(body, `class="mx-filter" data-submit-on-change hx-sync="this:drop">`)
+	this.NotContains(body, `>Filter</button>`)
 
 	_, _, body = this.getPage("/activity?name=Petstore", cookie)
 	this.Contains(body, `value="Petstore" placeholder="Filter by participant">`)

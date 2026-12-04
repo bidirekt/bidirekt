@@ -18,11 +18,10 @@
     <a href="{{.EnvironmentURL}}/checks" aria-current="page">Checks <span class="count">{{.Header.Checks}}</span></a>
   </nav>
   {{if .Header.Checks}}
-  <form method="get" action="{{.EnvironmentURL}}/checks" class="mx-filter">
+  <form method="get" action="{{.EnvironmentURL}}/checks" class="mx-filter" data-submit-on-change hx-sync="this:drop">
     <input type="hidden" name="tab" value="{{.Tab}}">
     <label class="sr" for="name">Filter by participant</label>
     <input class="input" type="search" id="name" name="name" value="{{.Name}}" placeholder="Filter by participant">
-    <button type="submit" class="btn">Filter</button>
   </form>
   {{end}}
 </div>

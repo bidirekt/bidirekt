@@ -6,3 +6,10 @@ htmx.config.responseHandling = [
   { code: "[45]..", swap: true, error: true },
   { code: "...", swap: false },
 ];
+
+document.addEventListener("change", (event) => {
+  const form = event.target.form;
+  if (form && form.hasAttribute("data-submit-on-change")) {
+    form.requestSubmit();
+  }
+});

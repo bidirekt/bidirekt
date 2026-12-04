@@ -124,7 +124,9 @@ func (this *IntegrationSuite) TestListParticipantPages_NeverPublishedTabAndNameF
 	this.Equal([]string{`<a class="name" href="/participants/petstore_web">`}, listParticipantPagesRowName.FindAllString(body, -1))
 	this.Contains(body, `<a href="/participants?name=PET&amp;tab=all">All <span class="count">2</span></a>`)
 	this.Contains(body, `<a href="/participants?name=PET&amp;tab=never-published" aria-current="page">Never published <span class="count">1</span></a>`)
+	this.Contains(body, `<form method="get" action="/participants" class="mx-filter" data-submit-on-change hx-sync="this:drop">`)
 	this.Contains(body, `<input type="hidden" name="tab" value="never-published">`)
+	this.NotContains(body, `>Filter</button>`)
 
 	_, _, body = this.getPage("/participants?name=ghost", cookie)
 	this.Contains(body, `No participant matches &#34;ghost&#34;.`)

@@ -307,7 +307,6 @@
 .mx-filter .select,.mx-filter .input{height:32px;width:auto;min-width:0;font-size:13px}
 .mx-filter .select{flex:0 1 180px}
 .mx-filter .input{flex:0 1 220px}
-.mx-filter .btn{height:32px;font-size:13px}
 .mx{width:100%;border-collapse:collapse}
 .mx th,.mx td{text-align:left;vertical-align:top;padding:14px 16px;border-top:1px solid var(--rule)}
 .mx thead .badge.env{overflow-wrap:anywhere}

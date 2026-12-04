@@ -174,7 +174,8 @@ func (this *IntegrationSuite) TestShowEnvironment_ShowsTheHeaderTheTabsAndWhatRu
 	this.Contains(body, `<a href="`+path+`" aria-current="page">Running now <span class="count">2</span></a>`)
 	this.Contains(body, `<a href="`+path+`/deployments">Deployments <span class="count">5</span></a>`)
 	this.Contains(body, `<a href="`+path+`/checks">Checks <span class="count">2</span></a>`)
-	this.Contains(body, `<form method="get" action="`+path+`" class="mx-filter">`)
+	this.Contains(body, `<form method="get" action="`+path+`" class="mx-filter" data-submit-on-change hx-sync="this:drop">`)
+	this.NotContains(body, `>Filter</button>`)
 
 	apiRunning := `<td><a class="name" href="/participants/petstore_api">petstore_api</a></td>
         <td><a class="ver" href="/participants/petstore_api/versions/1.4.0">1.4.0</a></td>`

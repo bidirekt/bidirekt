@@ -238,6 +238,24 @@ func (this *IntegrationSuite) TestShowCompatibility_EnvironmentFilterNarrowsTheT
 	this.NotContains(all, ` selected>`)
 }
 
+func (this *IntegrationSuite) TestShowCompatibility_EnvironmentFilterShowsOnlyThatEnvironmentsColumn() {
+	matrix := this.matrixForShowCompatibility()
+
+	status, _, body := this.getPage("/compatibility?tab=all&environment="+matrix.productionID+"&open=petstore_api", this.signInAsAdmin())
+
+	this.Require().Equal(http.StatusOK, status, body)
+	var columns []string
+	for _, match := range showCompatibilityColumnName.FindAllStringSubmatch(body, -1) {
+		columns = append(columns, match[1])
+	}
+	this.Equal([]string{"production"}, columns)
+	this.Contains(body, `<option value="`+matrix.stagingID+`">staging</option>`)
+	this.Contains(body, `href="/checks/`+matrix.blockedID+`"`)
+	this.NotContains(body, `href="/checks/`+matrix.readyID+`"`)
+	this.NotContains(body, `href="/checks/`+matrix.upToDate+`"`)
+	this.Contains(body, `<tr class="mx-nbh"><td colspan="3">Checked against</td></tr>`)
+}
+
 func (this *IntegrationSuite) TestShowCompatibility_NameFilterKeepsTheTabAndTheEnvironment() {
 	matrix := this.matrixForShowCompatibility()
 	cookie := this.signInAsAdmin()
@@ -245,7 +263,8 @@ func (this *IntegrationSuite) TestShowCompatibility_NameFilterKeepsTheTabAndTheE
 	_, _, body := this.getPage("/compatibility?tab=all&environment="+matrix.productionID+"&name=WEB", cookie)
 
 	this.Equal([]string{"petstore_web"}, this.rowNamesForShowCompatibility(body))
-	this.Contains(body, `<form method="get" action="/compatibility" class="mx-filter">`)
+	this.Contains(body, `<form method="get" action="/compatibility" class="mx-filter" data-submit-on-change hx-sync="this:drop">`)
+	this.NotContains(body, `>Filter</button>`)
 	this.Contains(body, `<input type="hidden" name="tab" value="all">`)
 	this.Contains(body, `<input class="input" type="search" id="name" name="name" value="WEB" placeholder="Filter by name">`)
 	this.Contains(body, `<a href="/compatibility?environment=`+matrix.productionID+`&amp;name=WEB&amp;tab=attention">Needs attention <span class="count">0</span></a>`)
