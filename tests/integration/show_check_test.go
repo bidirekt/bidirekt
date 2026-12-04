@@ -303,12 +303,12 @@ func (this *IntegrationSuite) TestShowCheck_LinksTheCheckEnvironmentButNotTheSum
 	this.NotContains(body, "staging")
 }
 
-func (this *IntegrationSuite) TestShowCheck_CrumbIsCompatibilityParticipantAndEnvironmentAndTheHeadLinksTheVersion() {
+func (this *IntegrationSuite) TestShowCheck_CrumbIsTheCheckedParticipantVersionAndEnvironmentAndTheHeadLinksTheVersion() {
 	checkPath := this.consumerSideCheckForShowCheck()
 
 	_, _, body := this.getPage(checkPath, this.signInAsAdmin())
 
-	this.Contains(body, `<nav class="crumbs" aria-label="Breadcrumbs"><a href="/compatibility">Compatibility</a><span aria-hidden="true">/</span><a href="/participants/petstore_web">petstore_web</a><span aria-hidden="true">/</span><span aria-current="page">production</span></nav>`)
+	this.Contains(body, `<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><a href="/participants/petstore_web">petstore_web</a><span aria-hidden="true">/</span><a href="/participants/petstore_web/versions/2.3.0">2.3.0</a><span aria-hidden="true">/</span><span aria-current="page">production</span></nav>`)
 	this.Contains(body, `<h1><span class="name">petstore_web</span> <a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a> can't go to`)
 }
 
@@ -349,6 +349,7 @@ func (this *IntegrationSuite) TestShowCheck_DotVersionOfTheCheckedParticipantHas
 	_, _, body := this.getPage(checkPath, this.signInAsAdmin())
 
 	this.Contains(body, `<h1><span class="name">petstore_reviews</span> <span class="ver">.</span> can go to`)
+	this.Contains(body, `<a href="/participants/petstore_reviews">petstore_reviews</a><span aria-hidden="true">/</span><span>.</span><span aria-hidden="true">/</span><span aria-current="page">production</span></nav>`)
 	this.NotContains(body, `/versions/`)
 }
 

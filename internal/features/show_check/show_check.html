@@ -3,7 +3,7 @@
 {{define "content"}}
 {{with .Page}}
 {{range .DrawnSections}}<link rel="stylesheet" href="/assets/protocols/{{.}}.css">
-{{end}}<nav class="crumbs" aria-label="Breadcrumbs"><a href="/compatibility">Compatibility</a><span aria-hidden="true">/</span><a href="{{.ParticipantURL}}">{{.Check.ParticipantName}}</a><span aria-hidden="true">/</span><span aria-current="page">{{.Check.EnvironmentName}}</span></nav>
+{{end}}<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><a href="{{.ParticipantURL}}">{{.Check.ParticipantName}}</a><span aria-hidden="true">/</span>{{if .VersionURL}}<a href="{{.VersionURL}}">{{.Check.Version}}</a>{{else}}<span>{{.Check.Version}}</span>{{end}}<span aria-hidden="true">/</span><span aria-current="page">{{.Check.EnvironmentName}}</span></nav>
 <div class="head">
   <div>
     {{if .Check.Deployable}}<p class="res ok">{{template "icon_check" 14}}Can deploy</p>{{else}}<p class="res bad">{{template "icon_x" 14}}Blocked</p>{{end}}
