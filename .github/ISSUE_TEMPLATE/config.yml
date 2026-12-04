@@ -4,5 +4,5 @@ contact_links:
     url: https://bidirekt.com/docs
     about: The docs explain how to use Bidirekt.
   - name: Report a security vulnerability
-    url: https://github.com/bidirekt/broker/blob/main/SECURITY.md
+    url: https://github.com/bidirekt/bidirekt/blob/main/SECURITY.md
     about: Report it privately, never in a public issue.

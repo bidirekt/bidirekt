@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest [broker release](https://github.com/bidirekt/broker/releases) gets security fixes.
+Only the latest [broker release](https://github.com/bidirekt/bidirekt/releases) gets security fixes.
 
 ## Reporting a vulnerability
 
