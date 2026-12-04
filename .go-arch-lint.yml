@@ -187,8 +187,8 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, components_tokens, repository, model]
     canUse: [fiber]
   feature_health:
-    mayDependOn: [components, components_versions]
-    canUse: [fiber]
+    mayDependOn: [components, components_respond, components_versions]
+    canUse: [fiber, pgx]
   feature_invite_user:
     mayDependOn: [components, components_access, components_pages, components_respond, components_tokens, repository, model, validations]
     canUse: [fiber]

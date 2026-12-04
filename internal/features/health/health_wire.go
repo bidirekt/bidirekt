@@ -10,3 +10,7 @@ type HealthResponseBody struct {
 	BrokerVersion string `json:"brokerVersion"`
 	APIVersion    int    `json:"apiVersion"`
 }
+
+type ReadyResponseBody struct {
+	Status string `json:"status"`
+}

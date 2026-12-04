@@ -60,10 +60,13 @@ func (this *IntegrationSuite) TestSetupRedirect_HtmxPagesAnswerHXRedirectToSetup
 	}
 }
 
-func (this *IntegrationSuite) TestSetupRedirect_LeavesHealthAssetsAndApiToTheirOwnAnswers() {
+func (this *IntegrationSuite) TestSetupRedirect_LeavesHealthReadyAssetsAndApiToTheirOwnAnswers() {
 	app := this.startSetupRedirectApp()
 
 	status, _, _ := this.setupRedirectSend(app, httptest.NewRequest("GET", "/health", nil))
+	this.Equal(http.StatusOK, status)
+
+	status, _, _ = this.setupRedirectSend(app, httptest.NewRequest("GET", "/ready", nil))
 	this.Equal(http.StatusOK, status)
 
 	status, header, _ := this.setupRedirectSend(app, httptest.NewRequest("GET", "/assets/bundle.css", nil))
