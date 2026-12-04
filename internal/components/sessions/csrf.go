@@ -3,7 +3,7 @@ package sessions
 import (
 	"crypto/subtle"
 
-	"github.com/bidirekt/broker/internal/components/access"
+	"github.com/bidirekt/bidirekt/internal/components/access"
 	"github.com/gofiber/fiber/v3"
 )
 

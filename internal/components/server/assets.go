@@ -3,7 +3,7 @@ package server
 import (
 	"embed"
 
-	"github.com/bidirekt/broker/internal/components/breakreport"
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/static"
 )

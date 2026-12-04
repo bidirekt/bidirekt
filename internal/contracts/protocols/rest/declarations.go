@@ -1,9 +1,9 @@
 package rest
 
 import (
-	"github.com/bidirekt/broker/internal/contracts/protocol"
-	"github.com/bidirekt/broker/internal/model"
-	restmodel "github.com/bidirekt/broker/internal/model/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
+	"github.com/bidirekt/bidirekt/internal/model"
+	restmodel "github.com/bidirekt/bidirekt/internal/model/protocols/rest"
 )
 
 func (this Plugin) ToDeclarations(block protocol.Block) protocol.BlockDeclarations {

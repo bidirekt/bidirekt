@@ -3,10 +3,10 @@ package rest_test
 import (
 	"testing"
 
-	"github.com/bidirekt/broker/internal/contracts/compatibility_checker"
-	restcontracts "github.com/bidirekt/broker/internal/contracts/protocols/rest"
-	"github.com/bidirekt/broker/internal/model"
-	restmodel "github.com/bidirekt/broker/internal/model/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
+	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/model"
+	restmodel "github.com/bidirekt/bidirekt/internal/model/protocols/rest"
 	"github.com/stretchr/testify/assert"
 )
 

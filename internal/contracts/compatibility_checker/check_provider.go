@@ -3,7 +3,7 @@ package compatibility_checker
 import (
 	"context"
 
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 func (this *CompatibilityChecker) checkProvider(

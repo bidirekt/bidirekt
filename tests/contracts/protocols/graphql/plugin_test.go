@@ -6,10 +6,10 @@ import (
 	"github.com/guregu/null"
 	"github.com/stretchr/testify/assert"
 
-	graphqlcontracts "github.com/bidirekt/broker/internal/contracts/protocols/graphql"
-	"github.com/bidirekt/broker/internal/contracts/schemagraph"
-	"github.com/bidirekt/broker/internal/model"
-	graphqlmodel "github.com/bidirekt/broker/internal/model/protocols/graphql"
+	graphqlcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/contracts/schemagraph"
+	"github.com/bidirekt/bidirekt/internal/model"
+	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
 )
 
 func TestPlugin_Protocol_IsGraphQL(t *testing.T) {

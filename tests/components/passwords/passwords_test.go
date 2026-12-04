@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bidirekt/broker/internal/components/passwords"
+	"github.com/bidirekt/bidirekt/internal/components/passwords"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

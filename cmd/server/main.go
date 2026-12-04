@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/bidirekt/broker/internal"
+	"github.com/bidirekt/bidirekt/internal"
 )
 
 // stays under the 10s Docker waits between SIGTERM and SIGKILL

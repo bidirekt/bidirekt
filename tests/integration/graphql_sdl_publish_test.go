@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/bidirekt/broker/internal/model"
-	graphqlmodel "github.com/bidirekt/broker/internal/model/protocols/graphql"
-	"github.com/bidirekt/broker/internal/repository"
-	graphqlrepository "github.com/bidirekt/broker/internal/repository/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/model"
+	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/repository"
+	graphqlrepository "github.com/bidirekt/bidirekt/internal/repository/protocols/graphql"
 )
 
 const sdlPublishParticipant = "petstore_api"

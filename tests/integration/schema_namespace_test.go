@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"testing/fstest"
 
-	"github.com/bidirekt/broker/internal/model"
-	restmodel "github.com/bidirekt/broker/internal/model/protocols/rest"
-	"github.com/bidirekt/broker/internal/repository"
-	restrepository "github.com/bidirekt/broker/internal/repository/protocols/rest"
-	"github.com/bidirekt/broker/migrations"
-	"github.com/bidirekt/broker/pkg/migrator"
+	"github.com/bidirekt/bidirekt/internal/model"
+	restmodel "github.com/bidirekt/bidirekt/internal/model/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/repository"
+	restrepository "github.com/bidirekt/bidirekt/internal/repository/protocols/rest"
+	"github.com/bidirekt/bidirekt/migrations"
+	"github.com/bidirekt/bidirekt/pkg/migrator"
 	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

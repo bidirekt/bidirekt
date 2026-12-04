@@ -4,7 +4,7 @@ import (
 	"encoding/base64"
 	"testing"
 
-	"github.com/bidirekt/broker/internal/components/config"
+	"github.com/bidirekt/bidirekt/internal/components/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

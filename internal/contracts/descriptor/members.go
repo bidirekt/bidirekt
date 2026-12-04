@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bidirekt/broker/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 )
 
 // Members is the "members" of an enum or a union: entries checks what the type lists in it, and an empty

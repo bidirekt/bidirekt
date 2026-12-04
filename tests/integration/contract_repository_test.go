@@ -8,10 +8,10 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/bidirekt/broker/internal/model"
-	restmodel "github.com/bidirekt/broker/internal/model/protocols/rest"
-	"github.com/bidirekt/broker/internal/repository"
-	restrepository "github.com/bidirekt/broker/internal/repository/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/model"
+	restmodel "github.com/bidirekt/bidirekt/internal/model/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/repository"
+	restrepository "github.com/bidirekt/bidirekt/internal/repository/protocols/rest"
 	"github.com/guregu/null"
 )
 

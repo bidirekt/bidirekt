@@ -3,7 +3,7 @@ package move_environment
 import (
 	"context"
 
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
 type MoveEnvironmentStatus int

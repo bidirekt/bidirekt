@@ -3,7 +3,7 @@ package list_participants
 import (
 	"context"
 
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
 type ListParticipantsStatus int

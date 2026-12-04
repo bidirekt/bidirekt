@@ -3,12 +3,12 @@ package fragmentmapper_test
 import (
 	"testing"
 
-	"github.com/bidirekt/broker/internal/contracts/contract"
-	"github.com/bidirekt/broker/internal/contracts/mapper/fragmentmapper"
-	"github.com/bidirekt/broker/internal/contracts/protocol"
-	restcontracts "github.com/bidirekt/broker/internal/contracts/protocols/rest"
-	"github.com/bidirekt/broker/internal/model"
-	restmodel "github.com/bidirekt/broker/internal/model/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/mapper/fragmentmapper"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
+	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/model"
+	restmodel "github.com/bidirekt/bidirekt/internal/model/protocols/rest"
 	"github.com/goccy/go-yaml"
 	"github.com/guregu/null"
 	"github.com/stretchr/testify/assert"

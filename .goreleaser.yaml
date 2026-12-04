@@ -10,7 +10,7 @@ builds:
     flags:
       - -trimpath
     ldflags:
-      - -X github.com/bidirekt/broker/internal/components/versions.brokerVersion={{.Version}}
+      - -X github.com/bidirekt/bidirekt/internal/components/versions.brokerVersion={{.Version}}
     goos:
       - linux
       - darwin

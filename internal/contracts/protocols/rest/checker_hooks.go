@@ -4,10 +4,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bidirekt/broker/internal/contracts/compatibility_checker"
-	"github.com/bidirekt/broker/internal/contracts/schemagraph"
-	"github.com/bidirekt/broker/internal/model"
-	restmodel "github.com/bidirekt/broker/internal/model/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
+	"github.com/bidirekt/bidirekt/internal/contracts/schemagraph"
+	"github.com/bidirekt/bidirekt/internal/model"
+	restmodel "github.com/bidirekt/bidirekt/internal/model/protocols/rest"
 )
 
 func (this Plugin) NewReportTree() compatibility_checker.ReportTree {

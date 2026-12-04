@@ -3,8 +3,8 @@ package access_test
 import (
 	"testing"
 
-	"github.com/bidirekt/broker/internal/components/access"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/components/access"
+	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/guregu/null"
 	"github.com/stretchr/testify/assert"
 )

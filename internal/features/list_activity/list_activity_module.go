@@ -1,8 +1,8 @@
 package list_activity
 
 import (
-	"github.com/bidirekt/broker/internal/components"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/components"
+	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
 func Register(kernel *components.Components) {

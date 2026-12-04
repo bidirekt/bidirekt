@@ -5,7 +5,7 @@ import (
 	"iter"
 	"unicode/utf8"
 
-	"github.com/bidirekt/broker/internal/components/respond"
+	"github.com/bidirekt/bidirekt/internal/components/respond"
 	"github.com/gofiber/fiber/v3"
 	"github.com/valyala/fasthttp"
 )

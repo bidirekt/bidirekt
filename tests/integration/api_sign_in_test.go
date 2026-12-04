@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/golang-jwt/jwt/v5"
 )
 

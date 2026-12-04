@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/bidirekt/broker/internal/components/sessions"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/components/sessions"
+	"github.com/bidirekt/bidirekt/internal/repository"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

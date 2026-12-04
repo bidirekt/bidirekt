@@ -1,6 +1,6 @@
 package repository
 
-import "github.com/bidirekt/broker/internal/model"
+import "github.com/bidirekt/bidirekt/internal/model"
 
 type PublishOutcome int
 

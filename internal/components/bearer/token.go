@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/bidirekt/broker/internal/components/config"
+	"github.com/bidirekt/bidirekt/internal/components/config"
 	"github.com/golang-jwt/jwt/v5"
 )
 

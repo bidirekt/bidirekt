@@ -1,8 +1,8 @@
 package publish_contract
 
 import (
-	"github.com/bidirekt/broker/internal/contracts/violation"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 const (

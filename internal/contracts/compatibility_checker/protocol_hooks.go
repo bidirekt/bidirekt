@@ -3,8 +3,8 @@ package compatibility_checker
 import (
 	"context"
 
-	"github.com/bidirekt/broker/internal/contracts/schemagraph"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/contracts/schemagraph"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 type ProtocolHooks interface {

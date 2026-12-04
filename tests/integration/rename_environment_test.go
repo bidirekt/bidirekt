@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 const (

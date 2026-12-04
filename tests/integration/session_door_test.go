@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/repository"
 	"github.com/gofiber/fiber/v3"
 )
 

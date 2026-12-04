@@ -1,10 +1,10 @@
 package protocol
 
 import (
-	"github.com/bidirekt/broker/internal/contracts/contract"
-	"github.com/bidirekt/broker/internal/contracts/descriptor"
-	"github.com/bidirekt/broker/internal/contracts/violation"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/descriptor"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/guregu/null"
 )
 

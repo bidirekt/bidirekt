@@ -5,8 +5,8 @@ import (
 	"io/fs"
 	"time"
 
-	"github.com/bidirekt/broker/migrations"
-	"github.com/bidirekt/broker/pkg/migrator"
+	"github.com/bidirekt/bidirekt/migrations"
+	"github.com/bidirekt/bidirekt/pkg/migrator"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

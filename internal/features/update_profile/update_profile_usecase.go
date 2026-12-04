@@ -3,11 +3,11 @@ package update_profile
 import (
 	"context"
 
-	"github.com/bidirekt/broker/internal/components/pages"
-	"github.com/bidirekt/broker/internal/components/passwords"
-	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/repository"
-	"github.com/bidirekt/broker/internal/validations"
+	"github.com/bidirekt/bidirekt/internal/components/pages"
+	"github.com/bidirekt/bidirekt/internal/components/passwords"
+	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/bidirekt/bidirekt/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/validations"
 )
 
 type UpdateProfileStatus int

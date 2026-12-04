@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bidirekt/broker/internal/components/breakreport"
-	"github.com/bidirekt/broker/internal/model"
-	restmodel "github.com/bidirekt/broker/internal/model/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
+	"github.com/bidirekt/bidirekt/internal/model"
+	restmodel "github.com/bidirekt/bidirekt/internal/model/protocols/rest"
 )
 
 const bodyPropertyPath = "$"

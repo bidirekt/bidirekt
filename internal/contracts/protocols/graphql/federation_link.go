@@ -14,7 +14,7 @@ import (
 	"github.com/vektah/gqlparser/v2/gqlerror"
 	"github.com/vektah/gqlparser/v2/parser"
 
-	graphqlmodel "github.com/bidirekt/broker/internal/model/protocols/graphql"
+	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
 )
 
 const federationURLPrefix = "https://specs.apollo.dev/federation/"

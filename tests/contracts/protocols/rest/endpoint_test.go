@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	restcontracts "github.com/bidirekt/broker/internal/contracts/protocols/rest"
+	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
 )
 
 func TestNormalizeEndpoint_TrimsTrailingSlash(t *testing.T) {

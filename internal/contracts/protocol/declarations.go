@@ -1,8 +1,8 @@
 package protocol
 
 import (
-	"github.com/bidirekt/broker/internal/contracts/contract"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 type Declarations struct {

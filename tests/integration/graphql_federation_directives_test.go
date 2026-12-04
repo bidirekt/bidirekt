@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"strings"
 
-	graphqlmodel "github.com/bidirekt/broker/internal/model/protocols/graphql"
-	"github.com/bidirekt/broker/internal/repository"
-	graphqlrepository "github.com/bidirekt/broker/internal/repository/protocols/graphql"
-	restrepository "github.com/bidirekt/broker/internal/repository/protocols/rest"
+	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/repository"
+	graphqlrepository "github.com/bidirekt/bidirekt/internal/repository/protocols/graphql"
+	restrepository "github.com/bidirekt/bidirekt/internal/repository/protocols/rest"
 )
 
 const directivesGraphYAML = `provides:

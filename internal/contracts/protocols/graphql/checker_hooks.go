@@ -4,10 +4,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bidirekt/broker/internal/contracts/compatibility_checker"
-	"github.com/bidirekt/broker/internal/contracts/schemagraph"
-	"github.com/bidirekt/broker/internal/model"
-	graphqlmodel "github.com/bidirekt/broker/internal/model/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
+	"github.com/bidirekt/bidirekt/internal/contracts/schemagraph"
+	"github.com/bidirekt/bidirekt/internal/model"
+	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
 )
 
 func (this Plugin) NewReportTree() compatibility_checker.ReportTree {

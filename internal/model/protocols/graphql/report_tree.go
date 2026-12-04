@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 // ReportTree indexes breaks by operation, field and interaction.

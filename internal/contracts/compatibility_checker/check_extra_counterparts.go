@@ -5,7 +5,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 // checkExtraCounterparts runs outside the pair cache: an extra counterpart has no contract of its own, so its

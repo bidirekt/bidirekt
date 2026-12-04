@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"strconv"
 
-	graphqlcontracts "github.com/bidirekt/broker/internal/contracts/protocols/graphql"
+	graphqlcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/graphql"
 )
 
 const (

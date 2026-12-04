@@ -1,9 +1,9 @@
 package can_i_deploy
 
 import (
-	"github.com/bidirekt/broker/internal/components"
-	"github.com/bidirekt/broker/internal/contracts/compatibility_checker"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/components"
+	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
+	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
 func Register(kernel *components.Components, protocols repository.Protocols, hooks []compatibility_checker.ProtocolHooks) {

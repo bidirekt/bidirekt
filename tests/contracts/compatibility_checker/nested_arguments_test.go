@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/bidirekt/broker/internal/contracts/compatibility_checker"
-	graphqlcontracts "github.com/bidirekt/broker/internal/contracts/protocols/graphql"
-	"github.com/bidirekt/broker/internal/model"
-	graphqlmodel "github.com/bidirekt/broker/internal/model/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
+	graphqlcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/model"
+	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
 	"github.com/guregu/null"
 	"github.com/stretchr/testify/assert"
 )

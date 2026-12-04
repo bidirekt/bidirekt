@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bidirekt/broker/internal/contracts/descriptor"
-	"github.com/bidirekt/broker/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/contracts/descriptor"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 )
 
 type Registry struct {

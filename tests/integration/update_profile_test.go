@@ -7,8 +7,8 @@ import (
 	"net/url"
 	"regexp"
 
-	"github.com/bidirekt/broker/internal/components/passwords"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/components/passwords"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 const (

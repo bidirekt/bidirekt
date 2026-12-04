@@ -1,8 +1,8 @@
 package create_participant
 
 import (
-	"github.com/bidirekt/broker/internal/components/access"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/components/access"
+	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/gofiber/fiber/v3"
 )
 

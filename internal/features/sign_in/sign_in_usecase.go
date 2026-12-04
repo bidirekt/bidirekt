@@ -3,9 +3,9 @@ package sign_in
 import (
 	"context"
 
-	"github.com/bidirekt/broker/internal/components/passwords"
-	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/components/passwords"
+	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
 type SignInStatus int

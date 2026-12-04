@@ -3,7 +3,7 @@ package repository
 import (
 	"context"
 
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 // ContractExtensionStore keeps what a protocol adds to a whole contract, its value in the contract's Extensions

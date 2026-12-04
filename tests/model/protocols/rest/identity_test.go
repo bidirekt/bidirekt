@@ -3,7 +3,7 @@ package rest_test
 import (
 	"testing"
 
-	restmodel "github.com/bidirekt/broker/internal/model/protocols/rest"
+	restmodel "github.com/bidirekt/bidirekt/internal/model/protocols/rest"
 	"github.com/stretchr/testify/assert"
 )
 

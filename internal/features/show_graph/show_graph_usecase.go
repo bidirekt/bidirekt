@@ -5,10 +5,10 @@ import (
 	"context"
 	"slices"
 
-	graphqlcontracts "github.com/bidirekt/broker/internal/contracts/protocols/graphql"
-	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/repository"
-	graphqlrepository "github.com/bidirekt/broker/internal/repository/protocols/graphql"
+	graphqlcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/bidirekt/bidirekt/internal/repository"
+	graphqlrepository "github.com/bidirekt/bidirekt/internal/repository/protocols/graphql"
 )
 
 type ShowGraphStatus int

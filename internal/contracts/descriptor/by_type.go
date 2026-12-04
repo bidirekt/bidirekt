@@ -1,7 +1,7 @@
 package descriptor
 
 import (
-	"github.com/bidirekt/broker/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 )
 
 // ByType is the node of an Object field that depends on its sibling "type". Under a type it does not
