@@ -50,7 +50,10 @@
 {{if not .Published}}
 <div class="headline"><b>Nothing published yet</b><span class="muted">Publish a participant's contract from CI and its newest version shows up here.</span></div>
 {{else if .Stuck}}
-<div class="headline bad"><span class="big">{{.Stuck}}</span><b>{{if eq .Stuck 1}}newest version can't move on{{else}}newest versions can't move on{{end}}</b><a class="btn" href="/compatibility?tab=blocked">Open in Compatibility</a></div>
+<div class="headline bad"><span class="big">{{.Stuck}}</span><b>{{if eq .Stuck 1}}newest version can't move on{{else}}newest versions can't move on{{end}}</b>
+  {{- if .Blocked}}
+  <ul class="stuck">{{range .Blocked}}<li><a href="{{.CheckURL}}"><span class="name">{{.Participant}}</span> <span class="ver">{{.Version}}</span> can't go to <span class="name">{{.Environment}}</span></a>{{if .Breaking.Any}} · {{template "blocking" .Breaking}}{{end}}</li>{{end}}</ul>
+  {{- else}}<a class="btn" href="/compatibility?tab=blocked">Open in Compatibility</a>{{end}}</div>
 {{else}}
 <div class="headline ok">{{template "icon_check" 20}}<b>Every newest version can move on</b></div>
 {{end}}
@@ -58,19 +61,17 @@
   <h2 class="h2">Between environments</h2>
   <div class="flow">
     {{range .Flow}}
-    {{if .BlockedURL}}
     <div class="flow-step">
       <svg class="flow-arrow" width="40" height="12" viewBox="0 0 40 12" aria-hidden="true" focusable="false"><path d="M0 6h36M30 1l6 5-6 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
       {{if or .Blocked .Ready}}<span>{{if .Blocked}}<a class="bad" href="{{.BlockedURL}}">{{.Blocked}} blocked</a>{{end}}{{if and .Blocked .Ready}} · {{end}}{{if .Ready}}<a class="ready" href="{{.ReadyURL}}">{{.Ready}} ready</a>{{end}} to enter <span class="name">{{.Environment.Name}}</span></span>{{end}}
     </div>
-    {{end}}
     <div class="flow-env">
       <a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}}</a>
       <span><b class="big">{{.Running}}</b> running</span>
     </div>
     {{end}}
   </div>
-  <p class="muted">Between two environments: the newest versions waiting to enter the next one.</p>
+  <p class="muted">Before each environment: the newest versions waiting to enter it.</p>
 </section>
 <div class="grid2">
   <section class="chart">

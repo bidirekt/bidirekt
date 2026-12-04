@@ -30,11 +30,20 @@ type FlowEnvironment struct {
 	Ready   int
 }
 
+type BlockedVersion struct {
+	Participant string
+	Version     string
+	Environment string
+	CheckID     int64
+	Breaking    model.BlockingCounterparts
+}
+
 type ShowOverviewOutput struct {
 	Status        ShowOverviewStatus
 	Numbers       model.OverviewNumbers
 	Published     bool
 	Stuck         int
+	Blocked       []BlockedVersion
 	Flow          []FlowEnvironment
 	Days          []model.OverviewDay
 	WouldBeBroken int
@@ -69,12 +78,19 @@ func (this *ShowOverviewUseCase) Execute(ctx context.Context, input ShowOverview
 	blockedIn := make(map[int64]int)
 	readyIn := make(map[int64]int)
 	stuck := make(map[int64]bool)
+	var blocked []BlockedVersion
 	var blockedCheckIDs []int64
 	for _, state := range states {
 		switch state.ToCellState() {
 		case model.CellBlocked:
 			blockedIn[state.Environment.ID]++
 			stuck[state.Participant.ID] = true
+			blocked = append(blocked, BlockedVersion{
+				Participant: state.Participant.Name,
+				Version:     state.Version,
+				Environment: state.Environment.Name,
+				CheckID:     state.LatestCheck.ID,
+			})
 			blockedCheckIDs = append(blockedCheckIDs, state.LatestCheck.ID)
 		case model.CellReady:
 			readyIn[state.Environment.ID]++
@@ -90,24 +106,34 @@ func (this *ShowOverviewUseCase) Execute(ctx context.Context, input ShowOverview
 		})
 	}
 
+	results := this.listResultsOfChecks(ctx, blockedCheckIDs)
+	for index := range blocked {
+		blocked[index].Breaking = model.ToBlockingCounterparts(results[blocked[index].CheckID])
+	}
+
 	return ShowOverviewOutput{
 		Status:        BrokerFilled,
 		Numbers:       overview.Numbers,
 		Published:     len(states) > 0,
 		Stuck:         len(stuck),
+		Blocked:       blocked,
 		Flow:          flow,
 		Days:          toChartDays(overview.Days, firstDay),
-		WouldBeBroken: this.countWouldBeBroken(ctx, blockedCheckIDs),
+		WouldBeBroken: countWouldBeBroken(results),
 	}
 }
 
-func (this *ShowOverviewUseCase) countWouldBeBroken(ctx context.Context, blockedCheckIDs []int64) int {
-	if len(blockedCheckIDs) == 0 {
-		return 0
+func (this *ShowOverviewUseCase) listResultsOfChecks(ctx context.Context, checkIDs []int64) map[int64][]model.CompatibilityCheckResult {
+	if len(checkIDs) == 0 {
+		return nil
 	}
 
+	return this.compatibilityRepository.ListResultsOfChecks(ctx, checkIDs)
+}
+
+func countWouldBeBroken(resultsOfChecks map[int64][]model.CompatibilityCheckResult) int {
 	broken := make(map[int64]bool)
-	for _, results := range this.compatibilityRepository.ListResultsOfChecks(ctx, blockedCheckIDs) {
+	for _, results := range resultsOfChecks {
 		for _, result := range results {
 			if !result.Deployable && result.CounterpartParticipantID.Valid && result.CounterpartVersion.Valid {
 				broken[result.CounterpartParticipantID.Int64] = true

@@ -107,6 +107,7 @@
 /* forced colors drop background images, so the drawn arrow vanishes: give the native one back */
 @media (forced-colors:active){.select{appearance:auto;padding-right:12px}}
 .input.mono{font-family:var(--mono)}
+.input::placeholder{color:var(--muted);opacity:1}
 .input[aria-invalid="true"]{border-color:var(--alert-ink);box-shadow:0 0 0 1px var(--alert-ink)}
 .err{color:var(--alert-ink);font-size:13px;display:flex;gap:6px;align-items:center}
 .radios{display:flex;flex-direction:column;gap:8px}
@@ -187,6 +188,8 @@
 .headline .btn{margin-left:auto}
 .headline.bad{background:var(--alert-bg);border-color:var(--alert-line);color:var(--alert-ink)}
 .headline.ok{background:var(--status-bg);border-color:var(--status-line);color:var(--status-ink)}
+.headline .stuck{flex-basis:100%;display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;font-size:14px;overflow-wrap:anywhere}
+.bk .headline .stuck a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
 .flow-env{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--border);border-radius:var(--r-sheet);background:var(--surface);color:var(--muted);font-size:13px}
 .flow-env .badge.env{display:block;overflow-wrap:anywhere}
