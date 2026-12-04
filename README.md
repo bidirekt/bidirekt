@@ -1,6 +1,6 @@
 # broker
 
-[![CI](https://img.shields.io/github/actions/workflow/status/bidirekt/broker/ci.yml?branch=main&label=CI)](https://github.com/bidirekt/broker/actions/workflows/ci.yml) [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/bidirekt/broker/badges/coverage.json)](https://github.com/bidirekt/broker/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/bidirekt/broker)](https://github.com/bidirekt/broker/releases) [![License](https://img.shields.io/badge/license-BSL_1.1-blue)](LICENSE) [![Go](https://img.shields.io/github/go-mod/go-version/bidirekt/broker)](go.mod)
+[![CI](https://img.shields.io/github/actions/workflow/status/bidirekt/bidirekt/ci.yml?branch=main&label=CI)](https://github.com/bidirekt/bidirekt/actions/workflows/ci.yml) [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/bidirekt/bidirekt/badges/coverage.json)](https://github.com/bidirekt/bidirekt/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/bidirekt/bidirekt)](https://github.com/bidirekt/bidirekt/releases) [![License](https://img.shields.io/badge/license-BSL_1.1-blue)](LICENSE) [![Go](https://img.shields.io/github/go-mod/go-version/bidirekt/bidirekt)](go.mod)
 
 The broker is the server of Bidirekt, a declarative, static, bidirectional contract testing tool. Each participant declares the resources it provides and consumes in a contract and publishes it with the `bidirekt` CLI; the broker stores every contract in its Postgres database. Before a deployment, `bidirekt can-i-deploy` asks the broker whether a version can go to an environment: the broker compares that version's contract with the contracts of its consumers and providers deployed there, so no service needs to be running. After the deployment, the pipeline records it, so the broker knows which version runs in each environment.
 
@@ -15,7 +15,7 @@ docker pull ghcr.io/bidirekt/broker
 To try it on your machine, the `docker-compose.yaml` in this repository starts Postgres and the broker on `localhost:8080`. In an empty folder:
 
 ```sh
-curl -O https://raw.githubusercontent.com/bidirekt/broker/main/docker-compose.yaml
+curl -O https://raw.githubusercontent.com/bidirekt/bidirekt/main/docker-compose.yaml
 docker compose up -d
 curl -s http://localhost:8080/health
 ```
