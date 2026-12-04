@@ -49,7 +49,7 @@ func markedMenuItemAt(t *testing.T, path string) string {
 func TestMenuMarksTheSectionOfThePath(t *testing.T) {
 	cases := map[string]string{
 		"/":                      "Overview",
-		"/activity":              "Overview",
+		"/activity":              "Activity",
 		"/compatibility":         "Compatibility",
 		"/checks/7":              "Compatibility",
 		"/participants/petstore": "Participants",

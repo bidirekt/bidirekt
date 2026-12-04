@@ -37,6 +37,7 @@ func (this *IntegrationSuite) TestLayout_SignedInPageIsDarkWithTheTopBar() {
 		"Compatibility /compatibility",
 		"Participants /participants",
 		"Environments /environments",
+		"Activity /activity",
 		"Users /users",
 		"Profile /profile",
 	}, this.layoutMenuIn(body))
