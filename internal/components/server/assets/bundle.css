@@ -5,16 +5,17 @@
    stand on their own and .93em inside a heading or a sentence. */
 .bk{
   color-scheme:light dark;
-  --chrome:light-dark(#f2f5f8,#0d1117);--surface:light-dark(#ffffff,#151b23);--raised:light-dark(#f6f8fa,#1b222b);
-  --border:light-dark(#e1e6eb,#2b333d);--rule:light-dark(#edf0f3,#222a33);
-  --control:light-dark(#6e7781,#8b949e);
-  --text:light-dark(#1f2328,#e6edf3);--muted:light-dark(#59636e,#9aa6b2);
-  --accent:light-dark(#0969da,#4c9bff);--accent-ink:light-dark(#ffffff,#0d1117);
-  --positive:light-dark(#1a7f37,#3fb950);--notice:light-dark(#b07800,#d29922);
-  --notice-bg:light-dark(#fff5d6,#3a2a05);--notice-ink:light-dark(#6f4c00,#f2cc60);
+  --chrome:light-dark(#f2f5f8,#000000);--surface:light-dark(#ffffff,#0a0a0a);--raised:light-dark(#f6f8fa,#141414);
+  --border:light-dark(#e1e6eb,#262626);--rule:light-dark(#edf0f3,#1c1c1c);
+  --control:light-dark(#6e7781,#8a8a8a);
+  --text:light-dark(#1f2328,#ededed);--muted:light-dark(#59636e,#a1a1a1);
+  --accent:light-dark(#0969da,#ffd45e);--accent-ink:light-dark(#ffffff,#000000);
+  --link:light-dark(#0969da,#ededed);
+  --positive:light-dark(#1a7f37,#3fb950);--notice:light-dark(#b07800,#db6d28);
+  --notice-bg:light-dark(#fff5d6,#2a1406);--notice-ink:light-dark(#6f4c00,#ffb27a);
   --alert-bg:light-dark(#ffebe9,#3c1218);--alert-ink:light-dark(#82071e,#ffb4ad);--alert-line:light-dark(#ffcecb,#6e1f27);
   --status-bg:light-dark(#dafbe1,#10301b);--status-ink:light-dark(#116329,#7ee2a0);--status-line:light-dark(#aceebb,#1f5a33);
-  --code-bg:light-dark(#f6f8fa,#0f141a);--code-key:light-dark(#0550ae,#79c0ff);--code-str:light-dark(#0a3069,#a5d6ff);
+  --code-bg:light-dark(#f6f8fa,#050505);--code-key:light-dark(#0550ae,#79c0ff);--code-str:light-dark(#0a3069,#a5d6ff);
   --focus:var(--accent);
   --r-sheet:16px;--r-ctl:8px;--frame:1240px;--narrow:560px;
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;
@@ -24,7 +25,7 @@
 .bk[data-theme="light"]{color-scheme:light}
 .bk,.bk *{box-sizing:border-box}
 .bk{margin:0;min-height:100%;background:var(--chrome);color:var(--text);font:14px/1.5 var(--sans);-webkit-text-size-adjust:100%}
-.bk a{color:var(--accent);text-decoration:none}
+.bk a{color:var(--link);text-decoration:none}
 .bk a:hover{text-decoration:underline}
 .bk :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* full-width rows and scroll boxes sit against a clipping edge: their ring goes inside */
@@ -54,7 +55,7 @@
 .nav a[aria-current="page"]{color:var(--text);border-bottom-color:var(--accent)}
 .who{order:4;display:flex;align-items:center;gap:12px;margin-left:auto;color:var(--muted);font-size:13px;min-width:0}
 .who .email{overflow-wrap:anywhere}
-.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--link);cursor:pointer}
 .linkbtn:hover{text-decoration:underline}
 
 .main{max-width:var(--frame);margin:0 auto;padding:28px 16px 72px;display:flex;flex-direction:column;gap:24px}
@@ -199,12 +200,12 @@
 .flow-arrow{color:var(--control)}
 .bk .flow-step a.bad{color:var(--alert-ink)}
 .bk .flow-step a.ready{color:var(--accent)}
-/* chart bars: the fills are fixed (#4c9bff yes, #f85149 no); heights come as SVG geometry because the CSP forbids inline styles */
+/* chart bars: the fills are fixed (#a1a1a1 yes, #f85149 no); heights come as SVG geometry because the CSP forbids inline styles */
 .chart{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px 20px;border:1px solid var(--border);border-radius:var(--r-sheet);background:var(--surface)}
 .chart-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
 .chart .legend{margin:0;font-size:12px}
 .sw{display:inline-block;width:10px;height:10px;border-radius:3px}
-.sw.yes,.bar .yes{background:#4c9bff;fill:#4c9bff}
+.sw.yes,.bar .yes{background:#a1a1a1;fill:#a1a1a1}
 .sw.no,.bar .no{background:#f85149;fill:#f85149}
 .plot{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:6px;margin-top:8px}
 .ticks{display:flex;flex-direction:column;justify-content:space-between;height:140px;font-size:11px;line-height:1;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
@@ -222,7 +223,7 @@
 .days span:first-child{justify-self:start}
 .days span:nth-child(8){justify-self:center}
 .days span:last-child{justify-self:end}
-.chart-table summary{cursor:pointer;color:var(--accent);font-size:13px}
+.chart-table summary{cursor:pointer;color:var(--link);font-size:13px}
 .chart-table .t{margin-top:8px}
 .chart-table .t th,.chart-table .t td{padding:6px 12px;font-variant-numeric:tabular-nums}
 .chart-table tbody th{background:none;border-bottom:0;border-top:1px solid var(--rule);color:var(--text);font-weight:400;font-size:13px}
@@ -241,7 +242,7 @@
 .act-bar .mx-filter{padding-bottom:0}
 .t .day th{padding:8px 20px;border-top:1px solid var(--border)}
 .t tbody:first-of-type .day th{border-top:0}
-.mx-st.dep{color:var(--accent)}
+.mx-st.dep{color:var(--text)}
 
 /* ---------- code ---------- */
 .files{display:flex;flex-direction:column}

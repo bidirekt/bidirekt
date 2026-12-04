@@ -92,7 +92,7 @@ func (this *IntegrationSuite) TestInputDoor_RefusesTextThatIsNotUTF8OrCarriesNUL
 			this.Contains(body, `<div class="code-n">400</div>`)
 			this.Contains(body, "<h1>"+inputDoorInvalidInput+"</h1>")
 			this.Contains(body, `href="/">Go to overview</a>`)
-			this.Contains(body, `data-theme="light"`)
+			this.Contains(body, `data-theme="dark"`)
 			this.NotContains(body, `action="/sign-out"`)
 			this.Equal(rowsBefore, this.countRows(page.table))
 		})

@@ -53,11 +53,11 @@ func (this *IntegrationSuite) layoutMenuIn(body string) (items []string) {
 	return items
 }
 
-func (this *IntegrationSuite) TestLayout_SignedOutPageIsLightWithOnlyTheBrand() {
+func (this *IntegrationSuite) TestLayout_SignedOutPageIsDarkWithOnlyTheBrand() {
 	status, _, body := this.getPage("/sign-in", "")
 
 	this.Equal(http.StatusOK, status)
-	this.Contains(body, `<html lang="en" data-theme="light">`)
+	this.Contains(body, `<html lang="en" data-theme="dark">`)
 	this.Contains(body, `<body class="bk" hx-boost="true">`)
 	this.Contains(body, `<link rel="stylesheet" href="/assets/bundle.css">`)
 	this.Contains(body, layoutBrand)
