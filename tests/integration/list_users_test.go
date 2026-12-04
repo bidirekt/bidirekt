@@ -155,6 +155,6 @@ func (this *IntegrationSuite) TestListUsers_RowActionsCarryThePageTheyCameFrom()
 
 	this.Require().Equal(http.StatusOK, status)
 	this.Contains(body, fmt.Sprintf(`<a class="btn sm" href="/users/%d/edit?page=2">Edit</a>`, activeID))
-	this.Contains(body, fmt.Sprintf(`<form method="post" action="/users/%d/deactivate"><input type="hidden" name="page" value="2">`, activeID))
+	this.Contains(body, fmt.Sprintf(`<a class="btn sm danger" href="/users/%d/deactivate?page=2">Deactivate</a>`, activeID))
 	this.Contains(body, fmt.Sprintf(`<form method="post" action="/users/%d/reactivate"><input type="hidden" name="page" value="2">`, deactivatedID))
 }

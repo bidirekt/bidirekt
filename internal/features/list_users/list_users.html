@@ -39,7 +39,7 @@
             {{if eq .State "deactivated"}}
             <form method="post" action="/users/{{.ID}}/reactivate"><input type="hidden" name="page" value="{{$.Page.Pager.Page}}"><button type="submit" class="btn sm">Reactivate</button></form>
             {{else}}
-            <form method="post" action="/users/{{.ID}}/deactivate"><input type="hidden" name="page" value="{{$.Page.Pager.Page}}"><button type="submit" class="btn sm danger">Deactivate</button></form>
+            <a class="btn sm danger" href="/users/{{.ID}}/deactivate?page={{$.Page.Pager.Page}}">Deactivate</a>
             {{end}}
           </div>
           {{end}}

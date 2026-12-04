@@ -9,7 +9,17 @@ const (
 
 	userIDParam   = "id"
 	apiKeyIDParam = "keyId"
+
+	revokeUserAPIKeyTemplate = "revoke_user_api_key.html"
 )
+
+type RevokeUserAPIKeyPage struct {
+	UserID      int64
+	APIKeyID    int64
+	Name        string
+	Email       string
+	APIKeysPath string
+}
 
 func userAPIKeysPath(userID int64) string {
 	return "/users/" + strconv.FormatInt(userID, 10) + "/api-keys"

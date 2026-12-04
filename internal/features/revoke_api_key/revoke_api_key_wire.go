@@ -7,4 +7,11 @@ const (
 	apiKeyIDParam = "id"
 
 	profilePath = "/profile"
+
+	revokeAPIKeyTemplate = "revoke_api_key.html"
 )
+
+type RevokeAPIKeyPage struct {
+	APIKeyID int64
+	Name     string
+}

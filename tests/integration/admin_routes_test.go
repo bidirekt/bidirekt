@@ -60,9 +60,11 @@ func (this *IntegrationSuite) TestAdminRoutes_RefuseAWriteOrReadUserSession() {
 			{http.MethodGet, fmt.Sprintf("/users/%d/edit", userID), nil},
 			{http.MethodPost, fmt.Sprintf("/users/%d/edit", userID), url.Values{"email": {"bob@x.com"}, "permission": {"read"}}},
 			{http.MethodPost, fmt.Sprintf("/users/%d/link", userID), url.Values{}},
+			{http.MethodGet, fmt.Sprintf("/users/%d/deactivate", userID), nil},
 			{http.MethodPost, fmt.Sprintf("/users/%d/deactivate", userID), url.Values{}},
 			{http.MethodPost, fmt.Sprintf("/users/%d/reactivate", userID), url.Values{}},
 			{http.MethodGet, fmt.Sprintf("/users/%d/api-keys", userID), nil},
+			{http.MethodGet, fmt.Sprintf("/users/%d/api-keys/1/revoke", userID), nil},
 			{http.MethodPost, fmt.Sprintf("/users/%d/api-keys/1/revoke", userID), url.Values{}},
 		} {
 			status, body := this.adminRoutesSend(request, cookie, csrfToken)
@@ -85,10 +87,12 @@ func (this *IntegrationSuite) TestAdminRoutes_RefuseToChangeTheAdminRow() {
 		{http.MethodGet, fmt.Sprintf("/users/%d/edit", this.adminID), nil},
 		{http.MethodPost, fmt.Sprintf("/users/%d/edit", this.adminID), url.Values{"email": {"bob@x.com"}, "permission": {"write"}}},
 		{http.MethodPost, fmt.Sprintf("/users/%d/edit", this.adminID), url.Values{"email": {adminRoutesAdminEmail}, "permission": {"admin"}}},
+		{http.MethodGet, fmt.Sprintf("/users/%d/deactivate", this.adminID), nil},
 		{http.MethodPost, fmt.Sprintf("/users/%d/deactivate", this.adminID), url.Values{}},
 		{http.MethodPost, fmt.Sprintf("/users/%d/reactivate", this.adminID), url.Values{}},
 		{http.MethodPost, fmt.Sprintf("/users/%d/link", this.adminID), url.Values{}},
 		{http.MethodGet, fmt.Sprintf("/users/%d/api-keys", this.adminID), nil},
+		{http.MethodGet, fmt.Sprintf("/users/%d/api-keys/1/revoke", this.adminID), nil},
 		{http.MethodPost, fmt.Sprintf("/users/%d/api-keys/1/revoke", this.adminID), url.Values{}},
 	} {
 		status, body := this.adminRoutesSend(request, cookie, csrfToken)

@@ -207,7 +207,7 @@ func (this *IntegrationSuite) TestDeactivateUser_AnswersUserNotFoundForAnUnknown
 	this.Equal(model.UserActive, user.State())
 }
 
-func (this *IntegrationSuite) TestDeactivateUser_ButtonIsShownForEveryUserNotDeactivated() {
+func (this *IntegrationSuite) TestDeactivateUser_LinkIsShownForEveryUserNotDeactivated() {
 	invitedID := this.createActiveUser("ana@x.com", model.PermissionRead, deactivateUserPassword)
 	this.setUserState(invitedID, model.UserInvited)
 	activeID := this.createActiveUser("bob@x.com", model.PermissionRead, deactivateUserPassword)
@@ -217,9 +217,9 @@ func (this *IntegrationSuite) TestDeactivateUser_ButtonIsShownForEveryUserNotDea
 	status, _, body := this.getPage("/users", this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status)
-	this.Contains(body, fmt.Sprintf(`<form method="post" action="/users/%d/deactivate"><input type="hidden" name="page" value="1"><button type="submit" class="btn sm danger">Deactivate</button></form>`, invitedID))
-	this.Contains(body, fmt.Sprintf(`<form method="post" action="/users/%d/deactivate"><input type="hidden" name="page" value="1"><button type="submit" class="btn sm danger">Deactivate</button></form>`, activeID))
-	this.NotContains(body, fmt.Sprintf(`action="/users/%d/deactivate"`, deactivatedID))
+	this.Contains(body, fmt.Sprintf(`<a class="btn sm danger" href="/users/%d/deactivate?page=1">Deactivate</a>`, invitedID))
+	this.Contains(body, fmt.Sprintf(`<a class="btn sm danger" href="/users/%d/deactivate?page=1">Deactivate</a>`, activeID))
+	this.NotContains(body, fmt.Sprintf(`/users/%d/deactivate`, deactivatedID))
 }
 
 func (this *IntegrationSuite) deactivateUserPostAs(cookie string, userID int64, form url.Values) (status int, header http.Header) {
@@ -296,4 +296,50 @@ func (this *IntegrationSuite) TestDeactivateUser_AnswersNotFoundForAPageWhoseOff
 	user, found := repository.NewUserRepository(this.Pool).FindByID(context.Background(), userID)
 	this.Require().True(found)
 	this.Equal(model.UserActive, user.State())
+}
+
+func (this *IntegrationSuite) TestDeactivateUser_ConfirmationNamesTheUserTheEffectAndChangesNothing() {
+	userID := this.createActiveUser(deactivateUserEmail, model.PermissionWrite, deactivateUserPassword)
+
+	status, _, body := this.getPage(fmt.Sprintf("/users/%d/deactivate?page=3", userID), this.signInAsAdmin())
+
+	this.Require().Equal(http.StatusOK, status)
+	this.Contains(body, "<h1>Deactivate "+deactivateUserEmail+"?</h1>")
+	this.Contains(body, "<p>"+deactivateUserEmail+" is signed out at once and can't sign in. Their API keys and any open invite or reset link stop working.</p>")
+	this.Contains(body, "<p>You can reactivate them later, but their API keys are deleted and can't be brought back.</p>")
+	this.Contains(body, fmt.Sprintf(`<form class="sheet formcard confirm" method="post" action="/users/%d/deactivate">`, userID))
+	this.Contains(body, `<input type="hidden" name="page" value="3">`)
+	this.Contains(body, `<button type="submit" class="btn danger">Deactivate user</button><a class="btn" href="/users?page=3">Cancel</a>`)
+
+	user, found := repository.NewUserRepository(this.Pool).FindByID(context.Background(), userID)
+	this.Require().True(found)
+	this.Equal(model.UserActive, user.State())
+}
+
+func (this *IntegrationSuite) TestDeactivateUser_ConfirmationOfAnAlreadyDeactivatedUserGoesBackToUsers() {
+	userID := this.createActiveUser(deactivateUserEmail, model.PermissionWrite, deactivateUserPassword)
+	this.setUserState(userID, model.UserDeactivated)
+
+	status, header, _ := this.getPage(fmt.Sprintf("/users/%d/deactivate?page=2", userID), this.signInAsAdmin())
+
+	this.Equal(http.StatusSeeOther, status)
+	this.Equal("/users?page=2", header.Get("Location"))
+}
+
+func (this *IntegrationSuite) TestDeactivateUser_ConfirmationAnswersNotFoundForAnUnknownUserOrANonCanonicalPage() {
+	userID := this.createActiveUser(deactivateUserEmail, model.PermissionWrite, deactivateUserPassword)
+	cookie := this.signInAsAdmin()
+
+	for _, id := range []string{fmt.Sprint(userID + 1), "abc", "+" + fmt.Sprint(userID)} {
+		status, _, body := this.getPage("/users/"+id+"/deactivate", cookie)
+
+		this.Equal(http.StatusNotFound, status, id)
+		this.Contains(body, deactivateUserNotFoundPage, id)
+	}
+
+	for _, page := range []string{"0", "01", "abc"} {
+		status, _, _ := this.getPage(fmt.Sprintf("/users/%d/deactivate?page=%s", userID, page), cookie)
+
+		this.Equal(http.StatusNotFound, status, page)
+	}
 }

@@ -10,7 +10,16 @@ const (
 	pageParam   = "page"
 
 	usersPath = "/users"
+
+	deactivateUserTemplate = "deactivate_user.html"
 )
+
+type DeactivateUserPage struct {
+	UserID     int64
+	Email      string
+	ReturnPage int64
+	UsersPath  string
+}
 
 func usersPathFor(page int64) string {
 	if page == 0 {

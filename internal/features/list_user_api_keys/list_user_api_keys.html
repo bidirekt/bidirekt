@@ -31,7 +31,7 @@
         <td>{{listTime .CreatedAt}}</td>
         <td>{{if .LastUsedAt.Valid}}{{listTime .LastUsedAt.Time}}{{else}}never{{end}}</td>
         <td>{{if .Expired}}<span class="badge quiet">expired</span>{{else if .ExpiresAt.Valid}}{{expiryTime .ExpiresAt.Time}}{{else}}never{{end}}</td>
-        <td class="acts"><form method="post" action="/users/{{$.Page.UserID}}/api-keys/{{.ID}}/revoke"><button type="submit" class="btn sm danger">Revoke</button></form></td>
+        <td class="acts"><a class="btn sm danger" href="/users/{{$.Page.UserID}}/api-keys/{{.ID}}/revoke">Revoke</a></td>
       </tr>
       {{end}}
     </tbody>

@@ -154,3 +154,49 @@ func (this *IntegrationSuite) TestRevokeUserAPIKey_TheAdminsOwnIDIsRefusedAndThe
 	status, body = this.revokeUserAPIKeyCallAPI(key)
 	this.Equal(http.StatusOK, status, body)
 }
+
+func (this *IntegrationSuite) TestRevokeUserAPIKey_ConfirmationNamesTheKeyItsOwnerItsEffectAndKeepsTheKey() {
+	anaID := this.createActiveUser(revokeUserAPIKeyAnaEmail, model.PermissionWrite, revokeUserAPIKeyPassword)
+	key, keyID := this.revokeUserAPIKeyCreate(anaID, revokeUserAPIKeyName)
+
+	status, _, body := this.getPage(revokeUserAPIKeyPath(fmt.Sprint(anaID), fmt.Sprint(keyID)), this.signInAsAdmin())
+
+	this.Require().Equal(http.StatusOK, status)
+	this.Contains(body, "<h1>Revoke the API key “"+revokeUserAPIKeyName+"” of "+revokeUserAPIKeyAnaEmail+"?</h1>")
+	this.Contains(body, "<p>CI jobs and machines using the API key “"+revokeUserAPIKeyName+"” stop working at once. This can't be undone.</p>")
+	this.Contains(body, fmt.Sprintf(`<form class="sheet formcard confirm" method="post" action="/users/%d/api-keys/%d/revoke">`, anaID, keyID))
+	this.Contains(body, fmt.Sprintf(`<button type="submit" class="btn danger">Revoke API key</button><a class="btn" href="/users/%d/api-keys">Cancel</a>`, anaID))
+	this.True(this.revokeUserAPIKeyExists(keyID))
+	status, body = this.revokeUserAPIKeyCallAPI(key)
+	this.Equal(http.StatusOK, status, body)
+}
+
+func (this *IntegrationSuite) TestRevokeUserAPIKey_ConfirmationRefusesWhatTheRevokeRefuses() {
+	anaID := this.createActiveUser(revokeUserAPIKeyAnaEmail, model.PermissionWrite, revokeUserAPIKeyPassword)
+	biaID := this.createActiveUser(revokeUserAPIKeyBiaEmail, model.PermissionWrite, revokeUserAPIKeyPassword)
+	_, keyID := this.revokeUserAPIKeyCreate(anaID, revokeUserAPIKeyName)
+	_, adminKeyID := this.revokeUserAPIKeyCreate(this.adminID, "admin-ci")
+	adminCookie := this.signInAsAdmin()
+
+	for _, refusal := range []struct {
+		cookie string
+		path   string
+		status int
+		page   string
+	}{
+		{this.signInAsUser(revokeUserAPIKeyAnaEmail, revokeUserAPIKeyPassword), revokeUserAPIKeyPath(fmt.Sprint(anaID), fmt.Sprint(keyID)), http.StatusForbidden, revokeUserAPIKeyNoAccess},
+		{adminCookie, revokeUserAPIKeyPath(fmt.Sprint(this.adminID), fmt.Sprint(adminKeyID)), http.StatusForbidden, revokeUserAPIKeyNoAccess},
+		{adminCookie, revokeUserAPIKeyPath(fmt.Sprint(biaID), fmt.Sprint(keyID)), http.StatusNotFound, revokeUserAPIKeyNotFound},
+		{adminCookie, revokeUserAPIKeyPath(fmt.Sprint(anaID), "abc"), http.StatusNotFound, revokeUserAPIKeyNotFound},
+		{adminCookie, revokeUserAPIKeyPath(fmt.Sprint(biaID+1), fmt.Sprint(keyID)), http.StatusNotFound, revokeUserAPIKeyUserNotFound},
+		{adminCookie, revokeUserAPIKeyPath("abc", fmt.Sprint(keyID)), http.StatusNotFound, revokeUserAPIKeyUserNotFound},
+	} {
+		status, _, body := this.getPage(refusal.path, refusal.cookie)
+
+		this.Equal(refusal.status, status, refusal.path)
+		this.Contains(body, refusal.page, refusal.path)
+	}
+
+	this.True(this.revokeUserAPIKeyExists(keyID))
+	this.True(this.revokeUserAPIKeyExists(adminKeyID))
+}

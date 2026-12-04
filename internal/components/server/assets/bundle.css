@@ -350,6 +350,7 @@
 .formcard .input,.formcard .select{max-width:480px}
 .formcard .radios{max-width:480px}
 .formcard .form>.alert,.formcard .form>.warn{margin:-2px 0 2px}
+.formcard.confirm{max-width:var(--narrow)}
 .form-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 20px;border-top:1px solid var(--rule);background:var(--raised)}
 .aside{display:flex;flex-direction:column;gap:14px;padding:18px 20px;font-size:13px;color:var(--muted)}
 .aside h2{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}

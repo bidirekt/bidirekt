@@ -62,6 +62,15 @@ const (
 			k.key_hash = $1
 	`
 
+	findAPIKeyByIDAndUserQuery = `
+		SELECT
+			id, user_id, key_hash, display_prefix, name, permission, created_at, last_used_at, expires_at
+		FROM
+			api_keys
+		WHERE
+			id = $1 AND user_id = $2
+	`
+
 	deleteAPIKeyByIDAndUserQuery = `
 		DELETE FROM api_keys
 		WHERE
@@ -202,6 +211,30 @@ func (this *APIKeyRepository) FindByHash(ctx context.Context, keyHash []byte) (*
 	}
 
 	return key, owner, true
+}
+
+func (this *APIKeyRepository) FindByIDAndUser(ctx context.Context, id, userID int64) (*model.APIKey, bool) {
+	key := &model.APIKey{}
+	err := this.pool.QueryRow(ctx, findAPIKeyByIDAndUserQuery, id, userID).Scan(
+		&key.ID,
+		&key.UserID,
+		&key.KeyHash,
+		&key.DisplayPrefix,
+		&key.Name,
+		&key.Permission,
+		&key.CreatedAt,
+		&key.LastUsedAt,
+		&key.ExpiresAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, false
+	}
+
+	if err != nil {
+		panic(fmt.Errorf("error finding API key: %w", err))
+	}
+
+	return key, true
 }
 
 func (this *APIKeyRepository) DeleteByIDAndUser(ctx context.Context, id, userID int64) (name string, deleted bool) {

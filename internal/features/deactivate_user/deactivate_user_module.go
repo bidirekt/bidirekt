@@ -9,5 +9,6 @@ func Register(kernel *components.Components) {
 	userRepository := repository.NewUserRepository(kernel.Pool)
 	useCase := NewDeactivateUserUseCase(userRepository)
 	uiHandler := NewDeactivateUserUiHandler(useCase, kernel.SessionKeeper)
+	kernel.Server.Get("/users/:id/deactivate", uiHandler.ShowConfirmation)
 	kernel.Server.Post("/users/:id/deactivate", uiHandler.Handle)
 }
