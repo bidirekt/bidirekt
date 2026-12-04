@@ -18,6 +18,8 @@ const (
 	segmentFloor   = 2.0
 	chartDayLayout = "Jan 2"
 	weekDays       = 7
+
+	namedBlockedLimit = 3
 )
 
 type ShowOverviewPage struct {
@@ -25,6 +27,7 @@ type ShowOverviewPage struct {
 	Numbers         model.OverviewNumbers
 	Published       bool
 	Stuck           int
+	Blocked         []BlockedLine
 	Flow            []FlowCard
 	Answers         Chart
 	Deployments     Chart
@@ -34,6 +37,14 @@ type ShowOverviewPage struct {
 	WeekDeployments string
 	Participants    string
 	WouldBeBroken   string
+}
+
+type BlockedLine struct {
+	Participant string
+	Version     string
+	Environment string
+	CheckURL    string
+	Breaking    model.BlockingCounterparts
 }
 
 type FlowCard struct {
@@ -81,16 +92,28 @@ func newShowOverviewPage(output ShowOverviewOutput) ShowOverviewPage {
 		return page
 	}
 
-	for index, environment := range output.Flow {
-		card := FlowCard{Environment: environment.Environment, Running: formatCount(environment.Running)}
-		if index > 0 {
-			environmentID := strconv.FormatInt(environment.Environment.ID, 10)
-			card.Blocked = environment.Blocked
-			card.Ready = environment.Ready
-			card.BlockedURL = "/compatibility?tab=blocked&environment=" + environmentID
-			card.ReadyURL = "/compatibility?tab=ready&environment=" + environmentID
+	if len(output.Blocked) <= namedBlockedLimit {
+		for _, blocked := range output.Blocked {
+			page.Blocked = append(page.Blocked, BlockedLine{
+				Participant: blocked.Participant,
+				Version:     blocked.Version,
+				Environment: blocked.Environment,
+				CheckURL:    "/checks/" + strconv.FormatInt(blocked.CheckID, 10),
+				Breaking:    blocked.Breaking,
+			})
 		}
-		page.Flow = append(page.Flow, card)
+	}
+
+	for _, environment := range output.Flow {
+		environmentID := strconv.FormatInt(environment.Environment.ID, 10)
+		page.Flow = append(page.Flow, FlowCard{
+			Environment: environment.Environment,
+			Running:     formatCount(environment.Running),
+			Blocked:     environment.Blocked,
+			Ready:       environment.Ready,
+			BlockedURL:  "/compatibility?tab=blocked&environment=" + environmentID,
+			ReadyURL:    "/compatibility?tab=ready&environment=" + environmentID,
+		})
 	}
 
 	deployable := func(day model.OverviewDay) int { return day.Deployable }

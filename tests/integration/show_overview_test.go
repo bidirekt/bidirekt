@@ -108,8 +108,8 @@ func (this *IntegrationSuite) blockedProviderForShowOverview() {
 
 func (this *IntegrationSuite) TestShowOverview_ShowsTheHeadlineTheFlowTheChartsAndTheCards() {
 	this.blockedProviderForShowOverview()
-	this.checkForShowOverview("petstore_api", "2.0.0", "staging")
-	this.checkForShowOverview("petstore_api", "2.0.0", "production")
+	stagingCheck := this.checkForShowOverview("petstore_api", "2.0.0", "staging")
+	productionCheck := this.checkForShowOverview("petstore_api", "2.0.0", "production")
 	this.checkForShowOverview("petstore_admin", "1.0.0", "production")
 	tenDaysAgo := this.checkForShowOverview("petstore_web", "2.0.0", "dev")
 	twentyDaysAgo := this.checkForShowOverview("petstore_web", "2.0.0", "dev")
@@ -125,7 +125,9 @@ func (this *IntegrationSuite) TestShowOverview_ShowsTheHeadlineTheFlowTheChartsA
 	this.Equal("no-store", header.Get("Cache-Control"))
 	this.Contains(body, `<h1>Overview</h1>`)
 	this.NotContains(body, `class="statstrip"`)
-	this.Contains(body, `<div class="headline bad"><span class="big">1</span><b>newest version can't move on</b><a class="btn" href="/compatibility?tab=blocked">Open in Compatibility</a></div>`)
+	this.Contains(body, `<div class="headline bad"><span class="big">1</span><b>newest version can't move on</b>
+  <ul class="stuck"><li><a href="/checks/`+stagingCheck+`"><span class="name">petstore_api</span> <span class="ver">2.0.0</span> can't go to <span class="name">staging</span></a> · breaks <span class="name">petstore_web</span></li><li><a href="/checks/`+productionCheck+`"><span class="name">petstore_api</span> <span class="ver">2.0.0</span> can't go to <span class="name">production</span></a> · breaks <span class="name">petstore_web</span></li></ul></div>`)
+	this.NotContains(body, `Open in Compatibility`)
 
 	staging := this.environmentIDForShowOverview("staging")
 	production := this.environmentIDForShowOverview("production")
@@ -136,7 +138,8 @@ func (this *IntegrationSuite) TestShowOverview_ShowsTheHeadlineTheFlowTheChartsA
 	}
 	this.Equal([]string{"dev", "staging", "production"}, names)
 	this.Equal(3, strings.Count(flow, `<span><b class="big">2</b> running</span>`))
-	this.Equal(2, strings.Count(flow, `<div class="flow-step">`))
+	this.Equal(3, strings.Count(flow, `<div class="flow-step">`))
+	this.NotContains(flow, `to enter <span class="name">dev</span>`)
 	this.Contains(flow, `<span><a class="bad" href="/compatibility?tab=blocked&amp;environment=`+staging+`">1 blocked</a> to enter <span class="name">staging</span></span>`)
 	this.Contains(flow, `<span><a class="bad" href="/compatibility?tab=blocked&amp;environment=`+production+`">1 blocked</a> · <a class="ready" href="/compatibility?tab=ready&amp;environment=`+production+`">1 ready</a> to enter <span class="name">production</span></span>`)
 	this.NotContains(flow, `tab=ready&amp;environment=`+staging)
@@ -168,6 +171,48 @@ func (this *IntegrationSuite) TestShowOverview_ShowsTheHeadlineTheFlowTheChartsA
 	this.Contains(body, `<h2 class="k">Would be broken</h2>
     <b class="big">1</b>`)
 	this.Contains(body, `<p class="overview-foot"><a href="/activity">See all activity</a></p>`)
+}
+
+func (this *IntegrationSuite) TestShowOverview_FlowShowsWhatIsBlockedOrReadyToEnterTheFirstEnvironment() {
+	this.createForShowOverview([]string{"dev", "staging"}, []string{"petstore_api", "petstore_web", "petstore_admin"})
+	this.publishForShowOverview("petstore_api", "1.0.0", showOverviewAPIContract)
+	this.deployForShowOverview("petstore_api", "1.0.0", "dev")
+	this.publishForShowOverview("petstore_web", "1.0.0", showOverviewConsumerContract)
+	this.deployForShowOverview("petstore_web", "1.0.0", "dev")
+	this.publishForShowOverview("petstore_admin", "1.0.0", showOverviewConsumerContract)
+	this.checkForShowOverview("petstore_admin", "1.0.0", "dev")
+	this.publishForShowOverview("petstore_api", "2.0.0", showOverviewAPIWithoutPetsContract)
+	devCheck := this.checkForShowOverview("petstore_api", "2.0.0", "dev")
+
+	status, _, body := this.getPage("/", this.signInAsAdmin())
+
+	this.Require().Equal(http.StatusOK, status, body)
+	dev := this.environmentIDForShowOverview("dev")
+	flow := body[strings.Index(body, `<div class="flow">`):strings.Index(body, `<div class="grid2">`)]
+	this.Equal(2, strings.Count(flow, `<div class="flow-step">`))
+	entry := `<span><a class="bad" href="/compatibility?tab=blocked&amp;environment=` + dev + `">1 blocked</a> · <a class="ready" href="/compatibility?tab=ready&amp;environment=` + dev + `">1 ready</a> to enter <span class="name">dev</span></span>`
+	this.Contains(flow, entry)
+	this.Less(strings.Index(flow, entry), strings.Index(flow, `>dev</a>`))
+	this.NotContains(flow, `to enter <span class="name">staging</span>`)
+	this.Contains(body, `<ul class="stuck"><li><a href="/checks/`+devCheck+`"><span class="name">petstore_api</span> <span class="ver">2.0.0</span> can't go to <span class="name">dev</span></a> · breaks <span class="name">petstore_web</span></li></ul>`)
+}
+
+func (this *IntegrationSuite) TestShowOverview_MoreThanThreeBlockedKeepsTheCountAndTheLinkToBlocked() {
+	environments := []string{"dev", "qa", "staging", "production"}
+	this.createForShowOverview(environments, []string{"petstore_api", "petstore_web"})
+	this.publishForShowOverview("petstore_api", "1.0.0", showOverviewAPIContract)
+	this.deployForShowOverview("petstore_api", "1.0.0", environments...)
+	this.publishForShowOverview("petstore_web", "1.0.0", showOverviewConsumerContract)
+	this.deployForShowOverview("petstore_web", "1.0.0", environments...)
+	this.publishForShowOverview("petstore_api", "2.0.0", showOverviewAPIWithoutPetsContract)
+	for _, environment := range environments {
+		this.checkForShowOverview("petstore_api", "2.0.0", environment)
+	}
+
+	_, _, body := this.getPage("/", this.signInAsAdmin())
+
+	this.Contains(body, `<div class="headline bad"><span class="big">1</span><b>newest version can't move on</b><a class="btn" href="/compatibility?tab=blocked">Open in Compatibility</a></div>`)
+	this.NotContains(body, `class="stuck"`)
 }
 
 func (this *IntegrationSuite) TestShowOverview_WouldBeBrokenCountsEachRunningParticipantOnce() {

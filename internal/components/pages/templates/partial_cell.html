@@ -5,6 +5,6 @@
 
 {{define "cell_blocked"}}<a class="mx-st bad" href="{{.CheckURL}}">{{template "icon_x" 14}}Blocked</a><span class="mx-why">{{if .Breaking.Any}}{{template "blocking" .Breaking}} · {{end}}checked {{listTime .CheckedAt}}</span>{{end}}
 
-{{define "cell_ready"}}<a class="mx-st ready" href="{{.CheckURL}}">{{template "icon_deploy" 14}}Ready</a><span class="mx-why">can deploy, not deployed now · checked {{listTime .CheckedAt}}</span>{{end}}
+{{define "cell_ready"}}<a class="mx-st ready" href="{{.CheckURL}}">{{template "icon_ready" 14}}Ready</a><span class="mx-why">can deploy, not deployed now · checked {{listTime .CheckedAt}}</span>{{end}}
 
 {{define "cell_not_asked"}}<span class="mx-st none">{{template "icon_deactivated" 14}}Not asked</span><span class="mx-why">no can-i-deploy yet</span>{{end}}
