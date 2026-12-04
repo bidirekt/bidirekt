@@ -22,7 +22,7 @@
   <nav class="tabs" aria-label="Participants">
     {{range .Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}} <span class="count">{{.Count}}</span></a>{{end}}
   </nav>
-  <form method="get" action="/participants" class="mx-filter" data-submit-on-change hx-sync="this:drop">
+  <form method="get" action="/participants" class="mx-filter" data-submit-on-change hx-sync="this:replace">
     <input type="hidden" name="tab" value="{{.Tab}}">
     <label class="sr" for="name">Filter by name</label>
     <input class="input" type="search" id="name" name="name" value="{{.Name}}" placeholder="Filter by name">

@@ -31,7 +31,7 @@
   <nav class="tabs" aria-label="Compatibility">
     {{range .Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}} <span class="count">{{.Count}}</span></a>{{end}}
   </nav>
-  <form method="get" action="/compatibility" class="mx-filter" data-submit-on-change hx-sync="this:drop">
+  <form method="get" action="/compatibility" class="mx-filter" data-submit-on-change hx-sync="this:replace">
     <input type="hidden" name="tab" value="{{.Tab}}">
     <label class="sr" for="environment">Environment</label>
     <select class="select" id="environment" name="environment">

@@ -184,7 +184,7 @@ func (this *IntegrationSuite) TestListEnvironmentChecks_FiltersByParticipantName
 
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Contains(body, `value="api" placeholder="Filter by participant">`)
-	this.Contains(body, `class="mx-filter" data-submit-on-change hx-sync="this:drop">`)
+	this.Contains(body, `class="mx-filter" data-submit-on-change hx-sync="this:replace">`)
 	this.NotContains(body, `>Filter</button>`)
 	this.Contains(body, `<a class="chip" href="`+path+`?name=api&amp;tab=blocked">Blocked</a>`)
 	this.Contains(body, `>petstore_api</a></td>`)

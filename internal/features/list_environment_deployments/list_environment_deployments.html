@@ -18,7 +18,7 @@
     <a href="{{.EnvironmentURL}}/checks">Checks <span class="count">{{.Header.Checks}}</span></a>
   </nav>
   {{if .Header.Deployments}}
-  <form method="get" action="{{.EnvironmentURL}}/deployments" class="mx-filter" data-submit-on-change hx-sync="this:drop">
+  <form method="get" action="{{.EnvironmentURL}}/deployments" class="mx-filter" data-submit-on-change hx-sync="this:replace">
     <label class="sr" for="name">Filter by participant</label>
     <input class="input" type="search" id="name" name="name" value="{{.Name}}" placeholder="Filter by participant">
   </form>

@@ -263,7 +263,7 @@ func (this *IntegrationSuite) TestShowCompatibility_NameFilterKeepsTheTabAndTheE
 	_, _, body := this.getPage("/compatibility?tab=all&environment="+matrix.productionID+"&name=WEB", cookie)
 
 	this.Equal([]string{"petstore_web"}, this.rowNamesForShowCompatibility(body))
-	this.Contains(body, `<form method="get" action="/compatibility" class="mx-filter" data-submit-on-change hx-sync="this:drop">`)
+	this.Contains(body, `<form method="get" action="/compatibility" class="mx-filter" data-submit-on-change hx-sync="this:replace">`)
 	this.NotContains(body, `>Filter</button>`)
 	this.Contains(body, `<input type="hidden" name="tab" value="all">`)
 	this.Contains(body, `<input class="input" type="search" id="name" name="name" value="WEB" placeholder="Filter by name">`)
