@@ -10,7 +10,7 @@
   --control:light-dark(#6e7781,#8a8a8a);
   --text:light-dark(#1f2328,#ededed);--muted:light-dark(#59636e,#a1a1a1);
   --accent:light-dark(#0969da,#ffd45e);--accent-ink:light-dark(#ffffff,#000000);
-  --link:light-dark(#0969da,#ededed);
+  --link:light-dark(#0969da,#ededed);--underline:light-dark(#c4ccd4,#4a4a4a);
   --positive:light-dark(#1a7f37,#3fb950);--notice:light-dark(#b07800,#db6d28);
   --notice-bg:light-dark(#fff5d6,#2a1406);--notice-ink:light-dark(#6f4c00,#ffb27a);
   --alert-bg:light-dark(#ffebe9,#3c1218);--alert-ink:light-dark(#82071e,#ffb4ad);--alert-line:light-dark(#ffcecb,#6e1f27);
@@ -25,8 +25,10 @@
 .bk[data-theme="light"]{color-scheme:light}
 .bk,.bk *{box-sizing:border-box}
 .bk{margin:0;min-height:100%;background:var(--chrome);color:var(--text);font:14px/1.5 var(--sans);-webkit-text-size-adjust:100%}
-.bk a{color:var(--link);text-decoration:none}
-.bk a:hover{text-decoration:underline}
+.bk a,.linkbtn,.chart-table summary{color:var(--link);text-decoration:underline 1px var(--underline);text-underline-offset:3px}
+.bk a:hover,.linkbtn:hover,.chart-table summary:hover{text-decoration-color:var(--accent)}
+/* controls built from anchors are not links: no underline */
+.bk :is(.nav a,.tabs a,.pager a,.brand,.btn,.chip,.badge:not(.env),.mx-tog){text-decoration:none}
 .bk :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* full-width rows and scroll boxes sit against a clipping edge: their ring goes inside */
 .cp>summary:focus-visible,.files a:focus-visible,.scroll:focus-visible,.code:focus-visible{outline-offset:-2px}
@@ -45,18 +47,16 @@
 .top{background:var(--surface);border-bottom:1px solid var(--border)}
 .top-in{max-width:var(--frame);margin:0 auto;padding:0 16px;min-height:48px;display:flex;flex-wrap:wrap;align-items:center;column-gap:20px}
 .brand{display:flex;align-items:center;gap:8px;height:48px;color:var(--text)!important;font-weight:650;font-size:15px;letter-spacing:-.01em}
-.brand:hover{text-decoration:none!important}
 /* the 🤝 emoji is the logo */
 .mark{display:inline-grid;place-items:center;width:24px;height:24px;font-size:18px;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
 .mark.big{width:40px;height:40px;font-size:32px}
 .nav{display:flex;flex-wrap:wrap;gap:2px;order:3;flex:1 1 auto}
 .nav a{display:flex;align-items:center;height:48px;padding:0 10px;color:var(--muted);font-weight:500;border-bottom:2px solid transparent}
-.nav a:hover{color:var(--text);text-decoration:none}
+.nav a:hover{color:var(--text)}
 .nav a[aria-current="page"]{color:var(--text);border-bottom-color:var(--accent)}
 .who{order:4;display:flex;align-items:center;gap:12px;margin-left:auto;color:var(--muted);font-size:13px;min-width:0}
 .who .email{overflow-wrap:anywhere}
-.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--link);cursor:pointer}
-.linkbtn:hover{text-decoration:underline}
+.linkbtn{background:none;border:0;padding:0;font:inherit;cursor:pointer}
 
 .main{max-width:var(--frame);margin:0 auto;padding:28px 16px 72px;display:flex;flex-direction:column;gap:24px}
 .main.narrow{max-width:calc(var(--narrow) + 32px);padding-top:56px}
@@ -87,7 +87,7 @@
 .list.errors>li{overflow-wrap:anywhere}
 
 /* ---------- controls ---------- */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 14px;border-radius:var(--r-ctl);border:1px solid var(--control);background:var(--raised);color:var(--text)!important;font:500 14px var(--sans);cursor:pointer;white-space:nowrap;text-decoration:none!important}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 14px;border-radius:var(--r-ctl);border:1px solid var(--control);background:var(--raised);color:var(--text)!important;font:500 14px var(--sans);cursor:pointer;white-space:nowrap}
 .btn:where(:not(:disabled,[aria-disabled="true"])):hover{border-color:var(--text)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)!important}
 .btn.primary:where(:not(:disabled,[aria-disabled="true"])):hover{filter:brightness(.95)}
@@ -127,12 +127,12 @@
 /* ---------- tabs ---------- */
 .tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--border)}
 .tabs a{padding:10px 12px;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;gap:6px;align-items:center}
-.tabs a:hover{color:var(--text);text-decoration:none}
+.tabs a:hover{color:var(--text)}
 .tabs a[aria-current="page"]{color:var(--text);border-bottom-color:var(--accent)}
 .count{background:var(--raised);border:1px solid var(--border);border-radius:99px;padding:0 7px;font-size:12px;color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--control);color:var(--text)!important;font-size:13px}
-.chip:hover{text-decoration:none!important;border-color:var(--text)}
+.chip:hover{border-color:var(--text)}
 .chip[aria-current="page"]{background:var(--text);color:var(--surface)!important;border-color:var(--text)}
 
 /* ---------- tables: every table sits in .scroll; cells never break mid-word ---------- */
@@ -151,11 +151,10 @@
 /* ---------- badges: never wrap inside, except .wrap ---------- */
 .badge{display:inline-flex;align-items:center;gap:5px;min-height:22px;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:500;border:1px solid var(--border);background:var(--raised);color:var(--text);max-width:100%;white-space:nowrap;overflow-wrap:normal}
 .badge .v{font-family:var(--mono);font-size:inherit;color:var(--muted)}
-.bk a.badge:hover{text-decoration:none;border-color:currentColor}
+.bk a.badge:not(.env):hover{border-color:currentColor}
 /* an environment is its name in mono, nothing else */
 .badge.env{min-height:0;padding:0;border:0;background:none;font-family:var(--mono);font-size:13px;color:var(--text);white-space:normal;overflow-wrap:break-word}
 .badge.env .v{font-weight:400}
-.bk a.badge.env:hover{text-decoration:underline}
 .badge.yes{background:var(--status-bg);color:var(--status-ink);border-color:var(--status-line)}
 .badge.no{background:var(--alert-bg);color:var(--alert-ink);border-color:var(--alert-line)}
 .badge.rb{background:var(--notice-bg);color:var(--notice-ink);border-color:var(--notice)}
@@ -190,7 +189,8 @@
 .headline.bad{background:var(--alert-bg);border-color:var(--alert-line);color:var(--alert-ink)}
 .headline.ok{background:var(--status-bg);border-color:var(--status-line);color:var(--status-ink)}
 .headline .stuck{flex-basis:100%;display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none;font-size:14px;overflow-wrap:anywhere}
-.bk .headline .stuck a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.bk .headline .stuck a{color:inherit;text-decoration-color:currentColor}
+.bk .headline .stuck a:hover{text-decoration-color:var(--accent)}
 .flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
 .flow-env{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--border);border-radius:var(--r-sheet);background:var(--surface);color:var(--muted);font-size:13px}
 .flow-env .badge.env{display:block;overflow-wrap:anywhere}
@@ -223,7 +223,7 @@
 .days span:first-child{justify-self:start}
 .days span:nth-child(8){justify-self:center}
 .days span:last-child{justify-self:end}
-.chart-table summary{cursor:pointer;color:var(--link);font-size:13px}
+.chart-table summary{cursor:pointer;font-size:13px}
 .chart-table .t{margin-top:8px}
 .chart-table .t th,.chart-table .t td{padding:6px 12px;font-variant-numeric:tabular-nums}
 .chart-table tbody th{background:none;border-bottom:0;border-top:1px solid var(--rule);color:var(--text);font-weight:400;font-size:13px}
