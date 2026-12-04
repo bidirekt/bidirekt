@@ -4,7 +4,7 @@
    Four sizes: 14px body, 13px secondary, 12px labels, 11px tags. Monospace values are 13px where they
    stand on their own and .93em inside a heading or a sentence. */
 .bk{
-  color-scheme:light dark;
+  color-scheme:light dark;accent-color:var(--accent);
   --chrome:light-dark(#f2f5f8,#000000);--surface:light-dark(#ffffff,#0a0a0a);--raised:light-dark(#f6f8fa,#141414);
   --border:light-dark(#e1e6eb,#262626);--rule:light-dark(#edf0f3,#1c1c1c);
   --control:light-dark(#6e7781,#8a8a8a);
@@ -199,7 +199,7 @@
 .flow-step .name{font-size:12px}
 .flow-arrow{color:var(--control)}
 .bk .flow-step a.bad{color:var(--alert-ink)}
-.bk .flow-step a.ready{color:var(--accent)}
+.bk .flow-step a.ready{color:var(--text)}
 /* chart bars: the fills are fixed (#a1a1a1 yes, #f85149 no); heights come as SVG geometry because the CSP forbids inline styles */
 .chart{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px 20px;border:1px solid var(--border);border-radius:var(--r-sheet);background:var(--surface)}
 .chart-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
@@ -322,7 +322,7 @@
 .mx-st{display:inline-flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap}
 .mx-st.ok{color:var(--status-ink)}
 .mx-st.bad{color:var(--alert-ink)}
-.mx-st.ready{color:var(--accent)}
+.mx-st.ready{color:var(--text)}
 .mx-st.none{color:var(--muted);font-weight:500}
 .mx-why{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
 .mx-why .name{font-size:12px;font-weight:500}
