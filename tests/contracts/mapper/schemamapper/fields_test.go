@@ -3,9 +3,9 @@ package schemamapper_test
 import (
 	"testing"
 
-	"github.com/bidirekt/broker/internal/contracts/contract"
-	"github.com/bidirekt/broker/internal/contracts/mapper/schemamapper"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/mapper/schemamapper"
+	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/stretchr/testify/assert"
 )
 

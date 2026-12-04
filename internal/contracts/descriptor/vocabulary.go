@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/bidirekt/broker/internal/validations"
+	"github.com/bidirekt/bidirekt/internal/validations"
 )
 
 var (

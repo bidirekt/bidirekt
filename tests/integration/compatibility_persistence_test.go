@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/bidirekt/bidirekt/internal/repository"
 	"github.com/guregu/null"
 )
 

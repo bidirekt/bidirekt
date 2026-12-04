@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/bidirekt/broker/internal/contracts/contract"
-	"github.com/bidirekt/broker/internal/contracts/protocol"
+	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 )
 
 func TestAddSchema_ALaterSchemaOfTheSameName_IsListedButTheCatalogKeepsTheFirst(t *testing.T) {

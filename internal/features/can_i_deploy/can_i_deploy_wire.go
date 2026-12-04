@@ -1,7 +1,7 @@
 package can_i_deploy
 
 import (
-	"github.com/bidirekt/broker/internal/contracts/compatibility_checker"
+	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
 )
 
 const ContractCheckedMessage = "contract checked successfully"

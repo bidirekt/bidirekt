@@ -3,8 +3,8 @@ package schemamapper
 import (
 	"slices"
 
-	"github.com/bidirekt/broker/internal/contracts/contract"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 func ToSchemaModels(catalog contract.SchemasMap, roots []string) model.Schemas {

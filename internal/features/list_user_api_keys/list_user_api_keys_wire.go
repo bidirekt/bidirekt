@@ -3,8 +3,8 @@ package list_user_api_keys
 import (
 	"time"
 
-	"github.com/bidirekt/broker/internal/components/pages"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/components/pages"
+	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/guregu/null"
 )
 

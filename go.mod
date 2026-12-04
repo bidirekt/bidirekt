@@ -1,4 +1,4 @@
-module github.com/bidirekt/broker
+module github.com/bidirekt/bidirekt
 
 go 1.26.11
 

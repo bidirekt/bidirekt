@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/bidirekt/broker/internal/model"
-	graphqlmodel "github.com/bidirekt/broker/internal/model/protocols/graphql"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/model"
+	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
 const (

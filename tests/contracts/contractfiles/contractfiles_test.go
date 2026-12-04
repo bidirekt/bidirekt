@@ -6,12 +6,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/bidirekt/broker/internal/contracts/contractfiles"
-	"github.com/bidirekt/broker/internal/contracts/protocol"
-	graphqlcontracts "github.com/bidirekt/broker/internal/contracts/protocols/graphql"
-	restcontracts "github.com/bidirekt/broker/internal/contracts/protocols/rest"
-	"github.com/bidirekt/broker/internal/contracts/violation"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/contracts/contractfiles"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
+	graphqlcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/graphql"
+	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 var interpreter = contractfiles.NewInterpreter(

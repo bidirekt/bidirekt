@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bidirekt/broker/internal/components/database"
+	"github.com/bidirekt/bidirekt/internal/components/database"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

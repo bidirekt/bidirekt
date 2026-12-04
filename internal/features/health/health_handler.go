@@ -1,7 +1,7 @@
 package health
 
 import (
-	"github.com/bidirekt/broker/internal/components/versions"
+	"github.com/bidirekt/bidirekt/internal/components/versions"
 	"github.com/gofiber/fiber/v3"
 )
 

@@ -7,10 +7,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/bidirekt/broker/internal/contracts/descriptor"
-	"github.com/bidirekt/broker/internal/contracts/protocol"
-	graphqlcontracts "github.com/bidirekt/broker/internal/contracts/protocols/graphql"
-	"github.com/bidirekt/broker/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/contracts/descriptor"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
+	graphqlcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 )
 
 func grammarViolations(t *testing.T, source string) []violation.Violation {

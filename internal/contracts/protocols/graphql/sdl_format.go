@@ -9,9 +9,9 @@ import (
 	"github.com/vektah/gqlparser/v2/lexer"
 	"github.com/vektah/gqlparser/v2/parser"
 
-	"github.com/bidirekt/broker/internal/contracts/protocol"
-	"github.com/bidirekt/broker/internal/model"
-	graphqlmodel "github.com/bidirekt/broker/internal/model/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
+	"github.com/bidirekt/bidirekt/internal/model"
+	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
 )
 
 const formatName = "graphql"

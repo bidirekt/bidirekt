@@ -4,9 +4,9 @@ import (
 	"embed"
 	"time"
 
-	"github.com/bidirekt/broker/internal/components/access"
-	"github.com/bidirekt/broker/internal/components/pages"
-	"github.com/bidirekt/broker/internal/components/respond"
+	"github.com/bidirekt/bidirekt/internal/components/access"
+	"github.com/bidirekt/bidirekt/internal/components/pages"
+	"github.com/bidirekt/bidirekt/internal/components/respond"
 	"github.com/gofiber/fiber/v3"
 )
 

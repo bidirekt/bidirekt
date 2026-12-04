@@ -8,11 +8,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/bidirekt/broker/internal/contracts/mapper/fragmentmapper"
-	"github.com/bidirekt/broker/internal/contracts/protocol"
-	graphqlcontracts "github.com/bidirekt/broker/internal/contracts/protocols/graphql"
-	"github.com/bidirekt/broker/internal/model"
-	graphqlmodel "github.com/bidirekt/broker/internal/model/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/contracts/mapper/fragmentmapper"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
+	graphqlcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/model"
+	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
 )
 
 const rulesLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "@inaccessible", "@external", "@override", "@interfaceObject"])

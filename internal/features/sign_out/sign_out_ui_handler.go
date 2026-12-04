@@ -1,9 +1,9 @@
 package sign_out
 
 import (
-	"github.com/bidirekt/broker/internal/components/access"
-	"github.com/bidirekt/broker/internal/components/pages"
-	"github.com/bidirekt/broker/internal/components/sessions"
+	"github.com/bidirekt/bidirekt/internal/components/access"
+	"github.com/bidirekt/bidirekt/internal/components/pages"
+	"github.com/bidirekt/bidirekt/internal/components/sessions"
 	"github.com/gofiber/fiber/v3"
 )
 

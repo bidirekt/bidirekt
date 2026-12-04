@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bidirekt/broker/internal"
-	"github.com/bidirekt/broker/internal/components"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal"
+	"github.com/bidirekt/bidirekt/internal/components"
+	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/gofiber/fiber/v3"
 )
 

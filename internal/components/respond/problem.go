@@ -3,7 +3,7 @@ package respond
 import (
 	"strings"
 
-	"github.com/bidirekt/broker/internal/components/pages"
+	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/gofiber/fiber/v3"
 )
 

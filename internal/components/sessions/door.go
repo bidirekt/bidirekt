@@ -5,12 +5,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/bidirekt/broker/internal/components/access"
-	"github.com/bidirekt/broker/internal/components/config"
-	"github.com/bidirekt/broker/internal/components/pages"
-	"github.com/bidirekt/broker/internal/components/respond"
-	"github.com/bidirekt/broker/internal/components/tokens"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/components/access"
+	"github.com/bidirekt/bidirekt/internal/components/config"
+	"github.com/bidirekt/bidirekt/internal/components/pages"
+	"github.com/bidirekt/bidirekt/internal/components/respond"
+	"github.com/bidirekt/bidirekt/internal/components/tokens"
+	"github.com/bidirekt/bidirekt/internal/repository"
 	"github.com/gofiber/fiber/v3"
 )
 

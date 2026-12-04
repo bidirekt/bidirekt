@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bidirekt/broker/internal/contracts/contract"
-	"github.com/bidirekt/broker/internal/contracts/descriptor"
-	"github.com/bidirekt/broker/internal/contracts/protocol"
-	restcontracts "github.com/bidirekt/broker/internal/contracts/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/descriptor"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
+	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
 )
 
 func restContractOfElevenThousandSchemaNodes() string {

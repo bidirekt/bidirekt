@@ -4,12 +4,12 @@ import (
 	"embed"
 	"strconv"
 
-	"github.com/bidirekt/broker/internal/components/access"
-	"github.com/bidirekt/broker/internal/components/pages"
-	"github.com/bidirekt/broker/internal/components/respond"
-	"github.com/bidirekt/broker/internal/components/sessions"
-	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/validations"
+	"github.com/bidirekt/bidirekt/internal/components/access"
+	"github.com/bidirekt/bidirekt/internal/components/pages"
+	"github.com/bidirekt/bidirekt/internal/components/respond"
+	"github.com/bidirekt/bidirekt/internal/components/sessions"
+	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/bidirekt/bidirekt/internal/validations"
 	"github.com/gofiber/fiber/v3"
 )
 

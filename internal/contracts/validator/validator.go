@@ -3,8 +3,8 @@ package validator
 import (
 	"slices"
 
-	"github.com/bidirekt/broker/internal/contracts/protocol"
-	"github.com/bidirekt/broker/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 )
 
 func Validate(declarations protocol.Declarations, protocolRules ...protocol.Rule) []violation.Violation {

@@ -4,7 +4,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 type SchemasMap map[string]Schema

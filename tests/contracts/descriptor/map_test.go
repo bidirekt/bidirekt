@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/bidirekt/broker/internal/contracts/descriptor"
+	"github.com/bidirekt/bidirekt/internal/contracts/descriptor"
 )
 
 func mapDocument(t *testing.T, source string) any {

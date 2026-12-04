@@ -5,9 +5,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/bidirekt/broker/internal/model"
-	graphqlmodel "github.com/bidirekt/broker/internal/model/protocols/graphql"
-	restmodel "github.com/bidirekt/broker/internal/model/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/model"
+	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
+	restmodel "github.com/bidirekt/bidirekt/internal/model/protocols/rest"
 )
 
 func TestIdentity_Returns_NamesOperationFieldAndInteraction(t *testing.T) {

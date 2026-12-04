@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 // ProtocolTable reads and writes a protocol's own resource table; every method panics on a database error.

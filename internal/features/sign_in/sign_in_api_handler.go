@@ -5,9 +5,9 @@ import (
 	"mime"
 	"time"
 
-	"github.com/bidirekt/broker/internal/components/access"
-	"github.com/bidirekt/broker/internal/components/bearer"
-	"github.com/bidirekt/broker/internal/components/config"
+	"github.com/bidirekt/bidirekt/internal/components/access"
+	"github.com/bidirekt/bidirekt/internal/components/bearer"
+	"github.com/bidirekt/bidirekt/internal/components/config"
 	"github.com/gofiber/fiber/v3"
 )
 

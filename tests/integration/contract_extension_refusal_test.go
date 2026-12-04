@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/bidirekt/broker/internal"
-	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal"
+	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
 const extensionRefusalSDL = "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet {\n  id: ID!\n}\n"

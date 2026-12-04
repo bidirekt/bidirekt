@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/bidirekt/broker/internal/components/access"
-	"github.com/bidirekt/broker/internal/contracts/contractfiles"
-	"github.com/bidirekt/broker/internal/contracts/violation"
-	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/validations"
+	"github.com/bidirekt/bidirekt/internal/components/access"
+	"github.com/bidirekt/bidirekt/internal/contracts/contractfiles"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/bidirekt/bidirekt/internal/validations"
 	"github.com/gofiber/fiber/v3"
 )
 

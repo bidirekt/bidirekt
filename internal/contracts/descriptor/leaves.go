@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bidirekt/broker/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 )
 
 func String() Node {

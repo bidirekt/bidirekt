@@ -9,9 +9,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/bidirekt/broker/internal/components/breakreport"
-	graphqlbreakreport "github.com/bidirekt/broker/internal/components/breakreport/protocols/graphql"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
+	graphqlbreakreport "github.com/bidirekt/bidirekt/internal/components/breakreport/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 func TestPlugin_IsTheGraphQLOperationsSection(t *testing.T) {

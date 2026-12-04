@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/bidirekt/bidirekt/internal/repository"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/tracelog"

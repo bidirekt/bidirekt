@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/bidirekt/broker/internal"
+	"github.com/bidirekt/bidirekt/internal"
 )
 
 const protocolModulesParticipantBody = `{"participant":"pets_service"}`

@@ -3,7 +3,7 @@ package contract_test
 import (
 	"testing"
 
-	"github.com/bidirekt/broker/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/contract"
 	"github.com/goccy/go-yaml"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

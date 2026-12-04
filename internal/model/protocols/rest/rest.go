@@ -1,6 +1,6 @@
 package rest
 
-import "github.com/bidirekt/broker/internal/model"
+import "github.com/bidirekt/bidirekt/internal/model"
 
 const Protocol model.Protocol = "rest"
 

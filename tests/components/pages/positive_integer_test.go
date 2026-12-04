@@ -3,7 +3,7 @@ package pages_test
 import (
 	"testing"
 
-	"github.com/bidirekt/broker/internal/components/pages"
+	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/stretchr/testify/assert"
 )
 

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bidirekt/broker/internal/validations"
+	"github.com/bidirekt/bidirekt/internal/validations"
 	"github.com/stretchr/testify/assert"
 )
 

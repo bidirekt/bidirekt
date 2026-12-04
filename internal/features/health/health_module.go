@@ -1,7 +1,7 @@
 package health
 
 import (
-	"github.com/bidirekt/broker/internal/components"
+	"github.com/bidirekt/bidirekt/internal/components"
 )
 
 func Register(kernel *components.Components) {

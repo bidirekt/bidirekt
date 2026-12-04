@@ -3,11 +3,11 @@ package validate_contract
 import (
 	"context"
 
-	"github.com/bidirekt/broker/internal/components"
-	"github.com/bidirekt/broker/internal/contracts/compatibility_checker"
-	"github.com/bidirekt/broker/internal/contracts/contractfiles"
-	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/components"
+	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
+	"github.com/bidirekt/bidirekt/internal/contracts/contractfiles"
+	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
 func Register(

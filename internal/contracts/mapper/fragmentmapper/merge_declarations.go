@@ -1,6 +1,6 @@
 package fragmentmapper
 
-import "github.com/bidirekt/broker/internal/contracts/protocol"
+import "github.com/bidirekt/bidirekt/internal/contracts/protocol"
 
 // A provider declared twice is a violation the validator reports before this runs, so the first one wins here.
 func ToMergedResourceDeclarations(declarations protocol.Declarations) []protocol.ResourceDeclaration {

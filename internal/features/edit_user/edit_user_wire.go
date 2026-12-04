@@ -3,7 +3,7 @@ package edit_user
 import (
 	"strconv"
 
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 const (

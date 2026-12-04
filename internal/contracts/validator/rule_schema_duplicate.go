@@ -1,8 +1,8 @@
 package validator
 
 import (
-	"github.com/bidirekt/broker/internal/contracts/protocol"
-	"github.com/bidirekt/broker/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 )
 
 func duplicateSchemas(declarations protocol.Declarations) []violation.Violation {

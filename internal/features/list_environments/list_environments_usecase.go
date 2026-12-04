@@ -3,7 +3,7 @@ package list_environments
 import (
 	"context"
 
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
 type ListEnvironmentsStatus int

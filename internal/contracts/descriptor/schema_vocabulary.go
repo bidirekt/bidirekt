@@ -5,7 +5,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 // Keys builds each key's grammar from the vocabulary it belongs to, so a recursive key nests the same grammar.

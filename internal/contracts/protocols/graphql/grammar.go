@@ -5,11 +5,11 @@ import (
 	"regexp"
 	"slices"
 
-	"github.com/bidirekt/broker/internal/contracts/descriptor"
-	"github.com/bidirekt/broker/internal/contracts/protocol"
-	"github.com/bidirekt/broker/internal/contracts/violation"
-	graphqlmodel "github.com/bidirekt/broker/internal/model/protocols/graphql"
-	"github.com/bidirekt/broker/internal/validations"
+	"github.com/bidirekt/bidirekt/internal/contracts/descriptor"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
+	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
+	"github.com/bidirekt/bidirekt/internal/validations"
 )
 
 var fieldNamePattern = regexp.MustCompile(`^[_A-Za-z][_0-9A-Za-z]*$`)

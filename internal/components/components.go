@@ -1,13 +1,13 @@
 package components
 
 import (
-	"github.com/bidirekt/broker/internal/components/bearer"
-	"github.com/bidirekt/broker/internal/components/breakreport"
-	"github.com/bidirekt/broker/internal/components/config"
-	"github.com/bidirekt/broker/internal/components/database"
-	"github.com/bidirekt/broker/internal/components/server"
-	"github.com/bidirekt/broker/internal/components/sessions"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/components/bearer"
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
+	"github.com/bidirekt/bidirekt/internal/components/config"
+	"github.com/bidirekt/bidirekt/internal/components/database"
+	"github.com/bidirekt/bidirekt/internal/components/server"
+	"github.com/bidirekt/bidirekt/internal/components/sessions"
+	"github.com/bidirekt/bidirekt/internal/repository"
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

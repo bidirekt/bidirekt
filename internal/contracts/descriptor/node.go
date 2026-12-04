@@ -1,7 +1,7 @@
 package descriptor
 
 import (
-	"github.com/bidirekt/broker/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 )
 
 type Node interface {

@@ -1,6 +1,6 @@
 package pages
 
-import "github.com/bidirekt/broker/internal/model"
+import "github.com/bidirekt/bidirekt/internal/model"
 
 var cellStates = map[model.CellState]string{
 	model.CellUpToDate: "ok",

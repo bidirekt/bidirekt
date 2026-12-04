@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/repository"
-	restrepository "github.com/bidirekt/broker/internal/repository/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/bidirekt/bidirekt/internal/repository"
+	restrepository "github.com/bidirekt/bidirekt/internal/repository/protocols/rest"
 )
 
 const enumPetsProviderContract = `provides:

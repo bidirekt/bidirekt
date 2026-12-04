@@ -4,7 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/bidirekt/broker/internal/components/pages"
+	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/gofiber/fiber/v3"
 	"github.com/guregu/null"
 	"github.com/stretchr/testify/assert"

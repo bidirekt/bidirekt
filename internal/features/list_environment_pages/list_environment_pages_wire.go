@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/bidirekt/broker/internal/components/pages"
+	"github.com/bidirekt/bidirekt/internal/components/pages"
 )
 
 const (

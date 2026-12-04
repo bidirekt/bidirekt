@@ -3,8 +3,8 @@ package compatibility_checker
 import (
 	"slices"
 
-	"github.com/bidirekt/broker/internal/contracts/schemagraph"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/contracts/schemagraph"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 // A body of FieldArguments is the arguments of the resource's field: its breaks name the argument, as a nested field's do.

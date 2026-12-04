@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bidirekt/broker/internal/components/bearer"
-	"github.com/bidirekt/broker/internal/components/config"
+	"github.com/bidirekt/bidirekt/internal/components/bearer"
+	"github.com/bidirekt/bidirekt/internal/components/config"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

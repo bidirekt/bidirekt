@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/bidirekt/broker/internal/features/health"
+	"github.com/bidirekt/bidirekt/internal/features/health"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

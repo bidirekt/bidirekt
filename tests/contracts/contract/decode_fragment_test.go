@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/bidirekt/broker/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/contract"
 )
 
 func TestDecodeFragment_KeepsNumericKeysAsWritten(t *testing.T) {

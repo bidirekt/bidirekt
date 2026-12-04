@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
 const stagingEnvBody = `{"environment":"staging"}`

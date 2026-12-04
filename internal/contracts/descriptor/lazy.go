@@ -3,7 +3,7 @@ package descriptor
 import (
 	"sync"
 
-	"github.com/bidirekt/broker/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 )
 
 // Go rejects a var that refers to itself in its own initializer, even through a closure;

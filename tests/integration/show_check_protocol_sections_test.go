@@ -12,12 +12,12 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/bidirekt/broker/internal/components"
-	"github.com/bidirekt/broker/internal/components/access"
-	"github.com/bidirekt/broker/internal/components/breakreport"
-	restbreakreport "github.com/bidirekt/broker/internal/components/breakreport/protocols/rest"
-	"github.com/bidirekt/broker/internal/features/show_check"
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/components"
+	"github.com/bidirekt/bidirekt/internal/components/access"
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
+	restbreakreport "github.com/bidirekt/bidirekt/internal/components/breakreport/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/features/show_check"
+	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/gofiber/fiber/v3"
 )
 

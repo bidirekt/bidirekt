@@ -3,7 +3,7 @@ package model_test
 import (
 	"testing"
 
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/stretchr/testify/assert"
 )
 

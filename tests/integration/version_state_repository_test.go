@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
 const versionStateAPIContract = `provides:

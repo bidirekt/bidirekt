@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bidirekt/broker/internal/model"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 type Join int

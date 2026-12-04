@@ -1,6 +1,6 @@
 package contract_differ
 
-import "github.com/bidirekt/broker/internal/model"
+import "github.com/bidirekt/bidirekt/internal/model"
 
 func DiffContracts(current *model.PersistedContract, next *model.UploadedContract) model.ContractDiff {
 	return model.ContractDiff{

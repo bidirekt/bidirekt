@@ -3,8 +3,8 @@ package revoke_user_api_key
 import (
 	"context"
 
-	"github.com/bidirekt/broker/internal/model"
-	"github.com/bidirekt/broker/internal/repository"
+	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
 type RevokeUserAPIKeyStatus int

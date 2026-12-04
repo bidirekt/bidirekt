@@ -1,8 +1,8 @@
 package validator
 
 import (
-	"github.com/bidirekt/broker/internal/contracts/protocol"
-	"github.com/bidirekt/broker/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 )
 
 // Only a provider redeclaration is a violation: each consumer declaration is a body, joined when compared.
