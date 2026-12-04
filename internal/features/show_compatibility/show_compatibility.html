@@ -31,7 +31,7 @@
   <nav class="tabs" aria-label="Compatibility">
     {{range .Tabs}}<a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}} <span class="count">{{.Count}}</span></a>{{end}}
   </nav>
-  <form method="get" action="/compatibility" class="mx-filter">
+  <form method="get" action="/compatibility" class="mx-filter" data-submit-on-change hx-sync="this:replace">
     <input type="hidden" name="tab" value="{{.Tab}}">
     <label class="sr" for="environment">Environment</label>
     <select class="select" id="environment" name="environment">
@@ -40,7 +40,6 @@
     </select>
     <label class="sr" for="name">Filter by name</label>
     <input class="input" type="search" id="name" name="name" value="{{.Name}}" placeholder="Filter by name">
-    <button type="submit" class="btn">Filter</button>
   </form>
 </div>
 <section class="sheet">
@@ -50,7 +49,7 @@
       <tr>
         <th scope="col">Participant</th>
         <th scope="col">Newest</th>
-        {{range .Environments}}<th scope="col"><a class="badge env" href="/environments/{{.ID}}">{{.Name}}</a></th>{{end}}
+        {{range .Columns}}<th scope="col"><a class="badge env" href="/environments/{{.ID}}">{{.Name}}</a></th>{{end}}
       </tr>
     </thead>
     <tbody>
@@ -61,7 +60,7 @@
         {{range .Cells}}<td>{{template "cell" .}}</td>{{end}}
       </tr>
       {{if .Open}}
-      <tr class="mx-nbh"><td colspan="{{$.Page.Columns}}">Checked against</td></tr>
+      <tr class="mx-nbh"><td colspan="{{$.Page.Span}}">Checked against</td></tr>
       {{range .Counterparts}}
       <tr class="mx-nb">
         <th scope="row" colspan="2"><span class="mx-pn">{{template "role" .Role}}{{if .ParticipantURL}}<a class="name" href="{{.ParticipantURL}}">{{.Name}}</a>{{else}}<span class="name">{{.Name}}</span>{{end}}</span></th>
@@ -69,10 +68,10 @@
       </tr>
       {{end}}
       {{range .Uncompared}}
-      <tr class="mx-nb"><td colspan="{{$.Page.Columns}}"><span class="muted">nothing deployed in {{.}} to compare with</span></td></tr>
+      <tr class="mx-nb"><td colspan="{{$.Page.Span}}"><span class="muted">nothing deployed in {{.}} to compare with</span></td></tr>
       {{end}}
       {{if not (or .Counterparts .Uncompared)}}
-      <tr class="mx-nb"><td colspan="{{$.Page.Columns}}"><span class="muted">No can-i-deploy for {{.Version}} yet.</span></td></tr>
+      <tr class="mx-nb"><td colspan="{{$.Page.Span}}"><span class="muted">No can-i-deploy for {{.Version}} yet.</span></td></tr>
       {{end}}
       {{end}}
       {{end}}

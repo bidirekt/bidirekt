@@ -43,6 +43,8 @@ func (this *IntegrationSuite) TestHappyPath_AppScriptConfiguresHtmx() {
 	this.Contains(body, "htmx.config.includeIndicatorStyles = false")
 	this.Contains(body, "htmx.config.historyCacheSize = 0")
 	this.Contains(body, "htmx.config.responseHandling")
+	this.Contains(body, `form.hasAttribute("data-submit-on-change")`)
+	this.Contains(body, "form.requestSubmit()")
 }
 
 func (this *IntegrationSuite) TestHappyPath_StylesheetIsServedAsCSS() {

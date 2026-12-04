@@ -48,6 +48,7 @@ type ShowCompatibilityOutput struct {
 	Status       ShowCompatibilityStatus
 	Environments []model.Environment
 	Environment  *model.Environment
+	Columns      []model.Environment
 	Counts       map[Tab]int
 	Rows         []MatrixRow
 	Total        int
@@ -80,6 +81,7 @@ func (this *ShowCompatibilityUseCase) Execute(ctx context.Context, input ShowCom
 	environments := this.environmentRepository.List(ctx)
 
 	var environment *model.Environment
+	columns := environments
 	if input.EnvironmentID.Valid {
 		index := slices.IndexFunc(environments, func(environment model.Environment) bool {
 			return environment.ID == input.EnvironmentID.Int64
@@ -88,20 +90,21 @@ func (this *ShowCompatibilityUseCase) Execute(ctx context.Context, input ShowCom
 			return ShowCompatibilityOutput{Status: EnvironmentNotFound}
 		}
 		environment = &environments[index]
+		columns = []model.Environment{*environment}
 	}
 
 	counts := make(map[Tab]int, len(tabs))
 	var listed []MatrixRow
-	for _, row := range toMatrixRows(environments, this.versionStateRepository.ListNewestVersionStates(ctx)) {
+	for _, row := range toMatrixRows(columns, this.versionStateRepository.ListNewestVersionStates(ctx)) {
 		if !strings.Contains(row.Participant.Name, strings.ToLower(input.Name)) {
 			continue
 		}
 		for _, tab := range tabs {
-			if row.isIn(tab, environment) {
+			if row.isIn(tab) {
 				counts[tab]++
 			}
 		}
-		if row.isIn(input.Tab, environment) {
+		if row.isIn(input.Tab) {
 			listed = append(listed, row)
 		}
 	}
@@ -112,6 +115,7 @@ func (this *ShowCompatibilityUseCase) Execute(ctx context.Context, input ShowCom
 		Status:       CompatibilityShown,
 		Environments: environments,
 		Environment:  environment,
+		Columns:      columns,
 		Counts:       counts,
 		Rows:         shown,
 		Total:        len(listed),
@@ -144,16 +148,12 @@ func toMatrixRows(environments []model.Environment, states []model.VersionState)
 	return rows
 }
 
-func (this MatrixRow) isIn(tab Tab, environment *model.Environment) bool {
+func (this MatrixRow) isIn(tab Tab) bool {
 	if tab == TabAll {
 		return true
 	}
 
 	for _, cell := range this.Cells {
-		if environment != nil && cell.Environment.ID != environment.ID {
-			continue
-		}
-
 		switch cell.ToCellState() {
 		case model.CellBlocked:
 			if tab != TabReady {

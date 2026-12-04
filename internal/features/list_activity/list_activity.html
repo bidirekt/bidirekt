@@ -2,7 +2,6 @@
 
 {{define "content"}}
 {{with .Page}}
-<nav class="crumbs" aria-label="Breadcrumbs"><a href="/">overview</a><span aria-hidden="true">/</span><span aria-current="page">activity</span></nav>
 <div class="head">
   <div>
     <h1>Activity</h1>
@@ -16,12 +15,11 @@
   <nav class="chips" aria-label="Environment">
     {{range .Environments}}<a class="chip" href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
   </nav>
-  <form method="get" action="/activity" class="mx-filter">
+  <form method="get" action="/activity" class="mx-filter" data-submit-on-change hx-sync="this:replace">
     <input type="hidden" name="type" value="{{.Type}}">
     {{with .Environment}}<input type="hidden" name="environment" value="{{.ID}}">{{end}}
     <label class="sr" for="name">Filter by participant</label>
     <input class="input" type="search" id="name" name="name" value="{{.Name}}" placeholder="Filter by participant">
-    <button type="submit" class="btn">Filter</button>
   </form>
 </div>
 <section class="sheet">

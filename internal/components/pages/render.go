@@ -103,7 +103,7 @@ func layoutFor(ctx fiber.Ctx, page any) (layout string, data layoutData) {
 func sectionOf(path string) string {
 	section, _, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/")
 	switch section {
-	case "", "activity":
+	case "":
 		return "overview"
 	case "checks":
 		return "compatibility"

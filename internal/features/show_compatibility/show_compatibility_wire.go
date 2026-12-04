@@ -47,7 +47,8 @@ type ShowCompatibilityPage struct {
 	Environments     []model.Environment
 	Environment      *model.Environment
 	Name             string
-	Columns          int
+	Columns          []model.Environment
+	Span             int
 	Rows             []Row
 	NothingPublished bool
 	NothingListed    string
@@ -96,7 +97,8 @@ func newShowCompatibilityPage(input ShowCompatibilityInput, output ShowCompatibi
 		Environments:     output.Environments,
 		Environment:      output.Environment,
 		Name:             input.Name,
-		Columns:          len(output.Environments) + 2,
+		Columns:          output.Columns,
+		Span:             len(output.Columns) + 2,
 		NothingPublished: output.Counts[TabAll] == 0 && input.Name == "",
 		NothingListed:    nothingListedText(input, output.Environment),
 		Pager:            pager,

@@ -82,7 +82,8 @@ func (this *IntegrationSuite) TestListEnvironmentDeployments_ShowsTheHeaderAndTh
 	this.Contains(body, `<a href="`+path+`">Running now <span class="count">2</span></a>`)
 	this.Contains(body, `<a href="`+path+`/deployments" aria-current="page">Deployments <span class="count">4</span></a>`)
 	this.Contains(body, `<a href="`+path+`/checks">Checks <span class="count">0</span></a>`)
-	this.Contains(body, `<form method="get" action="`+path+`/deployments" class="mx-filter">`)
+	this.Contains(body, `<form method="get" action="`+path+`/deployments" class="mx-filter" data-submit-on-change hx-sync="this:replace">`)
+	this.NotContains(body, `>Filter</button>`)
 
 	rows := strings.Split(body, "<tr>")[2:]
 	this.Require().Len(rows, 4)
