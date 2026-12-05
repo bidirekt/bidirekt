@@ -19,7 +19,7 @@ func Check(listenAddr string) error {
 		host = "127.0.0.1"
 	}
 
-	healthURL := "http://" + net.JoinHostPort(host, port) + "/health"
+	healthURL := "http://" + net.JoinHostPort(host, port) + "/livez"
 
 	client := http.Client{Timeout: checkTimeout}
 	response, err := client.Get(healthURL)

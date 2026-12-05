@@ -13,7 +13,7 @@ import (
 
 func healthServerAddress(t *testing.T, status int) string {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.URL.Path != "/health" {
+		if request.URL.Path != "/livez" {
 			writer.WriteHeader(http.StatusNotFound)
 			return
 		}
