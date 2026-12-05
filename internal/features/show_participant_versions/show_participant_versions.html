@@ -18,7 +18,7 @@
       <tr>
         <td><span class="badges">{{if .URL}}<a class="ver" href="{{.URL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}{{if .Newest}}<span class="latest">newest</span>{{end}}</span></td>
         <td>{{listTime .PublishedAt}}</td>
-        <td>{{if .DeployedIn}}<span class="badges">{{range .DeployedIn}}<a class="badge env" href="/environments/{{.ID}}">{{.Name}}</a>{{end}}</span>{{else}}<span class="muted">nowhere</span>{{end}}</td>
+        <td>{{if .DeployedIn}}<span class="badges">{{range .DeployedIn}}<a class="badge env" href="/environments/{{.ID}}">{{.Name}}</a>{{end}}</span>{{else}}<span class="muted">Not deployed</span>{{end}}</td>
       </tr>
       {{end}}
     </tbody>

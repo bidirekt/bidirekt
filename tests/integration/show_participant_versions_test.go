@@ -171,7 +171,7 @@ func (this *IntegrationSuite) TestShowParticipantVersions_ListsVersionsNewestFir
 	this.Equal(1, strings.Count(body, `<span class="latest">newest</span>`))
 	this.Contains(body, `<td><span class="badges"><a class="badge env" href="`+staging+`">staging</a></span></td>`)
 	this.Contains(body, `<td><span class="badges"><a class="badge env" href="`+production+`">production</a></span></td>`)
-	this.Contains(body, `<td><span class="muted">nowhere</span></td>`)
+	this.Contains(body, `<td><span class="muted">Not deployed</span></td>`)
 	this.Contains(body, `Showing 1–3 of 3`)
 }
 

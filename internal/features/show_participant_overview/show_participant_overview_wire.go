@@ -30,12 +30,13 @@ type ShowParticipantOverviewPage struct {
 }
 
 type EnvironmentRow struct {
-	Environment model.Environment
-	State       string
-	CheckURL    string
-	CheckedAt   time.Time
-	Breaking    model.BlockingCounterparts
-	Links       []repository.Link
+	Environment    model.Environment
+	State          string
+	RunningVersion string
+	CheckURL       string
+	CheckedAt      time.Time
+	Breaking       model.BlockingCounterparts
+	Links          []repository.Link
 }
 
 type Consumer struct {
@@ -55,7 +56,7 @@ func newShowParticipantOverviewPage(output ShowParticipantOverviewOutput, callsP
 	}
 
 	for _, state := range output.States {
-		row := EnvironmentRow{Environment: state.Environment, State: pages.CellState(state.ToCellState())}
+		row := EnvironmentRow{Environment: state.Environment, State: pages.CellState(state.ToCellState()), RunningVersion: state.RunningVersion}
 		if state.LatestCheck != nil {
 			row.CheckURL = checkURL(state.LatestCheck.ID)
 			row.CheckedAt = state.LatestCheck.CreatedAt

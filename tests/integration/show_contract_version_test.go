@@ -199,12 +199,12 @@ func (this *IntegrationSuite) TestShowContractVersion_EachEnvironmentShowsTheFir
 	}
 	this.Equal([]string{"production", "staging", "development", "qa", "sandbox"}, order)
 	this.Contains(rows["production"], `<a class="mx-st bad" href="/checks/`+strconv.FormatInt(blockedID, 10)+`">`)
-	this.Contains(rows["production"], `Blocked</a><span class="mx-why">breaks <span class="name">version_api</span> · checked <time`)
-	this.Contains(rows["staging"], `Deployed now</span><span class="mx-why">deployed <time`)
-	this.Contains(rows["development"], `Not deployed</span><span class="mx-why">ran here before</span>`)
+	this.Contains(rows["production"], `Blocked</a><span class="mx-why">breaks <span class="name">version_api</span></span><span class="mx-why">not deployed · checked <time`)
+	this.Contains(rows["staging"], `Deployed</span><span class="mx-why">deployed <time`)
+	this.Contains(rows["development"], `Not deployed</span><span class="mx-why">ran here before · running <span class="ver">3.0.0</span></span>`)
 	this.Contains(rows["qa"], `<a class="mx-st ready" href="/checks/`+strconv.FormatInt(readyID, 10)+`">`)
-	this.Contains(rows["qa"], `Ready</a><span class="mx-why">can deploy, not deployed now · checked <time`)
-	this.Contains(rows["sandbox"], `Not asked</span><span class="mx-why">no can-i-deploy yet</span>`)
+	this.Contains(rows["qa"], `Can deploy</a><span class="mx-why">not deployed · checked <time`)
+	this.Contains(rows["sandbox"], `Not checked yet</span><span class="mx-why">not deployed</span>`)
 	this.NotContains(body, `Deployment history`)
 	this.NotContains(body, `All checks`)
 	this.NotContains(body, `class="pager"`)
@@ -220,7 +220,7 @@ func (this *IntegrationSuite) TestShowContractVersion_DeployedNowSaysWhenItWasDe
 
 	_, _, body := this.getPage(contractVersionPath, this.signInAsAdmin())
 
-	this.Regexp(`Deployed now</span><span class="mx-why">deployed <time[^>]*>7 days ago</time></span>`, body)
+	this.Regexp(`Deployed</span><span class="mx-why">deployed <time[^>]*>7 days ago</time></span>`, body)
 	this.NotContains(body, `since <time`)
 }
 

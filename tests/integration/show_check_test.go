@@ -373,7 +373,7 @@ func (this *IntegrationSuite) TestShowCheck_ShowsAProviderSideNoWithRemovedOnceP
 	this.Contains(body, `<b class="name">petstore_api</b> now answers <code>GET /pets/*</code> only with 200, but <b class="name">petstore_web</b> still reads response 404`)
 	this.Contains(body, `<div class="fixes"><div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_api</b>: keep it until petstore_web stops calling it</p></div><div class="fix"><p><b>petstore_web</b>: stop calling it</p></div></div>`)
 
-	this.Contains(body, `<div class="cp-row"><span class="role">CONSUMER</span><a class="name" href="/participants/petstore_reviews">petstore_reviews</a><span class="res ok">`+showCheckTick+`compatible</span></div>`)
+	this.Contains(body, `<div class="cp-row"><span class="role">CONSUMER</span><a class="name" href="/participants/petstore_reviews">petstore_reviews</a><span class="res ok">`+showCheckTick+`Can deploy</span></div>`)
 }
 
 func (this *IntegrationSuite) TestShowCheck_AProviderSideNoReadsTheCLIsLinesWordForWord() {
@@ -409,7 +409,7 @@ func (this *IntegrationSuite) TestShowCheck_YesSaysWhatItWasComparedWithAndLists
 	this.Contains(body, `<a class="ver" href="/participants/petstore_reviews/versions/1.0.0">1.0.0</a> can go to <a class="name" href="`)
 	this.Contains(body, `<p class="sub">compared with: petstore_api</p>`)
 	this.Contains(body, `<h2 class="h2">Checked against</h2>`)
-	this.Contains(body, `<div class="cp-row"><span class="role">PROVIDER</span><a class="name" href="/participants/petstore_api">petstore_api</a><span class="res ok">`+showCheckTick+`compatible</span></div>`)
+	this.Contains(body, `<div class="cp-row"><span class="role">PROVIDER</span><a class="name" href="/participants/petstore_api">petstore_api</a><span class="res ok">`+showCheckTick+`Can deploy</span></div>`)
 	this.NotContains(body, `<details`)
 	this.NotContains(body, showCheckNotStored)
 	this.Contains(showCheckLines(body), "compared with: petstore_api")
@@ -454,8 +454,8 @@ func (this *IntegrationSuite) TestShowCheck_CheckWithoutAStoredReportListsTheCou
 	this.Contains(body, `can't go to <a class="name" href="`)
 	this.Contains(body, `">live</a></h1>`)
 	this.Contains(body, `<h2 class="h2">Checked against</h2>`)
-	this.Contains(body, `<div class="cp-row"><a class="name" href="/participants/petstore_reviews">petstore_reviews</a><span class="res ok">`+showCheckTick+`compatible</span></div>`)
-	this.Contains(body, `<div class="cp-row"><a class="name" href="/participants/petstore_web">petstore_web</a><span class="res bad">`+showCheckCross+`not compatible</span></div>`)
+	this.Contains(body, `<div class="cp-row"><a class="name" href="/participants/petstore_reviews">petstore_reviews</a><span class="res ok">`+showCheckTick+`Can deploy</span></div>`)
+	this.Contains(body, `<div class="cp-row"><a class="name" href="/participants/petstore_web">petstore_web</a><span class="res bad">`+showCheckCross+`Blocked</span></div>`)
 	this.Contains(body, `<p class="sheet-foot">`+showCheckNotStored+`</p>`)
 	this.Less(strings.Index(body, `petstore_web</a>`), strings.Index(body, showCheckNotStored))
 	this.NotContains(body, `class="role"`)

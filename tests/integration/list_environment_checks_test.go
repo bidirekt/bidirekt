@@ -211,7 +211,7 @@ func (this *IntegrationSuite) TestListEnvironmentChecks_BlockedTabWithoutBlocked
 
 	_, _, body := this.getPage(this.pathForEnvironmentChecks("production")+"/checks?tab=blocked", this.signInAsAdmin())
 
-	this.Contains(body, `Nothing blocked: no check in <span class="name">production</span> said no.`)
+	this.Contains(body, `Nothing blocked: no check in <span class="name">production</span> was blocked.`)
 	this.NotContains(body, `<table`)
 }
 

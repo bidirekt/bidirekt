@@ -1,10 +1,12 @@
-{{define "cell"}}{{if eq .State "ok"}}{{if .CheckURL}}<a class="mx-st ok" href="{{.CheckURL}}">{{template "icon_check" 14}}Up to date</a>{{else}}<span class="mx-st ok">{{template "icon_check" 14}}Up to date</span>{{end}}<span class="mx-why">newest is deployed</span>
+{{define "cell"}}{{if eq .State "ok"}}{{if .CheckURL}}<a class="mx-st ok" href="{{.CheckURL}}">{{template "icon_check" 14}}Deployed</a>{{else}}<span class="mx-st ok">{{template "icon_check" 14}}Deployed</span>{{end}}{{template "cell_where" .}}
 {{- else if eq .State "bad"}}{{template "cell_blocked" .}}
 {{- else if eq .State "ready"}}{{template "cell_ready" .}}
-{{- else}}{{template "cell_not_asked"}}{{end}}{{end}}
+{{- else}}{{template "cell_not_checked" .}}{{end}}{{end}}
 
-{{define "cell_blocked"}}<a class="mx-st bad" href="{{.CheckURL}}">{{template "icon_x" 14}}Blocked</a><span class="mx-why">{{if .Breaking.Any}}{{template "blocking" .Breaking}} · {{end}}checked {{listTime .CheckedAt}}</span>{{end}}
+{{define "cell_blocked"}}<a class="mx-st bad" href="{{.CheckURL}}">{{template "icon_x" 14}}Blocked</a>{{if .Breaking.Any}}<span class="mx-why">{{template "blocking" .Breaking}}</span>{{end}}{{template "cell_where" .}}{{end}}
 
-{{define "cell_ready"}}<a class="mx-st ready" href="{{.CheckURL}}">{{template "icon_ready" 14}}Ready</a><span class="mx-why">can deploy, not deployed now · checked {{listTime .CheckedAt}}</span>{{end}}
+{{define "cell_ready"}}<a class="mx-st ready" href="{{.CheckURL}}">{{template "icon_ready" 14}}Can deploy</a>{{template "cell_where" .}}{{end}}
 
-{{define "cell_not_asked"}}<span class="mx-st none">{{template "icon_deactivated" 14}}Not asked</span><span class="mx-why">no can-i-deploy yet</span>{{end}}
+{{define "cell_not_checked"}}<span class="mx-st none">{{template "icon_deactivated" 14}}Not checked yet</span>{{template "cell_where" .}}{{end}}
+
+{{define "cell_where"}}<span class="mx-why">{{if .RunningVersion}}running <span class="ver">{{.RunningVersion}}</span>{{else}}not deployed{{end}}{{if .CheckURL}} · checked {{listTime .CheckedAt}}{{end}}</span>{{end}}

@@ -112,13 +112,13 @@ func (this *IntegrationSuite) TestShowParticipantOverview_ShowsTheNewestVersionI
 	rows := strings.Split(body[strings.Index(body, `Can the newest go everywhere?`):strings.Index(body, `<div class="grid2">`)], "<tr>")[2:]
 	this.Require().Len(rows, 3)
 	this.Contains(rows[0], `<a class="badge env" href="/environments/`+staging+`">staging</a>`)
-	this.Contains(rows[0], `Up to date</span><span class="mx-why">newest is deployed</span>`)
+	this.Contains(rows[0], `Deployed</span><span class="mx-why">running <span class="ver">2.0.0</span></span>`)
 	this.Contains(rows[1], `<a class="badge env" href="/environments/`+production+`">production</a>`)
 	this.Contains(rows[1], `<a class="mx-st bad" href="/checks/`+strconv.FormatInt(blockedID, 10)+`">`)
-	this.Contains(rows[1], `Blocked</a><span class="mx-why">needs <span class="name">ghost</span> deployed · checked <time`)
+	this.Contains(rows[1], `Blocked</a><span class="mx-why">needs <span class="name">ghost</span> deployed</span><span class="mx-why">not deployed · checked <time`)
 	this.NotContains(rows[1], `breaks`)
 	this.Contains(rows[2], `<a class="badge env" href="/environments/`+sandbox+`">sandbox</a>`)
-	this.Contains(rows[2], `Not asked</span><span class="mx-why">no can-i-deploy yet</span>`)
+	this.Contains(rows[2], `Not checked yet</span><span class="mx-why">not deployed</span>`)
 }
 
 func (this *IntegrationSuite) TestShowParticipantOverview_ListsCallsAndCalledBy() {

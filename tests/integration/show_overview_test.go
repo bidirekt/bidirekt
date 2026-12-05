@@ -139,18 +139,18 @@ func (this *IntegrationSuite) TestShowOverview_ShowsTheHeadlineTheFlowTheChartsA
 	this.Equal([]string{"dev", "staging", "production"}, names)
 	this.Equal(3, strings.Count(flow, `<span><b class="big">2</b> running</span>`))
 	this.Equal(3, strings.Count(flow, `<div class="flow-step">`))
-	this.NotContains(flow, `to enter <span class="name">dev</span>`)
-	this.Contains(flow, `<span><a class="bad" href="/compatibility?tab=blocked&amp;environment=`+staging+`">1 blocked</a> to enter <span class="name">staging</span></span>`)
-	this.Contains(flow, `<span><a class="bad" href="/compatibility?tab=blocked&amp;environment=`+production+`">1 blocked</a> · <a class="ready" href="/compatibility?tab=ready&amp;environment=`+production+`">1 ready</a> to enter <span class="name">production</span></span>`)
+	this.Contains(flow, `<span>Into <span class="name">dev</span>: nothing waiting</span>`)
+	this.Contains(flow, `<span>Into <span class="name">staging</span>: <a class="bad" href="/compatibility?tab=blocked&amp;environment=`+staging+`">1 blocked</a></span>`)
+	this.Contains(flow, `<span>Into <span class="name">production</span>: <a class="bad" href="/compatibility?tab=blocked&amp;environment=`+production+`">1 blocked</a> · <a class="ready" href="/compatibility?tab=ready&amp;environment=`+production+`">1 can deploy</a></span>`)
 	this.NotContains(flow, `tab=ready&amp;environment=`+staging)
-	this.Less(strings.Index(flow, `>dev</a>`), strings.Index(flow, `to enter <span class="name">staging</span>`))
+	this.Less(strings.Index(flow, `>dev</a>`), strings.Index(flow, `Into <span class="name">staging</span>`))
 
 	today := time.Now().UTC()
-	answers := this.chartOfShowOverview(body, "can-i-deploy answers")
-	this.Contains(answers, `<span class="muted">last 7 days 1 yes · 2 no</span>`)
+	answers := this.chartOfShowOverview(body, "Checks")
+	this.Contains(answers, `<span class="muted">last 7 days · 1 can deploy · 2 blocked</span>`)
 	this.Contains(answers, `<div class="ticks" aria-hidden="true"><span>4</span><span>2</span><span>0</span></div>`)
 	this.Equal(14, strings.Count(answers, `<div class="bar" tabindex="0"`))
-	this.Contains(answers, `<div class="bar" tabindex="0" aria-label="`+today.Format("Jan 2")+`: 1 yes · 2 no"><svg viewBox="0 0 24 140" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="yes" d="M0 105 H24 V140 H0 Z"/><path class="no" d="M0 103 V37 Q0 33 4 33 H20 Q24 33 24 37 V103 Z"/></svg><span class="tip" aria-hidden="true"><b>`+today.Format("Jan 2")+`</b> 1 yes · 2 no</span></div>`)
+	this.Contains(answers, `<div class="bar" tabindex="0" aria-label="`+today.Format("Jan 2")+`: 1 can deploy · 2 blocked"><svg viewBox="0 0 24 140" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="yes" d="M0 105 H24 V140 H0 Z"/><path class="no" d="M0 103 V37 Q0 33 4 33 H20 Q24 33 24 37 V103 Z"/></svg><span class="tip" aria-hidden="true"><b>`+today.Format("Jan 2")+`</b> 1 can deploy · 2 blocked</span></div>`)
 	this.Equal(14, strings.Count(answers, `<th scope="row">`))
 	this.Contains(answers, `<tr><th scope="row">`+today.Format("Jan 2")+`</th><td>1</td><td>2</td></tr>`)
 	this.Contains(answers, `<tr><th scope="row">`+today.AddDate(0, 0, -10).Format("Jan 2")+`</th><td>0</td><td>1</td></tr>`)
@@ -167,7 +167,7 @@ func (this *IntegrationSuite) TestShowOverview_ShowsTheHeadlineTheFlowTheChartsA
 	this.Contains(body, `<h2 class="k">Participants</h2>
     <b class="big">4</b>`)
 	this.Contains(body, `<div><dt>Deployments</dt><dd>7</dd></div>
-      <div><dt>can-i-deploy answers</dt><dd>3</dd></div>`)
+      <div><dt>Checks</dt><dd>3</dd></div>`)
 	this.Contains(body, `<h2 class="k">Would be broken</h2>
     <b class="big">1</b>`)
 	this.Contains(body, `<p class="overview-foot"><a href="/activity">See all activity</a></p>`)
@@ -190,10 +190,10 @@ func (this *IntegrationSuite) TestShowOverview_FlowShowsWhatIsBlockedOrReadyToEn
 	dev := this.environmentIDForShowOverview("dev")
 	flow := body[strings.Index(body, `<div class="flow">`):strings.Index(body, `<div class="grid2">`)]
 	this.Equal(2, strings.Count(flow, `<div class="flow-step">`))
-	entry := `<span><a class="bad" href="/compatibility?tab=blocked&amp;environment=` + dev + `">1 blocked</a> · <a class="ready" href="/compatibility?tab=ready&amp;environment=` + dev + `">1 ready</a> to enter <span class="name">dev</span></span>`
+	entry := `<span>Into <span class="name">dev</span>: <a class="bad" href="/compatibility?tab=blocked&amp;environment=` + dev + `">1 blocked</a> · <a class="ready" href="/compatibility?tab=ready&amp;environment=` + dev + `">1 can deploy</a></span>`
 	this.Contains(flow, entry)
 	this.Less(strings.Index(flow, entry), strings.Index(flow, `>dev</a>`))
-	this.NotContains(flow, `to enter <span class="name">staging</span>`)
+	this.Contains(flow, `<span>Into <span class="name">staging</span>: nothing waiting</span>`)
 	this.Contains(body, `<ul class="stuck"><li><a href="/checks/`+devCheck+`"><span class="name">petstore_api</span> <span class="ver">2.0.0</span> can't go to <span class="name">dev</span></a> · breaks <span class="name">petstore_web</span></li></ul>`)
 }
 
@@ -255,7 +255,7 @@ func (this *IntegrationSuite) TestShowOverview_EveryNewestVersionCanMoveOn() {
 	this.Contains(body, `<div class="headline ok">`)
 	this.Contains(body, `<b>Every newest version can move on</b></div>`)
 	this.NotContains(body, `/compatibility?tab=`)
-	this.NotContains(body, `to enter <span`)
+	this.Equal(2, strings.Count(body, `: nothing waiting</span>`))
 	this.Contains(body, `<h2 class="k">Would be broken</h2>
     <b class="big">0</b>`)
 }
@@ -267,7 +267,7 @@ func (this *IntegrationSuite) TestShowOverview_NothingPublishedYet() {
 
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Contains(body, `<div class="headline"><b>Nothing published yet</b>`)
-	this.Contains(body, `<span class="muted">last 7 days 0 yes · 0 no</span>`)
+	this.Contains(body, `<span class="muted">last 7 days · 0 can deploy · 0 blocked</span>`)
 	this.Contains(body, `<span class="muted">last 7 days 0</span>`)
 	this.Contains(body, `<div class="ticks" aria-hidden="true"><span>2</span><span>1</span><span>0</span></div>`)
 	this.NotContains(body, `<path class=`)

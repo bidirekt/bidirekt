@@ -14,7 +14,7 @@ func versionStatesQuery(versions, environments string) string {
 	return `
 	SELECT
 		p.id, p.name, v.version, e.id, e.name,
-		cd.deployed_at,
+		cd.version, cd.deployed_at,
 		lc.id, lc.deployable, lc.created_at,
 		EXISTS (
 			SELECT 1 FROM deployments d
@@ -25,7 +25,7 @@ func versionStatesQuery(versions, environments string) string {
 		JOIN participants p ON p.id = v.participant_id
 		CROSS JOIN ` + environments + ` e
 		LEFT JOIN current_deployments cd
-			ON cd.participant_id = p.id AND cd.environment_id = e.id AND cd.version = v.version
+			ON cd.participant_id = p.id AND cd.environment_id = e.id
 		LEFT JOIN LATERAL (
 			SELECT c.id, c.deployable, c.created_at
 			FROM compatibility_checks c
@@ -78,6 +78,7 @@ func (this *VersionStateRepository) listVersionStates(ctx context.Context, query
 			checkID         null.Int
 			checkDeployable null.Bool
 			checkCreatedAt  null.Time
+			runningVersion  null.String
 			deployedAt      null.Time
 		)
 		err := row.Scan(
@@ -86,14 +87,18 @@ func (this *VersionStateRepository) listVersionStates(ctx context.Context, query
 			&state.Version,
 			&state.Environment.ID,
 			&state.Environment.Name,
+			&runningVersion,
 			&deployedAt,
 			&checkID,
 			&checkDeployable,
 			&checkCreatedAt,
 			&state.RanBefore,
 		)
-		state.Running = deployedAt.Valid
-		state.DeployedAt = deployedAt.Time
+		state.RunningVersion = runningVersion.String
+		state.Running = runningVersion.Valid && runningVersion.String == state.Version
+		if state.Running {
+			state.DeployedAt = deployedAt.Time
+		}
 		if checkID.Valid {
 			state.LatestCheck = &model.StateCheck{ID: checkID.Int64, Deployable: checkDeployable.Bool, CreatedAt: checkCreatedAt.Time}
 		}

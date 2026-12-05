@@ -198,6 +198,7 @@
 .flow-env .big{font-size:24px;font-weight:650;line-height:1;color:var(--text)}
 .flow-step{flex:0 1 160px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px;text-align:center;font-size:12px;color:var(--muted)}
 .flow-step .name{font-size:12px}
+.flow-step a{white-space:nowrap}
 .flow-arrow{color:var(--control)}
 .bk .flow-step a.bad{color:var(--alert-ink)}
 .bk .flow-step a.ready{color:var(--text)}
@@ -326,12 +327,19 @@
 .mx-st.none{color:var(--muted);font-weight:500}
 .mx-why{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
 .mx-why .name{font-size:12px;font-weight:500}
+.mx-why .ver{font-size:12px}
 .mx-nbh td{background:var(--raised);font-size:12px;color:var(--muted);padding:10px 16px 4px}
 .mx-nb th,.mx-nb td{background:var(--raised);border-top:1px dashed var(--rule);padding-top:8px;padding-bottom:8px}
 .mx-nb th{padding-left:36px}
-.mx-pv{font-size:13px}
+.mx-pv{display:inline-flex;align-items:center;gap:4px;font-size:13px}
+.bk .mx-pv{text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
+.bk .mx-pv:hover{text-decoration-color:currentColor}
 .mx-pv.ok{color:var(--status-ink)}
 .mx-pv.bad{color:var(--alert-ink)}
+.mx-key{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0;padding:12px 16px;border-top:1px solid var(--rule);font-size:12px;color:var(--muted)}
+.mx-key>div{display:flex;align-items:center;gap:8px}
+.mx-key dd{margin:0}
+.mx-key .mx-st{font-size:12px}
 .mx td>.badges{margin-top:6px}
 
 /* ---------- auth + error ---------- */

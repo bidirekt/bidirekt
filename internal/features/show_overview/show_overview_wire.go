@@ -121,7 +121,7 @@ func newShowOverviewPage(output ShowOverviewOutput) ShowOverviewPage {
 	deployments := func(day model.OverviewDay) int { return day.Deployments }
 
 	page.Answers = toChart(output.Days, []series{{"yes", deployable}, {"no", blocked}}, func(day model.OverviewDay) string {
-		return formatCount(day.Deployable) + " yes · " + formatCount(day.Blocked) + " no"
+		return formatCount(day.Deployable) + " can deploy · " + formatCount(day.Blocked) + " blocked"
 	})
 	page.Deployments = toChart(output.Days, []series{{"yes", deployments}}, func(day model.OverviewDay) string {
 		return plural(day.Deployments, "deployment")

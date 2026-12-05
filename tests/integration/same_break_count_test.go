@@ -119,9 +119,9 @@ func (this *IntegrationSuite) TestSameBreakCount_OneCheckShowsTheSameBreakCountO
 
 	screens := map[string]string{
 		"/participants/petstore_api/checks":                                 `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span></span>`,
-		"/participants/petstore_api/versions/2.0.0":                         `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span> · checked`,
+		"/participants/petstore_api/versions/2.0.0":                         `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span></span><span class="mx-why">`,
 		"/environments/" + strconv.FormatInt(environmentID, 10) + "/checks": `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span></span>`,
-		"/compatibility?tab=all&open=petstore_api":                          `✗ 3 breaks</a>`,
+		"/compatibility?tab=all&open=petstore_api":                          `</svg>3 breaks</a>`,
 		"/activity": `<td class="muted">breaks <span class="name">petstore_web</span></td>`,
 	}
 	for path, count := range screens {
