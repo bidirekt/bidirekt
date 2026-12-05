@@ -193,8 +193,8 @@ func (this *IntegrationSuite) TestSessionDoor_PostWithCSRFHeaderAndOrigin_Passes
 	this.Equal(http.StatusNotFound, status)
 }
 
-func (this *IntegrationSuite) TestSessionDoor_LeavesApiHealthAndAssetsOpen() {
-	for _, path := range []string{"/api/participants", "/health", "/assets/bundle.css"} {
+func (this *IntegrationSuite) TestSessionDoor_LeavesApiLivezReadyzAndAssetsOpen() {
+	for _, path := range []string{"/api/participants", "/livez", "/readyz", "/assets/bundle.css"} {
 		status, header, _ := this.sendThroughDoor(doorRequest{
 			method:  "GET",
 			path:    path,

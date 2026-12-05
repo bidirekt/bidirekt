@@ -112,7 +112,7 @@ The broker ships as the Docker image `ghcr.io/bidirekt/broker` and needs one Pos
 ```sh
 curl -O https://raw.githubusercontent.com/bidirekt/bidirekt/main/docker-compose.yaml
 docker compose up -d
-curl -s http://localhost:8080/health
+curl -s http://localhost:8080/livez
 ```
 
 Open http://localhost:8080 to create the admin. It also runs with Homebrew or as a binary; production, configuration and the health check are in [Run the broker](https://bidirekt.com/docs/start/run-the-broker/).

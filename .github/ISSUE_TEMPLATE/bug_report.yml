@@ -40,7 +40,7 @@ body:
     id: broker-version
     attributes:
       label: Broker version
-      description: The `brokerVersion` in the output of `curl -s <broker-url>/health`.
+      description: The `brokerVersion` in the output of `curl -s <broker-url>/livez`.
     validations:
       required: true
   - type: textarea

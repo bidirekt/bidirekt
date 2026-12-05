@@ -20,18 +20,18 @@ func (this *IntegrationSuite) cliVersionDoorListParticipants(cliVersion string) 
 }
 
 func (this *IntegrationSuite) cliVersionDoorBrokerVersion() string {
-	status, _, body := this.sendApiRequest(httptest.NewRequest(http.MethodGet, "/health", nil), "")
+	status, _, body := this.sendApiRequest(httptest.NewRequest(http.MethodGet, "/livez", nil), "")
 	this.Require().Equal(http.StatusOK, status)
 
-	var health struct {
+	var livez struct {
 		BrokerVersion string `json:"brokerVersion"`
 	}
-	this.Require().NoError(json.Unmarshal([]byte(body), &health))
+	this.Require().NoError(json.Unmarshal([]byte(body), &livez))
 
-	return health.BrokerVersion
+	return livez.BrokerVersion
 }
 
-func (this *IntegrationSuite) TestCliVersionDoor_RefusesACliBelowTheMinimumNamingTheBrokerVersionHealthShows() {
+func (this *IntegrationSuite) TestCliVersionDoor_RefusesACliBelowTheMinimumNamingTheBrokerVersionLivezShows() {
 	status, body := this.cliVersionDoorListParticipants("0.3.0")
 
 	this.Equal(http.StatusUpgradeRequired, status)
