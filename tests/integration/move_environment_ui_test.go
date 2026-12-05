@@ -15,7 +15,7 @@ import (
 const (
 	moveEnvironmentUiReaderEmail    = "move-environment-reader@x.com"
 	moveEnvironmentUiReaderPassword = "move-environment-reader-correct-horse"
-	moveEnvironmentUiNoAccess       = "<h1>you don&#39;t have access</h1>"
+	moveEnvironmentUiNoAccess       = "<h1>You don&#39;t have access</h1>"
 	moveEnvironmentUiNotFound       = "<h1>Not Found</h1>"
 )
 

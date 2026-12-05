@@ -8,7 +8,7 @@
 </div>
 <form class="sheet formcard" method="post" action="/sign-in">
   <div class="form">
-    {{with .Page.Message}}<div class="alert" role="alert">{{template "icon_error" 16}}<span>{{.}}</span></div>{{end}}
+    {{with .Page.Message}}<div class="alert" role="alert">{{template "icon_error" 16}}<span>{{sentence .}}</span></div>{{end}}
     <div class="field">
       <label for="email">Email</label>
       <input class="input" id="email" name="email" type="text" inputmode="email" autocomplete="username" value="{{.Page.Email}}" required autofocus>

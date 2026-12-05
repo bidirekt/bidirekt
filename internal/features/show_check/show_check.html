@@ -1,4 +1,4 @@
-{{define "title"}}Check #{{.Page.Check.ID}}{{end}}
+{{define "title"}}{{with .Page.Check}}{{if .Deployable}}Can deploy{{else}}Blocked{{end}} · {{.ParticipantName}} {{.Version}} to {{.EnvironmentName}}{{end}}{{end}}
 
 {{define "content"}}
 {{with .Page}}
@@ -9,7 +9,6 @@
     {{if .Check.Deployable}}<p class="res ok">{{template "icon_check" 14}}Can deploy</p>{{else}}<p class="res bad">{{template "icon_x" 14}}Blocked</p>{{end}}
     <h1><span class="name">{{.Check.ParticipantName}}</span> {{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Check.Version}}</a>{{else}}<span class="ver">{{.Check.Version}}</span>{{end}} {{if .Check.Deployable}}can{{else}}can't{{end}} go to <a class="name" href="{{.EnvironmentURL}}">{{.Check.EnvironmentName}}</a></h1>
     <p class="sub">checked {{listTime .Check.CreatedAt}}</p>
-    {{if and .Check.Deployable .Counterparts}}<p class="sub">compared with: {{.ComparedWith}}</p>{{end}}
   </div>
 </div>
 <section class="sheet">

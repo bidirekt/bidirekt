@@ -26,7 +26,7 @@ const (
 	profileLimitPassword        = "profile-limit-correct-horse"
 	profileLimitWrongPassword   = "profile-limit-wrong-horse"
 	profileLimitNewPassword     = "profile-limit-new-staple-horse"
-	profileLimitTooManyMessage  = "too many attempts, try again later"
+	profileLimitTooManyMessage  = "Too many attempts, try again later"
 	profileLimitChanged         = "password changed"
 	profileLimitReadDescription = "Sees every data screen and their own profile; runs can-i-deploy and validate."
 )

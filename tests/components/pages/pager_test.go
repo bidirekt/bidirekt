@@ -204,14 +204,35 @@ func TestPagerPartialShowsTheRangeAndBothDirections(t *testing.T) {
 }
 
 func TestPagerPartialTurnsOffTheDirectionsThatDoNotExist(t *testing.T) {
-	page := fstest.MapFS{"page.html": {Data: []byte(
+	first := renderPagerPartial(t, 1, 26)
+	assert.Contains(t, first, `<span>Showing 1–25 of 26</span>`)
+	assert.Contains(t, first, `<span class="off">‹ Previous</span>`)
+	assert.Contains(t, first, `<span aria-current="page">1</span>`)
+
+	last := renderPagerPartial(t, 2, 26)
+	assert.Contains(t, last, `<span aria-current="page">2</span>`)
+	assert.Contains(t, last, `<span class="off">Next ›</span>`)
+}
+
+func TestPagerPartialOnASinglePageShowsOnlyTheCount(t *testing.T) {
+	body := renderPagerPartial(t, 1, 3)
+
+	assert.Contains(t, body, `<span>Showing 1–3 of 3</span>`)
+	assert.NotContains(t, body, `class="pager"`)
+	assert.NotContains(t, body, `Previous`)
+}
+
+func renderPagerPartial(t *testing.T, page int64, total int) string {
+	t.Helper()
+
+	files := fstest.MapFS{"page.html": {Data: []byte(
 		`{{define "title"}}Pager{{end}}{{define "content"}}{{template "pager" .Page}}{{end}}`,
 	)}}
 
 	app := fiber.New()
 	app.Get("/things", func(ctx fiber.Ctx) error {
-		pager, _ := pages.NewPager(ctx, pagerParam, 1, 3)
-		return pages.Render(ctx, fiber.StatusOK, page, "page.html", pager)
+		pager, _ := pages.NewPager(ctx, pagerParam, page, total)
+		return pages.Render(ctx, fiber.StatusOK, files, "page.html", pager)
 	})
 
 	response, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/things", nil))
@@ -219,10 +240,7 @@ func TestPagerPartialTurnsOffTheDirectionsThatDoNotExist(t *testing.T) {
 	body, err := io.ReadAll(response.Body)
 	require.NoError(t, err)
 
-	assert.Contains(t, string(body), `<span>Showing 1–3 of 3</span>`)
-	assert.Contains(t, string(body), `<span class="off">‹ Previous</span>`)
-	assert.Contains(t, string(body), `<span aria-current="page">1</span>`)
-	assert.Contains(t, string(body), `<span class="off">Next ›</span>`)
+	return string(body)
 }
 
 func returnPageFor(t *testing.T, method, target, body string) (page int64, ok bool) {

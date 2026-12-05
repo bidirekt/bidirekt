@@ -13,9 +13,9 @@ import (
 
 const (
 	inviteUserEmail             = "ana@x.com"
-	inviteUserEmailInvalid      = "invalid email"
-	inviteUserPermissionInvalid = "invalid permission"
-	inviteUserEmailInUse        = "email already in use"
+	inviteUserEmailInvalid      = "Invalid email"
+	inviteUserPermissionInvalid = "Invalid permission"
+	inviteUserEmailInUse        = "Email already in use"
 	inviteUserReadDescription   = "Sees every data screen and their own profile; runs can-i-deploy and validate."
 	inviteUserWriteDescription  = "Everything read does, plus publishing contracts, recording deployments, and creating participants and environments, and renaming environments."
 	inviteUserEmailError        = `aria-invalid="true" aria-describedby="email-err">`

@@ -39,7 +39,7 @@ func (this *ShowContractVersionUiHandler) Handle(ctx fiber.Ctx) error {
 
 	output := this.useCase.Execute(ctx.Context(), ShowContractVersionInput{ParticipantName: participantName, Version: version})
 	if output.Status == ContractVersionNotFound {
-		return respond.NotFound(ctx)
+		return respond.Missing(ctx, "No version "+version+" of "+participantName, pages.BackLink{URL: "/participants", Label: "Back to participants"})
 	}
 
 	return pages.Render(ctx, fiber.StatusOK, pageFiles, showContractVersionTemplate, newShowContractVersionPage(output))

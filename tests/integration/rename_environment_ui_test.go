@@ -13,10 +13,10 @@ import (
 const (
 	renameEnvironmentUiReaderEmail     = "rename-environment-reader@x.com"
 	renameEnvironmentUiReaderPassword  = "rename-environment-reader-correct-horse"
-	renameEnvironmentUiInvalidInput    = "environment invalid input"
-	renameEnvironmentUiAlreadyExists   = "environment already exists"
+	renameEnvironmentUiInvalidInput    = "Environment invalid input"
+	renameEnvironmentUiAlreadyExists   = "Environment already exists"
 	renameEnvironmentUiRenamed         = "environment renamed"
-	renameEnvironmentUiNoAccess        = "<h1>you don&#39;t have access</h1>"
+	renameEnvironmentUiNoAccess        = "<h1>You don&#39;t have access</h1>"
 	renameEnvironmentUiNotFound        = "<h1>Not Found</h1>"
 	renameEnvironmentUiNameFieldError  = `<p class="err" id="name-err"><svg`
 	renameEnvironmentUiNameInvalidMark = `aria-invalid="true" aria-describedby="name-err"`
@@ -157,7 +157,13 @@ func (this *IntegrationSuite) TestRenameEnvironmentUi_ATakenNameIsAFieldConflict
 func (this *IntegrationSuite) TestRenameEnvironmentUi_AnUnknownIdIsNotFound() {
 	sessionCookie, csrfToken := this.renameEnvironmentUiWriter()
 
-	for _, path := range []string{"/environments/999999/rename", "/environments/01/rename", "/environments/0/rename", "/environments/abc/rename"} {
+	_, _, unknown := this.getPage("/environments/999999/rename", sessionCookie)
+	this.Contains(unknown, "<h1>No environment with ID 999999</h1>")
+	postStatus, _, postBody := this.postForm("/environments/999999/rename", sessionCookie, csrfToken, url.Values{"name": {"prod"}})
+	this.Equal(http.StatusNotFound, postStatus)
+	this.Contains(postBody, renameEnvironmentUiNotFound)
+
+	for _, path := range []string{"/environments/01/rename", "/environments/0/rename", "/environments/abc/rename"} {
 		getStatus, _, getBody := this.getPage(path, sessionCookie)
 		postStatus, _, postBody := this.postForm(path, sessionCookie, csrfToken, url.Values{"name": {"prod"}})
 

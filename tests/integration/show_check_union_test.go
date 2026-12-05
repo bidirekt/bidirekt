@@ -77,12 +77,12 @@ func (this *IntegrationSuite) TestShowCheck_MissingUnionMemberIsAFieldBlockNamin
 	status, _, body := this.getPage("/checks/"+strconv.FormatInt(checkID, 10), this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<span class="prop">FIELD</span><span>Order.payment</span></div>`)
+	this.Contains(body, `<span>Order.payment</span></div>`)
 	this.Contains(body, `<b class="name">petstore_web</b> reads &#34;pix&#34;, but <b class="name">petstore_api</b> doesn&#39;t provide it`)
 	this.Contains(body, `<div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: stop reading &#34;pix&#34;</p></div>`)
 	this.Contains(body, `<div class="fix"><p><b>petstore_api</b>: provide &#34;pix&#34; there</p></div>`)
 	this.Contains(body, `<li><span class="meth">GET</span><span>/orders/*</span><span class="at">response 200</span><span>at &#34;$.payment&#34;</span><span class="cf">(petstore_api: OrderRecord.payment)</span></li>`)
 
-	this.Contains(body, `<span class="prop">FIELD</span><span>CardPayment.number</span>`)
+	this.Contains(body, `<span>CardPayment.number</span>`)
 	this.Contains(body, `<span>at &#34;$.payment(card).number&#34;</span>`)
 }

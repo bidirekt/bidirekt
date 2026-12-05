@@ -13,7 +13,7 @@ const (
 	createEnvironmentUiPath           = "/environments/new-environment"
 	createEnvironmentUiReaderEmail    = "reader@x.com"
 	createEnvironmentUiReaderPassword = "reader-correct-horse-battery"
-	createEnvironmentUiForbidden      = "<h1>you don&#39;t have access</h1>"
+	createEnvironmentUiForbidden      = "<h1>You don&#39;t have access</h1>"
 )
 
 func (this *IntegrationSuite) createEnvironmentUiSubmit(sessionCookie, name string) (status int, header http.Header, body string) {
@@ -84,10 +84,10 @@ func (this *IntegrationSuite) TestCreateEnvironmentUi_FieldErrorsKeepTheTypedVal
 		status  int
 		message string
 	}{
-		{"staging", http.StatusConflict, "environment already exists"},
-		{"", http.StatusBadRequest, "environment invalid input"},
-		{" qa", http.StatusBadRequest, "environment invalid input"},
-		{"qa ", http.StatusBadRequest, "environment invalid input"},
+		{"staging", http.StatusConflict, "Environment already exists"},
+		{"", http.StatusBadRequest, "Environment invalid input"},
+		{" qa", http.StatusBadRequest, "Environment invalid input"},
+		{"qa ", http.StatusBadRequest, "Environment invalid input"},
 	}
 	for _, testCase := range cases {
 		status, header, body := this.createEnvironmentUiSubmit(cookie, testCase.name)
@@ -144,7 +144,7 @@ func (this *IntegrationSuite) TestCreateEnvironmentUi_AnUnknownComesAfterIsAFiel
 	this.Contains(body, `value="production" required autofocus>`)
 	this.Contains(body, `<select class="select" id="after" name="after" aria-invalid="true" aria-describedby="after-err">`)
 	this.Contains(body, `<p class="err" id="after-err">`)
-	this.Contains(body, `<span>environment staging not found</span>`)
+	this.Contains(body, `<span>Environment staging not found</span>`)
 	this.Equal(0, this.countRows("environments"))
 }
 

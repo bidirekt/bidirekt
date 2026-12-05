@@ -14,8 +14,8 @@
       <div class="field">
         <label for="name">Name</label>
         <input class="input" id="name" name="name" type="text" autocomplete="off" value="{{.Page.Name}}" required autofocus{{if eq .Page.Field "name"}} aria-invalid="true" aria-describedby="name-err"{{end}}>
-        {{if eq .Page.Field "name"}}<p class="err" id="name-err">{{template "icon_error" 14}}<span>{{.Page.Message}}</span></p>{{end}}
-        <p class="hint">Shown exactly as written.</p>
+        {{if eq .Page.Field "name"}}<p class="err" id="name-err">{{template "icon_error" 14}}<span>{{sentence .Page.Message}}</span></p>
+        {{- else}}<p class="hint">Shown exactly as written.</p>{{end}}
       </div>
       <div class="field">
         <label for="after">Comes after</label>
@@ -23,7 +23,7 @@
           <option value="">At the end</option>
           {{range .Page.Environments}}<option value="{{.}}"{{if eq . $.Page.After}} selected{{end}}>{{.}}</option>{{end}}
         </select>
-        {{if eq .Page.Field "after"}}<p class="err" id="after-err">{{template "icon_error" 14}}<span>{{.Page.Message}}</span></p>{{end}}
+        {{if eq .Page.Field "after"}}<p class="err" id="after-err">{{template "icon_error" 14}}<span>{{sentence .Page.Message}}</span></p>{{end}}
       </div>
     </div>
     <div class="form-foot"><button type="submit" class="btn primary">Create environment</button><a class="btn" href="/environments">Cancel</a></div>

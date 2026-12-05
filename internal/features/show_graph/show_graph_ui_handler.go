@@ -34,7 +34,7 @@ func (this *ShowGraphUiHandler) Handle(ctx fiber.Ctx) error {
 
 	output := this.useCase.Execute(ctx.Context(), ShowGraphInput{Name: name})
 	if output.Status == GraphNotFound {
-		return respond.NotFound(ctx)
+		return respond.Missing(ctx, "No GraphQL graph named "+name, pages.BackLink{URL: "/participants", Label: "Back to participants"})
 	}
 
 	return pages.Render(ctx, fiber.StatusOK, pageFiles, showGraphTemplate, newShowGraphPage(output))

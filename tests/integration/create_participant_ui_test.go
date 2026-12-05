@@ -12,7 +12,7 @@ const (
 	createParticipantUiPath           = "/participants/new-participant"
 	createParticipantUiReaderEmail    = "reader@x.com"
 	createParticipantUiReaderPassword = "reader-correct-horse-battery"
-	createParticipantUiForbidden      = "<h1>you don&#39;t have access</h1>"
+	createParticipantUiForbidden      = "<h1>You don&#39;t have access</h1>"
 )
 
 func (this *IntegrationSuite) createParticipantUiSubmit(sessionCookie, name string) (status int, header http.Header, body string) {
@@ -79,9 +79,9 @@ func (this *IntegrationSuite) TestCreateParticipantUi_FieldErrorsKeepTheTypedVal
 		status  int
 		message string
 	}{
-		{"Petstore-API", http.StatusBadRequest, "participant name must be lowercase letters and digits, words joined by _ or -"},
-		{"petstore_api", http.StatusConflict, "participant already exists"},
-		{"", http.StatusBadRequest, "participant invalid input"},
+		{"Petstore-API", http.StatusBadRequest, "Participant name must be lowercase letters and digits, words joined by _ or -"},
+		{"petstore_api", http.StatusConflict, "Participant already exists"},
+		{"", http.StatusBadRequest, "Participant invalid input"},
 	}
 	for _, testCase := range cases {
 		status, header, body := this.createParticipantUiSubmit(cookie, testCase.name)

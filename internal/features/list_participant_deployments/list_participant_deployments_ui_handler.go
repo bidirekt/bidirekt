@@ -47,6 +47,9 @@ func (this *ListParticipantDeploymentsUiHandler) Handle(ctx fiber.Ctx) error {
 		EnvironmentID:   environmentID,
 		Page:            page,
 	})
+	if output.Status == ParticipantNotFound {
+		return respond.Missing(ctx, "No participant named "+participantName, pages.BackLink{URL: "/participants", Label: "Back to participants"})
+	}
 	if output.Status != DeploymentsListed {
 		return respond.NotFound(ctx)
 	}

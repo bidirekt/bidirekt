@@ -15,18 +15,18 @@ const (
 	profileUserEmail            = "ana@x.com"
 	profileCurrentPassword      = "ana-correct-horse-battery"
 	profileNewPassword          = "ana-new-staple-for-the-horse"
-	profileCurrentPasswordWrong = "the current password is wrong"
-	profilePasswordInvalid      = "the password must have 8 to 128 characters"
+	profileCurrentPasswordWrong = "The current password is wrong"
+	profilePasswordInvalid      = "The password must have 8 to 128 characters"
 	profilePasswordChanged      = "password changed"
 	profileAdminEmail           = "admin@example.com"
 	profileAdminSecret          = "suite-admin-correct-horse"
-	profileLinkInvalid          = "this link is no longer valid, ask your admin for a new one"
+	profileLinkInvalid          = "This link is no longer valid, ask your admin for a new one"
 	profileNotice               = `<div class="flash" role="status">`
 	profileAskTheAdmin          = "Forgot the current one? Ask your broker's admin for a reset link."
 	profileReadDescription      = "Sees every data screen and their own profile; runs can-i-deploy and validate."
 	profileWriteDescription     = "Everything read does, plus publishing contracts, recording deployments, and creating participants and environments, and renaming environments."
 	profileAdminDescription     = "Everything write can do, plus managing users. The only admin of this broker."
-	profileKeepsAPIKeys         = `<p class="hint">Changing your password doesn't revoke your API keys.</p>`
+	profileKeepsAPIKeys         = `<li>Changing your password doesn't revoke your API keys.</li>`
 )
 
 var profileResetLinkInPage = regexp.MustCompile(`http://localhost:8080/set-password\?token=([A-Za-z0-9_-]{43})`)
@@ -55,7 +55,7 @@ func (this *IntegrationSuite) TestUpdateProfile_PageAsksCurrentAndNewPassword() 
 	this.Equal("text/html; charset=utf-8", header.Get("Content-Type"))
 	this.Equal("no-store", header.Get("Cache-Control"))
 	this.Contains(body, `<form class="sheet formcard" method="post" action="/profile">`)
-	this.Contains(body, `name="current_password" type="password" autocomplete="current-password" required autofocus>`)
+	this.Contains(body, `name="current_password" type="password" autocomplete="current-password" required>`)
 	this.Contains(body, `name="new_password"`)
 	this.Contains(body, `action="/sign-out"`)
 	this.NotContains(body, `aria-invalid`)

@@ -178,7 +178,12 @@ func (this *IntegrationSuite) TestListEnvironmentDeployments_UnknownOrInvalidIDI
 	this.createForEnvironmentDeployments([]string{"production"}, nil)
 	cookie := this.signInAsAdmin()
 
-	for _, id := range []string{"999999", "0", "01", "+1", "-1", "abc"} {
+	status, _, body := this.getPage("/environments/999999/deployments", cookie)
+	this.Equal(http.StatusNotFound, status)
+	this.Contains(body, "<h1>No environment with ID 999999</h1>")
+	this.Contains(body, `<a class="btn primary" href="/environments">Back to environments</a>`)
+
+	for _, id := range []string{"0", "01", "+1", "-1", "abc"} {
 		status, header, body := this.getPage("/environments/"+id+"/deployments", cookie)
 		this.Equal(http.StatusNotFound, status, id)
 		this.Equal("text/html; charset=utf-8", header.Get("Content-Type"), id)

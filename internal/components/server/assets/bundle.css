@@ -60,8 +60,8 @@
 
 .main{max-width:var(--frame);margin:0 auto;padding:28px 16px 72px;display:flex;flex-direction:column;gap:24px}
 .main.narrow{max-width:calc(var(--narrow) + 32px);padding-top:56px}
-/* breadcrumbs read as a path: lowercase, monospace, muted; the current segment in text colour */
-.crumbs{display:flex;flex-wrap:wrap;gap:8px;color:var(--muted);font-family:var(--mono);font-size:13px;text-transform:lowercase;overflow-wrap:anywhere}
+/* breadcrumbs read as a path: monospace, muted; the current segment in text colour; names keep their case */
+.crumbs{display:flex;flex-wrap:wrap;gap:8px;color:var(--muted);font-family:var(--mono);font-size:13px;overflow-wrap:anywhere}
 .crumbs>*{min-width:0}
 .crumbs a{color:var(--muted)}
 .crumbs a:hover{color:var(--text)}
@@ -259,6 +259,10 @@
 .code .s{color:var(--code-str)}
 .copy{width:100%;font:13px var(--mono);height:40px;padding:0 10px;border-radius:var(--r-ctl);border:1px solid var(--control);background:var(--surface);color:var(--text)}
 .secret{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:var(--r-ctl);border:1px dashed var(--control);background:var(--raised)}
+.copyrow{display:flex;gap:8px}
+.copyrow .copy{flex:1;min-width:0}
+.bk .btn[hidden]{display:none}
+.next{display:flex;flex-direction:column;gap:8px}
 
 /* ---------- check report ---------- */
 .head .res{margin-bottom:6px}

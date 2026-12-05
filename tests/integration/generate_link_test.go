@@ -18,7 +18,7 @@ import (
 const (
 	generateLinkPassword         = "generate-link-correct-horse"
 	generateLinkPreviousToken    = "generate-link-previous-token"
-	generateLinkUserNotFoundPage = "<h1>user not found</h1>"
+	generateLinkUserNotFoundPage = "<h1>User not found</h1>"
 	generateLinkErrorStatus      = `<div class="code-n">404</div>`
 	generateLinkUserDeactivated  = "deactivated users cannot get a link"
 	generateLinkWarnIcon         = `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 1.8l6.5 11.7h-13z"/><path d="M8 6.5v3M8 11.6v.01"/></svg>`

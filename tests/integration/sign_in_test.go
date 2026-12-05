@@ -16,7 +16,7 @@ import (
 const (
 	signInUserEmail                 = "ana@x.com"
 	signInUserPassword              = "ana-correct-horse-battery"
-	signInInvalidCredentials        = "invalid email or password"
+	signInInvalidCredentials        = "Invalid email or password"
 	signInPageContentSecurityPolicy = "default-src 'self'; frame-ancestors 'none'"
 	signInSuiteAdminEmail           = "admin@example.com"
 	signInSuiteAdminSecret          = "suite-admin-correct-horse"

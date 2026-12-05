@@ -98,7 +98,9 @@ func (this *IntegrationSuite) TestCreateAPIKey_CreatesTheKeyAndShowsItOnlyInTheR
 	this.Require().Len(match, 3, "page shows no API key")
 	key, random := match[1], match[2]
 	this.Contains(body, `<div class="secret">`)
-	this.Contains(body, `<input class="copy" type="text" readonly value="`+key+`" aria-label="API key">`)
+	this.Contains(body, `<input class="copy" id="api-key" type="text" readonly value="`+key+`" aria-label="API key">`)
+	this.Contains(body, `<button type="button" class="btn" data-copy="api-key" hidden>Copy</button>`)
+	this.Contains(body, `<code class="cmd">bidirekt login</code>`)
 
 	userID, keyHash, prefix, name, permission, expiresAt := this.createAPIKeyStored()
 	expectedHash := sha256.Sum256([]byte(key))
@@ -151,7 +153,7 @@ func (this *IntegrationSuite) TestCreateAPIKey_ReadUserForgingWriteGetsTheFieldE
 
 	this.Equal(http.StatusBadRequest, status)
 	this.Contains(body, createAPIKeyFieldError("permission"))
-	this.Contains(body, createAPIKeyFieldMessage("you can&#39;t give more than your own permission"))
+	this.Contains(body, createAPIKeyFieldMessage("You can&#39;t give more than your own permission"))
 	this.Contains(body, `value="`+createAPIKeyName+`"`)
 	this.Contains(body, `<input type="radio" name="expiration" value="30" required checked>`)
 	this.Equal(0, this.countRows("api_keys"))
@@ -166,13 +168,13 @@ func (this *IntegrationSuite) TestCreateAPIKey_FieldErrorsKeepTheValuesAndCreate
 		field      string
 		message    string
 	}{
-		{"", "read", "90", "name", "name is required"},
-		{"   ", "read", "90", "name", "name is required"},
-		{strings.Repeat("é", 101), "read", "90", "name", "name has at most 100 characters"},
-		{createAPIKeyName, "admin", "90", "permission", "choose read or write"},
-		{createAPIKeyName, "", "90", "permission", "choose read or write"},
-		{createAPIKeyName, "read", "7", "expiration", "choose 30, 90, 365 days or never"},
-		{createAPIKeyName, "read", "", "expiration", "choose 30, 90, 365 days or never"},
+		{"", "read", "90", "name", "Name is required"},
+		{"   ", "read", "90", "name", "Name is required"},
+		{strings.Repeat("é", 101), "read", "90", "name", "Name has at most 100 characters"},
+		{createAPIKeyName, "admin", "90", "permission", "Choose read or write"},
+		{createAPIKeyName, "", "90", "permission", "Choose read or write"},
+		{createAPIKeyName, "read", "7", "expiration", "Choose 30, 90, 365 days or never"},
+		{createAPIKeyName, "read", "", "expiration", "Choose 30, 90, 365 days or never"},
 	}
 
 	for _, test := range cases {

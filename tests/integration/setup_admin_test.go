@@ -21,8 +21,8 @@ const (
 	setupAdminPublicURL     = "http://localhost:8080"
 	setupAdminForeignOrigin = "http://evil.example"
 	setupAdminCookieName    = "bidirekt_session"
-	setupAdminEmailInvalid  = "invalid email"
-	setupAdminPasswordShort = "the password must have 8 to 128 characters"
+	setupAdminEmailInvalid  = "Invalid email"
+	setupAdminPasswordShort = "The password must have 8 to 128 characters"
 )
 
 func (this *IntegrationSuite) startSetupAdminApp() *components.Components {

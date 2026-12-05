@@ -17,26 +17,25 @@ const (
 	segmentGap     = 2.0
 	segmentFloor   = 2.0
 	chartDayLayout = "Jan 2"
-	weekDays       = 7
 
 	namedBlockedLimit = 3
 )
 
 type ShowOverviewPage struct {
-	Empty           bool
-	Numbers         model.OverviewNumbers
-	Published       bool
-	Stuck           int
-	Blocked         []BlockedLine
-	Flow            []FlowCard
-	Answers         Chart
-	Deployments     Chart
-	WeekDeployable  string
-	WeekBlocked     string
-	WeekChecks      string
-	WeekDeployments string
-	Participants    string
-	WouldBeBroken   string
+	Empty            bool
+	Numbers          model.OverviewNumbers
+	Published        bool
+	Stuck            int
+	Blocked          []BlockedLine
+	Flow             []FlowCard
+	Answers          Chart
+	Deployments      Chart
+	ChartDays        int
+	DeployableTotal  string
+	BlockedTotal     string
+	DeploymentsTotal string
+	Participants     string
+	WouldBeBroken    string
 }
 
 type BlockedLine struct {
@@ -127,11 +126,10 @@ func newShowOverviewPage(output ShowOverviewOutput) ShowOverviewPage {
 		return plural(day.Deployments, "deployment")
 	})
 
-	week := output.Days[max(len(output.Days)-weekDays, 0):]
-	page.WeekDeployable = formatCount(sum(week, deployable))
-	page.WeekBlocked = formatCount(sum(week, blocked))
-	page.WeekChecks = formatCount(sum(week, deployable) + sum(week, blocked))
-	page.WeekDeployments = formatCount(sum(week, deployments))
+	page.ChartDays = len(output.Days)
+	page.DeployableTotal = formatCount(sum(output.Days, deployable))
+	page.BlockedTotal = formatCount(sum(output.Days, blocked))
+	page.DeploymentsTotal = formatCount(sum(output.Days, deployments))
 
 	return page
 }

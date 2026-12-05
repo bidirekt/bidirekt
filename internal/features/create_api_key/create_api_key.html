@@ -8,8 +8,18 @@
 <div class="pad form">
   <div class="secret">
     <p>Copy it now, it won't be shown again.</p>
-    <input class="copy" type="text" readonly value="{{.Page.Key}}" aria-label="API key">
-    <p class="hint">Click the field and press Cmd/Ctrl + A, then copy. Lost it? Revoke it on your Profile and create a new one.</p>
+    <div class="copyrow">
+      <input class="copy" id="api-key" type="text" readonly value="{{.Page.Key}}" aria-label="API key">
+      <button type="button" class="btn" data-copy="api-key" hidden>Copy</button>
+      <span class="sr" role="status"></span>
+    </div>
+    <p class="hint">Lost it? Revoke it on your Profile and create a new one.</p>
+  </div>
+  <div class="next">
+    <h2 class="h2">Next: sign in from the CLI</h2>
+    <p>Run this and paste the key when it asks.</p>
+    <code class="cmd">bidirekt login</code>
+    <p class="hint">In CI, set it as <code>BIDIREKT_API_KEY</code> instead.</p>
   </div>
   <div class="actions">
     <a class="btn primary" href="/profile">Back to profile</a>
@@ -29,8 +39,8 @@
       <div class="field">
         <label for="name">Name</label>
         <input class="input" id="name" name="name" type="text" autocomplete="off" value="{{.Page.Name}}" required{{if not .Page.Field}} autofocus{{end}}{{if eq .Page.Field "name"}} autofocus aria-invalid="true" aria-describedby="name-err"{{end}}>
-        {{if eq .Page.Field "name"}}<p class="err" id="name-err">{{template "icon_error" 14}}<span>{{.Page.Message}}</span></p>{{end}}
-        <p class="hint">Say where it runs, like “laptop” or “payments CI”.</p>
+        {{if eq .Page.Field "name"}}<p class="err" id="name-err">{{template "icon_error" 14}}<span>{{sentence .Page.Message}}</span></p>
+        {{- else}}<p class="hint">Say where it runs, like “laptop” or “payments CI”.</p>{{end}}
       </div>
       <div class="field">
         <span class="lbl" id="permission-label">Permission</span>
@@ -38,8 +48,8 @@
           <label class="radio"><input type="radio" name="permission" value="read" required{{if eq .Page.Permission "read"}} checked{{end}}{{if eq .Page.Field "permission"}} autofocus{{end}}><span><span class="mono">read</span><small>Runs can-i-deploy and validate.</small></span></label>
           {{if $.CanWrite}}<label class="radio"><input type="radio" name="permission" value="write" required{{if eq .Page.Permission "write"}} checked{{end}}><span><span class="mono">write</span><small>Everything read does, plus publishing contracts, recording deployments, and creating participants and environments, and renaming environments.</small></span></label>{{end}}
         </div>
-        {{if eq .Page.Field "permission"}}<p class="err" id="permission-err">{{template "icon_error" 14}}<span>{{.Page.Message}}</span></p>{{end}}
-        <p class="hint">A key never does more than you can.</p>
+        {{if eq .Page.Field "permission"}}<p class="err" id="permission-err">{{template "icon_error" 14}}<span>{{sentence .Page.Message}}</span></p>
+        {{- else}}<p class="hint">A key never does more than you can.</p>{{end}}
       </div>
       <div class="field">
         <span class="lbl" id="expiration-label">Expires</span>
@@ -49,7 +59,7 @@
           <label class="radio"><input type="radio" name="expiration" value="365" required{{if eq .Page.Expiration "365"}} checked{{end}}><span>in 365 days</span></label>
           <label class="radio"><input type="radio" name="expiration" value="never" required{{if eq .Page.Expiration "never"}} checked{{end}}><span>never</span></label>
         </div>
-        {{if eq .Page.Field "expiration"}}<p class="err" id="expiration-err">{{template "icon_error" 14}}<span>{{.Page.Message}}</span></p>{{end}}
+        {{if eq .Page.Field "expiration"}}<p class="err" id="expiration-err">{{template "icon_error" 14}}<span>{{sentence .Page.Message}}</span></p>{{end}}
       </div>
     </div>
     <div class="form-foot"><button type="submit" class="btn primary">Create API key</button><a class="btn" href="/profile">Cancel</a></div>

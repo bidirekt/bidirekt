@@ -1,11 +1,14 @@
-{{define "title"}}{{.Page.Message}}{{end}}
+{{define "title"}}{{sentence .Page.Message}}{{end}}
 
 {{define "content"}}
 <section class="sheet errpage">
   <div class="code-n">{{.Page.Status}}</div>
-  <h1>{{.Page.Message}}</h1>
+  <h1>{{sentence .Page.Message}}</h1>
   <div class="actions">
-    {{if eq .Page.Method "GET"}}
+    {{if .Page.Back.URL}}
+    <a class="btn primary" href="{{.Page.Back.URL}}">{{.Page.Back.Label}}</a>
+    <a class="btn" href="/">Go to overview</a>
+    {{else if and (eq .Page.Method "GET") (ge .Page.Status 500)}}
     <a class="btn primary" href="">Try again</a>
     <a class="btn" href="/">Go to overview</a>
     {{else}}

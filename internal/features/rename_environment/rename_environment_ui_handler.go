@@ -36,7 +36,7 @@ func (this *RenameEnvironmentUiHandler) ShowForm(ctx fiber.Ctx) error {
 
 	target := this.useCase.FindEnvironment(ctx.Context(), environmentID)
 	if target.Status == EnvironmentNotFound {
-		return respond.NotFound(ctx)
+		return respond.Missing(ctx, "No environment with ID "+strconv.FormatInt(environmentID, 10), pages.BackLink{URL: "/environments", Label: "Back to environments"})
 	}
 
 	page := RenameEnvironmentPage{ID: environmentID, Name: target.Environment.Name, NewName: target.Environment.Name}

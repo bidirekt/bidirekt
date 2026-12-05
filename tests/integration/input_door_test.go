@@ -90,7 +90,7 @@ func (this *IntegrationSuite) TestInputDoor_RefusesTextThatIsNotUTF8OrCarriesNUL
 			this.Equal(http.StatusBadRequest, status)
 			this.Equal("text/html; charset=utf-8", header.Get("Content-Type"))
 			this.Contains(body, `<div class="code-n">400</div>`)
-			this.Contains(body, "<h1>"+inputDoorInvalidInput+"</h1>")
+			this.Contains(body, "<h1>Invalid input</h1>")
 			this.Contains(body, `href="/">Go to overview</a>`)
 			this.Contains(body, `data-theme="dark"`)
 			this.NotContains(body, `action="/sign-out"`)
@@ -156,12 +156,12 @@ func (this *IntegrationSuite) TestInputDoor_RefusedPagePostOffersOnlyTheOverview
 	this.NotContains(body, "Try again")
 }
 
-func (this *IntegrationSuite) TestInputDoor_RefusedPageGetOffersToTryAgain() {
+func (this *IntegrationSuite) TestInputDoor_RefusedPageGetOffersOnlyTheOverview() {
 	status, _, body := this.getPage("/set-password?token=%FF%00", "")
 
 	this.Equal(http.StatusBadRequest, status)
-	this.Contains(body, `<a class="btn primary" href="">Try again</a>`)
-	this.Contains(body, `<a class="btn" href="/">Go to overview</a>`)
+	this.Contains(body, `<a class="btn primary" href="/">Go to overview</a>`)
+	this.NotContains(body, "Try again")
 }
 
 func (this *IntegrationSuite) TestInputDoor_RefusesAJSONNULEscapeSentAsAForm() {

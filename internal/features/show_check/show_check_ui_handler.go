@@ -3,6 +3,7 @@ package show_check
 import (
 	"embed"
 	"io/fs"
+	"strconv"
 
 	"github.com/bidirekt/bidirekt/internal/components/access"
 	"github.com/bidirekt/bidirekt/internal/components/pages"
@@ -35,7 +36,7 @@ func (this *ShowCheckUiHandler) Handle(ctx fiber.Ctx) error {
 
 	output := this.useCase.Execute(ctx.Context(), ShowCheckInput{CheckID: checkID})
 	if output.Status == CheckNotFound {
-		return respond.NotFound(ctx)
+		return respond.Missing(ctx, "No check with ID "+strconv.FormatInt(checkID, 10), pages.BackLink{URL: "/activity?type=checks", Label: "See all checks"})
 	}
 
 	return pages.Render(ctx, fiber.StatusOK, pageFiles, showCheckTemplate, newShowCheckPage(output), this.sectionFiles...)

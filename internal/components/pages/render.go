@@ -21,7 +21,7 @@ const (
 //go:embed templates
 var templateFiles embed.FS
 
-var layouts = template.Must(template.New("").Funcs(timeFuncs(time.Now)).ParseFS(templateFiles, "templates/layout*.html", "templates/partial_*.html"))
+var layouts = template.Must(template.New("").Funcs(timeFuncs(time.Now)).Funcs(template.FuncMap{"sentence": Sentence}).ParseFS(templateFiles, "templates/layout*.html", "templates/partial_*.html"))
 
 type layoutData struct {
 	CSRFToken    string

@@ -2,7 +2,6 @@
 .group-label+.ep{border-top:0}
 .ep-title{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-family:var(--mono);font-size:13px;font-weight:600;overflow-wrap:anywhere}
 .meth{font-family:var(--mono);font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;border:1px solid var(--border);background:var(--raised);color:var(--text)}
-.prop{font-family:var(--mono);font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;background:var(--text);color:var(--surface)}
 .ix{margin:12px 0 0;padding-left:16px;border-left:2px solid var(--rule)}
 .ix-name{font-family:var(--mono);font-size:13px;color:var(--muted);margin-bottom:8px}
 .brk{display:flex;gap:8px;align-items:center;margin-top:4px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}

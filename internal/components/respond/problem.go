@@ -25,6 +25,14 @@ func NotFound(ctx fiber.Ctx) error {
 	return Problem(ctx, fiber.StatusNotFound, NotFoundMessage)
 }
 
+func Missing(ctx fiber.Ctx, message string, back pages.BackLink) error {
+	if PageRequested(ctx) {
+		return pages.RenderErrorWithBack(ctx, fiber.StatusNotFound, message, back)
+	}
+
+	return ctx.Status(fiber.StatusNotFound).JSON(problemBody{Message: NotFoundMessage})
+}
+
 func PageRequested(ctx fiber.Ctx) bool {
 	return pages.IsPagePath(ctx.Path()) && asksForPage(ctx)
 }

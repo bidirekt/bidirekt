@@ -161,9 +161,9 @@ func (this *IntegrationSuite) TestShowCheck_DrawsTheBreaksOfCounterpartsThatBrea
 	this.Contains(body, `<b class="name">petstore_web</b> removed <code>query stats</code>, but <b class="name">petstore_admin</b> still calls it`)
 	this.Contains(body, `<div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: keep it until petstore_admin stops calling it</p></div><div class="fix"><p><b>petstore_admin</b>: stop calling it</p></div>`)
 
-	this.Contains(body, `<span class="op-prop">FIELD</span><span>Query.pet(owner:)</span></div>`)
+	this.Contains(body, `<span>Query.pet(owner:)</span></div>`)
 	this.Contains(body, `<li><span class="op-kind">query</span><span>pet</span><span class="at">arguments</span><span class="at">(argument &#34;owner&#34;)</span></li>`)
-	this.Contains(body, `<span class="op-prop">FIELD</span><span>Pet.age</span></div>`)
+	this.Contains(body, `<span>Pet.age</span></div>`)
 	this.Contains(body, `<b class="name">petstore_web</b> reads it as <code>String!</code>, but <b class="name">petstore_api</b> provides <code>Int!</code>`)
 	this.Contains(body, `<div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: read it as Int!</p></div><div class="fix"><p><b>petstore_api</b>: provide it as String! there</p></div>`)
 	this.Contains(body, `<li><span class="op-kind">query</span><span>pet</span><span class="at">returns</span><span>at &#34;$.age&#34;</span></li>`)
@@ -174,7 +174,7 @@ func (this *IntegrationSuite) TestShowCheck_DrawsTheBreaksOfCounterpartsThatBrea
 func (this *IntegrationSuite) TestShowCheck_ANestedArgumentBreakUnderReturnsReadsAsSentArguments() {
 	body := this.graphqlOnlyCheckPage()
 
-	this.Contains(body, `<span class="op-prop">FIELD</span><span>ReviewFilter.maxStars</span></div>`)
+	this.Contains(body, `<span>ReviewFilter.maxStars</span></div>`)
 	this.Contains(body, `<b class="name">petstore_web</b> sends it, but <b class="name">petstore_api</b> doesn&#39;t accept it`)
 	this.Contains(body, `<div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: stop sending it</p></div><div class="fix"><p><b>petstore_api</b>: accept it</p></div>`)
 	this.Contains(body, `<li><span class="op-kind">query</span><span>pet</span><span class="at">returns</span><span>at &#34;$.reviews&#34;</span><span class="at">(argument &#34;filter.maxStars&#34;)</span></li>`)
@@ -189,9 +189,9 @@ func (this *IntegrationSuite) TestShowCheck_ANestedArgumentBreakUnderReturnsRead
 func (this *IntegrationSuite) TestShowCheck_AnArgumentBreakShowsTheArgumentCoordinate() {
 	body := this.graphqlOnlyCheckPage()
 
-	this.Contains(body, `<span class="op-prop">FIELD</span><span>Query.pet(id:)</span></div>`)
+	this.Contains(body, `<span>Query.pet(id:)</span></div>`)
 	this.Contains(body, `<li><span class="op-kind">query</span><span>pet</span><span class="at">arguments</span><span class="at">(argument &#34;id&#34;)</span></li>`)
-	this.Contains(body, `<span class="op-prop">FIELD</span><span>Pet.reviews(first:)</span></div>`)
+	this.Contains(body, `<span>Pet.reviews(first:)</span></div>`)
 	this.NotContains(body, `:arguments`)
 }
 
@@ -237,7 +237,7 @@ schemas:
 	status, _, body := this.getPage(this.checkPathForGraphQLCheck("petstore_web", "2.0.0"), this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<span class="op-prop">FIELD</span><span>Pet.bornAt</span></div>`)
+	this.Contains(body, `<span>Pet.bornAt</span></div>`)
 	this.Contains(body, `<b class="name">petstore_web</b> reads it, but <b class="name">petstore_api</b> doesn&#39;t provide it`)
 	this.Contains(body, `<div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: stop reading it</p></div><div class="fix"><p><b>petstore_api</b>: provide it</p></div>`)
 	this.NotContains(body, `mark it optional`)
@@ -273,7 +273,7 @@ schemas:
 	status, _, body := this.getPage(this.checkPathForGraphQLCheck("petstore_web", "2.0.0"), this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<span class="op-prop">FIELD</span><span>Pet.status</span></div>`)
+	this.Contains(body, `<span>Pet.status</span></div>`)
 	this.Contains(body, `<b class="name">petstore_web</b> reads it as <code>enum (AVAILABLE | SOLD)!</code>, but <b class="name">petstore_api</b> provides <code>String!</code>`)
 	this.Contains(body, `<div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: read it as String!</p></div><div class="fix"><p><b>petstore_api</b>: provide it as enum (AVAILABLE | SOLD)! there</p></div>`)
 }

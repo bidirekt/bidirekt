@@ -18,7 +18,7 @@
   <p class="group-label">Fields</p>
   {{range .Fields}}
   <div class="ep">
-    <div class="ep-title"><span class="prop">FIELD</span><span>{{.Field}}</span>{{if gt (len .Places) 1}}<span class="badge">{{len .Places}} places</span>{{end}}</div>
+    <div class="ep-title"><span>{{.Field}}</span>{{if gt (len .Places) 1}}<span class="badge">{{len .Places}} places</span>{{end}}</div>
     <p class="brk">{{template "icon_x" 14}}<span>{{template "phrase" .Sentence}}</span></p>
     {{template "fixes" .Fixes}}
     <ul class="places">
