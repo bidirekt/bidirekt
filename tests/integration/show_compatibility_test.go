@@ -70,8 +70,13 @@ const showCompatibilityReviewsContract = `provides:
           200: ~
 `
 
+const (
+	showCompatibilityCross = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8"/></svg>`
+	showCompatibilityTick  = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8.5l3 3 7-7"/></svg>`
+)
+
 var (
-	showCompatibilityRowName    = regexp.MustCompile(`<span class="sr">checked against</span></a><a class="name" href="/participants/[a-z0-9_]+">([a-z0-9_]+)</a>`)
+	showCompatibilityRowName    = regexp.MustCompile(`<span class="sr">(?:Show|Hide) what [a-z0-9_]+ was checked against</span></a><a class="name" href="/participants/[a-z0-9_]+">([a-z0-9_]+)</a>`)
 	showCompatibilityColumnName = regexp.MustCompile(`<th scope="col"><a class="badge env" href="/environments/[0-9]+">([a-z0-9_]+)</a></th>`)
 )
 
@@ -177,12 +182,14 @@ func (this *IntegrationSuite) TestShowCompatibility_CellsSayTheStateWhyAndWhenCh
 
 	_, _, body := this.getPage("/compatibility?tab=all", this.signInAsAdmin())
 
-	this.Regexp(`<td><a class="mx-st bad" href="/checks/`+matrix.blockedID+`"><svg[^>]*><path[^>]*/></svg>Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span> · needs <span class="name">petstore_reviews</span> deployed · checked <time class="time" datetime="`, body)
-	this.Regexp(`<td><a class="mx-st ready" href="/checks/`+matrix.readyID+`"><svg.*?</svg>Ready</a><span class="mx-why">can deploy, not deployed now · checked <time class="time" datetime="`, body)
-	this.Regexp(`<td><a class="mx-st ok" href="/checks/`+matrix.upToDate+`"><svg.*?</svg>Up to date</a><span class="mx-why">newest is deployed</span></td>`, body)
-	this.Regexp(`<td><span class="mx-st ok"><svg.*?</svg>Up to date</span><span class="mx-why">newest is deployed</span></td>`, body)
-	this.Regexp(`<td><span class="mx-st none"><svg.*?</svg>Not asked</span><span class="mx-why">no can-i-deploy yet</span></td>`, body)
+	this.Regexp(`<td><a class="mx-st bad" href="/checks/`+matrix.blockedID+`"><svg[^>]*><path[^>]*/></svg>Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span> · needs <span class="name">petstore_reviews</span> deployed</span><span class="mx-why">running <span class="ver">1.4.0</span> · checked <time class="time" datetime="`, body)
+	this.Regexp(`<td><a class="mx-st ready" href="/checks/`+matrix.readyID+`"><svg.*?</svg>Can deploy</a><span class="mx-why">not deployed · checked <time class="time" datetime="`, body)
+	this.Regexp(`<td><a class="mx-st ok" href="/checks/`+matrix.upToDate+`"><svg.*?</svg>Deployed</a><span class="mx-why">running <span class="ver">1.0.0</span> · checked <time class="time" datetime="`, body)
+	this.Regexp(`<td><span class="mx-st ok"><svg.*?</svg>Deployed</span><span class="mx-why">running <span class="ver">2.2.0</span></span></td>`, body)
+	this.Regexp(`<td><span class="mx-st none"><svg.*?</svg>Not checked yet</span><span class="mx-why">not deployed</span></td>`, body)
 	this.NotContains(body, `#`+matrix.blockedID)
+	this.Contains(body, `<dl class="mx-key" aria-label="What a cell says">`)
+	this.Contains(body, `Not checked yet</span></dt><dd>never checked there</dd>`)
 }
 
 func (this *IntegrationSuite) TestShowCompatibility_BlockedOnlyByANotDeployedProviderSaysItNeedsItDeployed() {
@@ -194,7 +201,7 @@ func (this *IntegrationSuite) TestShowCompatibility_BlockedOnlyByANotDeployedPro
 	_, _, body := this.getPage("/compatibility?tab=all", this.signInAsAdmin())
 
 	this.Contains(body, `<a class="mx-st bad" href="/checks/`+checkID+`">`)
-	this.Contains(body, `Blocked</a><span class="mx-why">needs <span class="name">petstore_api</span> deployed · checked <time`)
+	this.Contains(body, `Blocked</a><span class="mx-why">needs <span class="name">petstore_api</span> deployed</span><span class="mx-why">not deployed · checked <time`)
 	this.NotContains(body, `breaks <span class="name">petstore_api</span>`)
 }
 
@@ -205,7 +212,7 @@ func (this *IntegrationSuite) TestShowCompatibility_NeedsAttentionIsTheDefaultTa
 
 	this.Contains(body, `<a href="/compatibility?tab=attention" aria-current="page">Needs attention <span class="count">1</span></a>`)
 	this.Contains(body, `<a href="/compatibility?tab=blocked">Blocked <span class="count">1</span></a>`)
-	this.Contains(body, `<a href="/compatibility?tab=ready">Ready to deploy <span class="count">1</span></a>`)
+	this.Contains(body, `<a href="/compatibility?tab=ready">Can deploy <span class="count">1</span></a>`)
 	this.Contains(body, `<a href="/compatibility?tab=all">All <span class="count">4</span></a>`)
 	this.Equal([]string{"petstore_api"}, this.rowNamesForShowCompatibility(body))
 
@@ -223,14 +230,14 @@ func (this *IntegrationSuite) TestShowCompatibility_EnvironmentFilterNarrowsTheT
 	status, _, staging := this.getPage("/compatibility?tab=blocked&environment="+matrix.stagingID, cookie)
 	this.Require().Equal(http.StatusOK, status, staging)
 	this.Contains(staging, `<a href="/compatibility?environment=`+matrix.stagingID+`&amp;tab=blocked" aria-current="page">Blocked <span class="count">0</span></a>`)
-	this.Contains(staging, `<a href="/compatibility?environment=`+matrix.stagingID+`&amp;tab=ready">Ready to deploy <span class="count">1</span></a>`)
+	this.Contains(staging, `<a href="/compatibility?environment=`+matrix.stagingID+`&amp;tab=ready">Can deploy <span class="count">1</span></a>`)
 	this.Contains(staging, `<option value="`+matrix.stagingID+`" selected>staging</option>`)
 	this.Contains(staging, `<p>No participant is blocked in staging.</p>`)
 	this.Empty(this.rowNamesForShowCompatibility(staging))
 
 	_, _, production := this.getPage("/compatibility?tab=blocked&environment="+matrix.productionID, cookie)
 	this.Equal([]string{"petstore_api"}, this.rowNamesForShowCompatibility(production))
-	this.Contains(production, `Ready to deploy <span class="count">0</span>`)
+	this.Contains(production, `Can deploy <span class="count">0</span>`)
 
 	_, _, all := this.getPage("/compatibility?tab=blocked&environment=", cookie)
 	this.Equal([]string{"petstore_api"}, this.rowNamesForShowCompatibility(all))
@@ -284,7 +291,7 @@ func (this *IntegrationSuite) TestShowCompatibility_NothingNeedsAttentionSaysSo(
 
 	_, _, body := this.getPage("/compatibility", this.signInAsAdmin())
 
-	this.Contains(body, `<p>Nothing needs attention: every newest version is deployed or not yet asked.</p>`)
+	this.Contains(body, `<p>Nothing needs attention: every newest version is deployed or not checked yet.</p>`)
 	this.Contains(body, `All <span class="count">1</span>`)
 	this.NotContains(body, `<table`)
 }
@@ -296,17 +303,20 @@ func (this *IntegrationSuite) TestShowCompatibility_OpenRowListsWhatTheNewestWas
 
 	this.Equal(1, strings.Count(body, `<tr class="mx-nbh">`))
 	this.Contains(body, `<tr class="mx-row open">`)
-	this.Contains(body, `<a class="mx-tog" href="/compatibility?tab=all" aria-expanded="true">`)
-	this.Contains(body, `<a class="mx-tog" href="/compatibility?open=petstore_web&amp;tab=all" aria-expanded="false">`)
+	this.Contains(body, `<a class="mx-tog" href="/compatibility?tab=all">`)
+	this.Contains(body, `<span class="sr">Hide what petstore_api was checked against</span>`)
+	this.Contains(body, `<a class="mx-tog" href="/compatibility?open=petstore_web&amp;tab=all">`)
+	this.Contains(body, `<span class="sr">Show what petstore_web was checked against</span>`)
+	this.NotContains(body, `aria-expanded`)
 	this.Contains(body, `<tr class="mx-nbh"><td colspan="4">Checked against</td></tr>`)
 
-	opened := body[strings.Index(body, `<tr class="mx-nbh">`):strings.Index(body, `<span class="sr">checked against</span></a><a class="name" href="/participants/petstore_reviews">`)]
+	opened := body[strings.Index(body, `<tr class="mx-nbh">`):strings.Index(body, `<span class="sr">Show what petstore_reviews was checked against</span></a><a class="name" href="/participants/petstore_reviews">`)]
 	this.Contains(opened, `<span class="mx-pn"><span class="role">CONSUMER</span><a class="name" href="/participants/petstore_web">petstore_web</a></span></th>
-        <td></td><td><a class="mx-pv bad" href="/checks/`+matrix.blockedID+`">✗ 1 break</a></td>`)
+        <td></td><td><a class="mx-pv bad" href="/checks/`+matrix.blockedID+`">`+showCompatibilityCross+`1 break</a></td>`)
 	this.Contains(opened, `<span class="mx-pn"><span class="role">CONSUMER</span><a class="name" href="/participants/petstore_admin">petstore_admin</a></span></th>
-        <td></td><td><a class="mx-pv ok" href="/checks/`+matrix.blockedID+`">✓ compatible</a></td>`)
+        <td></td><td><a class="mx-pv ok" href="/checks/`+matrix.blockedID+`">`+showCompatibilityTick+`Can deploy</a></td>`)
 	this.Contains(opened, `<span class="role">PROVIDER</span><a class="name" href="/participants/petstore_reviews">petstore_reviews</a></span></th>
-        <td><a class="mx-pv ok" href="/checks/`+matrix.readyID+`">✓ compatible</a></td>`)
+        <td><a class="mx-pv ok" href="/checks/`+matrix.readyID+`">`+showCompatibilityTick+`Can deploy</a></td>`)
 	this.Less(strings.Index(opened, `petstore_admin`), strings.Index(opened, `petstore_reviews`))
 	this.Less(strings.Index(opened, `petstore_reviews`), strings.Index(opened, `petstore_web`))
 	this.NotContains(opened, `not checked`)
@@ -324,10 +334,10 @@ func (this *IntegrationSuite) TestShowCompatibility_OpenRowListsEveryEnvironment
 
 	opened := body[strings.Index(body, `<tr class="mx-nbh">`):]
 	this.Contains(opened, `<a class="name" href="/participants/petstore_web">petstore_web</a></span></th>
-        <td></td><td><a class="mx-pv ok" href="/checks/`+comparedID+`">✓ compatible</a></td><td></td>`)
+        <td></td><td><a class="mx-pv ok" href="/checks/`+comparedID+`">`+showCompatibilityTick+`Can deploy</a></td><td></td>`)
 	this.Contains(opened, `<tr class="mx-nb"><td colspan="5"><span class="muted">nothing deployed in sandbox to compare with</span></td></tr>`)
 	this.NotContains(opened, `not checked`)
-	this.NotContains(opened, `No can-i-deploy for 1.4.0 yet.`)
+	this.NotContains(opened, `No check of 1.4.0 yet.`)
 }
 
 func (this *IntegrationSuite) TestShowCompatibility_OpenRowWithoutChecksSaysSo() {
@@ -336,7 +346,7 @@ func (this *IntegrationSuite) TestShowCompatibility_OpenRowWithoutChecksSaysSo()
 
 	_, _, body := this.getPage("/compatibility?tab=all&open=petstore_api", this.signInAsAdmin())
 
-	this.Contains(body, `<tr class="mx-nb"><td colspan="3"><span class="muted">No can-i-deploy for 1.4.0 yet.</span></td></tr>`)
+	this.Contains(body, `<tr class="mx-nb"><td colspan="3"><span class="muted">No check of 1.4.0 yet.</span></td></tr>`)
 }
 
 func (this *IntegrationSuite) TestShowCompatibility_OpenRowCheckedAgainstAnEmptyEnvironmentSaysNothingWasDeployedThere() {
@@ -348,7 +358,7 @@ func (this *IntegrationSuite) TestShowCompatibility_OpenRowCheckedAgainstAnEmpty
 
 	this.Contains(body, `<a class="mx-st ready" href="/checks/`+checkID+`">`)
 	this.Contains(body, `<tr class="mx-nb"><td colspan="3"><span class="muted">nothing deployed in staging to compare with</span></td></tr>`)
-	this.NotContains(body, `No can-i-deploy for 1.4.0 yet.`)
+	this.NotContains(body, `No check of 1.4.0 yet.`)
 }
 
 func (this *IntegrationSuite) TestShowCompatibility_CheckWithoutReportShowsNotCompatibleWithoutCountOrRole() {
@@ -367,9 +377,9 @@ func (this *IntegrationSuite) TestShowCompatibility_CheckWithoutReportShowsNotCo
 
 	_, _, body := this.getPage("/compatibility?open=petstore_api", this.signInAsAdmin())
 
-	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span> · checked `)
+	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span></span><span class="mx-why">not deployed · checked `)
 	this.Contains(body, `<span class="mx-pn"><a class="name" href="/participants/petstore_web">petstore_web</a></span></th>`)
-	this.Regexp(`<a class="mx-pv bad" href="/checks/[0-9]+">✗ not compatible</a>`, body)
+	this.Regexp(`<a class="mx-pv bad" href="/checks/[0-9]+"><svg[^>]*><path[^>]*/></svg>Blocked</a>`, body)
 	this.NotContains(body, `class="role"`)
 	this.NotContains(body, `break</a>`)
 	this.NotContains(body, `breaks</a>`)
@@ -468,7 +478,7 @@ func (this *IntegrationSuite) TestShowCompatibility_EnvironmentColumnsInConfigur
 		names = append(names, match[1])
 	}
 	this.Equal([]string{"stagingeu", "staging_us", "staging2"}, names)
-	this.Equal(3, strings.Count(body, `<span class="mx-st none">`))
+	this.Equal(3, strings.Count(body, `<td><span class="mx-st none">`))
 }
 
 func (this *IntegrationSuite) TestShowCompatibility_ReadUserSeesThePageWithoutWriteActions() {

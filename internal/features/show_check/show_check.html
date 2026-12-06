@@ -24,7 +24,7 @@
       {{range .Protocols}}{{section .Template .Display}}{{end}}
     </details>
     {{else}}
-    <div class="cp-row">{{template "role" .Role}}{{if .URL}}<a class="name" href="{{.URL}}">{{.Name}}</a>{{else}}<span class="name">{{.Name}}</span>{{end}}{{if .Deployable}}<span class="res ok">{{template "icon_check" 14}}compatible</span>{{else}}<span class="res bad">{{template "icon_x" 14}}not compatible</span>{{end}}</div>
+    <div class="cp-row">{{template "role" .Role}}{{if .URL}}<a class="name" href="{{.URL}}">{{.Name}}</a>{{else}}<span class="name">{{.Name}}</span>{{end}}{{if .Deployable}}<span class="res ok">{{template "icon_check" 14}}Can deploy</span>{{else}}<span class="res bad">{{template "icon_x" 14}}Blocked</span>{{end}}</div>
     {{end}}
     {{end}}
   </div>

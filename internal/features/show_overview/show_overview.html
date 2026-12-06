@@ -29,7 +29,7 @@
       <li><p>Register each service once, by a name like <span class="mono">orders-api</span>.</p><code class="cmd">bidirekt create-participant</code></li>
       <li><p>Create the environments you deploy to, like staging and production.</p><code class="cmd">bidirekt create-environment</code></li>
       <li><p>Publish a version of a participant's contract from your CI.</p><code class="cmd">bidirekt publish</code></li>
-      <li><p>Before a deploy, ask whether this version is compatible with what's deployed.</p><code class="cmd">bidirekt can-i-deploy</code></li>
+      <li><p>Before a deploy, check whether this version can deploy alongside what's running.</p><code class="cmd">bidirekt can-i-deploy</code></li>
       <li><p>Deploy the version with your own pipeline.</p></li>
       <li><p>After a deploy, record which version is now running where.</p><code class="cmd">bidirekt record-deployment</code></li>
     </ol>
@@ -63,7 +63,7 @@
     {{range .Flow}}
     <div class="flow-step">
       <svg class="flow-arrow" width="40" height="12" viewBox="0 0 40 12" aria-hidden="true" focusable="false"><path d="M0 6h36M30 1l6 5-6 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-      {{if or .Blocked .Ready}}<span>{{if .Blocked}}<a class="bad" href="{{.BlockedURL}}">{{.Blocked}} blocked</a>{{end}}{{if and .Blocked .Ready}} · {{end}}{{if .Ready}}<a class="ready" href="{{.ReadyURL}}">{{.Ready}} ready</a>{{end}} to enter <span class="name">{{.Environment.Name}}</span></span>{{end}}
+      <span>Into <span class="name">{{.Environment.Name}}</span>: {{if or .Blocked .Ready}}{{if .Blocked}}<a class="bad" href="{{.BlockedURL}}">{{.Blocked}} blocked</a>{{end}}{{if and .Blocked .Ready}} · {{end}}{{if .Ready}}<a class="ready" href="{{.ReadyURL}}">{{.Ready}} can deploy</a>{{end}}{{else}}nothing waiting{{end}}</span>
     </div>
     <div class="flow-env">
       <a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}}</a>
@@ -75,13 +75,13 @@
 </section>
 <div class="grid2">
   <section class="chart">
-    <div class="chart-head"><h2 class="h2">can-i-deploy answers</h2><span class="muted">last 7 days {{.WeekDeployable}} yes · {{.WeekBlocked}} no</span></div>
-    <div class="legend"><span><i class="sw yes"></i>yes</span><span><i class="sw no"></i>no</span></div>
+    <div class="chart-head"><h2 class="h2">Checks</h2><span class="muted">last 7 days · {{.WeekDeployable}} can deploy · {{.WeekBlocked}} blocked</span></div>
+    <div class="legend"><span><i class="sw yes"></i>Can deploy</span><span><i class="sw no"></i>Blocked</span></div>
     {{template "chart" .Answers}}
     <details class="chart-table">
       <summary>View as table</summary>
       <table class="t">
-        <thead><tr><th scope="col">Day</th><th scope="col">Yes</th><th scope="col">No</th></tr></thead>
+        <thead><tr><th scope="col">Day</th><th scope="col">Can deploy</th><th scope="col">Blocked</th></tr></thead>
         <tbody>{{range .Answers.Bars}}<tr><th scope="row">{{.Day}}</th>{{range .Cells}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody>
       </table>
     </details>
@@ -107,7 +107,7 @@
     <h2 class="k">Last 7 days</h2>
     <dl class="lines">
       <div><dt>Deployments</dt><dd>{{.WeekDeployments}}</dd></div>
-      <div><dt>can-i-deploy answers</dt><dd>{{.WeekChecks}}</dd></div>
+      <div><dt>Checks</dt><dd>{{.WeekChecks}}</dd></div>
     </dl>
   </section>
   <section class="card">

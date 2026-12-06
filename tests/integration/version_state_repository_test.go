@@ -79,11 +79,13 @@ func (this *IntegrationSuite) TestVersionStateRepository_ListsTheNewestVersionOf
 	).Scan(&stagingDeployedAt))
 	this.True(stagingDeployedAt.Equal(states[0].DeployedAt))
 	states[0].DeployedAt = time.Time{}
-	this.Equal(model.VersionState{Participant: api, Version: "2.0.0", Environment: staging, Running: true, RanBefore: true}, states[0])
+	this.Equal(model.VersionState{Participant: api, Version: "2.0.0", Environment: staging, Running: true, RunningVersion: "2.0.0", RanBefore: true}, states[0])
 	this.Equal(api, states[1].Participant)
 	this.Equal("2.0.0", states[1].Version)
 	this.Equal(production, states[1].Environment)
 	this.False(states[1].Running)
+	this.Equal("1.0.0", states[1].RunningVersion)
+	this.True(states[1].DeployedAt.IsZero())
 	this.True(states[1].RanBefore)
 	this.Require().NotNil(states[1].LatestCheck)
 	this.Equal(latestCheck.ID, states[1].LatestCheck.ID)
@@ -117,6 +119,7 @@ func (this *IntegrationSuite) TestVersionStateRepository_ListsTheStatesOfAnyVers
 	this.Require().Len(states, 2)
 	this.Equal("staging", states[0].Environment.Name)
 	this.False(states[0].Running)
+	this.Equal("2.0.0", states[0].RunningVersion)
 	this.True(states[0].RanBefore)
 	this.Equal(model.VersionNotDeployed, states[0].ToVersionPageState())
 	this.Equal("production", states[1].Environment.Name)
@@ -147,4 +150,5 @@ func (this *IntegrationSuite) TestVersionStateRepository_ListsTheNewestVersionOf
 	this.Equal("petstore_web", states[1].Participant.Name)
 	this.Equal(production, states[1].Environment)
 	this.False(states[1].Running)
+	this.Empty(states[1].RunningVersion)
 }

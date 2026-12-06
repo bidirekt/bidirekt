@@ -5,7 +5,7 @@
 <div class="head">
   <div>
     <h1>Compatibility</h1>
-    <p class="sub">Can the newest version of each participant go to each environment? A cell is its state there, from the latest can-i-deploy.</p>
+    <p class="sub">Can the newest version of each participant go to each environment? A cell is its state there, from its latest check, and the version running there now.</p>
   </div>
 </div>
 {{if not .Environments}}
@@ -55,7 +55,7 @@
     <tbody>
       {{range .Rows}}
       <tr class="mx-row{{if .Open}} open{{end}}">
-        <th scope="row"><span class="mx-pt"><a class="mx-tog" href="{{.ToggleURL}}" aria-expanded="{{if .Open}}true{{else}}false{{end}}">{{template "icon_chevron" 12}}<span class="sr">checked against</span></a><a class="name" href="{{.ParticipantURL}}">{{.Name}}</a></span></th>
+        <th scope="row"><span class="mx-pt"><a class="mx-tog" href="{{.ToggleURL}}">{{template "icon_chevron" 12}}<span class="sr">{{if .Open}}Hide{{else}}Show{{end}} what {{.Name}} was checked against</span></a><a class="name" href="{{.ParticipantURL}}">{{.Name}}</a></span></th>
         <td>{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}</td>
         {{range .Cells}}<td>{{template "cell" .}}</td>{{end}}
       </tr>
@@ -71,12 +71,18 @@
       <tr class="mx-nb"><td colspan="{{$.Page.Span}}"><span class="muted">nothing deployed in {{.}} to compare with</span></td></tr>
       {{end}}
       {{if not (or .Counterparts .Uncompared)}}
-      <tr class="mx-nb"><td colspan="{{$.Page.Span}}"><span class="muted">No can-i-deploy for {{.Version}} yet.</span></td></tr>
+      <tr class="mx-nb"><td colspan="{{$.Page.Span}}"><span class="muted">No check of {{.Version}} yet.</span></td></tr>
       {{end}}
       {{end}}
       {{end}}
     </tbody>
   </table>
+  <dl class="mx-key" aria-label="What a cell says">
+    <div><dt><span class="mx-st ok">{{template "icon_check" 14}}Deployed</span></dt><dd>the newest version runs there</dd></div>
+    <div><dt><span class="mx-st ready">{{template "icon_ready" 14}}Can deploy</span></dt><dd>its latest check passed</dd></div>
+    <div><dt><span class="mx-st bad">{{template "icon_x" 14}}Blocked</span></dt><dd>its latest check found breaks</dd></div>
+    <div><dt><span class="mx-st none">{{template "icon_deactivated" 14}}Not checked yet</span></dt><dd>never checked there</dd></div>
+  </dl>
   {{template "pager" .Pager}}
   {{else}}
   <div class="empty">
@@ -89,6 +95,6 @@
 {{end}}
 {{end}}
 
-{{define "counterpart"}}{{if not .Checked}}{{else if .Deployable}}<a class="mx-pv ok" href="{{.CheckURL}}">✓ compatible</a>
-{{- else if and .Stored .Breaks}}<a class="mx-pv bad" href="{{.CheckURL}}">✗ {{.Breaks}} {{if eq .Breaks 1}}break{{else}}breaks{{end}}</a>
-{{- else}}<a class="mx-pv bad" href="{{.CheckURL}}">✗ not compatible</a>{{end}}{{end}}
+{{define "counterpart"}}{{if not .Checked}}{{else if .Deployable}}<a class="mx-pv ok" href="{{.CheckURL}}">{{template "icon_check" 12}}Can deploy</a>
+{{- else if and .Stored .Breaks}}<a class="mx-pv bad" href="{{.CheckURL}}">{{template "icon_x" 12}}{{.Breaks}} {{if eq .Breaks 1}}break{{else}}breaks{{end}}</a>
+{{- else}}<a class="mx-pv bad" href="{{.CheckURL}}">{{template "icon_x" 12}}Blocked</a>{{end}}{{end}}

@@ -25,20 +25,20 @@ const (
 var tabLabels = map[Tab]string{
 	TabAttention: "Needs attention",
 	TabBlocked:   "Blocked",
-	TabReady:     "Ready to deploy",
+	TabReady:     "Can deploy",
 	TabAll:       "All",
 }
 
 var unfilteredNothingListed = map[Tab]string{
-	TabAttention: "Nothing needs attention: every newest version is deployed or not yet asked.",
-	TabBlocked:   "Nothing is blocked: no newest version's latest check said no.",
-	TabReady:     "Nothing is ready to deploy: no newest version waits with a yes.",
+	TabAttention: "Nothing needs attention: every newest version is deployed or not checked yet.",
+	TabBlocked:   "Nothing is blocked: no newest version's latest check found breaks.",
+	TabReady:     "Nothing can deploy: no newest version waits with a passing check.",
 }
 
 var filteredNothingListed = map[Tab]string{
 	TabAttention: "needs attention",
 	TabBlocked:   "is blocked",
-	TabReady:     "is ready to deploy",
+	TabReady:     "can deploy",
 }
 
 type ShowCompatibilityPage struct {
@@ -68,11 +68,12 @@ type Row struct {
 }
 
 type Cell struct {
-	Environment model.Environment
-	State       string
-	CheckURL    string
-	CheckedAt   time.Time
-	Breaking    model.BlockingCounterparts
+	Environment    model.Environment
+	State          string
+	RunningVersion string
+	CheckURL       string
+	CheckedAt      time.Time
+	Breaking       model.BlockingCounterparts
 }
 
 type CounterpartRow struct {
@@ -159,7 +160,7 @@ func nothingListedText(input ShowCompatibilityInput, environment *model.Environm
 }
 
 func toCell(state model.VersionState, breaking map[int64]model.BlockingCounterparts) Cell {
-	cell := Cell{Environment: state.Environment, State: pages.CellState(state.ToCellState())}
+	cell := Cell{Environment: state.Environment, State: pages.CellState(state.ToCellState()), RunningVersion: state.RunningVersion}
 	if state.LatestCheck == nil {
 		return cell
 	}

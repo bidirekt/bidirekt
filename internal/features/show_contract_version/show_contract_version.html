@@ -49,8 +49,8 @@
 {{end}}
 {{end}}
 
-{{define "state"}}{{if eq .State "ok"}}{{if .CheckURL}}<a class="mx-st ok" href="{{.CheckURL}}">{{template "icon_check" 14}}Deployed now</a>{{else}}<span class="mx-st ok">{{template "icon_check" 14}}Deployed now</span>{{end}}<span class="mx-why">deployed {{listTime .DeployedAt}}</span>
+{{define "state"}}{{if eq .State "ok"}}{{if .CheckURL}}<a class="mx-st ok" href="{{.CheckURL}}">{{template "icon_check" 14}}Deployed</a>{{else}}<span class="mx-st ok">{{template "icon_check" 14}}Deployed</span>{{end}}<span class="mx-why">deployed {{listTime .DeployedAt}}</span>
 {{- else if eq .State "bad"}}{{template "cell_blocked" .}}
 {{- else if eq .State "ready"}}{{template "cell_ready" .}}
-{{- else if eq .State "was"}}<span class="mx-st none">{{template "icon_rollback" 14}}Not deployed</span><span class="mx-why">ran here before</span>
-{{- else}}{{template "cell_not_asked"}}{{end}}{{end}}
+{{- else if eq .State "was"}}<span class="mx-st none">{{template "icon_rollback" 14}}Not deployed</span><span class="mx-why">ran here before{{with .RunningVersion}} · running <span class="ver">{{.}}</span>{{end}}</span>
+{{- else}}{{template "cell_not_checked" .}}{{end}}{{end}}

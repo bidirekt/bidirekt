@@ -230,7 +230,7 @@ func (this *IntegrationSuite) TestListParticipantChecks_BlockedTabWithoutBlocked
 
 	_, _, body := this.getPage("/participants/petstore_reviews/checks?tab=blocked", this.signInAsAdmin())
 
-	this.Contains(body, `Nothing blocked: no check of <span class="name">petstore_reviews</span> said no.`)
+	this.Contains(body, `Nothing blocked: no check of <span class="name">petstore_reviews</span> was blocked.`)
 	this.NotContains(body, `<table`)
 }
 

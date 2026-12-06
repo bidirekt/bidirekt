@@ -26,7 +26,7 @@
   {{end}}
 </div>
 {{if .Header.Checks}}
-<nav class="chips" aria-label="Answer">
+<nav class="chips" aria-label="Verdict">
   {{range .Tabs}}<a class="chip" href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
 </nav>
 {{end}}
@@ -35,10 +35,10 @@
   <table class="t reflow">
     <thead>
       <tr>
-        <th scope="col">Answer</th>
+        <th scope="col">Verdict</th>
         <th scope="col">Participant</th>
         <th scope="col">Version</th>
-        <th scope="col">Asked</th>
+        <th scope="col">Checked</th>
       </tr>
     </thead>
     <tbody>
@@ -57,7 +57,7 @@
   <div class="empty">
     <div class="ic">{{template "icon_check" 20}}</div>
     <h2 class="h2">No checks yet</h2>
-    <p>Ask whether a version can be deployed to <span class="name">{{$name}}</span>, and the answer shows up here.</p>
+    <p>Check whether a version can deploy to <span class="name">{{$name}}</span>, and the result shows up here.</p>
     <code class="cmd">bidirekt can-i-deploy</code>
   </div>
   {{else if .Name}}
@@ -67,7 +67,7 @@
   {{else}}
   <div class="empty">
     <div class="ic">{{template "icon_check" 20}}</div>
-    <p>Nothing blocked: no check in <span class="name">{{$name}}</span> said no.</p>
+    <p>Nothing blocked: no check in <span class="name">{{$name}}</span> was blocked.</p>
   </div>
   {{end}}
 </section>

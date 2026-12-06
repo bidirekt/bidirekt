@@ -3,13 +3,14 @@ package model
 import "time"
 
 type VersionState struct {
-	Participant Participant
-	Version     string
-	Environment Environment
-	Running     bool
-	DeployedAt  time.Time
-	LatestCheck *StateCheck
-	RanBefore   bool
+	Participant    Participant
+	Version        string
+	Environment    Environment
+	Running        bool
+	RunningVersion string
+	DeployedAt     time.Time
+	LatestCheck    *StateCheck
+	RanBefore      bool
 }
 
 type StateCheck struct {

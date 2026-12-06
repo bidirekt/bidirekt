@@ -32,12 +32,13 @@ type ShowContractVersionPage struct {
 }
 
 type EnvironmentRow struct {
-	Environment model.Environment
-	State       string
-	DeployedAt  time.Time
-	CheckURL    string
-	CheckedAt   time.Time
-	Breaking    model.BlockingCounterparts
+	Environment    model.Environment
+	State          string
+	RunningVersion string
+	DeployedAt     time.Time
+	CheckURL       string
+	CheckedAt      time.Time
+	Breaking       model.BlockingCounterparts
 }
 
 type ShownFile struct {
@@ -53,7 +54,7 @@ func newShowContractVersionPage(output ShowContractVersionOutput) ShowContractVe
 	}
 
 	for _, state := range output.States {
-		row := EnvironmentRow{Environment: state.Environment, State: versionStates[state.ToVersionPageState()], DeployedAt: state.DeployedAt}
+		row := EnvironmentRow{Environment: state.Environment, State: versionStates[state.ToVersionPageState()], RunningVersion: state.RunningVersion, DeployedAt: state.DeployedAt}
 		if state.LatestCheck != nil {
 			row.CheckURL = checkURL(state.LatestCheck.ID)
 			row.CheckedAt = state.LatestCheck.CreatedAt
