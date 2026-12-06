@@ -339,5 +339,6 @@ func (this *IntegrationSuite) TestListParticipantChecks_UnknownParticipantIsNotF
 
 	this.Equal(http.StatusNotFound, status)
 	this.Equal("text/html; charset=utf-8", header.Get("Content-Type"))
-	this.Contains(body, "Not Found")
+	this.Contains(body, "<h1>No participant named ghost</h1>")
+	this.Contains(body, `<a class="btn primary" href="/participants">Back to participants</a>`)
 }

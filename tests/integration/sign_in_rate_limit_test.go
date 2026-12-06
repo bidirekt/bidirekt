@@ -24,7 +24,7 @@ const (
 	rateLimitBiaEmail       = "bia@x.com"
 	rateLimitPassword       = "rate-limit-correct-horse"
 	rateLimitWrongPassword  = "rate-limit-wrong-horse"
-	rateLimitTooManyMessage = "too many attempts, try again later"
+	rateLimitTooManyMessage = "Too many attempts, try again later"
 	rateLimitTooManyBody    = `{"message":"too many attempts, try again later"}`
 	rateLimitForeignOrigin  = "https://evil.example"
 )

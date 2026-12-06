@@ -186,8 +186,10 @@ func (this *IntegrationSuite) TestShowParticipantOverview_UnknownParticipantAndT
 		status, header, body := this.getPage(path, cookie)
 		this.Equal(http.StatusNotFound, status, path)
 		this.Equal("text/html; charset=utf-8", header.Get("Content-Type"), path)
-		this.Contains(body, "Not Found", path)
+		this.Contains(body, `<div class="code-n">404</div>`, path)
 	}
+	_, _, ghost := this.getPage("/participants/ghost", cookie)
+	this.Contains(ghost, "<h1>No participant named ghost</h1>")
 }
 
 func (this *IntegrationSuite) TestShowParticipantOverview_SignedOutIsRedirectedToSignIn() {

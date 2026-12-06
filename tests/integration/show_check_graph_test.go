@@ -151,7 +151,7 @@ func (this *IntegrationSuite) TestShowCheck_ASubgraphBreakingAConsumerOfItsGraph
 
 	body := this.checkPageForGraphPage("petstore_reviews", "2.1.0")
 
-	this.Contains(body, `<span class="op-prop">FIELD</span><span>Pet.rating</span></div>`)
+	this.Contains(body, `<span>Pet.rating</span></div>`)
 	this.Contains(body, `<b class="name">petstore_reviews</b> (via petstore_graph) provides it as <code>String!</code>, but <b class="name">petstore_web</b> reads <code>Int!</code>`)
 	this.Contains(body, `<div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_reviews</b>: provide it as Int!</p></div><div class="fix"><p><b>petstore_web</b>: read it as String! there</p></div>`)
 	this.Contains(body, `<li><span class="op-kind">query</span><span>pet</span><span class="at">returns</span><span>at &#34;$.rating&#34;</span></li>`)

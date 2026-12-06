@@ -111,7 +111,7 @@ func (this *IntegrationSuite) TestSameBreakCount_OneCheckShowsTheSameBreakCountO
 
 	status, _, checkPage := this.getPage("/checks/"+check, cookie)
 	this.Require().Equal(http.StatusOK, status, checkPage)
-	this.Contains(checkPage, `<span class="prop">FIELD</span><span>Pet.status</span><span class="badge">2 places</span>`)
+	this.Contains(checkPage, `<span>Pet.status</span><span class="badge">2 places</span>`)
 	this.Contains(checkPage, `<b class="name">petstore_api</b> now answers <code>GET /pets/*</code> only with 200, but <b class="name">petstore_web</b> still reads response 404`)
 	this.Contains(checkPage, `<b class="name">petstore_api</b> removed <code>POST /pets/*/adopt</code>, but <b class="name">petstore_web</b> still calls it`)
 	this.Contains(checkPage, `<span class="name">petstore_web</span><span class="res bad">`)

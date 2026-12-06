@@ -19,10 +19,10 @@ const (
 	deactivateUserEmail        = "ana@x.com"
 	deactivateUserPassword     = "deactivate-user-correct-horse"
 	deactivateUserLinkToken    = "deactivate-user-pending-token"
-	deactivateUserNotFoundPage = "<h1>user not found</h1>"
+	deactivateUserNotFoundPage = "<h1>User not found</h1>"
 	deactivateUserErrorStatus  = `<div class="code-n">404</div>`
 	deactivateUserNotice       = `<div class="flash" role="status">`
-	deactivateUserLinkNotValid = "this link is no longer valid, ask your admin for a new one"
+	deactivateUserLinkNotValid = "This link is no longer valid, ask your admin for a new one"
 )
 
 func (this *IntegrationSuite) deactivateUser(userID string) (status int, header http.Header, body string) {

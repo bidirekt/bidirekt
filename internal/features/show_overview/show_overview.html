@@ -75,7 +75,7 @@
 </section>
 <div class="grid2">
   <section class="chart">
-    <div class="chart-head"><h2 class="h2">Checks</h2><span class="muted">last 7 days · {{.WeekDeployable}} can deploy · {{.WeekBlocked}} blocked</span></div>
+    <div class="chart-head"><h2 class="h2">Checks</h2><span class="muted">last {{.ChartDays}} days · {{.DeployableTotal}} can deploy · {{.BlockedTotal}} blocked</span></div>
     <div class="legend"><span><i class="sw yes"></i>Can deploy</span><span><i class="sw no"></i>Blocked</span></div>
     {{template "chart" .Answers}}
     <details class="chart-table">
@@ -87,7 +87,7 @@
     </details>
   </section>
   <section class="chart">
-    <div class="chart-head"><h2 class="h2">Deployments</h2><span class="muted">last 7 days {{.WeekDeployments}}</span></div>
+    <div class="chart-head"><h2 class="h2">Deployments</h2><span class="muted">last {{.ChartDays}} days · {{.DeploymentsTotal}}</span></div>
     {{template "chart" .Deployments}}
     <details class="chart-table">
       <summary>View as table</summary>
@@ -102,13 +102,6 @@
   <section class="card">
     <h2 class="k">Participants</h2>
     <b class="big">{{.Participants}}</b>
-  </section>
-  <section class="card">
-    <h2 class="k">Last 7 days</h2>
-    <dl class="lines">
-      <div><dt>Deployments</dt><dd>{{.WeekDeployments}}</dd></div>
-      <div><dt>Checks</dt><dd>{{.WeekChecks}}</dd></div>
-    </dl>
   </section>
   <section class="card">
     <h2 class="k">Would be broken</h2>

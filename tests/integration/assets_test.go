@@ -91,7 +91,7 @@ func (this *IntegrationSuite) TestUnhappyPath_AssetsAreServedOnlyAtTheirExactPat
 }
 
 var restSectionRules = []string{
-	".ep{", ".group-label+.ep{", ".ep-title{", ".meth{", ".prop{", ".ix{", ".ix-name{", ".brk{", ".brk svg{",
+	".ep{", ".group-label+.ep{", ".ep-title{", ".meth{", ".ix{", ".ix-name{", ".brk{", ".brk svg{",
 	".places{", ".places li{", ".places li:first-child{", ".places .at{", ".places .cf{",
 }
 

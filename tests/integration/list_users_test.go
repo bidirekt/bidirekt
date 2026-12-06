@@ -117,13 +117,12 @@ func listUsersEmailsIn(body string) (emails []string) {
 	return emails
 }
 
-func (this *IntegrationSuite) TestListUsers_OnePageIsShownWithBothDirectionsOff() {
+func (this *IntegrationSuite) TestListUsers_OnePageShowsOnlyTheCount() {
 	status, _, body := this.getPage("/users", this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status)
 	this.Contains(body, "<span>Showing 1–2 of 2</span>")
-	this.Contains(body, `<span class="off">‹ Previous</span>`)
-	this.Contains(body, `<span class="off">Next ›</span>`)
+	this.NotContains(body, `class="pager"`)
 }
 
 func (this *IntegrationSuite) TestListUsers_AnswersNotFoundForAPagePastTheLastOrNotCanonical() {

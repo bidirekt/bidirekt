@@ -2,7 +2,7 @@
 
 {{define "content"}}
 <div class="head"><h1>Profile</h1></div>
-{{if and .Page.Message (not .Page.Field)}}<div class="alert" role="alert">{{template "icon_error" 16}}<span>{{.Page.Message}}</span></div>{{end}}
+{{if and .Page.Message (not .Page.Field)}}<div class="alert" role="alert">{{template "icon_error" 16}}<span>{{sentence .Page.Message}}</span></div>{{end}}
 <section class="sheet pad ident" aria-label="Your account">
   <span class="av">{{template "icon_user" 18}}</span>
   <div>
@@ -16,23 +16,22 @@
     <div class="form">
       <div class="field">
         <label for="current_password">Current password</label>
-        <input class="input" id="current_password" name="current_password" type="password" autocomplete="current-password" required{{if not .Page.Field}} autofocus{{end}}{{if eq .Page.Field "current_password"}} autofocus aria-invalid="true" aria-describedby="current_password-err"{{end}}>
-        {{if eq .Page.Field "current_password"}}<p class="err" id="current_password-err">{{template "icon_error" 14}}<span>{{.Page.Message}}</span></p>{{end}}
+        <input class="input" id="current_password" name="current_password" type="password" autocomplete="current-password" required{{if eq .Page.Field "current_password"}} autofocus aria-invalid="true" aria-describedby="current_password-err"{{end}}>
+        {{if eq .Page.Field "current_password"}}<p class="err" id="current_password-err">{{template "icon_error" 14}}<span>{{sentence .Page.Message}}</span></p>{{end}}
       </div>
       <div class="field">
         <label for="new_password">New password</label>
         <input class="input" id="new_password" name="new_password" type="password" autocomplete="new-password" required{{if eq .Page.Field "new_password"}} autofocus aria-invalid="true" aria-describedby="new_password-err"{{end}}>
-        {{if eq .Page.Field "new_password"}}<p class="err" id="new_password-err">{{template "icon_error" 14}}<span>{{.Page.Message}}</span></p>{{end}}
-        <p class="hint">8 to 128 characters. A long passphrase works well.</p>
+        {{if eq .Page.Field "new_password"}}<p class="err" id="new_password-err">{{template "icon_error" 14}}<span>{{sentence .Page.Message}}</span></p>
+        {{- else}}<p class="hint">8 to 128 characters. A long passphrase works well.</p>{{end}}
       </div>
-      <p class="hint">Changing your password doesn't revoke your API keys.</p>
     </div>
     <div class="form-foot"><button type="submit" class="btn primary">Change password</button></div>
   </form>
   <aside class="sheet aside" aria-label="About passwords">
     <h2>About passwords</h2>
     <ul>
-      <li>8 to 128 characters.</li>
+      <li>Changing your password doesn't revoke your API keys.</li>
       {{if not .ManagesUsers}}<li>Forgot the current one? Ask your broker's admin for a reset link.</li>{{end}}
     </ul>
   </aside>

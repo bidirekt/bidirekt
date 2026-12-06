@@ -19,8 +19,8 @@ const (
 	setPasswordOldPassword     = "ana-correct-horse-battery"
 	setPasswordNewPassword     = "ana-new-staple-for-the-horse"
 	setPasswordOtherPassword   = "ana-another-staple-for-the-horse"
-	setPasswordLinkInvalid     = "this link is no longer valid, ask your admin for a new one"
-	setPasswordPasswordInvalid = "the password must have 8 to 128 characters"
+	setPasswordLinkInvalid     = "This link is no longer valid, ask your admin for a new one"
+	setPasswordPasswordInvalid = "The password must have 8 to 128 characters"
 	setPasswordFixedExpiry     = "2099-01-02 03:04:00+00"
 	setPasswordForLine         = `<p>For ` + setPasswordUserEmail + `</p>`
 	setPasswordExpiryLine      = `<p>This link works once, until <time class="time" datetime="2099-01-02T03:04:00Z" title="2099-01-02 03:04 UTC">2099-01-02 03:04 UTC</time></p>`

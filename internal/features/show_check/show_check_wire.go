@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/model"
@@ -24,7 +23,6 @@ type ShowCheckPage struct {
 	EnvironmentURL string
 	Report         breakreport.Report
 	Counterparts   []CounterpartRow
-	ComparedWith   string
 	DrawnSections  []string
 }
 
@@ -44,15 +42,12 @@ func newShowCheckPage(output ShowCheckOutput) ShowCheckPage {
 		Report:         report,
 	}
 	drawn := map[string]bool{}
-	names := make([]string, 0, len(report.Counterparts))
 	for _, counterpart := range report.Counterparts {
 		page.Counterparts = append(page.Counterparts, toCounterpartRow(counterpart, output.CounterpartURLs))
-		names = append(names, counterpart.Name)
 		for _, protocol := range counterpart.Protocols {
 			drawn[protocol.ReportKey] = true
 		}
 	}
-	page.ComparedWith = strings.Join(names, ", ")
 	page.DrawnSections = slices.Sorted(maps.Keys(drawn))
 
 	return page

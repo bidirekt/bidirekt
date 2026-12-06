@@ -81,7 +81,7 @@ func (this *IntegrationSuite) TestUnhappyPath_UnknownPageAnswers404AsHTMLWithCSP
 	this.Contains(body, "<!doctype html>")
 	this.Contains(body, `<div class="code-n">404</div>`)
 	this.Contains(body, "<h1>Not Found</h1>")
-	this.Contains(body, pageErrorsTryAgain)
+	this.NotContains(body, "Try again")
 	this.Contains(body, pageErrorsGoToOverview)
 	this.Contains(body, `src="/assets/htmx.min.js"`)
 	this.NotContains(body, "<style")
@@ -107,7 +107,7 @@ func (this *IntegrationSuite) TestUnhappyPath_PageFailureAnswers500AsSomethingWe
 	this.Equal("text/html; charset=utf-8", header.Get("Content-Type"))
 	this.Equal(pageContentSecurityPolicy, header.Get("Content-Security-Policy"))
 	this.Contains(body, `<div class="code-n">500</div>`)
-	this.Contains(body, "<h1>something went wrong</h1>")
+	this.Contains(body, "<h1>Something went wrong</h1>")
 	this.NotContains(body, "database exploded")
 	this.Contains(body, pageErrorsTryAgain)
 	this.Contains(body, pageErrorsGoToOverview)
@@ -124,7 +124,7 @@ func (this *IntegrationSuite) TestUnhappyPath_PageFiberErrorKeepsItsCodeAndMessa
 	this.Equal(http.StatusConflict, status)
 	this.Equal("text/html; charset=utf-8", header.Get("Content-Type"))
 	this.Contains(body, `<div class="code-n">409</div>`)
-	this.Contains(body, "<h1>that email is already taken</h1>")
+	this.Contains(body, "<h1>That email is already taken</h1>")
 }
 
 func (this *IntegrationSuite) TestUnhappyPath_HtmxPagePostRefusedWith403DoesNotPushTheFormURL() {
@@ -134,7 +134,7 @@ func (this *IntegrationSuite) TestUnhappyPath_HtmxPagePostRefusedWith403DoesNotP
 	status, header, body := this.sendPageErrorsRequest(req)
 	this.Equal(http.StatusForbidden, status)
 	this.Equal("text/html; charset=utf-8", header.Get("Content-Type"))
-	this.Contains(body, "<h1>forbidden</h1>")
+	this.Contains(body, "<h1>Forbidden</h1>")
 	this.NotContains(body, "Try again")
 	this.Contains(body, pageErrorsGoToOverview)
 	this.Equal("false", header.Get("HX-Push-Url"))
@@ -153,7 +153,7 @@ func (this *IntegrationSuite) TestUnhappyPath_HtmxPagePostFailureAnswers500Witho
 
 	status, header, body := this.sendPageErrorsRequest(req)
 	this.Equal(http.StatusInternalServerError, status)
-	this.Contains(body, "<h1>something went wrong</h1>")
+	this.Contains(body, "<h1>Something went wrong</h1>")
 	this.NotContains(body, "Try again")
 	this.Contains(body, pageErrorsGoToOverview)
 	this.Contains(body, pageErrorsSignOutForm)

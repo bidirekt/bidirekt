@@ -240,8 +240,11 @@ func (this *IntegrationSuite) TestShowContractVersion_UnknownOrUnreadableVersion
 		status, header, body := this.getPage(path, cookie)
 		this.Equal(http.StatusNotFound, status, path)
 		this.Equal("text/html; charset=utf-8", header.Get("Content-Type"), path)
-		this.Contains(body, "Not Found", path)
+		this.Contains(body, `<div class="code-n">404</div>`, path)
 	}
+	_, _, missing := this.getPage("/participants/version_web/versions/9.9.9", cookie)
+	this.Contains(missing, "<h1>No version 9.9.9 of version_web</h1>")
+	this.Contains(missing, `<a class="btn primary" href="/participants">Back to participants</a>`)
 }
 
 func (this *IntegrationSuite) TestShowContractVersion_ReadUserSeesThePageWithoutWriteActions() {

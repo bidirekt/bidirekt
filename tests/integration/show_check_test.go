@@ -245,7 +245,7 @@ func (this *IntegrationSuite) TestShowCheck_ShowsAConsumerSideNoWithItsBreaksGro
 	this.Contains(body, `<b class="name">petstore_web</b> calls <code>GET /admin</code>, but <b class="name">petstore_admin</b> is not deployed in <b class="name">production</b>`)
 	this.Contains(body, `<b class="name">petstore_web</b> calls <code>GET /ghosts</code>, but <b class="name">ghost</b> is not deployed in <b class="name">production</b>`)
 
-	this.Contains(body, `<span class="prop">FIELD</span><span>Pet.status</span><span class="badge">2 places</span>`)
+	this.Contains(body, `<span>Pet.status</span><span class="badge">2 places</span>`)
 	this.Contains(body, `<b class="name">petstore_web</b> reads it, but <b class="name">petstore_api</b> doesn&#39;t provide it`)
 	this.Contains(body, `<div class="fixes"><div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: stop reading it, or handle its absence in the code and mark it optional</p></div><div class="fix"><p><b>petstore_api</b>: provide it</p></div></div>`)
 	this.Contains(body, `<div class="fixes"><div class="fix"><p><b>petstore_reviews</b>: deploy it to production first</p></div></div>`)
@@ -407,12 +407,12 @@ func (this *IntegrationSuite) TestShowCheck_YesSaysWhatItWasComparedWithAndLists
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Contains(body, `<p class="res ok">`+showCheckTick+`Can deploy</p>`)
 	this.Contains(body, `<a class="ver" href="/participants/petstore_reviews/versions/1.0.0">1.0.0</a> can go to <a class="name" href="`)
-	this.Contains(body, `<p class="sub">compared with: petstore_api</p>`)
+	this.NotContains(body, `compared with:`)
+	this.Contains(body, `<title>Can deploy · petstore_reviews 1.0.0 to production · Bidirekt</title>`)
 	this.Contains(body, `<h2 class="h2">Checked against</h2>`)
 	this.Contains(body, `<div class="cp-row"><span class="role">PROVIDER</span><a class="name" href="/participants/petstore_api">petstore_api</a><span class="res ok">`+showCheckTick+`Can deploy</span></div>`)
 	this.NotContains(body, `<details`)
 	this.NotContains(body, showCheckNotStored)
-	this.Contains(showCheckLines(body), "compared with: petstore_api")
 }
 
 func (this *IntegrationSuite) TestShowCheck_YesWithNothingToCompareSaysNothingIsDeployedToCompareWith() {
@@ -491,6 +491,9 @@ func (this *IntegrationSuite) TestShowCheck_UnknownOrInvalidIdIsNotFound() {
 		status, header, body := this.getPage(path, cookie)
 		this.Equal(http.StatusNotFound, status, path)
 		this.Equal("text/html; charset=utf-8", header.Get("Content-Type"), path)
-		this.Contains(body, "Not Found", path)
+		this.Contains(body, `<div class="code-n">404</div>`, path)
 	}
+	_, _, missing := this.getPage("/checks/999", cookie)
+	this.Contains(missing, "<h1>No check with ID 999</h1>")
+	this.Contains(missing, `<a class="btn primary" href="/activity?type=checks">See all checks</a>`)
 }

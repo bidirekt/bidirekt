@@ -147,7 +147,7 @@ func (this *IntegrationSuite) TestShowOverview_ShowsTheHeadlineTheFlowTheChartsA
 
 	today := time.Now().UTC()
 	answers := this.chartOfShowOverview(body, "Checks")
-	this.Contains(answers, `<span class="muted">last 7 days · 1 can deploy · 2 blocked</span>`)
+	this.Contains(answers, `<span class="muted">last 14 days · 1 can deploy · 3 blocked</span>`)
 	this.Contains(answers, `<div class="ticks" aria-hidden="true"><span>4</span><span>2</span><span>0</span></div>`)
 	this.Equal(14, strings.Count(answers, `<div class="bar" tabindex="0"`))
 	this.Contains(answers, `<div class="bar" tabindex="0" aria-label="`+today.Format("Jan 2")+`: 1 can deploy · 2 blocked"><svg viewBox="0 0 24 140" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="yes" d="M0 105 H24 V140 H0 Z"/><path class="no" d="M0 103 V37 Q0 33 4 33 H20 Q24 33 24 37 V103 Z"/></svg><span class="tip" aria-hidden="true"><b>`+today.Format("Jan 2")+`</b> 1 can deploy · 2 blocked</span></div>`)
@@ -160,14 +160,13 @@ func (this *IntegrationSuite) TestShowOverview_ShowsTheHeadlineTheFlowTheChartsA
       <summary>View as table</summary>`)
 
 	deployments := this.chartOfShowOverview(body, "Deployments")
-	this.Contains(deployments, `<span class="muted">last 7 days 7</span>`)
+	this.Contains(deployments, `<span class="muted">last 14 days · 7</span>`)
 	this.Contains(deployments, `aria-label="`+today.Format("Jan 2")+`: 7 deployments"`)
 	this.Contains(deployments, `<tr><th scope="row">`+today.Format("Jan 2")+`</th><td>7</td></tr>`)
 
 	this.Contains(body, `<h2 class="k">Participants</h2>
     <b class="big">4</b>`)
-	this.Contains(body, `<div><dt>Deployments</dt><dd>7</dd></div>
-      <div><dt>Checks</dt><dd>3</dd></div>`)
+	this.NotContains(body, `Last 7 days`)
 	this.Contains(body, `<h2 class="k">Would be broken</h2>
     <b class="big">1</b>`)
 	this.Contains(body, `<p class="overview-foot"><a href="/activity">See all activity</a></p>`)
@@ -267,8 +266,8 @@ func (this *IntegrationSuite) TestShowOverview_NothingPublishedYet() {
 
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Contains(body, `<div class="headline"><b>Nothing published yet</b>`)
-	this.Contains(body, `<span class="muted">last 7 days · 0 can deploy · 0 blocked</span>`)
-	this.Contains(body, `<span class="muted">last 7 days 0</span>`)
+	this.Contains(body, `<span class="muted">last 14 days · 0 can deploy · 0 blocked</span>`)
+	this.Contains(body, `<span class="muted">last 14 days · 0</span>`)
 	this.Contains(body, `<div class="ticks" aria-hidden="true"><span>2</span><span>1</span><span>0</span></div>`)
 	this.NotContains(body, `<path class=`)
 	this.NotContains(body, `class="steps"`)

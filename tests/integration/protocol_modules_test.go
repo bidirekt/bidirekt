@@ -236,7 +236,7 @@ func (this *IntegrationSuite) assertGraphQLFlowForProtocolModules(flow protocolM
 	this.JSONEq(protocolModulesConsumerResults, string(validate.Results))
 
 	this.Contains(flow.checkPage, `<link rel="stylesheet" href="/assets/protocols/operations.css">`)
-	this.Contains(flow.checkPage, `<div class="op-title"><span class="op-prop">FIELD</span><span>Pet.name</span></div>`)
+	this.Contains(flow.checkPage, `<div class="op-title"><span>Pet.name</span></div>`)
 	this.Contains(flow.checkPage, `<li><span class="op-kind">query</span><span>pet</span><span class="at">returns</span><span>at &#34;$.name&#34;</span></li>`)
 	this.NotContains(flow.checkPage, `/assets/protocols/endpoints.css`)
 }

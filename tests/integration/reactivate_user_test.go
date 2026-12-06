@@ -19,7 +19,7 @@ const (
 	reactivateUserEmail        = "ana@x.com"
 	reactivateUserPassword     = "reactivate-user-correct-horse"
 	reactivateUserLinkToken    = "reactivate-user-pending-token"
-	reactivateUserNotFoundPage = "<h1>user not found</h1>"
+	reactivateUserNotFoundPage = "<h1>User not found</h1>"
 	reactivateUserErrorStatus  = `<div class="code-n">404</div>`
 	reactivateUserNotice       = `<div class="flash" role="status">`
 )

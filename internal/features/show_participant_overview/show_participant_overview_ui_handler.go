@@ -44,7 +44,7 @@ func (this *ShowParticipantOverviewUiHandler) Handle(ctx fiber.Ctx) error {
 
 	output := this.useCase.Execute(ctx.Context(), ShowParticipantOverviewInput{Name: name, CallsPage: callsPage, CalledByPage: calledByPage})
 	if output.Status == ParticipantNotFound {
-		return respond.NotFound(ctx)
+		return respond.Missing(ctx, "No participant named "+name, pages.BackLink{URL: "/participants", Label: "Back to participants"})
 	}
 
 	callsPager, ok := pages.NewPager(ctx, callsPageParam, callsPage, output.CallsTotal)

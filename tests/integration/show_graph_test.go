@@ -265,4 +265,8 @@ func (this *IntegrationSuite) TestShowGraph_ANameWithoutPublishedSubgraphsIsNotF
 		status, _, _ := this.getPage(path, this.signInAsAdmin())
 		this.Equal(http.StatusNotFound, status, path)
 	}
+
+	_, _, body := this.getPage("/graphs/petstore_api", this.signInAsAdmin())
+	this.Contains(body, "<h1>No GraphQL graph named petstore_api</h1>")
+	this.Contains(body, `<a class="btn primary" href="/participants">Back to participants</a>`)
 }

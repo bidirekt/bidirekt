@@ -17,7 +17,7 @@ const (
 	adminRoutesReaderEmail  = "rui@x.com"
 	adminRoutesAdminEmail   = "admin@example.com"
 	adminRoutesUserPassword = "admin-routes-correct-horse"
-	adminRoutesNoAccess     = "you don&#39;t have access"
+	adminRoutesNoAccess     = "You don&#39;t have access"
 )
 
 type adminRoutesRequest struct {

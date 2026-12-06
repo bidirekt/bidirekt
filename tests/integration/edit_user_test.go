@@ -12,10 +12,10 @@ import (
 
 const (
 	editUserPassword          = "edit-user-correct-horse"
-	editUserEmailAlreadyInUse = "email already in use"
-	editUserInvalidEmail      = "invalid email"
-	editUserInvalidPermission = "invalid permission"
-	editUserUserNotFoundPage  = "<h1>user not found</h1>"
+	editUserEmailAlreadyInUse = "Email already in use"
+	editUserInvalidEmail      = "Invalid email"
+	editUserInvalidPermission = "Invalid permission"
+	editUserUserNotFoundPage  = "<h1>User not found</h1>"
 	editUserErrorStatus       = `<div class="code-n">404</div>`
 	editUserNotFoundPage      = "<h1>Not Found</h1>"
 	editUserReadDescription   = "Sees every data screen and their own profile; runs can-i-deploy and validate."

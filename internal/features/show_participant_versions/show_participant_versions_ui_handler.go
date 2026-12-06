@@ -39,7 +39,7 @@ func (this *ShowParticipantVersionsUiHandler) Handle(ctx fiber.Ctx) error {
 
 	output := this.useCase.Execute(ctx.Context(), ShowParticipantVersionsInput{Name: name, Page: page})
 	if output.Status == ParticipantVersionsParticipantNotFound {
-		return respond.NotFound(ctx)
+		return respond.Missing(ctx, "No participant named "+name, pages.BackLink{URL: "/participants", Label: "Back to participants"})
 	}
 
 	pager, ok := pages.NewPager(ctx, pageParam, page, output.Total)

@@ -2,6 +2,7 @@ package show_environment
 
 import (
 	"embed"
+	"strconv"
 
 	"github.com/bidirekt/bidirekt/internal/components/access"
 	"github.com/bidirekt/bidirekt/internal/components/pages"
@@ -43,7 +44,7 @@ func (this *ShowEnvironmentUiHandler) Handle(ctx fiber.Ctx) error {
 	}
 	output := this.useCase.Execute(ctx.Context(), input)
 	if output.Status == EnvironmentNotFound {
-		return respond.NotFound(ctx)
+		return respond.Missing(ctx, "No environment with ID "+strconv.FormatInt(environmentID, 10), pages.BackLink{URL: "/environments", Label: "Back to environments"})
 	}
 
 	pager, ok := pages.NewPager(ctx, pageParam, page, output.Total)

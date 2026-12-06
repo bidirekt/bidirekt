@@ -19,9 +19,9 @@ const (
 	revokeUserAPIKeyPassword     = "revoke-user-api-key-correct-horse"
 	revokeUserAPIKeyName         = "ana-laptop"
 	revokeUserAPIKeyNotice       = `<div class="flash" role="status">`
-	revokeUserAPIKeyNoAccess     = "you don&#39;t have access"
+	revokeUserAPIKeyNoAccess     = "You don&#39;t have access"
 	revokeUserAPIKeyNotFound     = "<h1>API key not found</h1>"
-	revokeUserAPIKeyUserNotFound = "<h1>user not found</h1>"
+	revokeUserAPIKeyUserNotFound = "<h1>User not found</h1>"
 )
 
 func revokeUserAPIKeyPath(userID, keyID string) string {

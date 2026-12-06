@@ -16,8 +16,8 @@ const (
 	listUserAPIKeysAnaEmail      = "ana@x.com"
 	listUserAPIKeysBiaEmail      = "bia@x.com"
 	listUserAPIKeysPassword      = "list-user-api-keys-correct-horse"
-	listUserAPIKeysNoAccess      = "you don&#39;t have access"
-	listUserAPIKeysUserNotFound  = "<h1>user not found</h1>"
+	listUserAPIKeysNoAccess      = "You don&#39;t have access"
+	listUserAPIKeysUserNotFound  = "<h1>User not found</h1>"
 	listUserAPIKeysPageNotFound  = "<h1>Not Found</h1>"
 	listUserAPIKeysEmptyState    = `<h2 class="h2">No API keys yet.</h2>`
 	listUserAPIKeysNewKeyPath    = "/profile/api-keys/new"

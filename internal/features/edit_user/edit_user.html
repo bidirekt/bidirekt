@@ -15,7 +15,7 @@
       <div class="field">
         <label for="email">Email</label>
         <input class="input" id="email" name="email" type="text" inputmode="email" autocomplete="off" value="{{.Page.Email}}" required{{if not .Page.Field}} autofocus{{end}}{{if eq .Page.Field "email"}} autofocus aria-invalid="true" aria-describedby="email-err"{{end}}>
-        {{if eq .Page.Field "email"}}<p class="err" id="email-err">{{template "icon_error" 14}}<span>{{.Page.Message}}</span></p>{{end}}
+        {{if eq .Page.Field "email"}}<p class="err" id="email-err">{{template "icon_error" 14}}<span>{{sentence .Page.Message}}</span></p>{{end}}
       </div>
       <div class="field">
         <span class="lbl" id="permission-label">Permission</span>
@@ -23,8 +23,7 @@
           <label class="radio"><input type="radio" name="permission" value="read" required{{if eq .Page.Permission "read"}} checked{{end}}{{if eq .Page.Field "permission"}} autofocus{{end}}><span><span class="mono">read</span><small>Sees every data screen and their own profile; runs can-i-deploy and validate.</small></span></label>
           <label class="radio"><input type="radio" name="permission" value="write" required{{if eq .Page.Permission "write"}} checked{{end}}><span><span class="mono">write</span><small>Everything read does, plus publishing contracts, recording deployments, and creating participants and environments, and renaming environments.</small></span></label>
         </div>
-        {{if eq .Page.Field "permission"}}<p class="err" id="permission-err">{{template "icon_error" 14}}<span>{{.Page.Message}}</span></p>{{end}}
-        <p class="hint">Admin can't be granted: a broker has exactly one.</p>
+        {{if eq .Page.Field "permission"}}<p class="err" id="permission-err">{{template "icon_error" 14}}<span>{{sentence .Page.Message}}</span></p>{{end}}
       </div>
     </div>
     <div class="form-foot"><button type="submit" class="btn primary">Save</button><a class="btn" href="{{.Page.UsersPath}}">Cancel</a></div>

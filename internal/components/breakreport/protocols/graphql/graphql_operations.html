@@ -19,7 +19,7 @@
   <p class="group-label">Fields</p>
   {{range .Fields}}
   <div class="op">
-    <div class="op-title"><span class="op-prop">FIELD</span><span>{{.Field}}</span>{{if gt (len .Places) 1}}<span class="badge">{{len .Places}} places</span>{{end}}</div>
+    <div class="op-title"><span>{{.Field}}</span>{{if gt (len .Places) 1}}<span class="badge">{{len .Places}} places</span>{{end}}</div>
     <p class="op-brk">{{template "icon_x" 14}}<span>{{template "phrase" .Sentence}}</span></p>
     {{template "fixes" .Fixes}}
     <ul class="op-places">
