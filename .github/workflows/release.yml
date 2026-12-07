@@ -29,6 +29,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,7 +52,9 @@ jobs:
             type=semver,pattern={{major}}
           labels: |
             org.opencontainers.image.licenses=BUSL-1.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -57,12 +62,17 @@ jobs:
           build-args: VERSION=${{ steps.meta.outputs.version }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+      - name: Sign the image
+        run: cosign sign --yes "ghcr.io/bidirekt/broker@${DIGEST}"
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
 
   binaries:
     needs: image
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,6 +82,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: v2.18.2
@@ -79,3 +90,32 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+          IMAGE_DIGEST: ${{ needs.image.outputs.digest }}
+
+  verify:
+    needs: [image, binaries]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      IDENTITY: https://github.com/bidirekt/bidirekt/.github/workflows/release.yml@refs/tags/${{ github.ref_name }}
+      ISSUER: https://token.actions.githubusercontent.com
+    steps:
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Verify the image signature
+        run: |
+          cosign verify "ghcr.io/bidirekt/broker@${DIGEST}" \
+            --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer "$ISSUER"
+        env:
+          DIGEST: ${{ needs.image.outputs.digest }}
+      - name: Verify the checksums signature
+        run: |
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern checksums.txt --pattern checksums.txt.sigstore.json
+          cosign verify-blob --bundle checksums.txt.sigstore.json \
+            --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer "$ISSUER" \
+            checksums.txt
+        env:
+          GH_TOKEN: ${{ github.token }}

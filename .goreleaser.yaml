@@ -28,6 +28,12 @@ archives:
 checksum:
   name_template: checksums.txt
 
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args: ["sign-blob", "--yes", "--bundle=${signature}", "${artifact}"]
+
 changelog:
   use: github-native
 
@@ -37,4 +43,17 @@ release:
   header: |
     ```
     docker pull ghcr.io/bidirekt/broker:{{ .Version }}
+    docker pull ghcr.io/bidirekt/broker@{{ .Env.IMAGE_DIGEST }}
+    ```
+
+    Verify the image and the checksums with [cosign](https://docs.sigstore.dev/cosign/system_config/installation/):
+
+    ```
+    cosign verify ghcr.io/bidirekt/broker@{{ .Env.IMAGE_DIGEST }} \
+      --certificate-identity https://github.com/bidirekt/bidirekt/.github/workflows/release.yml@refs/tags/{{ .Tag }} \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com
+    cosign verify-blob --bundle checksums.txt.sigstore.json \
+      --certificate-identity https://github.com/bidirekt/bidirekt/.github/workflows/release.yml@refs/tags/{{ .Tag }} \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      checksums.txt
     ```
