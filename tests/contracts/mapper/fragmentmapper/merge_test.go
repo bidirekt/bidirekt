@@ -342,3 +342,27 @@ func TestMerge_ProvidedResourceDeclaredTwice_FirstSourceWins(t *testing.T) {
 	require.Len(t, resources, 1)
 	assert.Equal(t, []model.ResourceBody{{Source: "a.yaml", Namespace: model.YAMLNamespace, SchemaName: null.StringFrom("Pet")}}, resources[0].Bodies)
 }
+
+func TestMerge_ConsumedPathsWithOneIdentity_BuildsOneResourceWithBothBodies(t *testing.T) {
+	declaredAs := func(source, path string) protocol.ResourceDeclaration {
+		return protocol.ResourceDeclaration{
+			Source: source,
+			Path:   contract.NewResourcePath(path),
+			Resource: groupsConsumer(model.Output, "201", []model.ResourceBody{
+				{Source: source, Namespace: model.YAMLNamespace, SchemaName: null.StringFrom("GroupName")},
+			}),
+		}
+	}
+
+	resources := fragmentmapper.ToResourceModels(protocol.Declarations{Resources: []protocol.ResourceDeclaration{
+		declaredAs("a.yaml", "paths;/api/groups;post;responses;201"),
+		declaredAs("b.yaml", "paths;/api/groups/;post;responses;201"),
+	}})
+
+	assert.Equal(t, []model.UploadedResource{
+		groupsConsumer(model.Output, "201", []model.ResourceBody{
+			{Source: "a.yaml", Namespace: model.YAMLNamespace, SchemaName: null.StringFrom("GroupName")},
+			{Source: "b.yaml", Namespace: model.YAMLNamespace, SchemaName: null.StringFrom("GroupName")},
+		}),
+	}, resources)
+}

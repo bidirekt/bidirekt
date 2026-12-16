@@ -5,14 +5,14 @@ import "github.com/bidirekt/bidirekt/internal/contracts/protocol"
 // A provider declared twice is a violation the validator reports before this runs, so the first one wins here.
 func ToMergedResourceDeclarations(declarations protocol.Declarations) []protocol.ResourceDeclaration {
 	merged := make([]protocol.ResourceDeclaration, 0, len(declarations.Resources))
-	indexByPath := make(map[string]int, len(declarations.Resources))
+	indexByHash := make(map[string]int, len(declarations.Resources))
 
 	for _, declaration := range declarations.Resources {
-		key := declaration.Path.String()
+		hash := declaration.Resource.PrimaryHash()
 
-		index, seen := indexByPath[key]
+		index, seen := indexByHash[hash]
 		if !seen {
-			indexByPath[key] = len(merged)
+			indexByHash[hash] = len(merged)
 			merged = append(merged, declaration)
 
 			continue
