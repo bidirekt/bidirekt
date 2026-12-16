@@ -33,10 +33,8 @@ func TestToDeclarations_AField_IsItsArgumentsInputAndItsReturnsOutput(t *testing
 	assert.Empty(t, declarations.Schemas)
 	assert.Equal(t, []protocol.ResourceDeclaration{
 		{
-			Source:     "web.yaml",
-			Path:       contract.NewResourcePath("consumes;petstore_api;graphql;query;pet;arguments"),
-			Namespace:  model.YAMLNamespace,
-			SchemaName: "PetArgs",
+			Source: "web.yaml",
+			Path:   contract.NewResourcePath("consumes;petstore_api;graphql;query;pet;arguments"),
 			Resource: model.UploadedResource{Resource: model.Resource{
 				Direction:        model.Consumes,
 				Protocol:         graphqlmodel.Protocol,
@@ -47,10 +45,8 @@ func TestToDeclarations_AField_IsItsArgumentsInputAndItsReturnsOutput(t *testing
 			}},
 		},
 		{
-			Source:     "web.yaml",
-			Path:       contract.NewResourcePath("consumes;petstore_api;graphql;query;pet;returns"),
-			Namespace:  model.YAMLNamespace,
-			SchemaName: "MaybePet",
+			Source: "web.yaml",
+			Path:   contract.NewResourcePath("consumes;petstore_api;graphql;query;pet;returns"),
 			Resource: model.UploadedResource{Resource: model.Resource{
 				Direction:        model.Consumes,
 				Protocol:         graphqlmodel.Protocol,
@@ -71,9 +67,9 @@ func TestToDeclarations_AFieldWithoutArguments_SendsTheGeneratedEmptyArguments(t
 	require.Len(t, declarations.Resources, 2)
 	arguments := declarations.Resources[0]
 	assert.Equal(t, "consumes;petstore_api;graphql;query;pets;arguments", arguments.Path.String())
-	assert.Equal(t, "graphql_generated", arguments.Namespace)
-	assert.Equal(t, "EmptyArguments", arguments.SchemaName)
-	assert.False(t, arguments.WithoutSchema)
+	assert.Equal(t, "graphql_generated", arguments.Namespace())
+	assert.Equal(t, "EmptyArguments", arguments.SchemaName())
+	assert.False(t, arguments.WithoutSchema())
 	assert.Equal(t, model.Input, arguments.Resource.Body)
 	assert.Equal(t, graphqlmodel.Identity{Operation: "query", Field: "pets", Interaction: "arguments"}, arguments.Resource.Identity)
 	assert.Equal(t, []model.ResourceBody{{Source: "web.yaml", Namespace: "graphql_generated", SchemaName: null.StringFrom("EmptyArguments")}}, arguments.Resource.Bodies)
@@ -98,7 +94,7 @@ func TestToDeclarations_SeveralFieldsWithoutArguments_GenerateOneEmptyArgumentsP
 
 	var described []string
 	for _, declaration := range declarations.Resources {
-		described = append(described, declaration.Path.String()+" "+declaration.Namespace+" "+declaration.SchemaName)
+		described = append(described, declaration.Path.String()+" "+declaration.Namespace()+" "+declaration.SchemaName())
 	}
 
 	assert.Equal(t, []string{
@@ -121,7 +117,7 @@ func TestToDeclarations_EachListEntry_IsItsOwnDeclarationAtTheFieldPath(t *testi
 
 	var described []string
 	for _, declaration := range declarations.Resources {
-		described = append(described, declaration.Path.String()+" "+declaration.Namespace+" "+declaration.SchemaName)
+		described = append(described, declaration.Path.String()+" "+declaration.Namespace()+" "+declaration.SchemaName())
 	}
 
 	assert.Equal(t, []string{

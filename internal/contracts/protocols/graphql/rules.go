@@ -184,11 +184,11 @@ func argumentsNotObject(declarations protocol.Declarations) []violation.Violatio
 	var violations []violation.Violation
 
 	for _, declaration := range declarations.Resources {
-		if declaration.Resource.Protocol != graphqlmodel.Protocol || declaration.Resource.Body != model.Input || declaration.WithoutSchema {
+		if declaration.Resource.Protocol != graphqlmodel.Protocol || declaration.Resource.Body != model.Input || declaration.WithoutSchema() {
 			continue
 		}
 
-		if details, refused := toArgumentsRefusal(declarations.Catalog[declaration.Namespace], declaration.SchemaName); refused {
+		if details, refused := toArgumentsRefusal(declarations.Catalog[declaration.Namespace()], declaration.SchemaName()); refused {
 			violations = append(violations, argumentsNotObjectViolation(declaration.Path.String(), declaration.Source, details))
 		}
 	}
@@ -260,8 +260,8 @@ func schemasReachedBy(declarations protocol.Declarations, reaches func(model.Pro
 	}
 
 	for _, declaration := range declarations.Resources {
-		if reaches(declaration.Resource.Protocol) && !declaration.WithoutSchema {
-			walk.visit(declaration.Namespace, declaration.SchemaName, declaration.Resource.Protocol)
+		if reaches(declaration.Resource.Protocol) && !declaration.WithoutSchema() {
+			walk.visit(declaration.Namespace(), declaration.SchemaName(), declaration.Resource.Protocol)
 		}
 	}
 

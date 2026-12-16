@@ -9,11 +9,11 @@ func unresolvedSchemaNames(declarations protocol.Declarations) []violation.Viola
 	var violations []violation.Violation
 
 	for _, declaration := range declarations.Resources {
-		if declaration.WithoutSchema {
+		if declaration.WithoutSchema() {
 			continue
 		}
 
-		if _, declared := declarations.Catalog[declaration.Namespace][declaration.SchemaName]; declared {
+		if _, declared := declarations.Catalog[declaration.Namespace()][declaration.SchemaName()]; declared {
 			continue
 		}
 
@@ -22,7 +22,7 @@ func unresolvedSchemaNames(declarations protocol.Declarations) []violation.Viola
 			Path:      declaration.Path.String(),
 			Source:    declaration.Source,
 			Details: map[string]any{
-				"schema":   declaration.SchemaName,
+				"schema":   declaration.SchemaName(),
 				"resource": declaration.Resource.Describe(),
 			},
 		})

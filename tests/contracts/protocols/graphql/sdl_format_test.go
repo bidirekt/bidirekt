@@ -328,10 +328,8 @@ func TestSDLFormat_EachRootField_IsTwoProvidedResources(t *testing.T) {
 
 	resource := func(operation, field, interaction string, body model.BodyRole, schemaName string) protocol.ResourceDeclaration {
 		return protocol.ResourceDeclaration{
-			Source:     "schema.graphqls",
-			Path:       contract.ResourcePath("provides;graphql;" + operation + ";" + field + ";" + interaction),
-			Namespace:  "graphql",
-			SchemaName: schemaName,
+			Source: "schema.graphqls",
+			Path:   contract.ResourcePath("provides;graphql;" + operation + ";" + field + ";" + interaction),
 			Resource: model.UploadedResource{Resource: model.Resource{
 				Direction: model.Provides,
 				Protocol:  "graphql",

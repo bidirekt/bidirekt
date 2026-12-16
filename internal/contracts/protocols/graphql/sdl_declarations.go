@@ -138,19 +138,18 @@ func (this *sdlDeclarations) addResource(position *ast.Position, operation, fiel
 	source := position.Src.Name
 	root := contract.NewResourcePath("")
 
-	this.declarations.Resources = append(this.declarations.Resources, protocol.ResourceDeclaration{
-		Source:     source,
-		Path:       root.Append(model.Provides.String(), graphqlmodel.Protocol.String(), operation, field, interaction),
-		Namespace:  graphqlmodel.Namespace,
-		SchemaName: schemaName,
-		Resource: model.UploadedResource{Resource: model.Resource{
+	this.declarations.Resources = append(this.declarations.Resources, protocol.NewResourceDeclaration(
+		source,
+		root.Append(model.Provides.String(), graphqlmodel.Protocol.String(), operation, field, interaction),
+		model.Resource{
 			Direction: model.Provides,
 			Protocol:  graphqlmodel.Protocol,
 			Body:      body,
 			Identity:  graphqlmodel.Identity{Operation: operation, Field: field, Interaction: interaction},
-			Bodies:    []model.ResourceBody{{Source: source, Namespace: graphqlmodel.Namespace, SchemaName: null.StringFrom(schemaName)}},
-		}},
-	})
+		},
+		graphqlmodel.Namespace,
+		null.StringFrom(schemaName),
+	))
 }
 
 func (this *sdlDeclarations) addSchema(position *ast.Position, name string, schema contract.Schema) {

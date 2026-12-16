@@ -63,7 +63,7 @@ func TestToDeclarations_ConsumerResponse_IsAnOutputAndCarriesTheBody(t *testing.
 	assert.Equal(t, "pets-service", resource.ConsumedProvider.String)
 	assert.Equal(t, restmodel.Identity{Endpoint: "/pets", Method: "get", Status: "200"}, resource.Identity)
 	assert.Equal(t, []model.ResourceBody{{Source: "web.yaml", Namespace: model.YAMLNamespace, SchemaName: null.StringFrom("PetList")}}, resource.Bodies)
-	assert.Equal(t, "PetList", declarations[0].SchemaName)
+	assert.Equal(t, "PetList", declarations[0].SchemaName())
 }
 
 func TestToDeclarations_ProviderRequest_IsAnInput(t *testing.T) {
@@ -99,7 +99,7 @@ func TestToDeclarations_ABodyWithoutSchema_IsDeclaredWithoutSchema(t *testing.T)
 	declarations := restcontracts.New().ToDeclarations(block).Resources
 
 	require.Len(t, declarations, 1)
-	assert.True(t, declarations[0].WithoutSchema)
+	assert.True(t, declarations[0].WithoutSchema())
 	assert.Equal(t, []model.ResourceBody{{Source: "api.yaml"}}, declarations[0].Resource.Bodies)
 }
 

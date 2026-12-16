@@ -54,22 +54,15 @@ func (this Block) ToResourceDeclaration(
 	identity model.ResourceIdentity,
 	schemaRef any,
 ) ResourceDeclaration {
-	resource := model.UploadedResource{Resource: model.Resource{
+	resource := model.Resource{
 		Direction:        this.Direction,
 		Protocol:         this.Protocol,
 		Body:             body,
 		Identity:         identity,
 		ConsumedProvider: this.ConsumedProvider,
-	}}
-
-	if schemaRef == nil {
-		resource.Bodies = []model.ResourceBody{{Source: this.Source}}
-
-		return ResourceDeclaration{Source: this.Source, Path: path, WithoutSchema: true, Resource: resource}
 	}
 
 	schemaName, _ := schemaRef.(string)
-	resource.Bodies = []model.ResourceBody{{Source: this.Source, Namespace: model.YAMLNamespace, SchemaName: null.StringFrom(schemaName)}}
 
-	return ResourceDeclaration{Source: this.Source, Path: path, Namespace: model.YAMLNamespace, SchemaName: schemaName, Resource: resource}
+	return NewResourceDeclaration(this.Source, path, resource, model.YAMLNamespace, null.NewString(schemaName, schemaRef != nil))
 }

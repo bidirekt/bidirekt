@@ -347,17 +347,17 @@ func TestToDeclarations_CapturesTheSchemaNameOfTheRequestAndOfEachResponse(t *te
 	require.Len(t, declarations.Resources, 3)
 
 	request := declarations.Resources[0]
-	assert.Equal(t, "PetCreate", request.SchemaName)
+	assert.Equal(t, "PetCreate", request.SchemaName())
 	assert.Equal(t, model.Input, request.Resource.Body)
 	assert.Equal(t, []model.ResourceBody{{Source: "pets.yaml", Namespace: model.YAMLNamespace, SchemaName: null.StringFrom("PetCreate")}}, request.Resource.Bodies)
 
 	created := declarations.Resources[1]
-	assert.Equal(t, "Pet", created.SchemaName)
+	assert.Equal(t, "Pet", created.SchemaName())
 	assert.Equal(t, "201", created.Resource.Identity.(restmodel.Identity).Status)
 	assert.Equal(t, []model.ResourceBody{{Source: "pets.yaml", Namespace: model.YAMLNamespace, SchemaName: null.StringFrom("Pet")}}, created.Resource.Bodies)
 
 	rejected := declarations.Resources[2]
-	assert.Equal(t, "Problem", rejected.SchemaName)
+	assert.Equal(t, "Problem", rejected.SchemaName())
 	assert.Equal(t, "422", rejected.Resource.Identity.(restmodel.Identity).Status)
 	assert.Equal(t, []model.ResourceBody{{Source: "pets.yaml", Namespace: model.YAMLNamespace, SchemaName: null.StringFrom("Problem")}}, rejected.Resource.Bodies)
 }
@@ -379,7 +379,7 @@ func TestToDeclarations_UnresolvedSchemaName_StaysInTheBody(t *testing.T) {
 	declarations := declarationsOf(t, declaredFile{"ghosts.yaml", unresolvedSchemaYAML})
 
 	require.Len(t, declarations.Resources, 1)
-	assert.Equal(t, "Ghost", declarations.Resources[0].SchemaName)
+	assert.Equal(t, "Ghost", declarations.Resources[0].SchemaName())
 	assert.NotContains(t, declarations.Catalog[model.YAMLNamespace], "Ghost")
 	assert.Equal(t, []model.ResourceBody{{Source: "ghosts.yaml", Namespace: model.YAMLNamespace, SchemaName: null.StringFrom("Ghost")}}, declarations.Resources[0].Resource.Bodies)
 }
@@ -397,7 +397,7 @@ func TestToDeclarations_NullBody_DeclaresTheResourceWithABodyWithoutSchema(t *te
 
 	withoutSchema := map[string]bool{}
 	for _, declaration := range declarations.Resources {
-		withoutSchema[declaration.Path.String()] = declaration.WithoutSchema
+		withoutSchema[declaration.Path.String()] = declaration.WithoutSchema()
 	}
 
 	assert.Equal(t, map[string]bool{
@@ -411,7 +411,7 @@ func TestToDeclarations_NullBody_DeclaresTheResourceWithABodyWithoutSchema(t *te
 	undescribed := []model.ResourceBody{{Source: "files.yaml"}}
 
 	assert.Equal(t, declaredRestResource(model.Provides, "", "/files", "post", "", undescribed), declarations.Resources[0].Resource)
-	assert.Empty(t, declarations.Resources[0].SchemaName)
+	assert.Empty(t, declarations.Resources[0].SchemaName())
 	assert.Equal(t, declaredRestResource(model.Provides, "", "/files/*", "get", "200", undescribed), declarations.Resources[3].Resource)
 	assert.Equal(t, declaredRestResource(model.Provides, "", "/files/*", "delete", "204", undescribed), declarations.Resources[4].Resource)
 }
@@ -422,8 +422,8 @@ func TestToDeclarations_EmptyStringBodyIsAnUnresolvedSchemaName(t *testing.T) {
 	require.Len(t, declarations.Resources, 2)
 
 	for _, declaration := range declarations.Resources {
-		assert.False(t, declaration.WithoutSchema, declaration.Path.String())
-		assert.Empty(t, declaration.SchemaName, declaration.Path.String())
+		assert.False(t, declaration.WithoutSchema(), declaration.Path.String())
+		assert.Empty(t, declaration.SchemaName(), declaration.Path.String())
 		assert.Equal(t, []model.ResourceBody{{Source: "files.yaml", Namespace: model.YAMLNamespace, SchemaName: null.StringFrom("")}}, declaration.Resource.Bodies, declaration.Path.String())
 	}
 
