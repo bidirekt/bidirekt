@@ -80,11 +80,11 @@ func ChildPath(parent, segment string) string {
 }
 
 func FieldName(schema, path string) string {
-	if path == "" || startsWithoutDot(path) {
-		return schema + path
+	if path == "" {
+		return schema
 	}
 
-	return schema + "." + path
+	return ChildPath(schema, path)
 }
 
 func ParentOf(path string) (parent string, segment string, nested bool) {
