@@ -103,7 +103,7 @@ func (this *Schema) Children() []SchemaChild {
 func (this *Schema) propertyChildren() []SchemaChild {
 	children := make([]SchemaChild, 0, len(this.Properties))
 	for _, name := range slices.Sorted(maps.Keys(this.Properties)) {
-		children = append(children, SchemaChild{DocumentPath: "properties;" + name, Segment: name, Schema: this.Properties[name]})
+		children = append(children, SchemaChild{DocumentPath: "properties;" + name, Segment: model.PropertySegment(name), Schema: this.Properties[name]})
 	}
 
 	return children

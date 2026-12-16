@@ -218,5 +218,5 @@ func propertyPathPhrase(path string) string {
 	if path == bodyPropertyPath {
 		return "the body"
 	}
-	return fmt.Sprintf("%q", path)
+	return `"` + path + `"`
 }

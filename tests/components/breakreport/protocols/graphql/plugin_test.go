@@ -236,3 +236,17 @@ func renderOperations(t *testing.T, section breakreport.Section) string {
 
 	return page.String()
 }
+
+func TestToSection_AQuotedNameInAPropertyOrArgument_IsPrintedWithoutEscaping(t *testing.T) {
+	checked := breakreport.CheckedCounterpart{Participant: "petstore_web", Environment: "production", Counterpart: breakreport.Counterpart{Name: "petstore_api"}}
+	tree := []byte(`{"query": {"pet": {"returns": [
+		{"reason": "property_missing_in_provider", "role": "consumer", "details": {"property": "$[\"owner.name\"]", "argument": "[\"user.name\"]", "consumerField": "ReviewsArgs[\"user.name\"]"}}
+	]}}}`)
+
+	section, err := graphqlbreakreport.New().ToSection(checked, tree)
+
+	require.NoError(t, err)
+	display := section.Display.(graphqlbreakreport.Operations)
+	require.Len(t, display.Fields, 1)
+	assert.Equal(t, []graphqlbreakreport.Place{{Operation: "query", Field: "pet", Interaction: "returns", Property: `"$["owner.name"]"`, Argument: `"["user.name"]"`}}, display.Fields[0].Places)
+}

@@ -25,10 +25,8 @@ func pathSafeName(key string) error {
 	switch {
 	case key == "":
 		return errors.New("must not be empty")
-	case strings.ContainsAny(key, ".[]{};()"):
-		return errors.New(`must not contain ".", "[", "]", "{", "}", ";", "(" or ")"`)
-	case strings.ContainsFunc(key, unicode.IsControl):
-		return errors.New("must not contain control characters")
+	case strings.Contains(key, ";") || strings.ContainsFunc(key, unicode.IsControl):
+		return errors.New(`must not contain ";" or control characters`)
 	default:
 		return nil
 	}

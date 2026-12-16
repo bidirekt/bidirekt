@@ -206,3 +206,35 @@ func TestNestedArguments_TheSameArguments_AreCompatible(t *testing.T) {
 func TestNestedArguments_NoArgumentsOnEitherSide_AreCompatible(t *testing.T) {
 	assertReviewsBreaks(t, model.Schemas{"Pet": reviewsPet("")}, model.Schemas{"Query:pet:returns": reviewsPet("")}, nil)
 }
+
+func TestNestedArguments_AnArgumentNamedWithADot_IsQuotedInTheBreak(t *testing.T) {
+	consumer := model.Schemas{
+		"Pet":         reviewsPet("ReviewsArgs"),
+		"ReviewsArgs": {"": {Type: "object"}, `["user.name"]`: {Type: "string"}},
+	}
+	provider := model.Schemas{
+		"Query:pet:returns":     reviewsPet("Pet:reviews:arguments"),
+		"Pet:reviews:arguments": {"": {Type: "object"}},
+	}
+
+	assertReviewsBreaks(t, consumer, provider, []reviewsBreak{{
+		model.ReasonPropertyMissingInProvider,
+		reviewsDetails(`["user.name"]`, "String!", map[string]string{"consumer": `ReviewsArgs["user.name"]`}),
+	}})
+}
+
+func TestNestedArguments_ABodyPropertyNamedWithADot_IsQuotedInTheBreak(t *testing.T) {
+	pet := reviewsPet("")
+	pet[`["owner.name"]`] = model.Field{Type: "string"}
+
+	assertReviewsBreaks(t, model.Schemas{"Pet": pet}, model.Schemas{"Query:pet:returns": reviewsPet("")}, []reviewsBreak{{
+		model.ReasonPropertyMissingInProvider,
+		map[string]string{
+			"property":      `$["owner.name"]`,
+			"consumerName":  reviewsConsumerName,
+			"providerName":  reviewsProviderName,
+			"propertyType":  "String!",
+			"consumerField": `Pet["owner.name"]`,
+		},
+	}})
+}

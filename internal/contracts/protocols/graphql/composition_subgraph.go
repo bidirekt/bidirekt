@@ -301,7 +301,7 @@ func (this typed) String() string {
 func propertiesOf(schema model.Schema) []string {
 	var properties []string
 	for path := range schema {
-		if path != "" && !strings.Contains(path, model.ItemsSegment) && !model.IsMemberSegment(path) {
+		if parent, segment, nested := model.ParentOf(path); nested && parent == "" && !model.IsMemberSegment(segment) {
 			properties = append(properties, path)
 		}
 	}

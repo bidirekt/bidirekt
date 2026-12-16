@@ -37,7 +37,12 @@ func (this *ContractBreakingChange) refine(reason model.BreakingReason, details 
 }
 
 func (this *ContractBreakingChange) placeInArgumentsOf(fieldPath string) {
-	this.Details["argument"] = strings.TrimPrefix(this.Details["property"], "$.")
+	argument := strings.TrimPrefix(this.Details["property"], "$.")
+	if strings.HasPrefix(argument, `$["`) {
+		argument = strings.TrimPrefix(argument, "$")
+	}
+
+	this.Details["argument"] = argument
 	this.Details["property"] = fieldPath
 }
 

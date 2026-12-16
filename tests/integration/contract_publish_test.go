@@ -453,7 +453,7 @@ func (this *IntegrationSuite) TestPublishContract_BadServiceName_RejectedNothing
 	this.Equal(0, this.countRows("contracts"))
 }
 
-const propertyNameWithADotYAML = `provides:
+const propertyNameWithASemicolonYAML = `provides:
   rest:
     /pets:
       get:
@@ -463,20 +463,20 @@ schemas:
   Pet:
     type: object
     properties:
-      user.name:
+      user;name:
         type: string
 `
 
-func (this *IntegrationSuite) TestPublishContract_PropertyNameWithADot_RejectedNothingStored() {
+func (this *IntegrationSuite) TestPublishContract_PropertyNameWithASemicolon_RejectedNothingStored() {
 	status, _ := this.post("/api/participants", `{"participant":"pets_service"}`)
 	this.Require().Equal(http.StatusOK, status)
 
 	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1",
-		contractFragment{"api.yaml", propertyNameWithADotYAML},
+		contractFragment{"api.yaml", propertyNameWithASemicolonYAML},
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"property.name_syntax","path":"schemas;Pet;properties;user.name","source":"api.yaml","details":{"key":"user.name","error":"must not contain \".\", \"[\", \"]\", \"{\", \"}\", \";\", \"(\" or \")\""}}`+
+		`{"code":"property.name_syntax","path":"schemas;Pet;properties;user;name","source":"api.yaml","details":{"key":"user;name","error":"must not contain \";\" or control characters"}}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))

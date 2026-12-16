@@ -275,6 +275,28 @@ func TestToSchemaModels_UnionAtTheRoot_HasItsMembersRightAfterTheSchema(t *testi
 	assert.Equal(t, "Payment(card)", model.FieldName("Payment", "(card)"))
 }
 
+func TestToSchemaModels_NamesWithReservedCharacters_AreQuotedInTheirPaths(t *testing.T) {
+	catalog := contract.SchemasMap{
+		"Order": {
+			Type: "object",
+			Properties: map[string]contract.Schema{
+				"user.name": {Type: "string"},
+				"payment":   {Type: "union", UnionMembers: map[string]contract.Schema{"card.v2": {Ref: "Card"}}},
+			},
+		},
+		"Card": {Type: "object"},
+	}
+
+	schemas := schemamapper.ToSchemaModels(catalog, []string{"Order"})
+
+	assert.Equal(t, model.Schema{
+		"":                   {Type: "object"},
+		`["user.name"]`:      {Type: "string"},
+		"payment":            {Type: "union"},
+		`payment("card.v2")`: {Ref: "Card"},
+	}, schemas["Order"])
+}
+
 func TestToSchemaModels_ScalarField_KeepsTheScalarName(t *testing.T) {
 	catalog := contract.SchemasMap{
 		"Pet": {

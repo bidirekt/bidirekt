@@ -102,16 +102,26 @@ func (this Plugin) FieldName(resource *model.PersistedResource, site schemagraph
 		return "", false
 	}
 
-	if interaction == graphqlmodel.ReturnsInteraction || site.Path == "" {
-		return model.FieldName(typeName+"."+field, site.Path), true
+	coordinate := typeName + "." + field
+	switch {
+	case site.Path == "":
+		return coordinate, true
+	case interaction == graphqlmodel.ReturnsInteraction:
+		return model.ChildPath(coordinate, site.Path), true
 	}
 
-	argumentEnd := strings.IndexAny(site.Path, ".[{")
-	if argumentEnd == -1 {
-		argumentEnd = len(site.Path)
+	argument := topSegment(site.Path)
+
+	return coordinate + "(" + argument + ":)" + site.Path[len(argument):], true
+}
+
+func topSegment(path string) string {
+	parent, segment, _ := model.ParentOf(path)
+	for parent != "" {
+		parent, segment, _ = model.ParentOf(parent)
 	}
 
-	return typeName + "." + field + "(" + site.Path[:argumentEnd] + ":)" + site.Path[argumentEnd:], true
+	return segment
 }
 
 func siteCoordinate(resource *model.PersistedResource, site schemagraph.Site) (typeName, field, interaction string, named bool) {

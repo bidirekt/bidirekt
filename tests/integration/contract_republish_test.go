@@ -71,21 +71,21 @@ schemas:
         type: string
 `
 
-const republishDottedSchemaNameYAML = `provides:
+const republishSemicolonSchemaNameYAML = `provides:
   rest:
     /pets:
       get:
         responses:
-          200: Pet.v2
+          200: Pet;v2
 schemas:
-  Pet.v2:
+  Pet;v2:
     type: object
     properties:
       id:
         type: string
 `
 
-const republishUndottedSchemaNameYAML = `provides:
+const republishPlainSchemaNameYAML = `provides:
   rest:
     /pets:
       get:
@@ -219,23 +219,23 @@ func (this *IntegrationSuite) TestRepublish_AFieldTypeChanged_Returns409() {
 
 func (this *IntegrationSuite) TestRepublish_FilesTheCurrentGrammarRefuses_Returns400WithTheViolation() {
 	this.createParticipantForRepublish()
-	this.storeVersionAcceptedByAnOlderGrammar(contractFragment{"contracts/api.yaml", republishDottedSchemaNameYAML})
+	this.storeVersionAcceptedByAnOlderGrammar(contractFragment{"contracts/api.yaml", republishSemicolonSchemaNameYAML})
 
-	status, body := this.publishForRepublish(contractFragment{"contracts/api.yaml", republishDottedSchemaNameYAML})
+	status, body := this.publishForRepublish(contractFragment{"contracts/api.yaml", republishSemicolonSchemaNameYAML})
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.name_syntax","path":"schemas;Pet.v2","source":"contracts/api.yaml","details":{"key":"Pet.v2","error":"must not contain \".\", \"[\", \"]\", \"{\", \"}\", \";\", \"(\" or \")\""}}`+
+		`{"code":"schema.name_syntax","path":"schemas;Pet;v2","source":"contracts/api.yaml","details":{"key":"Pet;v2","error":"must not contain \";\" or control characters"}}`+
 		`]}`, body)
 }
 
 func (this *IntegrationSuite) TestRepublish_OverStoredFilesTheCurrentGrammarRefuses_Returns409() {
 	this.createParticipantForRepublish()
-	this.storeVersionAcceptedByAnOlderGrammar(contractFragment{"contracts/api.yaml", republishDottedSchemaNameYAML})
+	this.storeVersionAcceptedByAnOlderGrammar(contractFragment{"contracts/api.yaml", republishSemicolonSchemaNameYAML})
 
-	status, body := this.publishForRepublish(contractFragment{"contracts/api.yaml", republishUndottedSchemaNameYAML})
+	status, body := this.publishForRepublish(contractFragment{"contracts/api.yaml", republishPlainSchemaNameYAML})
 
 	this.Equal(http.StatusConflict, status)
 	this.JSONEq(`{"message":"contract version already exists with different content"}`, body)
-	this.Equal([]contractFragment{{"contracts/api.yaml", republishDottedSchemaNameYAML}}, this.storedFilesForRepublish())
+	this.Equal([]contractFragment{{"contracts/api.yaml", republishSemicolonSchemaNameYAML}}, this.storedFilesForRepublish())
 }

@@ -237,14 +237,14 @@ schemas:
         type: string
 `
 
-const validateSchemaNameWithADotYAML = `provides:
+const validateSchemaNameWithASemicolonYAML = `provides:
   rest:
     /pets:
       get:
         responses:
-          200: Pet.v2
+          200: Pet;v2
 schemas:
-  Pet.v2:
+  Pet;v2:
     type: object
     properties:
       name:
@@ -551,15 +551,15 @@ func (this *IntegrationSuite) TestValidateContract_OptionalOnANamedSchema_Reject
 		`]}`, body)
 }
 
-func (this *IntegrationSuite) TestValidateContract_SchemaNameWithADot_Rejected() {
+func (this *IntegrationSuite) TestValidateContract_SchemaNameWithASemicolon_Rejected() {
 	this.setupForValidate("pets_service")
 
 	status, body := this.post("/api/contracts/validate",
-		this.validateBody("pets_service", "production", validateFile{"api.yaml", validateSchemaNameWithADotYAML}))
+		this.validateBody("pets_service", "production", validateFile{"api.yaml", validateSchemaNameWithASemicolonYAML}))
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.name_syntax","path":"schemas;Pet.v2","source":"api.yaml","details":{"key":"Pet.v2","error":"must not contain \".\", \"[\", \"]\", \"{\", \"}\", \";\", \"(\" or \")\""}}`+
+		`{"code":"schema.name_syntax","path":"schemas;Pet;v2","source":"api.yaml","details":{"key":"Pet;v2","error":"must not contain \";\" or control characters"}}`+
 		`]}`, body)
 }
 

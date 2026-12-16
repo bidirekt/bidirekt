@@ -29,7 +29,7 @@ func (this Field) Equal(other Field) bool {
 }
 
 // Schema keys its fields by the path relative to the schema: "" (the schema itself), "city", "meta.x",
-// "items[]", "items[].sku", "{}", "{}.name", "payment(card)".
+// "items[]", "items[].sku", "{}", "{}.name", "payment(card)", `["user.name"]`.
 type Schema map[string]Field
 
 const (
@@ -51,21 +51,49 @@ const (
 	ValuesSegment = "{}"
 )
 
+// Names holding a reserved character are written quoted, with '"' and '\\' escaped: Pet["user.name"], payment("card.v2").
+const reservedCharacters = ".[]{}()"
+
+func PropertySegment(name string) string {
+	if !strings.ContainsAny(name, reservedCharacters) {
+		return name
+	}
+
+	return "[" + quoted(name) + "]"
+}
+
 func MemberSegment(key string) string {
+	if strings.ContainsAny(key, reservedCharacters) {
+		key = quoted(key)
+	}
+
 	return "(" + key + ")"
 }
 
 func MemberKey(segment string) string {
-	return strings.TrimSuffix(strings.TrimPrefix(segment, "("), ")")
+	return unquoted(strings.TrimSuffix(strings.TrimPrefix(segment, "("), ")"))
 }
 
 func IsMemberSegment(segment string) bool {
 	return strings.HasPrefix(segment, "(")
 }
 
-// The segments the broker writes ("[]", "{}", "(card)") join without a dot: no name may contain them.
+func quoted(name string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(name) + `"`
+}
+
+// A plain name never holds a reserved character, so text holding one is a quoted name.
+func unquoted(text string) string {
+	if !strings.HasPrefix(text, `"`) || !strings.ContainsAny(text, reservedCharacters) {
+		return text
+	}
+
+	return strings.NewReplacer(`\\`, `\`, `\"`, `"`).Replace(text[1 : len(text)-1])
+}
+
+// The segments the broker writes ("[]", "{}", "(card)", `["user.name"]`) join without a dot.
 func startsWithoutDot(path string) bool {
-	return strings.HasPrefix(path, ItemsSegment) || strings.HasPrefix(path, ValuesSegment) || IsMemberSegment(path)
+	return strings.HasPrefix(path, "[") || strings.HasPrefix(path, ValuesSegment) || IsMemberSegment(path)
 }
 
 func ChildPath(parent, segment string) string {
@@ -81,32 +109,70 @@ func ChildPath(parent, segment string) string {
 
 func FieldName(schema, path string) string {
 	if path == "" {
-		return schema
+		return PropertySegment(schema)
 	}
 
-	return ChildPath(schema, path)
+	return ChildPath(PropertySegment(schema), path)
 }
 
 func ParentOf(path string) (parent string, segment string, nested bool) {
-	switch {
-	case path == "":
+	if path == "" {
 		return "", "", false
-	case strings.HasSuffix(path, ItemsSegment):
-		return strings.TrimSuffix(path, ItemsSegment), ItemsSegment, true
-	case strings.HasSuffix(path, ValuesSegment):
-		return strings.TrimSuffix(path, ValuesSegment), ValuesSegment, true
-	case strings.HasSuffix(path, ")"):
-		opening := strings.LastIndex(path, "(")
-
-		return path[:opening], path[opening:], true
 	}
 
-	separator := strings.LastIndex(path, ".")
-	if separator < 0 {
-		return "", path, true
+	parentEnd, segmentStart := 0, 0
+	for end := 0; end < len(path); {
+		parentEnd, segmentStart = end, end
+		if path[end] == '.' {
+			segmentStart++
+		}
+
+		end = segmentStart + segmentLength(path[segmentStart:])
 	}
 
-	return path[:separator], path[separator+1:], true
+	return path[:parentEnd], path[segmentStart:], true
+}
+
+// segmentLength measures the segment path starts with; a plain name stops at the next segment, which no plain name holds.
+func segmentLength(path string) int {
+	switch {
+	case strings.HasPrefix(path, ItemsSegment), strings.HasPrefix(path, ValuesSegment):
+		return 2
+	case strings.HasPrefix(path, `["`):
+		return closingQuote(path, 2) + 2
+	case IsMemberSegment(path):
+		return memberSegmentLength(path)
+	}
+
+	if length := strings.IndexAny(path, ".[{("); length >= 0 {
+		return length
+	}
+
+	return len(path)
+}
+
+// A plain key may start with '"' too: the segment is quoted only when its quote closes right before ")".
+func memberSegmentLength(path string) int {
+	if strings.HasPrefix(path, `("`) {
+		if closing := closingQuote(path, 2); closing >= 0 && strings.HasPrefix(path[closing:], `")`) {
+			return closing + 2
+		}
+	}
+
+	return strings.Index(path, ")") + 1
+}
+
+func closingQuote(path string, from int) int {
+	for index := from; index < len(path); index++ {
+		switch path[index] {
+		case '\\':
+			index++
+		case '"':
+			return index
+		}
+	}
+
+	return -1
 }
 
 type Schemas map[string]Schema

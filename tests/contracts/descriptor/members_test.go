@@ -255,8 +255,8 @@ func TestMembers_UnionMemberWithAnotherKeyIsAnUnknownKey(t *testing.T) {
 	}}, violations)
 }
 
-func TestMembers_UnionMemberKeyWithAPathCharacterIsRejected(t *testing.T) {
-	for _, key := range []string{"card(x)", "a)b", "card.x", "x;y"} {
+func TestMembers_UnionMemberKeyWithASemicolonIsRejected(t *testing.T) {
+	for _, key := range []string{"x;y", ";y"} {
 		t.Run(key, func(t *testing.T) {
 			source := "type: union\n" +
 				"members:\n" +
@@ -268,10 +268,19 @@ func TestMembers_UnionMemberKeyWithAPathCharacterIsRejected(t *testing.T) {
 				ErrorCode: "member.name_syntax",
 				Path:      "members;" + key,
 				Source:    "api.yaml",
-				Details:   map[string]any{"key": key, "error": `must not contain ".", "[", "]", "{", "}", ";", "(" or ")"`},
+				Details:   map[string]any{"key": key, "error": `must not contain ";" or control characters`},
 			}}, violations)
 		})
 	}
+}
+
+func TestMembers_UnionMemberKeyWithReservedPathCharactersIsAccepted(t *testing.T) {
+	source := "type: union\n" +
+		"members:\n" +
+		"  card.v2: { ref: CardPayment }\n" +
+		"  \"pix(x)\": { ref: PixPayment }\n"
+
+	assert.Empty(t, descriptor.Validate(descriptor.Property(), membersDocument(t, source), "api.yaml"))
 }
 
 func TestMembers_UnionMembersThatIsNotAMappingIsAnInvalidKind(t *testing.T) {

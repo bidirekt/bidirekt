@@ -201,7 +201,7 @@ func toFieldBlock(checked checkedOperation, contractBreak model.ReportBreak) (fi
 		place.Property = propertyPathPhrase(property.path)
 	}
 	if property.argument != "" {
-		place.Argument = strconv.Quote(property.argument)
+		place.Argument = propertyPathPhrase(property.argument)
 	}
 
 	block := fieldBlock{
