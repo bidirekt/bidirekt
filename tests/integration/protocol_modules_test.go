@@ -136,7 +136,7 @@ func (this *IntegrationSuite) TestRunWith_OnlyREST_AGraphQLFileIsAnUnsupportedCo
 	for _, source := range []string{"schema.graphql", "schema.graphqls", "schema.gql"} {
 		status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{source, protocolModulesSDL}))
 		this.Equal(http.StatusBadRequest, status, source)
-		this.JSONEq(`{"message":"unsupported contract file: `+source+` (expected .yaml or .yml)"}`, body, source)
+		this.JSONEq(`{"message":"unsupported contract file: `+source+` (expected .yaml, .yml or .json)"}`, body, source)
 	}
 
 	this.Equal(0, this.countRows("contracts"))

@@ -37,19 +37,30 @@ func DecodeFragment(source, content string) (Fragment, error) {
 
 // DecodeRoot reads the root of a file of any format, so it takes anchors and aliases.
 func DecodeRoot(source, content string) (map[string]any, error) {
-	body, err := parseBody(source, content)
-	if err != nil || body == nil {
-		return nil, err
-	}
-
 	var document any
-	if err := yaml.NodeToValue(body, &document); err != nil {
-		return nil, malformedContractFile(source, err)
+	if err := DecodeDocument(source, content, &document); err != nil {
+		return nil, err
 	}
 
 	root, _ := document.(map[string]any)
 
 	return root, nil
+}
+
+// DecodeDocument reads a file of any format into document, taking anchors and aliases; an empty file leaves it as it is.
+func DecodeDocument(source, content string, document any) error {
+	body, err := parseBody(source, content)
+	if err != nil || body == nil {
+		return err
+	}
+
+	keepKeysAsWritten(body)
+
+	if err := yaml.NodeToValue(body, document); err != nil {
+		return malformedContractFile(source, err)
+	}
+
+	return nil
 }
 
 func parseBody(source, content string) (ast.Node, error) {

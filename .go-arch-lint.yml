@@ -79,7 +79,7 @@ components:
       - internal/contracts/schemagraph
       - internal/contracts/validator
       - internal/contracts/violation
-  contracts_protocols_rest:   { in: internal/contracts/protocols/rest }
+  contracts_protocols_rest:   { in: internal/contracts/protocols/rest/** }
   contracts_protocols_graphql: { in: internal/contracts/protocols/graphql }
   repository:                 { in: internal/repository }
   repository_protocols_rest:  { in: internal/repository/protocols/rest }
@@ -333,7 +333,8 @@ deps:
     mayDependOn: [contracts, model, validations]
     canUse: [yaml, guregu_null]
   contracts_protocols_rest:
-    mayDependOn: [contracts, model, model_protocols_rest]
+    mayDependOn: [contracts, contracts_protocols_rest, model, model_protocols_rest]
+    canUse: [guregu_null]
   contracts_protocols_graphql:
     mayDependOn: [contracts, model, model_protocols_graphql, validations]
     canUse: [gqlparser, guregu_null]
