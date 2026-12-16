@@ -1,4 +1,4 @@
-package fragmentmapper
+package declarationmapper
 
 import "github.com/bidirekt/bidirekt/internal/contracts/protocol"
 

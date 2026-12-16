@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/mapper/declarationmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/mapper/fragmentmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
@@ -39,7 +40,7 @@ func singleEndpointResource(t *testing.T, raw string) model.UploadedResource {
 	require.NoError(t, yaml.Unmarshal([]byte(raw), &document))
 
 	declarations := fragmentmapper.ToDeclarations([]contract.Fragment{{Source: "things.yaml", Document: document}}, protocol.NewRegistry([]protocol.Protocol{restcontracts.New()}))
-	resources := fragmentmapper.ToResourceModels(declarations)
+	resources := declarationmapper.ToResourceModels(declarations)
 	require.Len(t, resources, 1)
 
 	return resources[0]

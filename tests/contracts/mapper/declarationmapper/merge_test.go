@@ -1,9 +1,10 @@
-package fragmentmapper_test
+package declarationmapper_test
 
 import (
 	"testing"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/mapper/declarationmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/mapper/fragmentmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
@@ -193,7 +194,7 @@ func mergeDeclarations(t *testing.T, files ...mergedFile) protocol.Declarations 
 func mergeResources(t *testing.T, files ...mergedFile) []model.UploadedResource {
 	t.Helper()
 
-	return fragmentmapper.ToResourceModels(mergeDeclarations(t, files...))
+	return declarationmapper.ToResourceModels(mergeDeclarations(t, files...))
 }
 
 func mergeContract(t *testing.T, files ...mergedFile) *model.UploadedContract {
@@ -202,9 +203,9 @@ func mergeContract(t *testing.T, files ...mergedFile) *model.UploadedContract {
 	declarations := mergeDeclarations(t, files...)
 
 	uploaded := model.NewUploadedContract(0, "front_app", "1", nil)
-	uploaded.Schemas = fragmentmapper.ToSchemaModels(declarations)
+	uploaded.Schemas = declarationmapper.ToSchemaModels(declarations)
 
-	for _, resource := range fragmentmapper.ToResourceModels(declarations) {
+	for _, resource := range declarationmapper.ToResourceModels(declarations) {
 		require.NoError(t, uploaded.AddResource(&resource))
 	}
 
@@ -354,7 +355,7 @@ func TestMerge_ConsumedPathsWithOneIdentity_BuildsOneResourceWithBothBodies(t *t
 		}
 	}
 
-	resources := fragmentmapper.ToResourceModels(protocol.Declarations{Resources: []protocol.ResourceDeclaration{
+	resources := declarationmapper.ToResourceModels(protocol.Declarations{Resources: []protocol.ResourceDeclaration{
 		declaredAs("a.yaml", "paths;/api/groups;post;responses;201"),
 		declaredAs("b.yaml", "paths;/api/groups/;post;responses;201"),
 	}})

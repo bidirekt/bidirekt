@@ -8,6 +8,7 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
 	"github.com/bidirekt/bidirekt/internal/contracts/descriptor"
+	"github.com/bidirekt/bidirekt/internal/contracts/mapper/declarationmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/mapper/fragmentmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 	"github.com/bidirekt/bidirekt/internal/contracts/validator"
@@ -73,10 +74,10 @@ func (this *Interpreter) ToUploadedContract(
 		return nil, violations, readErr, nil
 	}
 
-	resources := fragmentmapper.ToResourceModels(declarations)
+	resources := declarationmapper.ToResourceModels(declarations)
 
 	uploadedContract = model.NewUploadedContract(participant.ID, participant.Name, version, files)
-	uploadedContract.Schemas = fragmentmapper.ToSchemaModels(declarations)
+	uploadedContract.Schemas = declarationmapper.ToSchemaModels(declarations)
 	uploadedContract.Extensions = declarations.Extensions
 
 	for _, resource := range resources {

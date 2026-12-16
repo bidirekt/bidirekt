@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
-	"github.com/bidirekt/bidirekt/internal/contracts/mapper/fragmentmapper"
+	"github.com/bidirekt/bidirekt/internal/contracts/mapper/declarationmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 	"github.com/bidirekt/bidirekt/internal/contracts/schemagraph"
 	"github.com/bidirekt/bidirekt/internal/contracts/violation"
@@ -14,11 +14,11 @@ import (
 
 // Only consumed resources merge, so only they can disagree with themselves.
 func conflictingPropertyTypes(declarations protocol.Declarations) []violation.Violation {
-	graph := schemagraph.New(fragmentmapper.ToSchemaModels(declarations))
+	graph := schemagraph.New(declarationmapper.ToSchemaModels(declarations))
 
 	var violations []violation.Violation
 
-	for _, declaration := range fragmentmapper.ToMergedResourceDeclarations(declarations) {
+	for _, declaration := range declarationmapper.ToMergedResourceDeclarations(declarations) {
 		if !declaration.Resource.IsConsumer() {
 			continue
 		}
