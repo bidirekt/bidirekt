@@ -29,7 +29,7 @@ type Vocabulary struct {
 }
 
 func CoreVocabulary() Vocabulary {
-	return Vocabulary{Types: slices.Concat(containerTypes(), primitiveTypes(), alternativeTypes())}
+	return Vocabulary{Types: slices.Concat(containerTypes(), primitiveTypes(), alternativeTypes(), []TypeVocabulary{{Name: model.AnyType}})}
 }
 
 func containerTypes() []TypeVocabulary {
@@ -76,7 +76,7 @@ func alternativeTypes() []TypeVocabulary {
 		},
 		{
 			Name:  model.UnionType,
-			Keys:  Keys{"members": func(Vocabulary) Node { return Members(model.UnionType, UnionMembers()) }},
+			Keys:  Keys{"members": func(vocabulary Vocabulary) Node { return Members(model.UnionType, UnionMembers(vocabulary.Type())) }},
 			Rules: []Rule{membersRequired(model.UnionType)},
 		},
 	}

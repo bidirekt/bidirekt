@@ -137,15 +137,49 @@ func unionWithPropertiesDeclarations(resourceProtocol model.Protocol) protocol.D
 	}
 }
 
-func TestRules_AUnionWithPropertiesAnotherProtocolReaches_IsRefusedLikeAKeyOfAnotherType(t *testing.T) {
-	assert.Equal(t, []violation.Violation{
-		{ErrorCode: "schema.key_not_allowed", Path: "schemas;Node", Source: "web.yaml", Details: map[string]any{"key": "properties", "type": "union"}},
-		{ErrorCode: "schema.key_not_allowed", Path: "schemas;Search;properties;node", Source: "web.yaml", Details: map[string]any{"key": "properties", "type": "union"}},
-	}, rulesViolations(unionWithPropertiesDeclarations("rest")))
+func TestRules_AUnionWithPropertiesAnotherProtocolReaches_IsAllowed(t *testing.T) {
+	assert.Empty(t, rulesViolations(unionWithPropertiesDeclarations("rest")))
 }
 
 func TestRules_AUnionWithPropertiesOnlyGraphQLReaches_IsAllowed(t *testing.T) {
 	assert.Empty(t, rulesViolations(unionWithPropertiesDeclarations(graphqlmodel.Protocol)))
+}
+
+func inlineMemberAndAnyDeclarations(resourceProtocol model.Protocol) protocol.Declarations {
+	id := contract.Schema{
+		Type:         model.UnionType,
+		UnionMembers: map[string]contract.Schema{"string": {Type: model.StringType}, "integer": {Type: model.IntegerType}, "User": {Ref: "UserName"}},
+	}
+	userName := contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{"name": {Type: model.StringType}}}
+	payload := contract.Schema{Type: model.AnyType}
+	event := contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{
+		"id":       id,
+		"payload":  {Ref: "Payload"},
+		"metadata": {Type: model.MapType, Values: &contract.Schema{Type: model.AnyType}},
+	}}
+
+	return protocol.Declarations{
+		Resources: []protocol.ResourceDeclaration{rulesResource(resourceProtocol, "Event")},
+		Schemas: []protocol.SchemaDeclaration{
+			{Source: "web.yaml", Namespace: model.YAMLNamespace, Name: "Event", Schema: event},
+			{Source: "web.yaml", Namespace: model.YAMLNamespace, Name: "Payload", Schema: payload},
+			{Source: "web.yaml", Namespace: model.YAMLNamespace, Name: "UserName", Schema: userName},
+		},
+		Catalog: map[string]contract.SchemasMap{model.YAMLNamespace: {"Event": event, "Payload": payload, "UserName": userName}},
+	}
+}
+
+func TestRules_InlineMembersAndAnyGraphQLReaches_AreRefusedWhereWritten(t *testing.T) {
+	assert.Equal(t, []violation.Violation{
+		{ErrorCode: "member.inline_not_allowed", Path: "schemas;Event;properties;id;members;integer", Source: "web.yaml", Details: map[string]any{"member": "integer"}},
+		{ErrorCode: "member.inline_not_allowed", Path: "schemas;Event;properties;id;members;string", Source: "web.yaml", Details: map[string]any{"member": "string"}},
+		{ErrorCode: "schema.any_not_allowed", Path: "schemas;Event;properties;metadata;values;type", Source: "web.yaml"},
+		{ErrorCode: "schema.any_not_allowed", Path: "schemas;Payload;type", Source: "web.yaml"},
+	}, rulesViolations(inlineMemberAndAnyDeclarations(graphqlmodel.Protocol)))
+}
+
+func TestRules_InlineMembersAndAnyAnotherProtocolReaches_AreAllowed(t *testing.T) {
+	assert.Empty(t, rulesViolations(inlineMemberAndAnyDeclarations("rest")))
 }
 
 func argumentsViolations(t *testing.T, consumer string) []violation.Violation {
@@ -381,5 +415,28 @@ schemas:
     properties:
       __typename: {type: enum, members: [Pet]}
       name: {type: string}
+`))
+}
+
+func TestRules_AGraphQLConsumerWritingAnInlineMemberAndAny_IsRefusedWhereWritten(t *testing.T) {
+	assert.Equal(t, []violation.Violation{
+		{ErrorCode: "member.inline_not_allowed", Path: "schemas;Pet;properties;id;members;string", Source: "petstore_web.yaml", Details: map[string]any{"member": "string"}},
+		{ErrorCode: "schema.any_not_allowed", Path: "schemas;Pet;properties;payload;type", Source: "petstore_web.yaml"},
+	}, argumentsViolations(t, `consumes:
+  petstore_api:
+    graphql:
+      query:
+        pet: {returns: Pet}
+schemas:
+  Pet:
+    type: object
+    properties:
+      id:
+        type: union
+        members:
+          string: {type: string}
+          dog: {ref: Dog}
+      payload: {type: any}
+  Dog: {type: object, properties: {name: {type: string}}}
 `))
 }

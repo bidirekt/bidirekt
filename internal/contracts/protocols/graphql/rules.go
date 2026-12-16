@@ -1,6 +1,8 @@
 package graphql
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
@@ -11,7 +13,7 @@ import (
 )
 
 func (this Plugin) Rules() []protocol.Rule {
-	return []protocol.Rule{graphQLKeysOutsideGraphQL, argumentsNotObject, typenameNotStringOrEnum, graphWithoutSchema}
+	return []protocol.Rule{graphQLKeysOutsideGraphQL, argumentsNotObject, typenameNotStringOrEnum, inlineMemberInGraphQL, anyInGraphQL, graphWithoutSchema}
 }
 
 // The field a consumer reads a type's name by; it names the types it reads as an enum, or reads any name as a string.
@@ -31,10 +33,6 @@ func graphQLKeysOutsideGraphQL(declarations protocol.Declarations) []violation.V
 			violations = append(violations, reached.violation("schema.arguments_not_allowed", argumentsKey))
 		}
 
-		if unionDeclaresProperties(schema) {
-			violations = append(violations, keyNotAllowed(reached, "properties", model.UnionType))
-		}
-
 		if namedType := namedSchemaType(schema); namedType != "" {
 			violations = append(violations, keyNotAllowed(reached, typeNameKey, namedType))
 		}
@@ -48,11 +46,7 @@ func graphQLKeysOutsideGraphQL(declarations protocol.Declarations) []violation.V
 }
 
 func holdsGraphQLKey(schema contract.Schema) bool {
-	return schema.Type == model.ScalarType || declaresArguments(schema) || unionDeclaresProperties(schema) || namedSchemaType(schema) != "" || declaresTypename(schema)
-}
-
-func unionDeclaresProperties(schema contract.Schema) bool {
-	return schema.IsUnion() && schema.Properties != nil
+	return schema.Type == model.ScalarType || declaresArguments(schema) || namedSchemaType(schema) != "" || declaresTypename(schema)
 }
 
 func namedSchemaType(schema contract.Schema) string {
@@ -82,6 +76,52 @@ func outsideGraphQL(reachedBy model.Protocol) bool {
 }
 
 const typenamePath = "properties;" + typenameField
+
+// GraphQL has no unions of scalars: every member of a union GraphQL reaches is a ref.
+func inlineMemberInGraphQL(declarations protocol.Declarations) []violation.Violation {
+	var violations []violation.Violation
+
+	for _, reached := range schemasReachedBy(declarations, byGraphQL, holdsInlineMember) {
+		for _, key := range slices.Sorted(maps.Keys(reached.schema.UnionMembers)) {
+			if reached.schema.UnionMembers[key].Type == "" {
+				continue
+			}
+
+			violations = append(violations, violation.Violation{
+				ErrorCode: "member.inline_not_allowed",
+				Path:      reached.documentPath + ";members;" + key,
+				Source:    reached.source,
+				Details:   map[string]any{"member": key},
+			})
+		}
+	}
+
+	return violations
+}
+
+func holdsInlineMember(schema contract.Schema) bool {
+	for _, member := range schema.UnionMembers {
+		if member.Type != "" {
+			return true
+		}
+	}
+
+	return false
+}
+
+func anyInGraphQL(declarations protocol.Declarations) []violation.Violation {
+	var violations []violation.Violation
+
+	for _, reached := range schemasReachedBy(declarations, byGraphQL, isAny) {
+		violations = append(violations, violation.Violation{ErrorCode: "schema.any_not_allowed", Path: reached.documentPath + ";type", Source: reached.source})
+	}
+
+	return violations
+}
+
+func isAny(schema contract.Schema) bool {
+	return schema.Type == model.AnyType
+}
 
 // A type name is read as one of the names the consumer knows, an enum, or as any name, a string; written in place or by ref.
 // An undeclared ref is left to the unresolved ref rules.
@@ -128,8 +168,7 @@ func endOfRefs(catalog contract.SchemasMap, schema contract.Schema) (end contrac
 	return schema, nullable, true
 }
 
-// Outside GraphQL a union reads no fields of its own and an object or enum has no type name, so the key is refused as
-// the core grammar refuses a key of another type.
+// Outside GraphQL an object or enum has no type name, so the key is refused as the core grammar refuses a key of another type.
 func keyNotAllowed(reached reachedSchema, key, schemaType string) violation.Violation {
 	return violation.Violation{
 		ErrorCode: "schema.key_not_allowed",

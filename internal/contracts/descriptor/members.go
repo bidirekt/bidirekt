@@ -1,10 +1,12 @@
 package descriptor
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 // Members is the "members" of an enum or a union: entries checks what the type lists in it, and an empty
@@ -83,17 +85,33 @@ func (enumValueNode) validate(value any, path string) []violation.Violation {
 	return []violation.Violation{{ErrorCode: "members.not_text", Path: path}}
 }
 
-func UnionMembers() Node {
-	return unionMembersNode{}
+// UnionMembers checks each member of a union: a ref, or a primitive written inline and named after its type.
+func UnionMembers(schemaType Enum) Node {
+	return unionMembersNode{
+		schemaType:   schemaType,
+		refMember:    Object(Fields{"ref": SchemaRef}),
+		inlineMember: Object(Fields{"type": schemaType}),
+	}
 }
 
-type unionMembersNode struct{}
+type unionMembersNode struct {
+	schemaType   Enum
+	refMember    ObjectNode
+	inlineMember ObjectNode
+}
 
-var unionMember = Object(Fields{"ref": SchemaRef})
-
-func (unionMembersNode) validate(value any, path string) []violation.Violation {
+func (this unionMembersNode) validate(value any, path string) []violation.Violation {
 	return validateMapping(value, path, MemberKey, func(key string, member any, memberPath string) []violation.Violation {
-		violations := unionMember.validate(member, memberPath)
+		if declaredType, inline := inlineType(member); inline {
+			violations := this.inlineMember.validate(member, memberPath)
+			if refused := this.inlineMemberRefusal(key, declaredType, memberPath); refused != nil {
+				violations = append(violations, *refused)
+			}
+
+			return violations
+		}
+
+		violations := this.refMember.validate(member, memberPath)
 
 		if lacksRef(member) {
 			violations = append(violations, violation.Violation{
@@ -105,6 +123,30 @@ func (unionMembersNode) validate(value any, path string) []violation.Violation {
 
 		return violations
 	})
+}
+
+func inlineType(member any) (any, bool) {
+	fields, _ := member.(map[string]any)
+	declaredType := fields["type"]
+
+	return declaredType, declaredType != nil
+}
+
+// A type outside the vocabulary is already reported as an invalid type.
+func (this unionMembersNode) inlineMemberRefusal(key string, declaredType any, memberPath string) *violation.Violation {
+	name, isText := declaredType.(string)
+	if !isText || !slices.Contains(this.schemaType.Allowed, name) {
+		return nil
+	}
+
+	switch {
+	case !model.IsPrimitiveType(name):
+		return &violation.Violation{ErrorCode: "member.inline_not_primitive", Path: memberPath, Details: map[string]any{"member": key, "type": name}}
+	case key != name:
+		return &violation.Violation{ErrorCode: "member.key_not_type", Path: memberPath, Details: map[string]any{"member": key, "type": name}}
+	default:
+		return nil
+	}
 }
 
 // A member that is not a mapping is already reported as the wrong kind.

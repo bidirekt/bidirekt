@@ -55,7 +55,7 @@ func TestContract_TwoVocabulariesInOneProcess_EachValidatesWithItsOwn(t *testing
 			Source:    "api.yaml",
 			Details: map[string]any{
 				"value":   "scalar",
-				"allowed": "object, array, map, string, integer, float, number, boolean, enum, union",
+				"allowed": "object, array, map, string, integer, float, number, boolean, enum, union, any",
 			},
 		},
 		{
@@ -147,7 +147,7 @@ func TestContract_KeyTakenByAnotherType_IsStillValidatedUnderATypeThatDoesNotTak
 			ErrorCode: "schema.invalid_type",
 			Path:      "schemas;Pal;properties;id;type",
 			Source:    "api.yaml",
-			Details:   map[string]any{"value": "strng", "allowed": "object, array, map, string, integer, float, number, boolean, enum, union"},
+			Details:   map[string]any{"value": "strng", "allowed": "object, array, map, string, integer, float, number, boolean, enum, union, any"},
 		},
 		{
 			ErrorCode: "schema.key_not_allowed",
@@ -159,7 +159,7 @@ func TestContract_KeyTakenByAnotherType_IsStillValidatedUnderATypeThatDoesNotTak
 			ErrorCode: "schema.invalid_type",
 			Path:      "schemas;Pet;properties;id;type",
 			Source:    "api.yaml",
-			Details:   map[string]any{"value": "strng", "allowed": "object, array, map, string, integer, float, number, boolean, enum, union"},
+			Details:   map[string]any{"value": "strng", "allowed": "object, array, map, string, integer, float, number, boolean, enum, union, any"},
 		},
 		{
 			ErrorCode: "schema.key_not_allowed",
@@ -179,4 +179,32 @@ func TestContract_TypeTakingAKeyOfSeveralGrammars_Panics(t *testing.T) {
 	assert.PanicsWithError(t, `schema type "scalar" takes key "members", which has no single grammar`, func() {
 		descriptor.Contract(descriptor.Fields{}, descriptor.Fields{}, vocabulary)
 	})
+}
+
+func TestContract_AnyIsValidWhereverATypeIs(t *testing.T) {
+	grammar := descriptor.Contract(descriptor.Fields{}, descriptor.Fields{}, descriptor.CoreVocabulary())
+	document := map[string]any{"schemas": map[string]any{
+		"Payload": map[string]any{"type": "any", "nullable": true},
+		"Event": map[string]any{"type": "object", "properties": map[string]any{
+			"payload":  map[string]any{"type": "any", "optional": true},
+			"tags":     map[string]any{"type": "array", "items": map[string]any{"type": "any"}},
+			"metadata": map[string]any{"type": "map", "values": map[string]any{"type": "any"}},
+		}},
+	}}
+
+	assert.Empty(t, descriptor.Validate(grammar, document, "api.yaml"))
+}
+
+func TestContract_AnyTakesNoKeyOfItsOwn(t *testing.T) {
+	grammar := descriptor.Contract(descriptor.Fields{}, descriptor.Fields{}, descriptor.CoreVocabulary())
+	document := map[string]any{"schemas": map[string]any{
+		"Payload": map[string]any{"type": "any", "items": map[string]any{"type": "string"}},
+	}}
+
+	assert.Equal(t, []violation.Violation{{
+		ErrorCode: "schema.key_not_allowed",
+		Path:      "schemas;Payload",
+		Source:    "api.yaml",
+		Details:   map[string]any{"key": "items", "type": "any"},
+	}}, descriptor.Validate(grammar, document, "api.yaml"))
 }

@@ -6,7 +6,7 @@ import (
 )
 
 // A ref field has no Type: Ref names the schema it points at, which is never copied into it.
-// Members holds an enum's values, sorted; a union's members are its child fields at MemberSegment(key), one ref each.
+// Members holds an enum's values, sorted; a union's members are its child fields at MemberSegment(key), each a ref or a primitive.
 // Scalar names a scalar-typed field's scalar; Arguments names the schema of the arguments the field takes.
 type Field struct {
 	Type      string
@@ -44,6 +44,7 @@ const (
 	EnumType    = "enum"
 	UnionType   = "union"
 	ScalarType  = "scalar"
+	AnyType     = "any"
 )
 
 func PrimitiveTypes() []string {

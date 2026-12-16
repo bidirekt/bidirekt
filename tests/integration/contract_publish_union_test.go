@@ -62,7 +62,7 @@ schemas:
       empty:
         type: union
         members: {}
-      refless:
+      inline:
         type: union
         members:
           card: { type: object }
@@ -146,9 +146,8 @@ func (this *IntegrationSuite) TestPublishContract_InvalidUnions_RejectedWithEach
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
 		`{"code":"members.required","path":"schemas;Order;properties;bare","source":"api.yaml","details":{"type":"union"}},`+
 		`{"code":"members.empty","path":"schemas;Order;properties;empty;members","source":"api.yaml","details":{"type":"union"}},`+
+		`{"code":"member.inline_not_primitive","path":"schemas;Order;properties;inline;members;card","source":"api.yaml","details":{"member":"card","type":"object"}},`+
 		`{"code":"member.name_syntax","path":"schemas;Order;properties;named;members;card;x","source":"api.yaml","details":{"key":"card;x","error":"must not contain \";\" or control characters"}},`+
-		`{"code":"key.unknown","path":"schemas;Order;properties;refless;members;card;type","source":"api.yaml","details":{"key":"type"}},`+
-		`{"code":"member.ref_required","path":"schemas;Order;properties;refless;members;card","source":"api.yaml","details":{"member":"card"}},`+
 		`{"code":"property.name_syntax","path":"schemas;Order;properties;total;brl","source":"api.yaml","details":{"key":"total;brl","error":"must not contain \";\" or control characters"}}`+
 		`]}`, body)
 

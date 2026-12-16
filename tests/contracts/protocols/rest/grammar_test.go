@@ -133,5 +133,6 @@ func TestMethods_NameWhichMethodsTakeARequest(t *testing.T) {
 		{Name: "put", TakesRequest: true},
 		{Name: "patch", TakesRequest: true},
 		{Name: "delete", TakesRequest: false},
+		{Name: "query", TakesRequest: true},
 	}, restcontracts.Methods())
 }

@@ -80,6 +80,10 @@ func shapeRead(reader, producer schemagraph.Node, rules ReadingRules) schemagrap
 }
 
 func acceptsType(reader, producer schemagraph.Node, rules ReadingRules) bool {
+	if reader.Type() == model.AnyType {
+		return true
+	}
+
 	if accepted, declared := rules.declaredName(reader, producer); declared {
 		return accepted && (producer.Type() != model.UnionType || readsUnionAsObject(reader, producer, rules))
 	}
