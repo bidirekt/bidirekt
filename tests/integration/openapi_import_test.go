@@ -1,8 +1,11 @@
 package integration_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type openAPIImportLeaf struct {
@@ -289,6 +292,186 @@ schemas:
       color: { type: string }
 `
 
+const openAPIImportOptionalTag = `openapi: 3.1.0
+paths:
+  /pets/{petId}:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Pet'}
+components:
+  schemas:
+    Pet:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        tag: {type: string}
+`
+
+const openAPIImportConsumerRequiringTheTag = `contract: bidirekt
+consumes:
+  pets_api:
+    rest:
+      /pets/*:
+        get:
+          responses:
+            200: Pet
+schemas:
+  Pet:
+    type: object
+    properties:
+      name: { type: string }
+      tag: { type: string }
+`
+
+const openAPIImportQuery = `openapi: 3.2.0
+paths:
+  /pets/search:
+    query:
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PetSearch'}
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PetPage'}
+components:
+  schemas:
+    PetSearch:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+    PetPage:
+      type: object
+      required: [total]
+      properties:
+        total: {type: integer}
+`
+
+const openAPIImportConsumerQuerying = `contract: bidirekt
+consumes:
+  pets_api:
+    rest:
+      /pets/search:
+        query:
+          request: PetSearch
+          responses:
+            200: PetPage
+schemas:
+  PetSearch:
+    type: object
+    properties:
+      name: { type: string }
+  PetPage:
+    type: object
+    properties:
+      total: { type: integer }
+`
+
+const openAPIImportDottedName = `openapi: 3.1.0
+paths:
+  /pets/{petId}:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Pet'}
+components:
+  schemas:
+    Pet:
+      type: object
+      required: [user.name]
+      properties:
+        user.name: {type: string}
+`
+
+const openAPIImportConsumerReadingTheDottedName = `contract: bidirekt
+consumes:
+  pets_api:
+    rest:
+      /pets/*:
+        get:
+          responses:
+            200: Pet
+schemas:
+  Pet:
+    type: object
+    properties:
+      "user.name": { type: string }
+`
+
+const openAPIImportConsumerReadingAnotherDottedName = `contract: bidirekt
+consumes:
+  pets_api:
+    rest:
+      /pets/*:
+        get:
+          responses:
+            200: Pet
+schemas:
+  Pet:
+    type: object
+    properties:
+      "user.mail": { type: string }
+`
+
+const openAPIImportRecursiveInheritance = `openapi: 3.1.0
+paths:
+  /nodes/{nodeId}:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Node'}
+components:
+  schemas:
+    Node:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string}
+        parent: {$ref: '#/components/schemas/Node'}
+      discriminator:
+        propertyName: kind
+    Folder:
+      allOf:
+        - $ref: '#/components/schemas/Node'
+        - type: object
+          properties:
+            children:
+              type: array
+              items: {$ref: '#/components/schemas/Node'}
+    File:
+      allOf:
+        - $ref: '#/components/schemas/Node'
+        - type: object
+          properties:
+            size: {type: integer}
+`
+
+const openAPIImportConsumerReadingANode = `contract: bidirekt
+consumes:
+  pets_api:
+    rest:
+      /nodes/*:
+        get:
+          responses:
+            200: Node
+schemas:
+  Node:
+    type: object
+    properties:
+      kind: { type: string }
+`
+
 func (this *IntegrationSuite) mustPostForOpenAPIImport(path, body string) {
 	status, response := this.post(path, body)
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
@@ -345,8 +528,14 @@ func (this *IntegrationSuite) TestOpenAPIImport_ASpringdocProviderAnsweringAnyMe
 	this.assertReadByTheYAMLConsumer(contractFragment{"api-docs.json", openAPIImportSpringdocJSON})
 }
 
-func (this *IntegrationSuite) TestOpenAPIImport_AProviderUsingYAMLAnchors_IsRead() {
-	this.assertReadByTheYAMLConsumer(contractFragment{"openapi.yaml", openAPIImportAnchorsYAML})
+func (this *IntegrationSuite) TestOpenAPIImport_AProviderUsingYAMLAnchors_IsRefused() {
+	this.mustPostForOpenAPIImport("/api/participants", `{"participant":"pets_api"}`)
+
+	status, body := this.post("/api/contracts", this.publishBody("pets_api", "1.0.0", contractFragment{"openapi.yaml", openAPIImportAnchorsYAML}))
+
+	this.Equal(http.StatusBadRequest, status)
+	this.JSONEq(`{"message":"malformed contract file: openapi.yaml: anchors and aliases are not supported"}`, body)
+	this.Equal(0, this.countRows("contracts"))
 }
 
 func (this *IntegrationSuite) TestOpenAPIImport_AConsumerReadingWhatTheDocumentDoesNotDeclare_Breaks() {
@@ -378,4 +567,71 @@ func (this *IntegrationSuite) TestOpenAPIImport_TheStoredContractHoldsTheFilesAs
 	this.mustPostForOpenAPIImport("/api/contracts", this.publishBody("pets_api", "1.0.0", files...))
 
 	this.Equal(files, this.contractContentForVersion("1.0.0"))
+}
+
+func (this *IntegrationSuite) TestOpenAPIImport_APropertyOutsideRequired_BreaksAConsumerRequiringIt() {
+	this.deployOpenAPIProvider(contractFragment{"openapi.yaml", openAPIImportOptionalTag})
+
+	verdict := this.consumerVerdictForOpenAPIImport(openAPIImportConsumerRequiringTheTag)
+
+	this.False(verdict.Deployable)
+	this.Equal(map[string]map[string]map[string][]openAPIImportLeaf{
+		"/pets/*": {"get": {"200": {
+			{Reason: "property_optional_in_provider_required_in_consumer", Role: "consumer", Details: map[string]string{
+				"property":      "$.tag",
+				"consumerField": "Pet.tag",
+				"providerField": "Pet.tag",
+				"consumerName":  "pets_web",
+				"providerName":  "pets_api",
+				"propertyType":  "string",
+			}},
+		}}},
+	}, verdict.Results["pets_api"].Endpoints)
+}
+
+func (this *IntegrationSuite) TestOpenAPIImport_AQueryWithARequestBody_IsReadByAYAMLConsumerQuerying() {
+	this.deployOpenAPIProvider(contractFragment{"openapi.yaml", openAPIImportQuery})
+
+	verdict := this.consumerVerdictForOpenAPIImport(openAPIImportConsumerQuerying)
+
+	this.True(verdict.Deployable)
+	this.Empty(verdict.Results["pets_api"].Endpoints)
+}
+
+func (this *IntegrationSuite) TestOpenAPIImport_ADottedPropertyName_IsStoredQuoted_AndComparedByItsName() {
+	this.deployOpenAPIProvider(contractFragment{"openapi.yaml", openAPIImportDottedName})
+
+	rows, err := this.Pool.Query(context.Background(), `SELECT path FROM fields WHERE path <> '' ORDER BY path`)
+	this.Require().NoError(err)
+	paths, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	this.Require().NoError(err)
+	this.Equal([]string{`["user.name"]`}, paths)
+
+	verdict := this.consumerVerdictForOpenAPIImport(openAPIImportConsumerReadingTheDottedName)
+	this.True(verdict.Deployable)
+	this.Empty(verdict.Results["pets_api"].Endpoints)
+
+	this.mustPostForOpenAPIImport("/api/contracts", this.publishBody("pets_web", "1.0.1", contractFragment{"web.yaml", openAPIImportConsumerReadingAnotherDottedName}))
+	verdict = this.canIDeployForOpenAPIImport("pets_web", "1.0.1")
+	this.False(verdict.Deployable)
+	this.Equal(map[string]map[string]map[string][]openAPIImportLeaf{
+		"/pets/*": {"get": {"200": {
+			{Reason: "property_missing_in_provider", Role: "consumer", Details: map[string]string{
+				"property":      `$["user.mail"]`,
+				"consumerField": `Pet["user.mail"]`,
+				"consumerName":  "pets_web",
+				"providerName":  "pets_api",
+				"propertyType":  "string",
+			}},
+		}}},
+	}, verdict.Results["pets_api"].Endpoints)
+}
+
+func (this *IntegrationSuite) TestOpenAPIImport_ARecursiveInheritanceBase_IsReadAsAnObjectByItsProperties() {
+	this.deployOpenAPIProvider(contractFragment{"openapi.yaml", openAPIImportRecursiveInheritance})
+
+	verdict := this.consumerVerdictForOpenAPIImport(openAPIImportConsumerReadingANode)
+
+	this.True(verdict.Deployable)
+	this.Empty(verdict.Results["pets_api"].Endpoints)
 }

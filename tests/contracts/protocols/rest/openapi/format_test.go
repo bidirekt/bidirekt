@@ -1,6 +1,8 @@
 package openapi_test
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/guregu/null"
@@ -55,6 +57,21 @@ func TestOpenAPIFormat_IsRecognizedByItsRootKey_InJSONToo(t *testing.T) {
 	assert.True(t, format.Recognizes(map[string]any{"swagger": "2.0"}))
 	assert.False(t, format.Recognizes(map[string]any{"contract": "bidirekt"}))
 	assert.False(t, format.Recognizes(nil))
+}
+
+func TestToDeclarations_AnAliasBomb_IsRefusedBeforeConversion(t *testing.T) {
+	var bomb strings.Builder
+	bomb.WriteString("openapi: 3.1.0\ncomponents:\n  schemas:\n    L0: &l0 {type: string}\n")
+	for level := 1; level <= 12; level++ {
+		fmt.Fprintf(&bomb, "    L%d: &l%d {allOf: [%s]}\n", level, level, strings.TrimSuffix(strings.Repeat(fmt.Sprintf("*l%d, ", level-1), 10), ", "))
+	}
+	bomb.WriteString("paths:\n  /pets:\n    get:\n      responses:\n        \"200\":\n          content:\n            application/json:\n              schema: *l12\n")
+
+	declarations, violations, err := openapi.NewFormat().ToDeclarations([]model.ContractFile{{Source: "openapi.yaml", Content: bomb.String()}}, protocol.Declarations{})
+
+	assert.EqualError(t, err, "malformed contract file: openapi.yaml: anchors and aliases are not supported")
+	assert.Equal(t, protocol.Declarations{}, declarations)
+	assert.Nil(t, violations)
 }
 
 func TestToDeclarations_Versions30To32_AreRead_WrittenAsTextOrAsANumber(t *testing.T) {
@@ -158,25 +175,6 @@ func TestToDeclarations_AMalformedDocument_IsAReadError(t *testing.T) {
 	assert.ErrorContains(t, err, "malformed contract file: openapi.yaml: ")
 }
 
-func TestToDeclarations_YAMLAnchors_AreRead(t *testing.T) {
-	content := `openapi: 3.1.0
-paths:
-  /pets:
-    get:
-      responses:
-        "200": &pets
-          content:
-            application/json:
-              schema: {type: array, items: {type: string}}
-  /animals:
-    get:
-      responses:
-        "200": *pets
-`
-
-	assert.Equal(t, 2, formatResourceCount(t, content))
-}
-
 func TestToDeclarations_RefsOutsideTheDocumentOrToNothing_AreRefusedWhereWritten(t *testing.T) {
 	content := `openapi: 3.1.0
 paths:
@@ -236,4 +234,36 @@ paths:
 `
 
 	assert.Equal(t, 2, formatResourceCount(t, content))
+}
+
+func TestToDeclarations_PercentEncodedPointerSegments_AreDecodedBeforeTheEscapes(t *testing.T) {
+	content := `openapi: 3.1.0
+paths:
+  /owners:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: {$ref: '#/paths/~1pets~1%7BpetId%7D/get/responses/200/content/application~1json/schema'}
+  /pets/{petId}:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Pet%20Type'}
+components:
+  schemas:
+    Pet Type: {type: string}
+`
+
+	declarations, violations, err := openapi.NewFormat().ToDeclarations([]model.ContractFile{{Source: "openapi.yaml", Content: content}}, protocol.Declarations{})
+	require.NoError(t, err)
+	require.Empty(t, violations)
+
+	assert.Equal(t, []protocol.SchemaDeclaration{
+		{Source: "openapi.yaml", Namespace: "openapi_response", Name: "GET /owners 200", Schema: contract.Schema{Ref: "Pet Type"}},
+		{Source: "openapi.yaml", Namespace: "openapi_response", Name: "Pet Type", Schema: contract.Schema{Type: model.StringType}},
+	}, declarations.Schemas)
 }

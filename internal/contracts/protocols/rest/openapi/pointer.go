@@ -1,11 +1,13 @@
 package openapi
 
 import (
+	"net/url"
 	"strconv"
 	"strings"
 )
 
-// toPointerSegments reads a local $ref (#/...) as its JSON pointer segments, ~1 and ~0 decoded.
+// toPointerSegments reads a local $ref (#/...) as its JSON pointer segments, percent-decoded as a URI fragment and then
+// ~1 and ~0 decoded; a segment that does not percent-decode points nowhere.
 func toPointerSegments(ref string) ([]string, bool) {
 	pointer, isLocal := strings.CutPrefix(ref, "#/")
 	if !isLocal {
@@ -14,7 +16,12 @@ func toPointerSegments(ref string) ([]string, bool) {
 
 	segments := strings.Split(pointer, "/")
 	for index, segment := range segments {
-		segments[index] = strings.NewReplacer("~1", "/", "~0", "~").Replace(segment)
+		unescaped, err := url.PathUnescape(segment)
+		if err != nil {
+			return nil, false
+		}
+
+		segments[index] = strings.NewReplacer("~1", "/", "~0", "~").Replace(unescaped)
 	}
 
 	return segments, true

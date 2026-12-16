@@ -289,3 +289,60 @@ func TestUnions_PrimitiveMembersOfDifferentTypesSharingATitle_StayApart(t *testi
 		"2": {Type: model.IntegerType},
 	}, unionMembers(t, "Subject: {oneOf: [{type: string, title: code}, {type: integer, title: code}]}"))
 }
+
+func TestUnions_AMappingListingTheBase_MakesTheBaseObjectAMember(t *testing.T) {
+	schemas := unionSchemas(t, `Subject: {$ref: '#/components/schemas/Pet'}
+Pet:
+  type: object
+  required: [petType]
+  properties:
+    petType: {type: string}
+  discriminator:
+    propertyName: petType
+    mapping:
+      pet: Pet
+      dog: Dog
+Dog:
+  allOf:
+    - $ref: '#/components/schemas/Pet'
+    - properties:
+        bark: {type: boolean}
+`)
+
+	baseProperties := map[string]contract.Schema{"petType": {Type: model.StringType}}
+	assert.Equal(t, contract.Schema{
+		Type:       model.UnionType,
+		Properties: baseProperties,
+		UnionMembers: map[string]contract.Schema{
+			"pet": {Type: model.ObjectType, Properties: baseProperties},
+			"dog": {Ref: "Dog"},
+		},
+	}, schemas["Pet"])
+}
+
+func TestUnions_ABaseMappingAComponentThatDoesNotExist_IsRefusedOnceAtTheMapping(t *testing.T) {
+	_, violations, err := openapi.NewFormat().ToDeclarations([]model.ContractFile{{Source: "openapi.yaml", Content: unionsDocument(`Subject: {$ref: '#/components/schemas/Pet'}
+Pet:
+  type: object
+  properties:
+    petType: {type: string}
+  discriminator:
+    propertyName: petType
+    mapping:
+      dog: Dog
+      ghost: Ghost
+Dog:
+  allOf:
+    - $ref: '#/components/schemas/Pet'
+    - properties:
+        bark: {type: boolean}
+`)}}, protocol.Declarations{})
+
+	require.NoError(t, err)
+	assert.Equal(t, []violation.Violation{{
+		ErrorCode: "openapi.ref_unresolved",
+		Path:      "components;schemas;Pet;discriminator;mapping;ghost",
+		Source:    "openapi.yaml",
+		Details:   map[string]any{"ref": "Ghost"},
+	}}, violations)
+}

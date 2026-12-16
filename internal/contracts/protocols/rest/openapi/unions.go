@@ -45,11 +45,7 @@ func (this *conversion) toAlternatives(written *schema, location contract.Resour
 		members = append(members, member{position: index + 1, name: toMemberName(alternative, converted, written.Discriminator, mapped), schema: converted})
 	}
 
-	object := toObjectSchema()
-	required := map[string]bool{}
-	this.mergeProperties(&object, required, written, location, location.Append("allOf"), direction)
-
-	union := toUnion(withDistinctNames(members), withOptionality(object, required).Properties)
+	union := toUnion(withDistinctNames(members), this.toMergedObject(written, location, direction).Properties)
 	union.Nullable = union.Nullable || nullable
 
 	return union
@@ -280,10 +276,7 @@ func refersTo(base string) func(*schema) bool {
 // toInheritanceUnion reads a base as the union of its children, each the base merged with the child; answered, the union
 // declares the base's properties, so a reader of the base as an object reads them.
 func (this *conversion) toInheritanceUnion(base string, written *schema, children []child, location contract.ResourcePath, direction direction) contract.Schema {
-	object := toObjectSchema()
-	required := map[string]bool{}
-	this.mergeProperties(&object, required, written, location, location.Append("allOf"), direction)
-	object = withOptionality(object, required)
+	object := this.toMergedObject(written, location, direction)
 
 	members := make(map[string]contract.Schema, len(children))
 	for _, inheriting := range children {

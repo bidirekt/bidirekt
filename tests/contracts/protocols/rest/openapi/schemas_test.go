@@ -1,6 +1,7 @@
 package openapi_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -271,6 +272,43 @@ Base: {properties: {id: {type: string}}}
 	}}, violations)
 }
 
+func TestSchemas_AllOfChainsReachingAComponentTenTimesPerLevel_ConvertEachLevelOnce(t *testing.T) {
+	components := "Subject: {$ref: '#/components/schemas/L12'}\nL0: {type: object, required: [id], properties: {id: {type: string}}}\n"
+	for level := 1; level <= 12; level++ {
+		ref := fmt.Sprintf("{$ref: '#/components/schemas/L%d'}", level-1)
+		components += fmt.Sprintf("L%d: {allOf: [%s]}\n", level, strings.TrimSuffix(strings.Repeat(ref+", ", 10), ", "))
+	}
+
+	_, response := schemasIn(t, components)
+
+	assert.Equal(t, map[string]contract.Schema{
+		"Subject": {Ref: "L12"},
+		"L12":     {Type: model.ObjectType, Properties: map[string]contract.Schema{"id": {Type: model.StringType}}},
+	}, response)
+}
+
+func TestSchemas_ADeepPointerReachedTenTimesPerLevel_IsConvertedOnce(t *testing.T) {
+	components := "Subject: {$ref: '#/components/schemas/Levels/properties/l12'}\nLevels:\n  properties:\n    l0: {type: string}\n"
+	for level := 1; level <= 12; level++ {
+		ref := fmt.Sprintf("{$ref: '#/components/schemas/Levels/properties/l%d'}", level-1)
+		properties := ""
+		for index := range 10 {
+			properties += fmt.Sprintf("p%d: %s, ", index, ref)
+		}
+
+		components += fmt.Sprintf("    l%d: {required: [p0], properties: {%s}}\n", level, strings.TrimSuffix(properties, ", "))
+	}
+
+	subject := subjectOf(t, components)
+
+	for range 12 {
+		assert.Len(t, subject.Properties, 10)
+		subject = subject.Properties["p0"]
+	}
+
+	assert.Equal(t, contract.Schema{Type: model.StringType}, subject)
+}
+
 func TestSchemas_ASelfReferencingModel_Converts(t *testing.T) {
 	_, response := schemasIn(t, `Subject: {$ref: '#/components/schemas/Category'}
 Category:
@@ -414,7 +452,7 @@ func TestSchemas_AllOfDeclaringAPropertyWithTypesThatExcludeEachOther_IsRefused(
 		{"{type: string}", "{type: integer}", []string{"string", "integer"}},
 		{"{type: array, items: {}}", "{properties: {a: {type: string}}}", []string{"array", "object"}},
 		{"{enum: [a, b]}", "{enum: [c]}", []string{"enum", "enum"}},
-		{"{$ref: '#/components/schemas/Owner'}", "{type: string}", []string{"Owner", "string"}},
+		{"{$ref: '#/components/schemas/Owner'}", "{type: integer}", []string{"Owner", "integer"}},
 	}
 
 	for _, tc := range cases {
@@ -489,10 +527,221 @@ Dog:
 	assert.Equal(t, contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{
 		"petType": {Type: model.EnumType, Members: []string{"dog"}},
 		"name":    {Type: model.StringType},
-		"price":   {Type: model.NumberType, Optional: true},
+		"price":   {Type: model.FloatType, Optional: true},
 		"details": {Type: model.ObjectType, Optional: true, Properties: map[string]contract.Schema{
 			"color": {Type: model.StringType, Optional: true},
 			"size":  {Type: model.IntegerType, Optional: true},
 		}},
 	}}, response["Dog"])
+}
+
+func TestSchemas_AllOfMembersThatOnlyAnnotate_AreLeftOut(t *testing.T) {
+	request, response := schemasIn(t, `Subject:
+  allOf:
+    - $ref: '#/components/schemas/Status'
+    - {description: the status, example: sold, readOnly: true}
+Status: {type: string, enum: [available, sold]}
+`)
+
+	expected := map[string]contract.Schema{
+		"Subject": {Ref: "Status"},
+		"Status":  {Type: model.EnumType, Members: []string{"available", "sold"}},
+	}
+	assert.Equal(t, expected, response)
+	assert.Equal(t, expected, request)
+	assert.Equal(t, contract.Schema{Type: model.AnyType}, subjectOf(t, "Subject: {allOf: [{description: anything}, {title: Anything}]}"))
+}
+
+func TestSchemas_AllOfWithoutObjectMembers_IsTheirIntersection(t *testing.T) {
+	cases := map[string]contract.Schema{
+		"{allOf: [{type: string}, {format: uuid}]}":                       {Type: model.StringType},
+		"{allOf: [{type: string}, {enum: [a, b]}, {description: x}]}":     {Type: model.EnumType, Members: []string{"a", "b"}},
+		"{allOf: [{type: number}, {type: integer}, {minimum: 0}]}":        {Type: model.IntegerType},
+		"{allOf: [{type: array, items: {}}, {type: array, minItems: 1}]}": {Type: model.ArrayType, Items: anySchema()},
+		"{allOf: [{type: string, nullable: true}, {type: string}]}":       {Type: model.StringType},
+	}
+
+	for written, expected := range cases {
+		assert.Equal(t, expected, subjectOf(t, "Subject: "+written), written)
+	}
+}
+
+func TestSchemas_AllOfWithoutObjectMembersWhoseTypesExcludeEachOther_IsRefusedOnce(t *testing.T) {
+	assert.Equal(t, []violation.Violation{{
+		ErrorCode: "openapi.allof_conflict",
+		Path:      "components;schemas;Subject;allOf",
+		Source:    "openapi.yaml",
+		Details:   map[string]any{"property": "", "types": []string{"string", "integer"}},
+	}}, allOfViolations(t, "Subject: {allOf: [{type: string}, {type: integer}, {type: boolean}]}"))
+}
+
+func TestSchemas_AFormatWithoutAType_RefinesANumber_AndLeavesAnyOtherTypeAsItIs(t *testing.T) {
+	cases := []struct {
+		first, second string
+		expected      contract.Schema
+	}{
+		{"{type: number}", "{format: double}", contract.Schema{Type: model.FloatType}},
+		{"{format: float}", "{type: number}", contract.Schema{Type: model.FloatType}},
+		{"{type: number}", "{format: int32}", contract.Schema{Type: model.IntegerType}},
+		{"{format: int64}", "{type: number}", contract.Schema{Type: model.IntegerType}},
+		{"{type: number}", "{format: decimal}", contract.Schema{Type: model.NumberType}},
+		{"{type: string}", "{format: double}", contract.Schema{Type: model.StringType}},
+		{"{type: integer}", "{format: double}", contract.Schema{Type: model.IntegerType}},
+		{"{format: double}", "{}", contract.Schema{Type: model.AnyType}},
+		{"{$ref: '#/components/schemas/Amount'}", "{format: double}", contract.Schema{Type: model.FloatType}},
+	}
+
+	for _, tc := range cases {
+		components := "\nAmount: {type: number}"
+		assert.Equal(t, tc.expected, subjectOf(t, "Subject: {allOf: ["+tc.first+", "+tc.second+"]}"+components), "allOf "+tc.first+" and "+tc.second)
+
+		expected := tc.expected
+		expected.Optional = true
+		assert.Equal(t, expected, subjectOf(t, allOfOf(tc.first, tc.second)+components).Properties["value"], "property "+tc.first+" and "+tc.second)
+	}
+}
+
+func TestSchemas_AComponentRefInAnAllOf_IsComparedByItsSchema_AndKeptUnlessTheOtherSideIsNarrower(t *testing.T) {
+	cases := []struct {
+		first, second string
+		expected      contract.Schema
+	}{
+		{"{$ref: '#/components/schemas/AnimalKind'}", "{enum: [cat]}", contract.Schema{Type: model.EnumType, Members: []string{"cat"}}},
+		{"{type: string}", "{$ref: '#/components/schemas/AnimalKind'}", contract.Schema{Ref: "AnimalKind"}},
+		{"{$ref: '#/components/schemas/AnimalKind'}", "{enum: [dog, cat]}", contract.Schema{Ref: "AnimalKind"}},
+		{"{$ref: '#/components/schemas/Name'}", "{type: string}", contract.Schema{Ref: "Name"}},
+		{"{$ref: '#/components/schemas/Name'}", "{$ref: '#/components/schemas/AnimalKind'}", contract.Schema{Ref: "AnimalKind"}},
+	}
+
+	for _, tc := range cases {
+		subject := subjectOf(t, "Subject: {allOf: ["+tc.first+", "+tc.second+"]}\nAnimalKind: {enum: [cat, dog]}\nName: {type: string}")
+
+		assert.Equal(t, tc.expected, subject, tc.first+" and "+tc.second)
+	}
+}
+
+func TestSchemas_AChildNarrowingAPropertyItsBaseDeclaresByRef_ConvertsWithoutViolations(t *testing.T) {
+	_, response := schemasIn(t, `Subject: {$ref: '#/components/schemas/Cat'}
+Animal:
+  type: object
+  required: [kind]
+  properties:
+    kind: {$ref: '#/components/schemas/AnimalKind'}
+AnimalKind: {type: string, enum: [cat, dog]}
+Cat:
+  allOf:
+    - $ref: '#/components/schemas/Animal'
+    - properties:
+        kind: {enum: [cat]}
+`)
+
+	assert.Equal(t, contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{
+		"kind": {Type: model.EnumType, Members: []string{"cat"}},
+	}}, response["Cat"])
+}
+
+func TestSchemas_AllOfDeclaringAnArrayOrAMapTwice_IntersectsItsItemsOrValues(t *testing.T) {
+	cases := []struct {
+		first, second string
+		expected      contract.Schema
+	}{
+		{"{type: array, items: {type: string}}", "{type: array, items: {enum: [a]}}", contract.Schema{
+			Type: model.ArrayType, Items: &contract.Schema{Type: model.EnumType, Members: []string{"a"}},
+		}},
+		{"{additionalProperties: {type: number}}", "{additionalProperties: {type: integer}}", contract.Schema{
+			Type: model.MapType, Values: &contract.Schema{Type: model.IntegerType},
+		}},
+		{"{type: array, items: {type: array, items: {}}}", "{type: array, items: {type: array, items: {type: boolean}}}", contract.Schema{
+			Type: model.ArrayType, Items: &contract.Schema{Type: model.ArrayType, Items: &contract.Schema{Type: model.BooleanType}},
+		}},
+	}
+
+	for _, tc := range cases {
+		expected := tc.expected
+		expected.Optional = true
+
+		assert.Equal(t, expected, subjectOf(t, allOfOf(tc.first, tc.second)).Properties["value"], tc.first+" and "+tc.second)
+	}
+}
+
+func TestSchemas_AFormatWithoutATypeInItemsValuesOrNestedProperties_RefinesANumberThere(t *testing.T) {
+	cases := []struct {
+		first, second string
+		expected      contract.Schema
+	}{
+		{"{type: array, items: {type: number}}", "{type: array, items: {format: double}}", contract.Schema{
+			Type: model.ArrayType, Items: &contract.Schema{Type: model.FloatType},
+		}},
+		{"{additionalProperties: {format: int64}}", "{additionalProperties: {type: number}}", contract.Schema{
+			Type: model.MapType, Values: &contract.Schema{Type: model.IntegerType},
+		}},
+		{"{properties: {price: {type: number}}}", "{properties: {price: {format: float}}}", contract.Schema{
+			Type: model.ObjectType, Properties: map[string]contract.Schema{"price": {Type: model.FloatType, Optional: true}},
+		}},
+		{"{type: array, items: {format: double}}", "{type: array, items: {}}", contract.Schema{
+			Type: model.ArrayType, Items: anySchema(),
+		}},
+	}
+
+	for _, tc := range cases {
+		expected := tc.expected
+		expected.Optional = true
+
+		assert.Equal(t, expected, subjectOf(t, allOfOf(tc.first, tc.second)).Properties["value"], tc.first+" and "+tc.second)
+	}
+
+	assert.Equal(t, contract.Schema{Type: model.ArrayType, Items: anySchema()}, subjectOf(t, "Subject: {type: array, items: {format: double}}"))
+}
+
+func TestSchemas_AllOfDeclaringItemsOrValuesThatExcludeEachOther_IsRefusedOncePerProperty(t *testing.T) {
+	cases := []struct {
+		first, second, property string
+		types                   []string
+	}{
+		{"{type: array, items: {type: string}}", "{type: array, items: {type: integer}}", "value[]", []string{"string", "integer"}},
+		{"{additionalProperties: {type: string}}", "{additionalProperties: {type: boolean}}", "value{}", []string{"string", "boolean"}},
+	}
+
+	for _, tc := range cases {
+		third := strings.TrimSuffix(allOfOf(tc.first, tc.second), "]}") + ", {properties: {value: " + tc.second + "}}]}"
+
+		assert.Equal(t, []violation.Violation{{
+			ErrorCode: "openapi.allof_conflict",
+			Path:      "components;schemas;Subject;allOf",
+			Source:    "openapi.yaml",
+			Details:   map[string]any{"property": tc.property, "types": tc.types},
+		}}, allOfViolations(t, third), tc.first+" and "+tc.second)
+	}
+}
+
+func TestSchemas_AChildInheritingAReadOnlyRequiredProperty_LeavesItOutOfTheRequestOnly(t *testing.T) {
+	request, response := schemasIn(t, `Subject: {$ref: '#/components/schemas/Dog'}
+Base:
+  type: object
+  required: [id]
+  properties:
+    id: {type: integer, readOnly: true}
+    name: {type: string}
+Dog:
+  allOf:
+    - $ref: '#/components/schemas/Base'
+    - properties:
+        bark: {type: boolean}
+`)
+
+	assert.Equal(t, map[string]contract.Schema{
+		"Subject": {Ref: "Dog"},
+		"Dog": {Type: model.ObjectType, Properties: map[string]contract.Schema{
+			"name": {Type: model.StringType, Optional: true},
+			"bark": {Type: model.BooleanType, Optional: true},
+		}},
+	}, request)
+	assert.Equal(t, map[string]contract.Schema{
+		"Subject": {Ref: "Dog"},
+		"Dog": {Type: model.ObjectType, Properties: map[string]contract.Schema{
+			"id":   {Type: model.IntegerType},
+			"name": {Type: model.StringType, Optional: true},
+			"bark": {Type: model.BooleanType, Optional: true},
+		}},
+	}, response)
 }

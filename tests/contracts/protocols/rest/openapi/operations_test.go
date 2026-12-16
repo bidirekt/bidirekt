@@ -324,3 +324,82 @@ components:
 		{path: "paths;/pets;post;responses;404", body: "POST /pets 404", schema: "openapi_response:POST /pets 404"},
 	}, bodies)
 }
+
+func TestOperations_TheRootPath_IsTheEndpointSlash(t *testing.T) {
+	bodies := declaredBodies(t, `openapi: 3.1.0
+paths:
+  /:
+    get:
+      responses:
+        "204": {description: none}
+`)
+
+	assert.Equal(t, []declaredBody{{path: "paths;/;get;responses;204", body: "GET / 204", schema: "~"}}, bodies)
+}
+
+func TestOperations_AQueryWithARequestBody_DeclaresTheRequest(t *testing.T) {
+	bodies := declaredBodies(t, `openapi: 3.2.0
+paths:
+  /pets:
+    query:
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {name: {type: string}}}
+      responses:
+        "204": {description: none}
+`)
+
+	assert.Equal(t, []declaredBody{
+		{path: "paths;/pets;query;requestBody", body: "QUERY /pets request", schema: "openapi_request:QUERY /pets request"},
+		{path: "paths;/pets;query;responses;204", body: "QUERY /pets 204", schema: "~"},
+	}, bodies)
+}
+
+func TestOperations_AMediaTypeWithParameters_IsLocatedWithoutThem(t *testing.T) {
+	_, violations, err := openapi.NewFormat().ToDeclarations([]model.ContractFile{{Source: "openapi.yaml", Content: `openapi: 3.1.0
+paths:
+  /pets:
+    get:
+      responses:
+        "200":
+          content:
+            application/json; charset=utf-8:
+              schema: {$ref: '#/components/schemas/Ghost'}
+`}}, protocol.Declarations{})
+
+	require.NoError(t, err)
+	assert.Equal(t, []violation.Violation{{
+		ErrorCode: "openapi.ref_unresolved",
+		Path:      "paths;/pets;get;responses;200;content;application/json;schema",
+		Source:    "openapi.yaml",
+		Details:   map[string]any{"ref": "#/components/schemas/Ghost"},
+	}}, violations)
+}
+
+func TestOperations_ABodyThatIsARefOrNull_IsNamedAfterItsOperation(t *testing.T) {
+	content := `openapi: 3.1.0
+paths:
+  /pets:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                anyOf: [{$ref: '#/components/schemas/Pet'}, {type: 'null'}]
+components:
+  schemas:
+    Pet: {type: object, properties: {name: {type: string}}}
+`
+
+	declarations := operationDeclarations(t, content)
+
+	assert.Equal(t, []declaredBody{{path: "paths;/pets;get;responses;200", body: "GET /pets 200", schema: "openapi_response:GET /pets 200"}}, declaredBodies(t, content))
+	assert.Equal(t, []protocol.SchemaDeclaration{
+		{Source: "openapi.yaml", Namespace: "openapi_response", Name: "GET /pets 200", Schema: contract.Schema{Ref: "Pet", Nullable: true}},
+		{Source: "openapi.yaml", Namespace: "openapi_response", Name: "Pet", Schema: contract.Schema{
+			Type: model.ObjectType, Properties: map[string]contract.Schema{"name": {Type: model.StringType, Optional: true}},
+		}},
+	}, declarations.Schemas)
+}

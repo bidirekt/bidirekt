@@ -1,6 +1,11 @@
 package integration_test
 
-import "net/http"
+import (
+	"context"
+	"net/http"
+
+	"github.com/jackc/pgx/v5"
+)
 
 const openAPIRefusalsGhostRef = `openapi: 3.1.0
 paths:
@@ -64,6 +69,21 @@ type Pet {
 }
 `
 
+const openAPIRefusalsTypenameProperty = `openapi: 3.1.0
+paths:
+  /pets:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  __typename: {type: string}
+                  name: {type: string}
+`
+
 func (this *IntegrationSuite) publishForOpenAPIRefusals(files ...contractFragment) (int, string) {
 	status, response := this.post("/api/participants", `{"participant":"pets_api"}`)
 	this.Require().Equalf(http.StatusOK, status, "create participant: %s", response)
@@ -104,6 +124,22 @@ func (this *IntegrationSuite) TestOpenAPIRefusals_AYAMLProvidingRESTBesideTheDoc
 		`]}`, body)
 }
 
+func (this *IntegrationSuite) storedResourcesForOpenAPIRefusals() []string {
+	rows, err := this.Pool.Query(context.Background(),
+		`SELECT concat_ws(' ', r.direction, r.consumed_provider, r.protocol, r.body_role,
+		                  rr.method, rr.endpoint, rr.response_status_code, gr.operation, gr.field, gr.interaction)
+		   FROM resources r
+		   LEFT JOIN rest_resources rr ON rr.resource_id = r.id
+		   LEFT JOIN graphql_resources gr ON gr.resource_id = r.id
+		  ORDER BY 1`)
+	this.Require().NoError(err)
+
+	resources, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	this.Require().NoError(err)
+
+	return resources
+}
+
 func (this *IntegrationSuite) TestOpenAPIRefusals_YAMLConsumesAndGraphQLProvidesBesideTheDocument_AreAccepted() {
 	status, body := this.publishForOpenAPIRefusals(
 		contractFragment{"openapi.yaml", openAPIRefusalsDocument},
@@ -112,6 +148,19 @@ func (this *IntegrationSuite) TestOpenAPIRefusals_YAMLConsumesAndGraphQLProvides
 	)
 
 	this.Equal(http.StatusOK, status, body)
+	this.Equal([]string{
+		"consumes stock_api rest output get /stock 200",
+		"provides graphql input query pet arguments",
+		"provides graphql output query pet returns",
+		"provides rest output get /pets 204",
+	}, this.storedResourcesForOpenAPIRefusals())
+}
+
+func (this *IntegrationSuite) TestOpenAPIRefusals_APropertyNamedTypename_IsAccepted() {
+	status, body := this.publishForOpenAPIRefusals(contractFragment{"openapi.yaml", openAPIRefusalsTypenameProperty})
+
+	this.Equal(http.StatusOK, status, body)
+	this.JSONEq(`{"message":"contract publish successful"}`, body)
 }
 
 func (this *IntegrationSuite) TestOpenAPIRefusals_ASecondDocument_IsRefused() {

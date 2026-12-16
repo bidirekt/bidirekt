@@ -19,10 +19,16 @@ func (this Plugin) Rules() []protocol.Rule {
 // The field a consumer reads a type's name by; it names the types it reads as an enum, or reads any name as a string.
 const typenameField = "__typename"
 
+// Only a contract file's schemas are written in the GraphQL vocabulary; in a schema a format produced, __typename is a
+// property name like any other.
 func graphQLKeysOutsideGraphQL(declarations protocol.Declarations) []violation.Violation {
 	var violations []violation.Violation
 
 	for _, reached := range schemasReachedBy(declarations, outsideGraphQL, holdsGraphQLKey) {
+		if reached.namespace != model.YAMLNamespace {
+			continue
+		}
+
 		schema := reached.schema
 
 		if schema.Type == model.ScalarType {

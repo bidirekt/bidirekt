@@ -1,6 +1,8 @@
 package openapi
 
 import (
+	"math"
+
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 	"github.com/bidirekt/bidirekt/internal/contracts/violation"
@@ -36,27 +38,42 @@ type component struct {
 // conversion turns one document into declarations. Locations are where a thing is written in the document, the path of
 // its keys, so a $ref moves them to its target.
 type conversion struct {
-	source       string
-	document     *document
-	declarations protocol.Declarations
-	violations   []violation.Violation
-	reported     map[[3]string]bool
-	queued       map[[2]string]bool
-	queue        []component
-	children     map[string][]child
-	inlining     map[contract.ResourcePath]bool
-	merging      map[contract.ResourcePath]bool
+	source        string
+	document      *document
+	declarations  protocol.Declarations
+	violations    []violation.Violation
+	reported      map[[3]string]bool
+	queued        map[[2]string]bool
+	queue         []component
+	children      map[string][]child
+	converting    map[conversionKey]int
+	cutAt         int
+	merged        map[conversionKey]mergedProperties
+	inlined       map[conversionKey]contract.Schema
+	declaredParts map[*contract.Schema]*contract.Schema
+	declaredMaps  map[uintptr]map[string]contract.Schema
+}
+
+// conversionKey is a location converted in a direction, either merged as allOf properties or inlined as a deep pointer.
+type conversionKey struct {
+	namespace string
+	location  contract.ResourcePath
+	merges    bool
 }
 
 func toDeclarations(source string, openapi *document) (protocol.Declarations, []violation.Violation) {
 	conversion := &conversion{
-		source:   source,
-		document: openapi,
-		reported: map[[3]string]bool{},
-		queued:   map[[2]string]bool{},
-		children: map[string][]child{},
-		inlining: map[contract.ResourcePath]bool{},
-		merging:  map[contract.ResourcePath]bool{},
+		source:        source,
+		document:      openapi,
+		reported:      map[[3]string]bool{},
+		queued:        map[[2]string]bool{},
+		children:      map[string][]child{},
+		converting:    map[conversionKey]int{},
+		cutAt:         math.MaxInt,
+		merged:        map[conversionKey]mergedProperties{},
+		inlined:       map[conversionKey]contract.Schema{},
+		declaredParts: map[*contract.Schema]*contract.Schema{},
+		declaredMaps:  map[uintptr]map[string]contract.Schema{},
 	}
 
 	conversion.addOperations()
@@ -83,12 +100,43 @@ func (this *conversion) report(refusal violation.Violation) {
 	this.violations = append(this.violations, refusal)
 }
 
+// memoized converts each key once. A key reached again while it is being converted is a cycle and gets fallback there;
+// a result that took a fallback for a key converted further up depends on where the conversion entered, so it is not kept.
+func memoized[T any](this *conversion, done map[conversionKey]T, key conversionKey, fallback T, convert func() T) T {
+	if result, isDone := done[key]; isDone {
+		return result
+	}
+
+	if depth, isConverting := this.converting[key]; isConverting {
+		this.cutAt = min(this.cutAt, depth)
+
+		return fallback
+	}
+
+	depth := len(this.converting)
+	this.converting[key] = depth
+	outerCut := this.cutAt
+	this.cutAt = math.MaxInt
+
+	result := convert()
+
+	delete(this.converting, key)
+
+	if this.cutAt >= depth {
+		done[key] = result
+	}
+
+	this.cutAt = min(outerCut, this.cutAt)
+
+	return result
+}
+
 func (this *conversion) addSchema(direction direction, name string, schema contract.Schema) {
 	this.declarations.Schemas = append(this.declarations.Schemas, protocol.SchemaDeclaration{
 		Source:    this.source,
 		Namespace: direction.namespace,
 		Name:      name,
-		Schema:    schema,
+		Schema:    this.toDeclaredSchema(schema),
 	})
 }
 
