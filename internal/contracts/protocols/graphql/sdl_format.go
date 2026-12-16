@@ -28,7 +28,7 @@ func (this SDLFormat) Extensions() []string {
 
 // All the files are one schema: a type defined in one file may be used or extended in another. An extension of a type
 // no file defines is its definition, as gqlparser reads it.
-func (this SDLFormat) ToDeclarations(files []model.ContractFile, yaml protocol.Declarations) (protocol.Declarations, error) {
+func (this SDLFormat) ToDeclarations(files []model.ContractFile, bidirekt protocol.Declarations) (protocol.Declarations, error) {
 	sources := make([]*ast.Source, 0, len(files))
 
 	for _, file := range files {
@@ -40,7 +40,7 @@ func (this SDLFormat) ToDeclarations(files []model.ContractFile, yaml protocol.D
 		sources = append(sources, source)
 	}
 
-	inGraph := declaresGraph(yaml)
+	inGraph := declaresGraph(bidirekt)
 
 	federation, err := toFederation(sources, inGraph)
 	if err != nil {
@@ -55,8 +55,8 @@ func (this SDLFormat) ToDeclarations(files []model.ContractFile, yaml protocol.D
 	return toDeclarations(schema, federation), nil
 }
 
-func declaresGraph(yaml protocol.Declarations) bool {
-	return slices.ContainsFunc(yaml.ExtensionPieces[graphqlmodel.Protocol.String()], func(piece protocol.ExtensionPiece) bool {
+func declaresGraph(bidirekt protocol.Declarations) bool {
+	return slices.ContainsFunc(bidirekt.ExtensionPieces[graphqlmodel.Protocol.String()], func(piece protocol.ExtensionPiece) bool {
 		extension, _ := piece.Value.(graphqlmodel.Extension)
 
 		return extension.Graph != ""

@@ -481,12 +481,12 @@ func TestSDLFormat_AnExtendOfEveryKindNoFileDefines_IsTheCompleteType_WithAndWit
 	}
 
 	for _, graph := range []struct {
-		name string
-		yaml protocol.Declarations
+		name     string
+		bidirekt protocol.Declarations
 	}{{"without a graph", protocol.Declarations{}}, {"with a graph", graphDeclaration}} {
 		for _, tc := range cases {
 			t.Run(tc.name+" "+graph.name, func(t *testing.T) {
-				declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphqls", Content: tc.sdl}}, graph.yaml)
+				declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphqls", Content: tc.sdl}}, graph.bidirekt)
 				require.NoError(t, readErr)
 
 				assert.Equal(t, tc.expected, sdlSchema(t, declarations, tc.typeName))

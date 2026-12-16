@@ -16,16 +16,14 @@ import (
 	"github.com/bidirekt/bidirekt/internal/model"
 )
 
-const yamlFormat = "yaml"
+var bidirektExtensions = []string{".yaml", ".yml"}
 
-var yamlExtensions = []string{".yaml", ".yml"}
-
-// FileFormat reads the contract files of its extensions by what the YAML files of the same contract declare; the
+// FileFormat reads the contract files of its extensions by what the Bidirekt files of the same contract declare; the
 // error is a read error, answered as the file's own. Its declarations list their schemas in Schemas only: the catalog
 // is built when they are joined with the others.
 type FileFormat interface {
 	Extensions() []string
-	ToDeclarations(files []model.ContractFile, yaml protocol.Declarations) (protocol.Declarations, error)
+	ToDeclarations(files []model.ContractFile, bidirekt protocol.Declarations) (protocol.Declarations, error)
 }
 
 func HasBlankSource(files []model.ContractFile) bool {
@@ -42,7 +40,7 @@ type Interpreter struct {
 }
 
 func NewInterpreter(registry *protocol.Registry, formats []FileFormat) *Interpreter {
-	extensions := slices.Clone(yamlExtensions)
+	extensions := slices.Clone(bidirektExtensions)
 	formatOf := map[string]FileFormat{}
 
 	for _, format := range formats {
@@ -95,8 +93,8 @@ func (this *Interpreter) ToViolations(files []model.ContractFile) (extensions ma
 	return declarations.Extensions, violations, readErr
 }
 
-// The shape violations of the YAML win over a format's read error, since a format reads its files by what the YAML
-// declares.
+// The shape violations of the Bidirekt files win over a format's read error, since a format reads its files by what
+// the Bidirekt files declare.
 func (this *Interpreter) toCheckedDeclarations(files []model.ContractFile) (protocol.Declarations, []violation.Violation, error) {
 	fragments, formatFiles, readErr := this.toFragmentsAndFormatFiles(files)
 	if readErr != nil {
@@ -113,9 +111,6 @@ func (this *Interpreter) toCheckedDeclarations(files []model.ContractFile) (prot
 	}
 
 	declarations := fragmentmapper.ToDeclarations(fragments, this.registry)
-	if len(fragments) > 0 {
-		declarations.Formats = []string{yamlFormat}
-	}
 
 	formatDeclarations := make([]protocol.Declarations, 0, len(this.formats))
 	for _, format := range this.formats {
@@ -143,7 +138,7 @@ func (this *Interpreter) toCheckedDeclarations(files []model.ContractFile) (prot
 	return declarations, violation.SortedByLocation(violations), nil
 }
 
-// toFragmentsAndFormatFiles decodes the YAML files and groups the others by format, failing on the first unreadable file in request order.
+// toFragmentsAndFormatFiles decodes the Bidirekt files and groups the others by format, failing on the first unreadable file in request order.
 func (this *Interpreter) toFragmentsAndFormatFiles(files []model.ContractFile) ([]contract.Fragment, map[FileFormat][]model.ContractFile, error) {
 	fragments := make([]contract.Fragment, 0, len(files))
 	formatFiles := map[FileFormat][]model.ContractFile{}
@@ -157,7 +152,7 @@ func (this *Interpreter) toFragmentsAndFormatFiles(files []model.ContractFile) (
 			continue
 		}
 
-		if !slices.Contains(yamlExtensions, extension) {
+		if !slices.Contains(bidirektExtensions, extension) {
 			return nil, nil, fmt.Errorf("unsupported contract file: %s (expected %s)", file.Source, this.unsupported)
 		}
 

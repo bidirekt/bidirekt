@@ -69,7 +69,7 @@ func (this probeFormat) Extensions() []string {
 	return []string{".probe"}
 }
 
-func (this probeFormat) ToDeclarations(files []model.ContractFile, yaml protocol.Declarations) (protocol.Declarations, error) {
+func (this probeFormat) ToDeclarations(files []model.ContractFile, bidirekt protocol.Declarations) (protocol.Declarations, error) {
 	declarations := protocol.Declarations{
 		Catalog:         map[string]contract.SchemasMap{"probe": {}},
 		ExtensionPieces: map[string][]protocol.ExtensionPiece{},
@@ -81,7 +81,7 @@ func (this probeFormat) ToDeclarations(files []model.ContractFile, yaml protocol
 			return protocol.Declarations{}, errors.New(file.Source + ": unreadable")
 		}
 
-		if file.Content == "tagged" && len(yaml.ExtensionPieces["probe"]) == 0 {
+		if file.Content == "tagged" && len(bidirekt.ExtensionPieces["probe"]) == 0 {
 			return protocol.Declarations{}, errors.New(file.Source + ": read without the YAML tag")
 		}
 
@@ -109,7 +109,7 @@ func TestToViolations_FilesOfARegisteredFormat_AreReadByIt_AndJoinedWithTheYAMLB
 
 	require.NoError(t, readErr)
 	assert.Equal(t, []violation.Violation{{ErrorCode: "probe.seen", Details: map[string]any{
-		"formats":   "yaml, probe",
+		"formats":   "probe",
 		"extension": "Scalar,Tagged",
 		"schemas":   "probe:Scalar",
 	}}}, violations)
