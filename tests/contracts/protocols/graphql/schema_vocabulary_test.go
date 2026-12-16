@@ -215,6 +215,26 @@ schemas:
 	assert.Empty(t, violations)
 }
 
+func TestSchemaVocabulary_AnInlineScalarMemberOfARESTUnion_IsNotPrimitive(t *testing.T) {
+	violations := restAndGraphQLViolations(t, `provides:
+  rest:
+    /ids:
+      get:
+        responses:
+          200: Id
+schemas:
+  Id:
+    type: union
+    members:
+      string: {type: string}
+      scalar: {type: scalar}
+`)
+
+	assert.Equal(t, []violation.Violation{
+		{ErrorCode: "member.inline_not_primitive", Path: "schemas;Id;members;scalar", Source: "api.yaml", Details: map[string]any{"member": "scalar", "type": "scalar"}},
+	}, violations)
+}
+
 func TestSchemaVocabulary_AUnionWithPropertiesAGraphQLConsumerReads_IsValid(t *testing.T) {
 	violations := restAndGraphQLViolations(t, `consumes:
   petstore_api:

@@ -125,6 +125,41 @@ schemas:
       trace: { type: any }
 `
 
+const anyTypeProviderOfAnAnyRoot = `provides:
+  rest:
+    /events:
+      get:
+        responses:
+          200: Payload
+schemas:
+  Payload: { type: any }
+`
+
+const anyTypeConsumerReadingTheRootAsAnObject = `consumes:
+  events_api:
+    rest:
+      /events:
+        get:
+          responses:
+            200: Payload
+schemas:
+  Payload:
+    type: object
+    properties:
+      kind: { type: string }
+`
+
+const anyTypeConsumerReadingTheRootAsAny = `consumes:
+  events_api:
+    rest:
+      /events:
+        get:
+          responses:
+            200: Payload
+schemas:
+  Payload: { type: any }
+`
+
 func (this *IntegrationSuite) mustPostForAnyType(path, body string) {
 	status, response := this.post(path, body)
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
@@ -207,4 +242,30 @@ func (this *IntegrationSuite) TestCanIDeploy_AConsumerRequiringAnOptionalAny_Bre
 			}},
 		}}},
 	}, got.Results["events_api"].Endpoints)
+}
+
+func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingAnAnyRootAsAnObject_IsATypeMismatchAtTheRoot() {
+	got := this.canIDeployForAnyType(anyTypeProviderOfAnAnyRoot, anyTypeConsumerReadingTheRootAsAnObject)
+
+	this.False(got.Deployable)
+	this.Equal(map[string]map[string]map[string][]anyTypeLeaf{
+		"/events": {"get": {"200": {
+			{Reason: "property_type_mismatch", Role: "consumer", Details: map[string]string{
+				"property":             "$",
+				"consumerField":        "Payload",
+				"providerField":        "Payload",
+				"consumerName":         "events_web",
+				"providerName":         "events_api",
+				"consumerPropertyType": "object",
+				"providerPropertyType": "any",
+			}},
+		}}},
+	}, got.Results["events_api"].Endpoints)
+}
+
+func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingAnAnyRootAsAny_IsDeployable() {
+	got := this.canIDeployForAnyType(anyTypeProviderOfAnAnyRoot, anyTypeConsumerReadingTheRootAsAny)
+
+	this.True(got.Deployable)
+	this.Empty(got.Results["events_api"].Endpoints)
 }
