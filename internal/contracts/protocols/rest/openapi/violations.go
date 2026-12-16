@@ -1,6 +1,9 @@
 package openapi
 
-import "github.com/bidirekt/bidirekt/internal/contracts/violation"
+import (
+	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
+)
 
 func swaggerUnsupported(source, version string) violation.Violation {
 	return violation.Violation{ErrorCode: "openapi.swagger_unsupported", Path: "swagger", Source: source, Details: map[string]any{"version": version}}
@@ -15,30 +18,36 @@ func documentDuplicate(source, first string) violation.Violation {
 }
 
 func providesRestConflict(source, openapi string) violation.Violation {
-	return violation.Violation{ErrorCode: "openapi.provides_rest_conflict", Path: "provides;rest", Source: source, Details: map[string]any{"openapi": openapi}}
+	root := contract.NewResourcePath("")
+	location := root.Append("provides", "rest")
+
+	return violation.Violation{ErrorCode: "openapi.provides_rest_conflict", Path: location.String(), Source: source, Details: map[string]any{"openapi": openapi}}
 }
 
-func refExternal(source, location, ref string) violation.Violation {
-	return violation.Violation{ErrorCode: "openapi.ref_external", Path: location, Source: source, Details: map[string]any{"ref": ref}}
+func refExternal(source string, location contract.ResourcePath, ref string) violation.Violation {
+	return violation.Violation{ErrorCode: "openapi.ref_external", Path: location.String(), Source: source, Details: map[string]any{"ref": ref}}
 }
 
-func refUnresolved(source, location, ref string) violation.Violation {
-	return violation.Violation{ErrorCode: "openapi.ref_unresolved", Path: location, Source: source, Details: map[string]any{"ref": ref}}
+func refUnresolved(source string, location contract.ResourcePath, ref string) violation.Violation {
+	return violation.Violation{ErrorCode: "openapi.ref_unresolved", Path: location.String(), Source: source, Details: map[string]any{"ref": ref}}
 }
 
 func endpointSegment(source, endpoint, segment string) violation.Violation {
+	paths := contract.NewResourcePath("paths")
+	location := paths.Append(endpoint)
+
 	return violation.Violation{
 		ErrorCode: "openapi.endpoint_segment",
-		Path:      "paths;" + endpoint,
+		Path:      location.String(),
 		Source:    source,
 		Details:   map[string]any{"endpoint": endpoint, "segment": segment},
 	}
 }
 
-func allOfConflict(source, location, property string, types []string) violation.Violation {
+func allOfConflict(source string, location contract.ResourcePath, property string, types []string) violation.Violation {
 	return violation.Violation{
 		ErrorCode: "openapi.allof_conflict",
-		Path:      location,
+		Path:      location.String(),
 		Source:    source,
 		Details:   map[string]any{"property": property, "types": types},
 	}

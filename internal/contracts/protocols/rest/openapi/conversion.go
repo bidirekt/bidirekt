@@ -1,8 +1,6 @@
 package openapi
 
 import (
-	"strings"
-
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 	"github.com/bidirekt/bidirekt/internal/contracts/violation"
@@ -35,8 +33,8 @@ type component struct {
 	name      string
 }
 
-// conversion turns one document into declarations. Locations are where a thing is written in the document, its keys
-// joined by ";", so a $ref moves them to its target.
+// conversion turns one document into declarations. Locations are where a thing is written in the document, the path of
+// its keys, so a $ref moves them to its target.
 type conversion struct {
 	source       string
 	document     *document
@@ -46,8 +44,8 @@ type conversion struct {
 	queued       map[[2]string]bool
 	queue        []component
 	children     map[string][]child
-	inlining     map[string]bool
-	merging      map[string]bool
+	inlining     map[contract.ResourcePath]bool
+	merging      map[contract.ResourcePath]bool
 }
 
 func toDeclarations(source string, openapi *document) (protocol.Declarations, []violation.Violation) {
@@ -57,8 +55,8 @@ func toDeclarations(source string, openapi *document) (protocol.Declarations, []
 		reported: map[[2]string]bool{},
 		queued:   map[[2]string]bool{},
 		children: map[string][]child{},
-		inlining: map[string]bool{},
-		merging:  map[string]bool{},
+		inlining: map[contract.ResourcePath]bool{},
+		merging:  map[contract.ResourcePath]bool{},
 	}
 
 	conversion.addOperations()
@@ -103,7 +101,7 @@ func (this *conversion) need(direction direction, name string) {
 	this.queue = append(this.queue, component{direction: direction, name: name})
 }
 
-func (this *conversion) resolve(ref, location string) (node any, target string, found bool) {
+func (this *conversion) resolve(ref string, location contract.ResourcePath) (node any, target contract.ResourcePath, found bool) {
 	if isExternal(ref) {
 		this.report(refExternal(this.source, location, ref))
 
@@ -121,10 +119,12 @@ func (this *conversion) resolve(ref, location string) (node any, target string, 
 		return nil, "", false
 	}
 
-	return node, strings.Join(segments, ";"), true
+	root := contract.NewResourcePath("")
+
+	return node, root.Append(segments...), true
 }
 
-func resolveAs[T any](this *conversion, ref, location string) (*T, string, bool) {
+func resolveAs[T any](this *conversion, ref string, location contract.ResourcePath) (*T, contract.ResourcePath, bool) {
 	node, target, found := this.resolve(ref, location)
 	if !found {
 		return nil, "", false
@@ -141,7 +141,7 @@ func resolveAs[T any](this *conversion, ref, location string) (*T, string, bool)
 }
 
 // follow resolves an object written as a $ref until it reaches one written in full; a chain back to itself points to nothing.
-func follow[T any](this *conversion, node *T, location string, refOf func(*T) string) (*T, string, bool) {
+func follow[T any](this *conversion, node *T, location contract.ResourcePath, refOf func(*T) string) (*T, contract.ResourcePath, bool) {
 	followed := map[string]bool{}
 
 	for ref := refOf(node); ref != ""; ref = refOf(node) {

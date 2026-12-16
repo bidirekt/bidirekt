@@ -20,6 +20,8 @@ const extensionPrefix = "x-"
 var wholeParameter = regexp.MustCompile(`^\{[^{}/]+\}$`)
 
 func (this *conversion) addOperations() {
+	paths := contract.NewResourcePath("paths")
+
 	for _, path := range slices.Sorted(maps.Keys(this.document.Paths)) {
 		if strings.HasPrefix(path, extensionPrefix) || this.document.Paths[path] == nil {
 			continue
@@ -30,14 +32,14 @@ func (this *conversion) addOperations() {
 			continue
 		}
 
-		item, location, found := follow(this, this.document.Paths[path], "paths;"+path, func(item *pathItem) string { return item.Ref })
+		item, location, found := follow(this, this.document.Paths[path], paths.Append(path), func(item *pathItem) string { return item.Ref })
 		if !found {
 			continue
 		}
 
 		for _, method := range rest.Methods() {
 			if operation := item.operation(method.Name); operation != nil {
-				this.addOperation(operation, path, endpoint, method, location+";"+method.Name)
+				this.addOperation(operation, path, endpoint, method, location.Append(method.Name))
 			}
 		}
 	}
@@ -76,16 +78,17 @@ func (this *conversion) toEndpoint(path string) (string, bool) {
 }
 
 // A resource is declared where its paths key names it, its body read where it is written.
-func (this *conversion) addOperation(operation *operation, path, endpoint string, method rest.Method, location string) {
+func (this *conversion) addOperation(operation *operation, path, endpoint string, method rest.Method, location contract.ResourcePath) {
 	methodName := strings.ToUpper(method.Name)
-	resourceLocation := "paths;" + path + ";" + method.Name
+	paths := contract.NewResourcePath("paths")
+	resourceLocation := paths.Append(path, method.Name)
 
 	if method.TakesRequest && operation.RequestBody != nil {
 		identity := restmodel.Identity{Endpoint: endpoint, Method: method.Name}
 
-		body, bodyLocation, found := follow(this, operation.RequestBody, location+";requestBody", func(body *requestBody) string { return body.Ref })
+		body, bodyLocation, found := follow(this, operation.RequestBody, location.Append("requestBody"), func(body *requestBody) string { return body.Ref })
 		if found {
-			this.addBody(model.Input, identity, requestDirection, resourceLocation+";requestBody", body.Content, bodyLocation, methodName+" "+path+" request")
+			this.addBody(model.Input, identity, requestDirection, resourceLocation.Append("requestBody"), body.Content, bodyLocation, methodName+" "+path+" request")
 		}
 	}
 
@@ -96,9 +99,9 @@ func (this *conversion) addOperation(operation *operation, path, endpoint string
 
 		identity := restmodel.Identity{Endpoint: endpoint, Method: method.Name, Status: status}
 
-		answer, answerLocation, found := follow(this, operation.Responses[status], location+";responses;"+status, func(answer *response) string { return answer.Ref })
+		answer, answerLocation, found := follow(this, operation.Responses[status], location.Append("responses", status), func(answer *response) string { return answer.Ref })
 		if found {
-			this.addBody(model.Output, identity, responseDirection, resourceLocation+";responses;"+status, answer.Content, answerLocation, methodName+" "+path+" "+status)
+			this.addBody(model.Output, identity, responseDirection, resourceLocation.Append("responses", status), answer.Content, answerLocation, methodName+" "+path+" "+status)
 		}
 	}
 }
@@ -109,16 +112,16 @@ func (this *conversion) addBody(
 	body model.BodyRole,
 	identity restmodel.Identity,
 	direction direction,
-	resourcePath string,
+	resourcePath contract.ResourcePath,
 	content map[string]*mediaType,
-	location string,
+	location contract.ResourcePath,
 	inlineName string,
 ) {
 	resource := model.Resource{Direction: model.Provides, Protocol: restmodel.Protocol, Body: body, Identity: identity}
 
 	if len(content) == 0 {
 		this.declarations.Resources = append(this.declarations.Resources,
-			protocol.NewResourceDeclaration(this.source, contract.NewResourcePath(resourcePath), resource, direction.namespace, null.String{}))
+			protocol.NewResourceDeclaration(this.source, resourcePath, resource, direction.namespace, null.String{}))
 
 		return
 	}
@@ -133,11 +136,11 @@ func (this *conversion) addBody(
 		schemaName = name
 		this.need(direction, name)
 	} else {
-		this.addSchema(direction, inlineName, this.toMediaTypeSchema(media, location+";content;"+mediaTypeName+";schema", direction))
+		this.addSchema(direction, inlineName, this.toMediaTypeSchema(media, location.Append("content", mediaTypeName, "schema"), direction))
 	}
 
 	this.declarations.Resources = append(this.declarations.Resources,
-		protocol.NewResourceDeclaration(this.source, contract.NewResourcePath(resourcePath), resource, direction.namespace, null.StringFrom(schemaName)))
+		protocol.NewResourceDeclaration(this.source, resourcePath, resource, direction.namespace, null.StringFrom(schemaName)))
 }
 
 // A body whose schema is only a $ref to a component reads that component by its name.
@@ -154,7 +157,7 @@ func (this *conversion) toComponentBody(media *mediaType) (string, bool) {
 	return name, true
 }
 
-func (this *conversion) toMediaTypeSchema(media *mediaType, location string, direction direction) contract.Schema {
+func (this *conversion) toMediaTypeSchema(media *mediaType, location contract.ResourcePath, direction direction) contract.Schema {
 	if media == nil || media.Schema == nil {
 		return contract.Schema{Type: model.AnyType}
 	}

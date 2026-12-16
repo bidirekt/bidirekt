@@ -35,7 +35,8 @@ func (this *schema) alternatives() ([]*schema, string) {
 // a child's own allOf the base is the object it declares.
 func (this *conversion) toComponentSchema(name string, direction direction) contract.Schema {
 	written := this.document.Components.Schemas[name]
-	location := "components;schemas;" + name
+	root := contract.NewResourcePath("")
+	location := root.Append("components", "schemas", name)
 
 	if children := this.childrenOf(name); len(children) > 0 {
 		return this.toInheritanceUnion(name, written, children, location, direction)
@@ -51,7 +52,7 @@ func (this *conversion) toComponentSchema(name string, direction direction) cont
 	return this.toSchema(written, location, direction)
 }
 
-func (this *conversion) toSchema(written *schema, location string, direction direction) contract.Schema {
+func (this *conversion) toSchema(written *schema, location contract.ResourcePath, direction direction) contract.Schema {
 	if written == nil || written.boolean != nil {
 		return contract.Schema{Type: model.AnyType}
 	}
@@ -77,7 +78,7 @@ func (this *conversion) toSchema(written *schema, location string, direction dir
 }
 
 // toRefSchema reads a $ref to a component as a ref to its name, and a deeper pointer as the schema it points at.
-func (this *conversion) toRefSchema(ref, location string, direction direction) contract.Schema {
+func (this *conversion) toRefSchema(ref string, location contract.ResourcePath, direction direction) contract.Schema {
 	target, targetLocation, found := resolveAs[schema](this, ref, location)
 	if !found {
 		return contract.Schema{Type: model.AnyType}
@@ -99,12 +100,12 @@ func (this *conversion) toRefSchema(ref, location string, direction direction) c
 	return this.toSchema(target, targetLocation, direction)
 }
 
-func (this *conversion) toTyped(written *schema, location string, direction direction) contract.Schema {
+func (this *conversion) toTyped(written *schema, location contract.ResourcePath, direction direction) contract.Schema {
 	switch toTypeName(written) {
 	case "object":
 		return this.toObject(written, location, direction)
 	case "array":
-		items := this.toSchema(written.Items, location+";items", direction)
+		items := this.toSchema(written.Items, location.Append("items"), direction)
 
 		return contract.Schema{Type: model.ArrayType, Items: &items}
 	case "string":
@@ -170,7 +171,7 @@ func toStringEnum(written *schema) ([]string, bool) {
 	return members, len(members) > 0
 }
 
-func (this *conversion) toObject(written *schema, location string, direction direction) contract.Schema {
+func (this *conversion) toObject(written *schema, location contract.ResourcePath, direction direction) contract.Schema {
 	if len(written.Properties) > 0 {
 		object := toObjectSchema()
 		required := map[string]bool{}
@@ -186,25 +187,25 @@ func (this *conversion) toObject(written *schema, location string, direction dir
 	case additional.boolean != nil:
 		return contract.Schema{Type: model.ObjectType}
 	default:
-		values := this.toSchema(additional, location+";additionalProperties", direction)
+		values := this.toSchema(additional, location.Append("additionalProperties"), direction)
 
 		return contract.Schema{Type: model.MapType, Values: &values}
 	}
 }
 
 // toAllOf merges the members into one object; a member left alone is that member, except a base in a child's own allOf.
-func (this *conversion) toAllOf(written *schema, location string, direction direction, ownAllOf bool) contract.Schema {
+func (this *conversion) toAllOf(written *schema, location contract.ResourcePath, direction direction, ownAllOf bool) contract.Schema {
 	members := slices.DeleteFunc(slices.Clone(written.AllOf), func(member *schema) bool { return member == nil || member.isNull() })
 
 	keepsAlone := len(members) == 1 && len(written.Properties) == 0 && len(written.Required) == 0
 	inheritsBase := ownAllOf && keepsAlone && this.isBaseRef(members[0])
 	if keepsAlone && !inheritsBase {
-		return this.toSchema(members[0], location+";allOf;"+strconv.Itoa(slices.Index(written.AllOf, members[0])), direction)
+		return this.toSchema(members[0], location.Append("allOf", strconv.Itoa(slices.Index(written.AllOf, members[0]))), direction)
 	}
 
 	object := toObjectSchema()
 	required := map[string]bool{}
-	this.mergeProperties(&object, required, written, location, location+";allOf", direction)
+	this.mergeProperties(&object, required, written, location, location.Append("allOf"), direction)
 
 	return withOptionality(object, required)
 }
@@ -222,8 +223,8 @@ func (this *conversion) mergeProperties(
 	object *contract.Schema,
 	required map[string]bool,
 	written *schema,
-	location string,
-	mergeLocation string,
+	location contract.ResourcePath,
+	mergeLocation contract.ResourcePath,
 	direction direction,
 ) {
 	if this.merging[location] {
@@ -234,7 +235,7 @@ func (this *conversion) mergeProperties(
 	defer delete(this.merging, location)
 
 	for index, member := range written.AllOf {
-		memberLocation := location + ";allOf;" + strconv.Itoa(index)
+		memberLocation := location.Append("allOf", strconv.Itoa(index))
 
 		if member == nil || member.isNull() || member.boolean != nil {
 			continue
@@ -257,7 +258,7 @@ func (this *conversion) mergeProperties(
 			continue
 		}
 
-		converted := this.toSchema(property, location+";properties;"+name, direction)
+		converted := this.toSchema(property, location.Append("properties", name), direction)
 
 		declared, isDeclared := object.Properties[name]
 		if !isDeclared {

@@ -23,9 +23,9 @@ type child struct {
 	component string
 }
 
-func (this *conversion) toAlternatives(written *schema, location string, direction direction) contract.Schema {
+func (this *conversion) toAlternatives(written *schema, location contract.ResourcePath, direction direction) contract.Schema {
 	alternatives, keyword := written.alternatives()
-	mapped := this.toMappedMembers(written.Discriminator, location+";discriminator;mapping")
+	mapped := this.toMappedMembers(written.Discriminator, location.Append("discriminator", "mapping"))
 
 	nullable := false
 	members := make([]member, 0, len(alternatives))
@@ -41,13 +41,13 @@ func (this *conversion) toAlternatives(written *schema, location string, directi
 			continue
 		}
 
-		converted := this.toSchema(alternative, location+";"+keyword+";"+strconv.Itoa(index), direction)
+		converted := this.toSchema(alternative, location.Append(keyword, strconv.Itoa(index)), direction)
 		members = append(members, member{position: index + 1, name: toMemberName(alternative, converted, written.Discriminator, mapped), schema: converted})
 	}
 
 	object := toObjectSchema()
 	required := map[string]bool{}
-	this.mergeProperties(&object, required, written, location, location+";allOf", direction)
+	this.mergeProperties(&object, required, written, location, location.Append("allOf"), direction)
 
 	union := toUnion(withDistinctNames(members), withOptionality(object, required).Properties)
 	union.Nullable = union.Nullable || nullable
@@ -56,7 +56,7 @@ func (this *conversion) toAlternatives(written *schema, location string, directi
 }
 
 // toTypeUnion reads a list of types as a union of one member per type.
-func (this *conversion) toTypeUnion(written *schema, location string, direction direction) contract.Schema {
+func (this *conversion) toTypeUnion(written *schema, location contract.ResourcePath, direction direction) contract.Schema {
 	var members []member
 
 	for index, name := range written.Type {
@@ -184,7 +184,7 @@ func areIdenticalPrimitives(members []member) bool {
 }
 
 // toMappedMembers maps each component the discriminator mapping names to its first key in byte order.
-func (this *conversion) toMappedMembers(discriminator *discriminator, location string) map[string]string {
+func (this *conversion) toMappedMembers(discriminator *discriminator, location contract.ResourcePath) map[string]string {
 	if discriminator == nil {
 		return nil
 	}
@@ -192,7 +192,7 @@ func (this *conversion) toMappedMembers(discriminator *discriminator, location s
 	mapped := map[string]string{}
 
 	for _, key := range slices.Sorted(maps.Keys(discriminator.Mapping)) {
-		component, found := this.toMappedComponent(discriminator.Mapping[key], location+";"+key)
+		component, found := this.toMappedComponent(discriminator.Mapping[key], location.Append(key))
 		if _, taken := mapped[component]; found && !taken {
 			mapped[component] = key
 		}
@@ -202,7 +202,7 @@ func (this *conversion) toMappedMembers(discriminator *discriminator, location s
 }
 
 // toMappedComponent reads a mapping value, a schema name or a $ref, as the component it names.
-func (this *conversion) toMappedComponent(value, location string) (string, bool) {
+func (this *conversion) toMappedComponent(value string, location contract.ResourcePath) (string, bool) {
 	if !strings.ContainsAny(value, "#/") {
 		if this.document.Components.Schemas[value] == nil {
 			this.report(refUnresolved(this.source, location, value))
@@ -241,10 +241,11 @@ func (this *conversion) toChildren(base string) []child {
 	var children []child
 
 	if mapping := written.Discriminator.Mapping; len(mapping) > 0 {
-		location := "components;schemas;" + base + ";discriminator;mapping"
+		root := contract.NewResourcePath("")
+		location := root.Append("components", "schemas", base, "discriminator", "mapping")
 
 		for _, key := range slices.Sorted(maps.Keys(mapping)) {
-			if component, found := this.toMappedComponent(mapping[key], location+";"+key); found {
+			if component, found := this.toMappedComponent(mapping[key], location.Append(key)); found {
 				children = append(children, child{key: key, component: component})
 			}
 		}
@@ -276,10 +277,10 @@ func refersTo(base string) func(*schema) bool {
 
 // toInheritanceUnion reads a base as the union of its children, each the base merged with the child; answered, the union
 // declares the base's properties, so a reader of the base as an object reads them.
-func (this *conversion) toInheritanceUnion(base string, written *schema, children []child, location string, direction direction) contract.Schema {
+func (this *conversion) toInheritanceUnion(base string, written *schema, children []child, location contract.ResourcePath, direction direction) contract.Schema {
 	object := toObjectSchema()
 	required := map[string]bool{}
-	this.mergeProperties(&object, required, written, location, location+";allOf", direction)
+	this.mergeProperties(&object, required, written, location, location.Append("allOf"), direction)
 	object = withOptionality(object, required)
 
 	members := make(map[string]contract.Schema, len(children))
