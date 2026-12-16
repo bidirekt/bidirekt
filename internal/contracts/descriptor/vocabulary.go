@@ -13,8 +13,6 @@ var (
 	Flag        = Bool()
 	SchemaRef   = String()
 
-	SchemaType = CoreVocabulary().Type()
-
 	ServiceName  = Key{ErrorCode: "service.name_syntax", Check: validations.ParticipantName}
 	SchemaName   = Key{ErrorCode: "schema.name_syntax", Check: pathSafeName}
 	PropertyName = Key{ErrorCode: "property.name_syntax", Check: pathSafeName}
