@@ -20,3 +20,38 @@ func TestDecodeFragment_KeepsNumericKeysAsWritten(t *testing.T) {
 		"200.0": "Pet",
 	}}, fragment.Document)
 }
+
+func TestDecodeFragment_IgnoresLeadingByteOrderMark(t *testing.T) {
+	tests := map[string]string{
+		"api.json": "\ufeff{\"contract\": \"bidirekt\", \"participant\": \"petstore\"}",
+		"api.yaml": "\ufeffcontract: bidirekt\nparticipant: petstore\n",
+	}
+
+	for source, content := range tests {
+		t.Run(source, func(t *testing.T) {
+			fragment, err := contract.DecodeFragment(source, content)
+
+			require.NoError(t, err)
+			assert.Equal(t, contract.Fragment{
+				Source:   source,
+				Document: map[string]any{"contract": "bidirekt", "participant": "petstore"},
+			}, fragment)
+		})
+	}
+}
+
+func TestDecodeRoot_IgnoresLeadingByteOrderMark(t *testing.T) {
+	tests := map[string]string{
+		"openapi.json": "\ufeff{\"openapi\": \"3.1.0\"}",
+		"openapi.yaml": "\ufeffopenapi: 3.1.0\n",
+	}
+
+	for source, content := range tests {
+		t.Run(source, func(t *testing.T) {
+			root, err := contract.DecodeRoot(source, content)
+
+			require.NoError(t, err)
+			assert.Equal(t, map[string]any{"openapi": "3.1.0"}, root)
+		})
+	}
+}

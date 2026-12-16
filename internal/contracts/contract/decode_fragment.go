@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/goccy/go-yaml"
 	"github.com/goccy/go-yaml/ast"
@@ -52,7 +53,7 @@ func DecodeRoot(source, content string) (map[string]any, error) {
 }
 
 func parseBody(source, content string) (ast.Node, error) {
-	trimmed := bytes.TrimSpace([]byte(content))
+	trimmed := bytes.TrimSpace([]byte(strings.TrimPrefix(content, "\ufeff")))
 	if len(trimmed) == 0 {
 		return nil, nil
 	}
