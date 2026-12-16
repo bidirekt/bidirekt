@@ -603,7 +603,7 @@ func (this *IntegrationSuite) TestPublishContract_DuplicateResponseResource_Reje
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"resource.duplicate","path":"provides;rest;/pets;get;responses;200","source":"store.yaml","details":{"resource":"provides GET /pets 200","declaredIn":"pets.yaml"}}`+
+		`{"code":"resource.duplicate","path":"provides;rest;/pets;get;responses;200","source":"store.yaml","details":{"resource":"provides GET /pets 200","declaredIn":"pets.yaml","declaredAt":"provides;rest;/pets;get;responses;200"}}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -621,8 +621,8 @@ func (this *IntegrationSuite) TestPublishContract_DuplicateRequestResource_Rejec
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"resource.duplicate","path":"provides;rest;/pets;post;request","source":"store.yaml","details":{"resource":"provides POST /pets request","declaredIn":"pets.yaml"}},`+
-		`{"code":"resource.duplicate","path":"provides;rest;/pets;post;responses;201","source":"store.yaml","details":{"resource":"provides POST /pets 201","declaredIn":"pets.yaml"}}`+
+		`{"code":"resource.duplicate","path":"provides;rest;/pets;post;request","source":"store.yaml","details":{"resource":"provides POST /pets request","declaredIn":"pets.yaml","declaredAt":"provides;rest;/pets;post;request"}},`+
+		`{"code":"resource.duplicate","path":"provides;rest;/pets;post;responses;201","source":"store.yaml","details":{"resource":"provides POST /pets 201","declaredIn":"pets.yaml","declaredAt":"provides;rest;/pets;post;responses;201"}}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -655,7 +655,7 @@ func (this *IntegrationSuite) TestPublishContract_TrailingSlashCountsAsDuplicate
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"resource.duplicate","path":"provides;rest;/pets;get;responses;200","source":"store.yaml","details":{"resource":"provides GET /pets 200","declaredIn":"pets.yaml"}}`+
+		`{"code":"resource.duplicate","path":"provides;rest;/pets;get;responses;200","source":"store.yaml","details":{"resource":"provides GET /pets 200","declaredIn":"pets.yaml","declaredAt":"provides;rest;/pets;get;responses;200"}}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1081,7 +1081,7 @@ func (this *IntegrationSuite) TestPublishContract_BothProvidedSpellingsInOneFile
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"resource.duplicate","path":"provides;rest;/pets;get;responses;200","source":"api.yaml","details":{"resource":"provides GET /pets 200","declaredIn":"api.yaml"}}`+
+		`{"code":"resource.duplicate","path":"provides;rest;/pets;get;responses;200","source":"api.yaml","details":{"resource":"provides GET /pets 200","declaredIn":"api.yaml","declaredAt":"provides;rest;/pets;get;responses;200"}}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))

@@ -9,29 +9,30 @@ import (
 func duplicateResources(declarations protocol.Declarations) []violation.Violation {
 	var violations []violation.Violation
 
-	declaredIn := map[string]string{}
+	firstByHash := map[string]protocol.ResourceDeclaration{}
 
 	for _, declaration := range declarations.Resources {
 		if !declaration.Resource.IsProvider() {
 			continue
 		}
 
-		path := declaration.Path.String()
+		hash := declaration.Resource.PrimaryHash()
 
-		first, taken := declaredIn[path]
+		first, taken := firstByHash[hash]
 		if !taken {
-			declaredIn[path] = declaration.Source
+			firstByHash[hash] = declaration
 
 			continue
 		}
 
 		violations = append(violations, violation.Violation{
 			ErrorCode: "resource.duplicate",
-			Path:      path,
+			Path:      declaration.Path.String(),
 			Source:    declaration.Source,
 			Details: map[string]any{
 				"resource":   declaration.Resource.Describe(),
-				"declaredIn": first,
+				"declaredIn": first.Source,
+				"declaredAt": first.Path.String(),
 			},
 		})
 	}
