@@ -533,7 +533,7 @@ func TestSDLFormat_AFederatedSDLExtendingATypeNoFileDefines_WithAGraphOutsideThe
 	)
 
 	_, violations, readErr := interpreter.ToViolations([]model.ContractFile{
-		{Source: "graph.yaml", Content: "provides:\n  graphql:\n    graph: petstore.graph\n"},
+		{Source: "graph.yaml", Content: "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore.graph\n"},
 		{Source: "schema.graphqls", Content: federatedExtendingQuerySDL},
 	})
 
@@ -649,7 +649,7 @@ func TestSDLFormat_GraphQLFilesReachTheFormat_NextToYAMLFiles(t *testing.T) {
 		{Source: "schema.graphqls", Content: "type Query {\n  pet(id: ID!): Pet\n}\n"},
 		{Source: "pet.graphql", Content: "type Pet {\n  id: ID!\n  owner: Owner\n}\n"},
 		{Source: "owner.gql", Content: "type Owner {\n  name: String!\n}\n"},
-		{Source: "api.yaml", Content: "provides:\n  rest:\n    /pets:\n      get:\n        responses:\n          200: ~\n"},
+		{Source: "api.yaml", Content: "contract: bidirekt\nprovides:\n  rest:\n    /pets:\n      get:\n        responses:\n          200: ~\n"},
 	})
 
 	require.NoError(t, readErr)

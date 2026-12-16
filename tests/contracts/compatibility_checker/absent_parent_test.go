@@ -25,7 +25,8 @@ const (
 	groupsProviderHash = "post-api-groups"
 )
 
-const groupWithAddressModuleYAML = `consumes:
+const groupWithAddressModuleYAML = `contract: bidirekt
+consumes:
   api:
     rest:
       /api/groups:
@@ -42,7 +43,8 @@ schemas:
           city: { type: string }
 `
 
-const groupNameModuleYAML = `consumes:
+const groupNameModuleYAML = `contract: bidirekt
+consumes:
   api:
     rest:
       /api/groups:

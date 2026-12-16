@@ -21,7 +21,8 @@ type moduleJoinResponse struct {
 	Results    map[string]moduleJoinResult `json:"results"`
 }
 
-const moduleJoinProviderContract = `provides:
+const moduleJoinProviderContract = `contract: bidirekt
+provides:
   rest:
     /api/groups:
       post:
@@ -38,7 +39,8 @@ schemas:
           city: { type: string }
 `
 
-const moduleJoinAddressModule = `consumes:
+const moduleJoinAddressModule = `contract: bidirekt
+consumes:
   groups_api:
     rest:
       /api/groups:
@@ -55,7 +57,8 @@ schemas:
           city: { type: string }
 `
 
-const moduleJoinNameModule = `consumes:
+const moduleJoinNameModule = `contract: bidirekt
+consumes:
   groups_api:
     rest:
       /api/groups:
@@ -68,7 +71,8 @@ schemas:
       name: { type: string }
 `
 
-const moduleJoinNullableNameModule = `consumes:
+const moduleJoinNullableNameModule = `contract: bidirekt
+consumes:
   groups_api:
     rest:
       /api/groups:

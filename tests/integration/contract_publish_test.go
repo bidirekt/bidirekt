@@ -8,6 +8,7 @@ import (
 const petsServiceParticipantBody = `{"participant":"pets_service"}`
 
 const contractBody = `{
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/pets": {
@@ -31,6 +32,7 @@ const contractBody = `{
 }`
 
 const contractBodyAlt = `{
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/pets": {
@@ -54,6 +56,7 @@ const contractBodyAlt = `{
 }`
 
 const contractBodyBadServiceName = `{
+  "contract": "bidirekt",
   "consumes": {
     "Payments-API": {
       "rest": {
@@ -77,7 +80,8 @@ const contractBodyBadServiceName = `{
   }
 }`
 
-const contractBodyNULEndpoint = `provides:
+const contractBodyNULEndpoint = `contract: bidirekt
+provides:
   rest:
     "/a\0b":
       get:
@@ -86,6 +90,7 @@ const contractBodyNULEndpoint = `provides:
 `
 
 const contractBodyParamEndpoint = `{
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/users/{userId}": {
@@ -107,7 +112,8 @@ const contractBodyParamEndpoint = `{
   }
 }`
 
-const contractBodyColonParamEndpoint = `provides:
+const contractBodyColonParamEndpoint = `contract: bidirekt
+provides:
   rest:
     "/pets/:petId":
       get:
@@ -116,6 +122,7 @@ const contractBodyColonParamEndpoint = `provides:
 `
 
 const contractBodyEndpointsFragment = `{
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/pets": {
@@ -130,6 +137,7 @@ const contractBodyEndpointsFragment = `{
 }`
 
 const contractBodySchemasFragment = `{
+  "contract": "bidirekt",
   "schemas": {
     "Pet": {
       "type": "object",
@@ -141,7 +149,8 @@ const contractBodySchemasFragment = `{
   }
 }`
 
-const petsEndpointsYAML = `provides:
+const petsEndpointsYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -149,7 +158,8 @@ const petsEndpointsYAML = `provides:
           200: Pets
 `
 
-const petsSchemasYAML = `schemas:
+const petsSchemasYAML = `contract: bidirekt
+schemas:
   Pets:
     type: array
     items:
@@ -161,7 +171,8 @@ const petsSchemasYAML = `schemas:
         type: integer
 `
 
-const storeEndpointsYAML = `provides:
+const storeEndpointsYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       delete:
@@ -169,7 +180,8 @@ const storeEndpointsYAML = `provides:
           204: Pets
 `
 
-const storeTrailingSlashYAML = `provides:
+const storeTrailingSlashYAML = `contract: bidirekt
+provides:
   rest:
     /pets/:
       get:
@@ -177,7 +189,8 @@ const storeTrailingSlashYAML = `provides:
           200: Pets
 `
 
-const billingSchemasYAML = `schemas:
+const billingSchemasYAML = `contract: bidirekt
+schemas:
   Pet:
     type: object
     properties:
@@ -185,7 +198,8 @@ const billingSchemasYAML = `schemas:
         type: integer
 `
 
-const petsRequestAndCreatedYAML = `provides:
+const petsRequestAndCreatedYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       post:
@@ -194,7 +208,8 @@ const petsRequestAndCreatedYAML = `provides:
           201: Pets
 `
 
-const petsNotFoundOnlyYAML = `provides:
+const petsNotFoundOnlyYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       post:
@@ -202,7 +217,8 @@ const petsNotFoundOnlyYAML = `provides:
           404: Pets
 `
 
-const invoicesConsumerYAML = `consumes:
+const invoicesConsumerYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -211,7 +227,8 @@ const invoicesConsumerYAML = `consumes:
             200: Invoice
 `
 
-const invoicesSchemasYAML = `schemas:
+const invoicesSchemasYAML = `contract: bidirekt
+schemas:
   Invoice:
     type: object
     properties:
@@ -453,7 +470,8 @@ func (this *IntegrationSuite) TestPublishContract_BadServiceName_RejectedNothing
 	this.Equal(0, this.countRows("contracts"))
 }
 
-const propertyNameWithASemicolonYAML = `provides:
+const propertyNameWithASemicolonYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -482,7 +500,8 @@ func (this *IntegrationSuite) TestPublishContract_PropertyNameWithASemicolon_Rej
 	this.Equal(0, this.countRows("contracts"))
 }
 
-const descriptionOutsideTheRuleYAML = `provides:
+const descriptionOutsideTheRuleYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -696,7 +715,8 @@ func (this *IntegrationSuite) TestPublishContract_SameContentSplitInFragments_Al
 	this.Equal(2, this.countRows("contract_versions"))
 }
 
-const arrayWithoutItemsYAML = `provides:
+const arrayWithoutItemsYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -707,7 +727,8 @@ schemas:
     type: array
 `
 
-const duplicateEndpointYAML = `provides:
+const duplicateEndpointYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -719,14 +740,16 @@ const duplicateEndpointYAML = `provides:
           200: Pets
 `
 
-const duplicateEndpointSchemasYAML = `schemas:
+const duplicateEndpointSchemasYAML = `contract: bidirekt
+schemas:
   Pets:
     type: array
     items:
       type: string
 `
 
-const manyViolationsYAML = `provides:
+const manyViolationsYAML = `contract: bidirekt
+provides:
   rest:
     /users/*/{orderId}:
       get:
@@ -738,7 +761,8 @@ const manyViolationsYAML = `provides:
           200: Missing
 `
 
-const invalidSchemaTypesYAML = `provides:
+const invalidSchemaTypesYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -755,7 +779,8 @@ schemas:
         items: {}
 `
 
-const invalidStatusCodesYAML = `provides:
+const invalidStatusCodesYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -770,7 +795,8 @@ schemas:
         type: string
 `
 
-const schemaWithoutTypeYAML = `provides:
+const schemaWithoutTypeYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -792,7 +818,8 @@ schemas:
           type: string
 `
 
-const shapeKeyBesideRefYAML = `provides:
+const shapeKeyBesideRefYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -869,7 +896,8 @@ func (this *IntegrationSuite) TestPublishContract_ShapeKeyBesideRef_Rejected() {
 	this.Equal(0, this.countRows("contracts"))
 }
 
-const mapWithoutValuesYAML = `provides:
+const mapWithoutValuesYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -883,7 +911,8 @@ schemas:
         type: map
 `
 
-const objectWithoutPropertiesYAML = `provides:
+const objectWithoutPropertiesYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -904,7 +933,8 @@ schemas:
           type: boolean
 `
 
-const keyOfAnotherTypeYAML = `provides:
+const keyOfAnotherTypeYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -927,7 +957,8 @@ schemas:
           type: boolean
 `
 
-const optionalOnItemsYAML = `provides:
+const optionalOnItemsYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -1024,7 +1055,8 @@ func (this *IntegrationSuite) TestPublishContract_StatusCodeOutOfRange_Rejected(
 	this.Equal(0, this.countRows("contracts"))
 }
 
-const unquotedLeadingZeroStatusYAML = `provides:
+const unquotedLeadingZeroStatusYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -1102,7 +1134,8 @@ func (this *IntegrationSuite) TestPublishContract_ShapeViolation_ReportedBeforeC
 	this.Equal(0, this.countRows("contracts"))
 }
 
-const unknownMethodYAML = `provides:
+const unknownMethodYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       options:
@@ -1116,7 +1149,8 @@ schemas:
         type: string
 `
 
-const messageBlockYAML = `provides:
+const messageBlockYAML = `contract: bidirekt
+provides:
   message:
     pets.created:
       payload: Pet
@@ -1133,13 +1167,15 @@ schemas:
         type: string
 `
 
-const scalarMethodYAML = `provides:
+const scalarMethodYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get: text
 `
 
-const anchoredSchemasYAML = `schemas:
+const anchoredSchemasYAML = `contract: bidirekt
+schemas:
   Pet: &pet
     type: object
     properties:
@@ -1148,7 +1184,8 @@ const anchoredSchemasYAML = `schemas:
   Owner: *pet
 `
 
-const multiDocumentYAML = `provides:
+const multiDocumentYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -1163,7 +1200,8 @@ schemas:
         type: string
 `
 
-const parentAndNestedEndpointsOutOfRangeYAML = `provides:
+const parentAndNestedEndpointsOutOfRangeYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -1175,7 +1213,8 @@ const parentAndNestedEndpointsOutOfRangeYAML = `provides:
           999: Pet
 `
 
-const parentEndpointOutOfRangeYAML = `provides:
+const parentEndpointOutOfRangeYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:

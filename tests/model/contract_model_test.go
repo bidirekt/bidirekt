@@ -227,10 +227,10 @@ func TestContract_Checksum_DiffersWhenOnlyTheExtensionsDiffer(t *testing.T) {
 
 func TestContract_Checksum_IgnoresTheFilesAnExtensionCameFrom(t *testing.T) {
 	fromOneFile := newOrdersContract("1", "Address", addressBodies("Address"))
-	fromOneFile.Files = []model.ContractFile{{Source: "graph.yaml", Content: "provides: {}"}}
+	fromOneFile.Files = []model.ContractFile{{Source: "graph.yaml", Content: "contract: bidirekt\nprovides: {}"}}
 	fromOneFile.Extensions = map[string]any{"probe": probeExtension{Graph: "petstore_graph", Source: "graph.yaml"}}
 	fromAnotherFile := newOrdersContract("1", "Address", addressBodies("Address"))
-	fromAnotherFile.Files = []model.ContractFile{{Source: "subgraph/federation.yaml", Content: "provides: {}"}}
+	fromAnotherFile.Files = []model.ContractFile{{Source: "subgraph/federation.yaml", Content: "contract: bidirekt\nprovides: {}"}}
 	fromAnotherFile.Extensions = map[string]any{"probe": probeExtension{Graph: "petstore_graph", Source: "subgraph/federation.yaml"}}
 
 	assert.Equal(t, fromOneFile.Checksum(), fromAnotherFile.Checksum())

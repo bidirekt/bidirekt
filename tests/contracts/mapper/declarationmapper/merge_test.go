@@ -17,6 +17,7 @@ import (
 )
 
 const listModuleJSON = `{
+  "contract": "bidirekt",
   "consumes": {
     "payments": {
       "rest": {
@@ -38,6 +39,7 @@ const listModuleJSON = `{
 }`
 
 const detailModuleJSON = `{
+  "contract": "bidirekt",
   "consumes": {
     "payments": {
       "rest": {
@@ -59,6 +61,7 @@ const detailModuleJSON = `{
 }`
 
 const createModuleJSON = `{
+  "contract": "bidirekt",
   "consumes": {
     "payments": {
       "rest": {
@@ -80,6 +83,7 @@ const createModuleJSON = `{
 }`
 
 const importModuleJSON = `{
+  "contract": "bidirekt",
   "consumes": {
     "payments": {
       "rest": {
@@ -101,6 +105,7 @@ const importModuleJSON = `{
 }`
 
 const providedPetsJSON = `{
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/pets": {
@@ -117,6 +122,7 @@ const providedPetsJSON = `{
 }`
 
 const providedPetsDetailJSON = `{
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/pets": {
@@ -135,7 +141,8 @@ const providedPetsDetailJSON = `{
   }
 }`
 
-const groupNameYAML = `consumes:
+const groupNameYAML = `contract: bidirekt
+consumes:
   api:
     rest:
       /api/groups:
@@ -150,7 +157,8 @@ schemas:
       name: { type: string }
 `
 
-const groupUndescribedBodyYAML = `consumes:
+const groupUndescribedBodyYAML = `contract: bidirekt
+consumes:
   api:
     rest:
       /api/groups:

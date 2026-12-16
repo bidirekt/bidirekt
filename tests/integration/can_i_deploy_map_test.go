@@ -22,7 +22,8 @@ type mapResponse struct {
 	Results    map[string]mapResult `json:"results"`
 }
 
-const mapCatalogAPIContract = `provides:
+const mapCatalogAPIContract = `contract: bidirekt
+provides:
   rest:
     /api/catalog:
       get:
@@ -36,7 +37,8 @@ schemas:
         PRICES_SHAPE
 `
 
-const mapCatalogSPAContract = `consumes:
+const mapCatalogSPAContract = `contract: bidirekt
+consumes:
   catalog_api:
     rest:
       /api/catalog:

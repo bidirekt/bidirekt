@@ -19,7 +19,8 @@ type Pet {
 }
 `
 
-const listConsumerInOneFile = `consumes:
+const listConsumerInOneFile = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -41,7 +42,8 @@ schemas:
   BooleanOrNull: {type: boolean, nullable: true}
 `
 
-const listConsumerFirstFile = `consumes:
+const listConsumerFirstFile = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -56,7 +58,8 @@ schemas:
   Boolean: {type: boolean}
 `
 
-const listConsumerSecondFile = `consumes:
+const listConsumerSecondFile = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -69,7 +72,8 @@ schemas:
   BooleanOrNull: {type: boolean, nullable: true}
 `
 
-const listConsumerReadingAMissingField = `consumes:
+const listConsumerReadingAMissingField = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -82,7 +86,8 @@ schemas:
   PetId: {type: object, nullable: true, properties: {id: {type: string}}}
 `
 
-const listConsumerReadingAMissingFieldFirstFile = `consumes:
+const listConsumerReadingAMissingFieldFirstFile = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -92,7 +97,8 @@ schemas:
   PetName: {type: object, nullable: true, properties: {name: {type: string}}}
 `
 
-const listConsumerReadingAMissingFieldSecondFile = `consumes:
+const listConsumerReadingAMissingFieldSecondFile = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -172,7 +178,8 @@ func (this *IntegrationSuite) TestPublishContract_GraphQLListEntriesThatDisagree
 	status, response := this.post("/api/participants", `{"participant":"petstore_web"}`)
 	this.Require().Equal(http.StatusOK, status, response)
 
-	status, body := this.post("/api/contracts", this.publishBody("petstore_web", "1.0.0", contractFragment{"web.yaml", `consumes:
+	status, body := this.post("/api/contracts", this.publishBody("petstore_web", "1.0.0", contractFragment{"web.yaml", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -193,7 +200,8 @@ func (this *IntegrationSuite) TestPublishContract_EachGraphQLListEntry_FollowsTh
 	status, response := this.post("/api/participants", `{"participant":"petstore_web"}`)
 	this.Require().Equal(http.StatusOK, status, response)
 
-	status, body := this.post("/api/contracts", this.publishBody("petstore_web", "1.0.0", contractFragment{"web.yaml", `consumes:
+	status, body := this.post("/api/contracts", this.publishBody("petstore_web", "1.0.0", contractFragment{"web.yaml", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:

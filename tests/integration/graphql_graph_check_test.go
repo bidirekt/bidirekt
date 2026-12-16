@@ -8,7 +8,8 @@ import (
 	"github.com/guregu/null"
 )
 
-const graphCheckGraphYAML = `provides:
+const graphCheckGraphYAML = `contract: bidirekt
+provides:
   graphql:
     graph: petstore_graph
 `
@@ -35,7 +36,8 @@ type Pet @key(fields: "id") {
 }
 `
 
-const graphCheckWebReadingReviews = `consumes:
+const graphCheckWebReadingReviews = `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -46,7 +48,8 @@ schemas:
   Pet: {type: object, properties: {id: {type: string}, reviews: {type: array, items: {type: string}}}}
 `
 
-const graphCheckWebReadingAgeAsText = `consumes:
+const graphCheckWebReadingAgeAsText = `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -173,7 +176,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AConsumerReadingTheTypen
 	this.setUpGraphCheck("petstore_api", "petstore_reviews", "petstore_web")
 	this.deployGraphCheckSubgraphs("production")
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -209,7 +213,8 @@ type Owner @inaccessible {
 `})
 	this.deployForGraphCheck("petstore_api", "1.4.0", "production")
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -275,7 +280,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AQueryTheGraphDoesNotRes
 	this.setUpGraphCheck("petstore_api", "petstore_reviews", "petstore_web")
 	this.deployGraphCheckSubgraphs("production")
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -331,7 +337,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphConsumingItsOwn
 
 	candidate := []contractFragment{
 		{"graph.yaml", graphCheckGraphYAML},
-		{"web.yaml", `consumes:
+		{"web.yaml", `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -408,7 +415,8 @@ type Money @shareable {
 
 	notComposable := `{"reason": "provider_graph_not_composable", "role": "consumer", "details": {"graph": "petstore_graph", "cause": "petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!", "causes": "petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!\npetstore_api 1.4.0 resolves Money.currency as String!, but petstore_orders 1.0.0 as Int!"}}`
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -451,7 +459,8 @@ type Money @shareable {
 
 	validate := this.validateForGraphCheck("petstore_api", "production",
 		contractFragment{"graph.yaml", graphCheckGraphYAML},
-		contractFragment{"api.yaml", `consumes:
+		contractFragment{"api.yaml", `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -542,7 +551,8 @@ extend type Pet @key(fields: "id") {
 	this.deployForGraphCheck("petstore_api", "1.4.0", "production")
 	this.deployForGraphCheck("petstore_reviews", "2.0.0", "production")
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -593,7 +603,8 @@ func (this *IntegrationSuite) deployInterfaceObjectGraph() {
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AnInterfaceObject_AddsItsFieldsToTheInterface() {
 	this.deployInterfaceObjectGraph()
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -610,7 +621,8 @@ schemas:
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AnInterfaceObject_AddsItsFieldsToEveryImplementation() {
 	this.deployInterfaceObjectGraph()
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -642,7 +654,8 @@ input ReviewFilter @inaccessible {
 	this.deployForGraphCheck("petstore_api", "1.4.0", "production")
 	this.deployForGraphCheck("petstore_reviews", "2.0.0", "production")
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -661,7 +674,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphConsumerOfTheIntro
 	this.setUpGraphCheck("petstore_api", "petstore_reviews", "petstore_web")
 	this.deployGraphCheckSubgraphs("production")
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -803,7 +817,8 @@ type Pet implements Animal @key(fields: "id") {
 	this.deployForGraphCheck("petstore_api", "1.4.0", "production")
 	this.deployForGraphCheck("petstore_reviews", "2.0.0", "production")
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -822,7 +837,8 @@ schemas:
 const graphCheckAuthoringLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "@override", "@external", "@inaccessible"])
 `
 
-const graphCheckWebReadingAgeAsInteger = `consumes:
+const graphCheckWebReadingAgeAsInteger = `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -891,7 +907,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AFieldOnlyExternalWherev
 	}}`)
 }
 
-const graphCheckWebReadingAgeAsNullableInteger = `consumes:
+const graphCheckWebReadingAgeAsNullableInteger = `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -908,7 +925,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AFieldWhoseTypeIsInacces
 	this.setUpGraphCheck("petstore_api", "petstore_web")
 	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", graphCheckPetWithAnInaccessibleAudit)
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -943,7 +961,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_ATypeLeftWithNoField_IsM
 	this.setUpGraphCheck("petstore_api", "petstore_web")
 	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", graphCheckPetWithAnEmptiedAudit)
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -986,7 +1005,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AUnionLeftWithNoMember_I
 	this.setUpGraphCheck("petstore_api", "petstore_web")
 	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", graphCheckSearchOfAnEmptiedCat)
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -1016,7 +1036,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AUnionLeftWithNoMember_L
 const graphCheckPetsFilteredByAnInaccessibleInput = "type Query {\n  pets(filter: PetFilter): [Pet!]!\n}\n\ntype Pet @key(fields: \"id\") {\n  id: ID!\n  age: Int\n}\n\ninput PetFilter @inaccessible {\n  name: String\n}\n"
 
 func graphCheckWebReadingPets(arguments string) string {
-	return `consumes:
+	return `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -1071,7 +1092,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_ASharedUnionWhoseSubgrap
 	this.publishAndDeployForGraphCheck("petstore_api", "1.4.0", "type Query {\n  result: Result @shareable\n}\n\nunion Result = Book\n\ntype Book @shareable {\n  title: String\n}\n\ntype Movie @shareable {\n  name: String\n}\n")
 	this.publishAndDeployForGraphCheck("petstore_reviews", "2.0.0", "type Query {\n  result: Result @shareable\n}\n\nunion Result = Movie\n\ntype Book @shareable {\n  title: String\n}\n\ntype Movie @shareable {\n  name: String\n}\n")
 
-	this.assertWebGraphCheck(`consumes:
+	this.assertWebGraphCheck(`contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:

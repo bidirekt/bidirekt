@@ -14,7 +14,8 @@ const (
 	environmentChecksReaderPassword = "reader-correct-horse-battery"
 )
 
-const environmentChecksAPIContract = `provides:
+const environmentChecksAPIContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -35,7 +36,8 @@ schemas:
       id: { type: string }
 `
 
-const environmentChecksWebBreakingContract = `consumes:
+const environmentChecksWebBreakingContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets/*:
@@ -56,7 +58,8 @@ schemas:
       status: { type: string }
 `
 
-const environmentChecksWebCompatibleContract = `consumes:
+const environmentChecksWebCompatibleContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets/*:

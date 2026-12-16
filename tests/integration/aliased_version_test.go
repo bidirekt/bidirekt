@@ -7,12 +7,14 @@ import (
 
 const aliasProviderContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } },
   "schemas": { "Thing": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const aliasProviderChangedContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } },
   "schemas": {
     "Thing": {
@@ -27,6 +29,7 @@ const aliasProviderChangedContract = `
 
 const aliasConsumerContract = `
 {
+  "contract": "bidirekt",
   "consumes": { "api": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } } },
   "schemas": { "Thing": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`

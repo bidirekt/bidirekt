@@ -17,6 +17,7 @@ import (
 )
 
 const happyContractJSON = `{
+  "contract": "bidirekt",
   "consumes": {
     "pets_service": {
       "rest": {
@@ -70,6 +71,7 @@ func TestToResourceModels_Happy_MaterializesResources(t *testing.T) {
 }
 
 const postWithRequestBodyJSON = `{
+  "contract": "bidirekt",
   "consumes": {
     "pets_service": {
       "rest": {
@@ -100,6 +102,7 @@ const postWithRequestBodyJSON = `{
 }`
 
 const provideRestResponseJSON = `{
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/pets": {

@@ -28,7 +28,8 @@ func vocabularyViolations(t *testing.T, source string) []violation.Violation {
 }
 
 func TestSchemaVocabulary_AScalarWithANameAndPropertyArguments_AreValid(t *testing.T) {
-	violations := vocabularyViolations(t, `schemas:
+	violations := vocabularyViolations(t, `contract: bidirekt
+schemas:
   DateTime: {type: scalar, name: DateTime}
   Pet:
     type: object
@@ -45,7 +46,8 @@ func TestSchemaVocabulary_AScalarWithANameAndPropertyArguments_AreValid(t *testi
 }
 
 func TestSchemaVocabulary_AScalarWithoutName_IsRefusedAtTheSchema(t *testing.T) {
-	violations := vocabularyViolations(t, `schemas:
+	violations := vocabularyViolations(t, `contract: bidirekt
+schemas:
   DateTime: {type: scalar}
   Pet:
     type: object
@@ -60,14 +62,15 @@ func TestSchemaVocabulary_AScalarWithoutName_IsRefusedAtTheSchema(t *testing.T) 
 }
 
 func TestSchemaVocabulary_ScalarJoinsTheAllowedTypes(t *testing.T) {
-	violations := vocabularyViolations(t, "schemas:\n  Pet: {type: strng}\n")
+	violations := vocabularyViolations(t, "contract: bidirekt\nschemas:\n  Pet: {type: strng}\n")
 
 	require.Len(t, violations, 1)
 	assert.Equal(t, "object, array, map, string, integer, float, number, boolean, enum, union, any, scalar", violations[0].Details["allowed"])
 }
 
 func TestSchemaVocabulary_ANameOnAnObjectAnEnumOrABuiltInScalar_IsValid(t *testing.T) {
-	violations := vocabularyViolations(t, `schemas:
+	violations := vocabularyViolations(t, `contract: bidirekt
+schemas:
   PetFilter:
     type: object
     name: PetFilter
@@ -84,7 +87,8 @@ func TestSchemaVocabulary_ANameOnAnObjectAnEnumOrABuiltInScalar_IsValid(t *testi
 }
 
 func TestSchemaVocabulary_ANameOnAnotherType_IsNotAllowed(t *testing.T) {
-	violations := vocabularyViolations(t, `schemas:
+	violations := vocabularyViolations(t, `contract: bidirekt
+schemas:
   Id: {type: string, name: ID}
   Ids: {type: array, name: IDList, items: {type: string}}
   Tags: {type: map, name: Tags, values: {type: string}}
@@ -101,7 +105,8 @@ func TestSchemaVocabulary_ANameOnAnotherType_IsNotAllowed(t *testing.T) {
 }
 
 func TestSchemaVocabulary_ArgumentsOutsideAProperty_IsUnknown(t *testing.T) {
-	violations := vocabularyViolations(t, `schemas:
+	violations := vocabularyViolations(t, `contract: bidirekt
+schemas:
   Pets:
     type: array
     items: {ref: Pet, arguments: PetArgs}
@@ -115,7 +120,8 @@ func TestSchemaVocabulary_ArgumentsOutsideAProperty_IsUnknown(t *testing.T) {
 }
 
 func TestSchemaVocabulary_AUnionWithPropertiesAndMembers_IsValid(t *testing.T) {
-	violations := vocabularyViolations(t, `schemas:
+	violations := vocabularyViolations(t, `contract: bidirekt
+schemas:
   Node:
     type: union
     properties:
@@ -131,7 +137,7 @@ func TestSchemaVocabulary_AUnionWithPropertiesAndMembers_IsValid(t *testing.T) {
 }
 
 func TestSchemaVocabulary_AUnionWithPropertiesButNoMembers_StillNeedsItsMembers(t *testing.T) {
-	violations := vocabularyViolations(t, "schemas:\n  Node: {type: union, properties: {id: {type: string}}}\n")
+	violations := vocabularyViolations(t, "contract: bidirekt\nschemas:\n  Node: {type: union, properties: {id: {type: string}}}\n")
 
 	assert.Equal(t, []violation.Violation{
 		{ErrorCode: "members.required", Path: "schemas;Node", Source: "web.yaml", Details: map[string]any{"type": "union"}},
@@ -155,7 +161,8 @@ func restAndGraphQLViolations(t *testing.T, contract string) []violation.Violati
 const allowedWithScalar = "object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"
 
 func TestSchemaVocabulary_PropertiesUnderAMistypedObject_AreStillValidated(t *testing.T) {
-	violations := restAndGraphQLViolations(t, `provides:
+	violations := restAndGraphQLViolations(t, `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -175,7 +182,8 @@ schemas:
 }
 
 func TestSchemaVocabulary_PropertiesBesideARef_AreStillValidated(t *testing.T) {
-	violations := restAndGraphQLViolations(t, `provides:
+	violations := restAndGraphQLViolations(t, `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -196,7 +204,8 @@ schemas:
 }
 
 func TestSchemaVocabulary_AUnionWithPropertiesRESTReaches_IsAllowed(t *testing.T) {
-	violations := restAndGraphQLViolations(t, `provides:
+	violations := restAndGraphQLViolations(t, `contract: bidirekt
+provides:
   rest:
     /nodes:
       get:
@@ -216,7 +225,8 @@ schemas:
 }
 
 func TestSchemaVocabulary_AnInlineScalarMemberOfARESTUnion_IsNotPrimitive(t *testing.T) {
-	violations := restAndGraphQLViolations(t, `provides:
+	violations := restAndGraphQLViolations(t, `contract: bidirekt
+provides:
   rest:
     /ids:
       get:
@@ -236,7 +246,8 @@ schemas:
 }
 
 func TestSchemaVocabulary_AUnionWithPropertiesAGraphQLConsumerReads_IsValid(t *testing.T) {
-	violations := restAndGraphQLViolations(t, `consumes:
+	violations := restAndGraphQLViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:

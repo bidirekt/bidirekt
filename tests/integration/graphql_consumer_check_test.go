@@ -15,7 +15,8 @@ type Pet {
 }
 `
 
-const consumerCheckProviderYAML = `provides:
+const consumerCheckProviderYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -28,7 +29,8 @@ schemas:
       name: {type: string}
 `
 
-const consumerCheckPetConsumer = `consumes:
+const consumerCheckPetConsumer = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -122,7 +124,8 @@ func (this *IntegrationSuite) TestCanIDeploy_AGraphQLConsumer_MatchesTheProvided
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerOfAQueryTheProviderLacks_BreaksOnceUnderReturns() {
 	this.deployConsumerCheckProvider()
 
-	this.assertConsumerCheckResults("petstore_web", `consumes:
+	this.assertConsumerCheckResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -149,7 +152,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerSendingT
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerWithoutTheRequiredArgument_BreaksUnderArguments() {
 	this.deployConsumerCheckProvider()
 
-	this.assertConsumerCheckResults("petstore_web", `consumes:
+	this.assertConsumerCheckResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -169,7 +173,8 @@ schemas:
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumer_IsComparedWithTheSDLPetOnly() {
 	this.deployConsumerCheckProvider()
 
-	this.assertConsumerCheckResults("petstore_web", `consumes:
+	this.assertConsumerCheckResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -179,7 +184,8 @@ schemas:
   Pet: {type: object, properties: {id: {type: string}}}
 `, true, `{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`)
 
-	this.assertConsumerCheckResults("petstore_admin", `consumes:
+	this.assertConsumerCheckResults("petstore_admin", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -199,7 +205,8 @@ schemas:
 func (this *IntegrationSuite) TestCanIDeployAndValidate_ARESTConsumer_IsComparedWithTheYAMLPetOnly() {
 	this.deployConsumerCheckProvider()
 
-	this.assertConsumerCheckResults("petstore_web", `consumes:
+	this.assertConsumerCheckResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -210,7 +217,8 @@ schemas:
   Pet: {type: object, properties: {name: {type: string}}}
 `, true, `{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`)
 
-	this.assertConsumerCheckResults("petstore_admin", `consumes:
+	this.assertConsumerCheckResults("petstore_admin", `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:

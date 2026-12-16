@@ -13,7 +13,8 @@ import (
 	"github.com/guregu/null"
 )
 
-const withoutResourcesSchemasOnlyContract = `schemas:
+const withoutResourcesSchemasOnlyContract = `contract: bidirekt
+schemas:
   Pet:
     type: object
     properties:

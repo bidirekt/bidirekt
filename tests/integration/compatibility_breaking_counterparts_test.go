@@ -9,7 +9,8 @@ import (
 	"github.com/guregu/null"
 )
 
-const breakingCounterpartsContract = `provides:
+const breakingCounterpartsContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:

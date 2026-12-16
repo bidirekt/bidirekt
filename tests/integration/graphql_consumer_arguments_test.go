@@ -55,7 +55,8 @@ func (this *IntegrationSuite) TestPublishAndValidate_ArgumentsNamingAnythingButA
 	}{
 		{
 			name: "the field's arguments name a string",
-			consumer: `consumes:
+			consumer: `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -68,7 +69,8 @@ schemas:
 		},
 		{
 			name: "the field's arguments are nullable",
-			consumer: `consumes:
+			consumer: `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -81,7 +83,8 @@ schemas:
 		},
 		{
 			name: "a property's arguments name an integer",
-			consumer: `consumes:
+			consumer: `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -99,7 +102,8 @@ schemas:
 		},
 		{
 			name: "a property's arguments ref a nullable object",
-			consumer: `consumes:
+			consumer: `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:

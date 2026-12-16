@@ -54,6 +54,7 @@ func breaksByReason(breaks []breakJSON) map[string]breakJSON {
 
 const apiV1ProviderContract = `
 {
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/things": {
@@ -77,6 +78,7 @@ const apiV1ProviderContract = `
 
 const frontV1ConsumerContract = `
 {
+  "contract": "bidirekt",
   "consumes": {
     "api": {
       "rest": {
@@ -102,6 +104,7 @@ const frontV1ConsumerContract = `
 
 const frontV2ConsumerContract = `
 {
+  "contract": "bidirekt",
   "consumes": {
     "api": {
       "rest": {
@@ -260,6 +263,7 @@ func (this *IntegrationSuite) TestCanIDeploy_HappyPath() {
 
 const providerCheckedConsumerContract = `
 {
+  "contract": "bidirekt",
   "consumes": {
     "api": {
       "rest": {
@@ -331,6 +335,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ProviderCheckedAgainstDeployedConsu
 
 const appV1ThreeDependenciesContract = `
 {
+  "contract": "bidirekt",
   "consumes": {
     "users":   { "rest": { "/users":   { "get": { "responses": { "200": "User" } } } } },
     "auth":    { "rest": { "/auth":    { "get": { "responses": { "200": "Token" } } } } },
@@ -419,24 +424,28 @@ func (this *IntegrationSuite) TestCanIDeploy_RecordsOneRowPerDependency() {
 
 const usersV1ProviderContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/users": { "get": { "responses": { "200": "User" } } } } },
   "schemas": { "User": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const authV1ProviderContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/auth": { "get": { "responses": { "200": "Token" } } } } },
   "schemas": { "Token": { "type": "object", "properties": { "value": { "type": "string" } } } }
 }`
 
 const catalogV1ProviderContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/catalog": { "get": { "responses": { "200": "Product" } } } } },
   "schemas": { "Product": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const appV1MixedDependenciesContract = `
 {
+  "contract": "bidirekt",
   "consumes": {
     "users":   { "rest": { "/users":   { "get": { "responses": { "200": "User" } } } } },
     "auth":    { "rest": { "/auth":    { "get": { "responses": { "200": "Token" } } } } },
@@ -547,12 +556,14 @@ func (this *IntegrationSuite) TestCanIDeploy_TwoDeployableOneBreaking() {
 
 const providerThingContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } },
   "schemas": { "Thing": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const consumerThingContract = `
 {
+  "contract": "bidirekt",
   "consumes": { "api": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } } },
   "schemas": { "Thing": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
@@ -621,6 +632,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ProviderExistsButNotDeployedInTarge
 
 const dualRoleUsersV1Contract = `
 {
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/users": {
@@ -660,6 +672,7 @@ const dualRoleUsersV1Contract = `
 
 const dualRolePetsV1Contract = `
 {
+  "contract": "bidirekt",
   "consumes": {
     "users": {
       "rest": {
@@ -709,6 +722,7 @@ const dualRolePetsV1Contract = `
 
 const dualRolePetsV2Contract = `
 {
+  "contract": "bidirekt",
   "consumes": {
     "users": {
       "rest": {
@@ -766,6 +780,7 @@ const dualRolePetsV2Contract = `
 
 const dualRoleAppV1Contract = `
 {
+  "contract": "bidirekt",
   "consumes": {
     "users": {
       "rest": {
@@ -969,12 +984,14 @@ func (this *IntegrationSuite) TestCanIDeploy_ConsumerAndProviderSameContract() {
 
 const arrayProviderContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } },
   "schemas": { "Thing": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const arrayConsumerContract = `
 {
+  "contract": "bidirekt",
   "consumes": { "api": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } } },
   "schemas": {
     "Thing": {
@@ -1064,6 +1081,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ProviderExistsButDeployedNowhere() 
 
 const apiV2IncompatibleProviderContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } },
   "schemas": { "Thing": { "type": "object", "properties": { "id": { "type": "integer" } } } }
 }`
@@ -1133,6 +1151,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ChecksConsumerAtItsDeployedVersion(
 
 const removedRequestProviderV1Contract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/orders": { "post": { "request": "Order" } } } },
   "schemas": {
     "Order": {
@@ -1147,6 +1166,7 @@ const removedRequestProviderV1Contract = `
 
 const removedRequestProviderV2Contract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/orders": { "post": { "request": "Order" } } } },
   "schemas": {
     "Order": { "type": "object", "properties": { "id": { "type": "string" } } }
@@ -1155,6 +1175,7 @@ const removedRequestProviderV2Contract = `
 
 const removedRequestConsumerContract = `
 {
+  "contract": "bidirekt",
   "consumes": { "api": { "rest": { "/orders": { "post": { "request": "Order" } } } } },
   "schemas": {
     "Order": { "type": "object", "properties": { "id": { "type": "string" } } }
@@ -1193,6 +1214,7 @@ func (this *IntegrationSuite) TestCanIDeploy_RemovedProviderPropertyIsNotChecked
 
 const removedResponseConsumerV1Contract = `
 {
+  "contract": "bidirekt",
   "consumes": { "api": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } } },
   "schemas": {
     "Thing": {
@@ -1207,6 +1229,7 @@ const removedResponseConsumerV1Contract = `
 
 const removedResponseConsumerV2Contract = `
 {
+  "contract": "bidirekt",
   "consumes": { "api": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } } },
   "schemas": {
     "Thing": { "type": "object", "properties": { "id": { "type": "string" } } }

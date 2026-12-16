@@ -18,7 +18,8 @@ type unionFieldsResponse struct {
 	} `json:"results"`
 }
 
-const unionFieldsProvider = `provides:
+const unionFieldsProvider = `contract: bidirekt
+provides:
   rest:
     /pets/*:
       get:
@@ -44,7 +45,8 @@ schemas:
       lives: { type: integer }
 `
 
-const unionFieldsConsumerReadingTheFields = `consumes:
+const unionFieldsConsumerReadingTheFields = `contract: bidirekt
+consumes:
   pets_api:
     rest:
       /pets/*:
@@ -58,7 +60,8 @@ schemas:
       name: { type: string }
 `
 
-const unionFieldsConsumerReadingAnUndeclaredField = `consumes:
+const unionFieldsConsumerReadingAnUndeclaredField = `contract: bidirekt
+consumes:
   pets_api:
     rest:
       /pets/*:

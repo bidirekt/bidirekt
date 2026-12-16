@@ -10,7 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const reservedNameGraphYAML = `provides:
+const reservedNameGraphYAML = `contract: bidirekt
+provides:
   graphql:
     graph: petstore_graph
 `

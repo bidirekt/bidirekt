@@ -19,7 +19,8 @@ type nullableBreakResponse struct {
 	Results map[string]nullableBreakResult `json:"results"`
 }
 
-const nullableProfilesAPIContract = `provides:
+const nullableProfilesAPIContract = `contract: bidirekt
+provides:
   rest:
     /profiles/*:
       put:
@@ -40,7 +41,8 @@ schemas:
         nullable: true
 `
 
-const nullableProfilesSPAContract = `consumes:
+const nullableProfilesSPAContract = `contract: bidirekt
+consumes:
   profiles_api:
     rest:
       /profiles/*:

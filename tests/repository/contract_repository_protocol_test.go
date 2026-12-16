@@ -76,7 +76,7 @@ func (this *ContractRepositoryProtocolSuite) uploadedPetsContract(participantNam
 		`INSERT INTO participants (name) VALUES ($1) RETURNING id`, participantName).Scan(&participantID))
 
 	contract := model.NewUploadedContract(participantID, participantName, "1",
-		[]model.ContractFile{{Source: "api.yaml", Content: "provides: {}"}})
+		[]model.ContractFile{{Source: "api.yaml", Content: "contract: bidirekt\nprovides: {}"}})
 
 	for _, resource := range []model.UploadedResource{
 		{Resource: model.Resource{

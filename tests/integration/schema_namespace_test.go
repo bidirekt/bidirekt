@@ -22,7 +22,8 @@ const (
 	schemaNamespaceMigration       = "20261124130000_schema_namespace.sql"
 )
 
-const schemaNamespaceProviderYAML = `provides:
+const schemaNamespaceProviderYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -36,7 +37,8 @@ schemas:
       name: { type: string }
 `
 
-const schemaNamespaceConsumerYAML = `consumes:
+const schemaNamespaceConsumerYAML = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -51,7 +53,8 @@ schemas:
       name: { type: string }
 `
 
-const schemaNamespaceOrdersYAML = `provides:
+const schemaNamespaceOrdersYAML = `contract: bidirekt
+provides:
   rest:
     /orders:
       post:
@@ -112,7 +115,7 @@ func (this *IntegrationSuite) TestSchemaNamespace_SameNameInTwoNamespaces_Coexis
 
 	yamlPet := model.Schema{"": {Type: "object"}, "id": {Type: "string"}}
 	graphqlPet := model.Schema{"": {Type: "object"}, "id": {Type: "integer"}}
-	contract := model.NewUploadedContract(participantID, "petstore_api", "1", []model.ContractFile{{Source: "api.yaml", Content: "provides: {}"}})
+	contract := model.NewUploadedContract(participantID, "petstore_api", "1", []model.ContractFile{{Source: "api.yaml", Content: "contract: bidirekt\nprovides: {}"}})
 	contract.Schemas = map[string]model.Schemas{
 		model.YAMLNamespace: {"Pet": yamlPet},
 		"graphql":           {"Pet": graphqlPet},

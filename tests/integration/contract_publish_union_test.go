@@ -10,7 +10,8 @@ import (
 	restrepository "github.com/bidirekt/bidirekt/internal/repository/protocols/rest"
 )
 
-const unionOrdersProviderContract = `provides:
+const unionOrdersProviderContract = `contract: bidirekt
+provides:
   rest:
     /orders:
       get:
@@ -47,7 +48,8 @@ schemas:
       key: { type: string }
 `
 
-const invalidUnionsContract = `provides:
+const invalidUnionsContract = `contract: bidirekt
+provides:
   rest:
     /orders:
       get:

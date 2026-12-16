@@ -37,7 +37,8 @@ type Product {
 }
 `
 
-const sdlPublishRESTYAML = `provides:
+const sdlPublishRESTYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:

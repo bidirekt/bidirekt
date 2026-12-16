@@ -15,7 +15,8 @@ import (
 	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 )
 
-const everyRuleYAMLA = `provides:
+const everyRuleYAMLA = `contract: bidirekt
+provides:
   rest:
     /dup:
       get:
@@ -49,7 +50,8 @@ schemas:
         ref: Ghost
 `
 
-const everyRuleYAMLB = `provides:
+const everyRuleYAMLB = `contract: bidirekt
+provides:
   rest:
     /pets/:
       get:
@@ -75,7 +77,8 @@ schemas:
         type: string
 `
 
-const petsProviderYAML = `provides:
+const petsProviderYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -83,7 +86,8 @@ const petsProviderYAML = `provides:
           200: Pet
 `
 
-const petSchemaYAML = `schemas:
+const petSchemaYAML = `contract: bidirekt
+schemas:
   Pet:
     type: object
     properties:
@@ -91,7 +95,8 @@ const petSchemaYAML = `schemas:
         type: string
 `
 
-const stringIDConsumerYAML = `consumes:
+const stringIDConsumerYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -106,7 +111,8 @@ schemas:
         type: string
 `
 
-const integerIDConsumerYAML = `consumes:
+const integerIDConsumerYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:

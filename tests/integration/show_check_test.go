@@ -16,7 +16,8 @@ const (
 	showCheckReaderPassword = "reader-correct-horse-battery"
 )
 
-const showCheckAPIv1Contract = `provides:
+const showCheckAPIv1Contract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -41,7 +42,8 @@ schemas:
       id: { type: string }
 `
 
-const showCheckWebConsumerContract = `consumes:
+const showCheckWebConsumerContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -85,7 +87,8 @@ schemas:
       status: { type: string }
 `
 
-const showCheckReviewsContract = `provides:
+const showCheckReviewsContract = `contract: bidirekt
+provides:
   rest:
     /reviews:
       get:
@@ -93,7 +96,8 @@ const showCheckReviewsContract = `provides:
           200: ~
 `
 
-const showCheckWebDeployedContract = `provides:
+const showCheckWebDeployedContract = `contract: bidirekt
+provides:
   rest:
     /config:
       get:
@@ -113,7 +117,8 @@ consumes:
             204: ~
 `
 
-const showCheckReviewsConsumerContract = `consumes:
+const showCheckReviewsConsumerContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets/*:
@@ -122,7 +127,8 @@ const showCheckReviewsConsumerContract = `consumes:
             200: ~
 `
 
-const showCheckAPIv2Contract = `provides:
+const showCheckAPIv2Contract = `contract: bidirekt
+provides:
   rest:
     /pets/*:
       get:

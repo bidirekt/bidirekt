@@ -11,7 +11,8 @@ type interactionRemovedResponse struct {
 	Results    map[string]json.RawMessage `json:"results"`
 }
 
-const interactionRemovedProviderV1YAML = `provides:
+const interactionRemovedProviderV1YAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       post:
@@ -30,7 +31,8 @@ schemas:
         type: string
 `
 
-const interactionRemovedProviderStatusChangedYAML = `provides:
+const interactionRemovedProviderStatusChangedYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       post:
@@ -49,7 +51,8 @@ schemas:
         type: string
 `
 
-const interactionRemovedProviderRequestDroppedYAML = `provides:
+const interactionRemovedProviderRequestDroppedYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       post:
@@ -67,7 +70,8 @@ schemas:
         type: string
 `
 
-const interactionRemovedProviderDeleteDroppedYAML = `provides:
+const interactionRemovedProviderDeleteDroppedYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       post:
@@ -82,7 +86,8 @@ schemas:
         type: string
 `
 
-const interactionRemovedConsumerYAML = `consumes:
+const interactionRemovedConsumerYAML = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:

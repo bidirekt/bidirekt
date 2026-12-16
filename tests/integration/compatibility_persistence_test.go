@@ -46,30 +46,35 @@ type persistenceCanIDeployResponse struct {
 
 const persistenceStandaloneContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/widgets": { "get": { "responses": { "200": "Widget" } } } } },
   "schemas": { "Widget": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const persistenceGhostConsumerContract = `
 {
+  "contract": "bidirekt",
   "consumes": { "ghost": { "rest": { "/ghosts": { "get": { "responses": { "200": "Ghost" } } } } } },
   "schemas": { "Ghost": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const persistenceWidgetsProviderContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/widgets": { "get": { "responses": { "200": "Widget" } } } } },
   "schemas": { "Widget": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const persistenceWidgetsConsumerContract = `
 {
+  "contract": "bidirekt",
   "consumes": { "widgets": { "rest": { "/widgets": { "get": { "responses": { "200": "Widget" } } } } } },
   "schemas": { "Widget": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const persistenceWidgetsBreakingConsumerContract = `
 {
+  "contract": "bidirekt",
   "consumes": { "widgets": { "rest": { "/widgets": { "get": { "responses": { "200": "Widget" } } } } } },
   "schemas": {
     "Widget": {

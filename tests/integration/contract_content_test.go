@@ -9,6 +9,7 @@ import (
 const contentParticipantBody = `{"participant":"content_service"}`
 
 const singleFileYAML = `# the whole service in one file
+contract: bidirekt
 provides:
   rest:
     /pets:
@@ -24,6 +25,7 @@ schemas:
 `
 
 const endpointsYAML = `# endpoints only
+contract: bidirekt
 provides:
   rest:
     /pets:
@@ -33,6 +35,7 @@ provides:
 `
 
 const schemasYAML = `# schemas only
+contract: bidirekt
 schemas:
   Pet:
     type: object

@@ -19,7 +19,8 @@ const (
 	apiPermissionForbidden      = `{"message":"forbidden"}`
 	apiPermissionMalformedBody  = `{"participant":`
 	apiPermissionProviderSource = "orders.yaml"
-	apiPermissionProviderYAML   = `provides:
+	apiPermissionProviderYAML   = `contract: bidirekt
+provides:
   rest:
     /orders:
       get:

@@ -22,7 +22,8 @@ const (
 	hashProtocolMigration       = "20261124120000_resource_hash_protocol.sql"
 )
 
-const hashProtocolProviderYAML = `provides:
+const hashProtocolProviderYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -42,7 +43,8 @@ schemas:
       name: { type: string }
 `
 
-const hashProtocolProviderWithoutIDYAML = `provides:
+const hashProtocolProviderWithoutIDYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -61,7 +63,8 @@ schemas:
       name: { type: string }
 `
 
-const hashProtocolConsumerYAML = `consumes:
+const hashProtocolConsumerYAML = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -93,8 +96,8 @@ INSERT INTO contracts (id, participant_id, checksum) VALUES
 INSERT INTO environments (id, name) VALUES
   (1, 'production');
 INSERT INTO contract_versions (id, participant_id, version, contract_id, contract_content) VALUES
-  (1, 1, '1.0.0', 1, '[{"source":"api.yaml","content":"provides:\n  rest:\n    /pets:\n      get:\n        responses:\n          200: Pet\n      post:\n        request: NewPet\nschemas:\n  Pet:\n    type: object\n    properties:\n      id: { type: string }\n      name: { type: string }\n  NewPet:\n    type: object\n    properties:\n      name: { type: string }\n"}]'),
-  (2, 2, '1.0.0', 2, '[{"source":"web.yaml","content":"consumes:\n  petstore_api:\n    rest:\n      /pets:\n        get:\n          responses:\n            200: Pet\n        post:\n          request: NewPet\nschemas:\n  Pet:\n    type: object\n    properties:\n      id: { type: string }\n  NewPet:\n    type: object\n    properties:\n      name: { type: string }\n"}]');
+  (1, 1, '1.0.0', 1, '[{"source":"api.yaml","content":"contract: bidirekt\nprovides:\n  rest:\n    /pets:\n      get:\n        responses:\n          200: Pet\n      post:\n        request: NewPet\nschemas:\n  Pet:\n    type: object\n    properties:\n      id: { type: string }\n      name: { type: string }\n  NewPet:\n    type: object\n    properties:\n      name: { type: string }\n"}]'),
+  (2, 2, '1.0.0', 2, '[{"source":"web.yaml","content":"contract: bidirekt\nconsumes:\n  petstore_api:\n    rest:\n      /pets:\n        get:\n          responses:\n            200: Pet\n        post:\n          request: NewPet\nschemas:\n  Pet:\n    type: object\n    properties:\n      id: { type: string }\n  NewPet:\n    type: object\n    properties:\n      name: { type: string }\n"}]');
 INSERT INTO deployments (id, participant_id, version, environment_id, rollback, deployed_at) VALUES
   (1, 1, '1.0.0', 1, false, '2026-11-20 10:00:00+00'),
   (2, 2, '1.0.0', 1, false, '2026-11-20 10:05:00+00');

@@ -6,7 +6,8 @@ import (
 	"strconv"
 )
 
-const sameBreakCountAPIv1Contract = `provides:
+const sameBreakCountAPIv1Contract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -32,7 +33,8 @@ schemas:
       status: { type: string }
 `
 
-const sameBreakCountWebContract = `consumes:
+const sameBreakCountWebContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -59,7 +61,8 @@ schemas:
       status: { type: string }
 `
 
-const sameBreakCountAPIv2Contract = `provides:
+const sameBreakCountAPIv2Contract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:

@@ -6,7 +6,8 @@ import (
 	"strconv"
 )
 
-const enumCheckAPIContract = `provides:
+const enumCheckAPIContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -34,7 +35,8 @@ schemas:
       status: { type: enum, members: [available, pending] }
 `
 
-const enumCheckWebContract = `consumes:
+const enumCheckWebContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:

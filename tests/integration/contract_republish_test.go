@@ -11,7 +11,8 @@ const (
 	republishVersion     = "1.2.3"
 )
 
-const republishPetsYAML = `provides:
+const republishPetsYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -28,6 +29,7 @@ schemas:
 `
 
 const republishPetsRestyledYAML = `# the pets the store serves
+contract: bidirekt
 schemas:
     Pet: {properties: {name: {type: "string"}, id: {type: string}}, type: 'object'}
 provides:
@@ -37,7 +39,8 @@ provides:
                 responses: {200: Pet}   # the only status we serve
 `
 
-const republishPetsRestYAML = `provides:
+const republishPetsRestYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -45,7 +48,8 @@ const republishPetsRestYAML = `provides:
           200: Pet
 `
 
-const republishPetsSchemasYAML = `schemas:
+const republishPetsSchemasYAML = `contract: bidirekt
+schemas:
   Pet:
     type: object
     properties:
@@ -55,7 +59,8 @@ const republishPetsSchemasYAML = `schemas:
         type: string
 `
 
-const republishPetsWithAnIntegerIDYAML = `provides:
+const republishPetsWithAnIntegerIDYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -71,7 +76,8 @@ schemas:
         type: string
 `
 
-const republishSemicolonSchemaNameYAML = `provides:
+const republishSemicolonSchemaNameYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -85,7 +91,8 @@ schemas:
         type: string
 `
 
-const republishPlainSchemaNameYAML = `provides:
+const republishPlainSchemaNameYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:

@@ -5,7 +5,8 @@ import (
 	"strings"
 )
 
-const checksumOrdersContract = `provides:
+const checksumOrdersContract = `contract: bidirekt
+provides:
   rest:
     /orders:
       post:
@@ -25,7 +26,8 @@ schemas:
         type: string
 `
 
-const checksumOrdersReorderedContract = `schemas:
+const checksumOrdersReorderedContract = `contract: bidirekt
+schemas:
   Address:
     properties:
       city:
@@ -46,7 +48,8 @@ provides:
         request: Order
 `
 
-const checksumOrdersSplitRestContract = `provides:
+const checksumOrdersSplitRestContract = `contract: bidirekt
+provides:
   rest:
     /orders:
       post:
@@ -55,7 +58,8 @@ const checksumOrdersSplitRestContract = `provides:
           201: ~
 `
 
-const checksumOrdersSplitSchemasContract = `schemas:
+const checksumOrdersSplitSchemasContract = `contract: bidirekt
+schemas:
   Order:
     type: object
     properties:

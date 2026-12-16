@@ -23,7 +23,8 @@ const unsupportedNotesError = "unsupported contract file: notes.txt (expected .y
 
 var participant = &model.Participant{ID: 7, Name: "pets_service"}
 
-const petsEndpointYAML = `provides:
+const petsEndpointYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -31,7 +32,8 @@ const petsEndpointYAML = `provides:
           200: Pet
 `
 
-const petSchemaYAML = `schemas:
+const petSchemaYAML = `contract: bidirekt
+schemas:
   Pet:
     type: object
     properties:
@@ -39,7 +41,8 @@ const petSchemaYAML = `schemas:
         type: string
 `
 
-const statusOutOfRangeYAML = `provides:
+const statusOutOfRangeYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:

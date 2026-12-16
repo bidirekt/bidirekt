@@ -14,7 +14,8 @@ const (
 	listParticipantPagesReaderPassword = "reader-correct-horse-battery"
 )
 
-const listParticipantPagesContract = `provides:
+const listParticipantPagesContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -22,7 +23,8 @@ const listParticipantPagesContract = `provides:
           200: ~
 `
 
-const listParticipantPagesWebContract = `consumes:
+const listParticipantPagesWebContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:

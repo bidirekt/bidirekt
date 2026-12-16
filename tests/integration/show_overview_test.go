@@ -16,7 +16,8 @@ const (
 	showOverviewReaderPassword = "reader-correct-horse-battery"
 )
 
-const showOverviewAPIContract = `provides:
+const showOverviewAPIContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -24,7 +25,8 @@ const showOverviewAPIContract = `provides:
           200: ~
 `
 
-const showOverviewAPIWithoutPetsContract = `provides:
+const showOverviewAPIWithoutPetsContract = `contract: bidirekt
+provides:
   rest:
     /dogs:
       get:
@@ -32,7 +34,8 @@ const showOverviewAPIWithoutPetsContract = `provides:
           200: ~
 `
 
-const showOverviewConsumerContract = `consumes:
+const showOverviewConsumerContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:

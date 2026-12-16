@@ -99,7 +99,7 @@ var probeInterpreter = contractfiles.NewInterpreter(
 	[]contractfiles.FileFormat{probeFormat{}},
 )
 
-const probeTagYAML = "provides:\n  probe:\n    tag: Tagged\n"
+const probeTagYAML = "contract: bidirekt\nprovides:\n  probe:\n    tag: Tagged\n"
 
 func TestToViolations_FilesOfARegisteredFormat_AreReadByIt_AndJoinedWithTheYAMLBeforeTheRules(t *testing.T) {
 	_, violations, readErr := probeInterpreter.ToViolations([]model.ContractFile{
@@ -128,7 +128,7 @@ func TestToViolations_AFormat_ReadsItsFilesByWhatTheYAMLDeclares(t *testing.T) {
 func TestToViolations_YAMLShapeViolations_AreTheAnswerNextToAFormatFileThatReads(t *testing.T) {
 	_, violations, readErr := probeInterpreter.ToViolations([]model.ContractFile{
 		{Source: "api.yaml", Content: probeTagYAML},
-		{Source: "other.yaml", Content: "provides:\n  probe:\n    unknown: x\n"},
+		{Source: "other.yaml", Content: "contract: bidirekt\nprovides:\n  probe:\n    unknown: x\n"},
 		{Source: "schema.probe", Content: "tagged"},
 	})
 
@@ -149,7 +149,7 @@ func TestToViolations_AFormatReadError_IsTheReadError(t *testing.T) {
 
 func TestToViolations_YAMLShapeViolations_WinOverAFormatReadError(t *testing.T) {
 	_, violations, readErr := probeInterpreter.ToViolations([]model.ContractFile{
-		{Source: "api.yaml", Content: "provides:\n  probe:\n    unknown: x\n"},
+		{Source: "api.yaml", Content: "contract: bidirekt\nprovides:\n  probe:\n    unknown: x\n"},
 		{Source: "schema.probe", Content: "broken"},
 	})
 
@@ -161,7 +161,7 @@ func TestToViolations_YAMLShapeViolations_WinOverAFormatReadError(t *testing.T) 
 
 func TestToViolations_YAMLShapeViolations_WinOverTheReadErrorOfAFormatFileThatNeedsThatYAML(t *testing.T) {
 	_, violations, readErr := probeInterpreter.ToViolations([]model.ContractFile{
-		{Source: "api.yaml", Content: "provides:\n  probe:\n    tag: Tagged\n    unknown: x\n"},
+		{Source: "api.yaml", Content: "contract: bidirekt\nprovides:\n  probe:\n    tag: Tagged\n    unknown: x\n"},
 		{Source: "schema.probe", Content: "tagged"},
 	})
 

@@ -24,24 +24,28 @@ type anchorResponse struct {
 
 const anchorProviderV1Contract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } },
   "schemas": { "Thing": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const anchorProviderV2Contract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } },
   "schemas": { "Thing": { "type": "object", "properties": { "id": { "type": "integer" } } } }
 }`
 
 const anchorConsumerV1Contract = `
 {
+  "contract": "bidirekt",
   "consumes": { "api": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } } },
   "schemas": { "Thing": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const anchorConsumerV2Contract = `
 {
+  "contract": "bidirekt",
   "consumes": { "api": { "rest": { "/things": { "get": { "responses": { "200": "Thing" } } } } } },
   "schemas": { "Thing": { "type": "object", "properties": { "id": { "type": "integer" } } } }
 }`
@@ -116,18 +120,21 @@ func (this *IntegrationSuite) TestCanIDeploy_AnchorsToAnAliasedDeployedConsumer(
 
 const anchorProviderWithPetsContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/pets": { "get": { "responses": { "200": "Pet" } } } } },
   "schemas": { "Pet": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const anchorProviderWithoutPetsContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/owners": { "get": { "responses": { "200": "Owner" } } } } },
   "schemas": { "Owner": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const anchorConsumerOfPetsContract = `
 {
+  "contract": "bidirekt",
   "consumes": { "api": { "rest": { "/pets": { "get": { "responses": { "200": "Pet" } } } } } },
   "schemas": { "Pet": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`

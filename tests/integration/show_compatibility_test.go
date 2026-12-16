@@ -15,7 +15,8 @@ const (
 	showCompatibilityReaderPassword = "reader-correct-horse-battery"
 )
 
-const showCompatibilityAPIContract = `provides:
+const showCompatibilityAPIContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -28,7 +29,8 @@ const showCompatibilityAPIContract = `provides:
           404: ~
 `
 
-const showCompatibilityAPIRemovedContract = `provides:
+const showCompatibilityAPIRemovedContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -43,7 +45,8 @@ consumes:
             200: ~
 `
 
-const showCompatibilityWebContract = `consumes:
+const showCompatibilityWebContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets/*:
@@ -53,7 +56,8 @@ const showCompatibilityWebContract = `consumes:
             404: ~
 `
 
-const showCompatibilityAdminContract = `consumes:
+const showCompatibilityAdminContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -62,7 +66,8 @@ const showCompatibilityAdminContract = `consumes:
             200: ~
 `
 
-const showCompatibilityReviewsContract = `provides:
+const showCompatibilityReviewsContract = `contract: bidirekt
+provides:
   rest:
     /reviews:
       get:

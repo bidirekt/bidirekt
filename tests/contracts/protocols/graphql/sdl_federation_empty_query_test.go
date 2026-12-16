@@ -66,7 +66,7 @@ func emptyQueryChecksumInAGraph(t *testing.T, sdl string) string {
 	)
 
 	uploaded, violations, readErr, err := interpreter.ToUploadedContract(
-		[]model.ContractFile{{Source: "graph.yaml", Content: "provides:\n  graphql:\n    graph: reviews_graph\n"}, {Source: "schema.graphqls", Content: sdl}},
+		[]model.ContractFile{{Source: "graph.yaml", Content: "contract: bidirekt\nprovides:\n  graphql:\n    graph: reviews_graph\n"}, {Source: "schema.graphqls", Content: sdl}},
 		&model.Participant{ID: 1, Name: "petstore_reviews"},
 		"1.0.0",
 	)

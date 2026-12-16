@@ -22,7 +22,8 @@ type recursiveSchemaResponse struct {
 	Results    map[string]recursiveSchemaResult `json:"results"`
 }
 
-const recursiveSchemaAPIContract = `provides:
+const recursiveSchemaAPIContract = `contract: bidirekt
+provides:
   rest:
     /comments/*:
       get:
@@ -54,7 +55,8 @@ schemas:
         items: { ref: Post }
 `
 
-const recursiveSchemaSPAContract = `consumes:
+const recursiveSchemaSPAContract = `contract: bidirekt
+consumes:
   threads_api:
     rest:
       /comments/*:

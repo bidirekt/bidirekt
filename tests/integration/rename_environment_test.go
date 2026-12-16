@@ -12,7 +12,8 @@ const (
 	renameEnvironmentParticipant = "orders"
 	renameEnvironmentEmail       = "rhea@x.com"
 	renameEnvironmentPassword    = "rename-environment-correct-horse"
-	renameEnvironmentYAML        = `provides:
+	renameEnvironmentYAML        = `contract: bidirekt
+provides:
   rest:
     /orders:
       get:

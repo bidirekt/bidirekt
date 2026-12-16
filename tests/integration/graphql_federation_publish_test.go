@@ -5,7 +5,8 @@ import (
 	"net/http"
 )
 
-const federationPublishGraphYAML = `provides:
+const federationPublishGraphYAML = `contract: bidirekt
+provides:
   graphql:
     graph: petstore_graph
 `

@@ -25,7 +25,8 @@ type counterpartVersionRow struct {
 	Version       *string
 }
 
-const counterpartVersionProviderYAML = `provides:
+const counterpartVersionProviderYAML = `contract: bidirekt
+provides:
   rest:
     /orders:
       get:
@@ -33,7 +34,8 @@ const counterpartVersionProviderYAML = `provides:
           204: ~
 `
 
-const counterpartVersionMissingEndpointYAML = `consumes:
+const counterpartVersionMissingEndpointYAML = `contract: bidirekt
+consumes:
   orders:
     rest:
       /pets:
@@ -42,7 +44,8 @@ const counterpartVersionMissingEndpointYAML = `consumes:
             200: ~
 `
 
-const counterpartVersionMissingStatusYAML = `consumes:
+const counterpartVersionMissingStatusYAML = `contract: bidirekt
+consumes:
   orders:
     rest:
       /orders:

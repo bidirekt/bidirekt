@@ -14,7 +14,8 @@ const (
 	participantChecksReaderPassword = "reader-correct-horse-battery"
 )
 
-const participantChecksAPIContract = `provides:
+const participantChecksAPIContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -39,7 +40,8 @@ schemas:
       id: { type: string }
 `
 
-const participantChecksWebBreakingContract = `consumes:
+const participantChecksWebBreakingContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -83,7 +85,8 @@ schemas:
       status: { type: string }
 `
 
-const participantChecksWebCompatibleContract = `consumes:
+const participantChecksWebCompatibleContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets/*:
@@ -93,7 +96,8 @@ const participantChecksWebCompatibleContract = `consumes:
             404: ~
 `
 
-const participantChecksReviewsContract = `provides:
+const participantChecksReviewsContract = `contract: bidirekt
+provides:
   rest:
     /reviews:
       get:

@@ -14,7 +14,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const concurrentPublishBaseContract = `provides:
+const concurrentPublishBaseContract = `contract: bidirekt
+provides:
   rest:
     /orders:
       get:
@@ -35,7 +36,8 @@ type concurrentPublishContent struct {
 }
 
 var concurrentPublishWithCustomers = concurrentPublishContent{
-	contract: `provides:
+	contract: `contract: bidirekt
+provides:
   rest:
     /orders:
       get:
@@ -65,7 +67,8 @@ schemas:
 }
 
 var concurrentPublishWithTotal = concurrentPublishContent{
-	contract: `provides:
+	contract: `contract: bidirekt
+provides:
   rest:
     /orders:
       get:

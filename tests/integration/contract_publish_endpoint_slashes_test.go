@@ -6,7 +6,8 @@ import (
 	"net/http"
 )
 
-const endpointSlashesDoubleSlashYAML = `provides:
+const endpointSlashesDoubleSlashYAML = `contract: bidirekt
+provides:
   rest:
     //:
       get:
@@ -14,7 +15,8 @@ const endpointSlashesDoubleSlashYAML = `provides:
           200: ~
 `
 
-const endpointSlashesRootYAML = `provides:
+const endpointSlashesRootYAML = `contract: bidirekt
+provides:
   rest:
     /:
       get:
@@ -22,7 +24,8 @@ const endpointSlashesRootYAML = `provides:
           200: ~
 `
 
-const endpointSlashesTrailingSlashYAML = `provides:
+const endpointSlashesTrailingSlashYAML = `contract: bidirekt
+provides:
   rest:
     /pets/:
       get:

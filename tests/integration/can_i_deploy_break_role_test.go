@@ -20,7 +20,8 @@ type breakRoleResponse struct {
 	Results map[string]breakRoleResult `json:"results"`
 }
 
-const breakRoleAPIContract = `provides:
+const breakRoleAPIContract = `contract: bidirekt
+provides:
   rest:
     /pets/*:
       get:
@@ -34,7 +35,8 @@ schemas:
         type: string
 `
 
-const breakRoleWebContract = `consumes:
+const breakRoleWebContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets/*:

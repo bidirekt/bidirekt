@@ -15,7 +15,8 @@ const (
 	activityReaderPassword = "reader-correct-horse-battery"
 )
 
-const activityAPIContract = `provides:
+const activityAPIContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -23,7 +24,8 @@ const activityAPIContract = `provides:
           200: ~
 `
 
-const activityWebContract = `consumes:
+const activityWebContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:

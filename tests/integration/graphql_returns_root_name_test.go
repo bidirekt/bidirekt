@@ -12,7 +12,8 @@ const returnsRootProviderSDL = `type Query {
 }
 `
 
-const returnsRootConsumer = `consumes:
+const returnsRootConsumer = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -77,7 +78,8 @@ const returnsRootStatusProviderSDL = `type Query {
 }
 `
 
-const returnsRootConsumerWithASynthesizedLookingName = `consumes:
+const returnsRootConsumerWithASynthesizedLookingName = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:

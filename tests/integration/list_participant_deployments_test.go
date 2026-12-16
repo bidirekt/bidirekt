@@ -15,7 +15,8 @@ const (
 	participantDeploymentsPath           = "/participants/petstore_api/deployments"
 )
 
-const participantDeploymentsAPIv1Contract = `provides:
+const participantDeploymentsAPIv1Contract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -36,7 +37,8 @@ consumes:
             200: ~
 `
 
-const participantDeploymentsAPIv2Contract = `provides:
+const participantDeploymentsAPIv2Contract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -61,7 +63,8 @@ consumes:
             200: ~
 `
 
-const participantDeploymentsAPIConsumerContract = `provides:
+const participantDeploymentsAPIConsumerContract = `contract: bidirekt
+provides:
   rest:
     /config:
       get:

@@ -18,7 +18,8 @@ type primitiveMembersResponse struct {
 	} `json:"results"`
 }
 
-const primitiveMembersProvider = `provides:
+const primitiveMembersProvider = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -36,7 +37,8 @@ schemas:
           boolean: { type: boolean }
 `
 
-const primitiveMembersProviderWithAnIntegerString = `provides:
+const primitiveMembersProviderWithAnIntegerString = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -54,7 +56,8 @@ schemas:
   Code: { type: integer }
 `
 
-const primitiveMembersConsumer = `consumes:
+const primitiveMembersConsumer = `contract: bidirekt
+consumes:
   pets_api:
     rest:
       /pets:
@@ -130,7 +133,8 @@ func (this *IntegrationSuite) TestCanIDeploy_ABreakInsideAPrimitiveMember_IsAtTh
 func (this *IntegrationSuite) TestPublishContract_AnInlineMemberNotNamedAfterItsType_IsRefused() {
 	this.mustPostForPrimitiveMembers("/api/participants", `{"participant":"pets_api"}`)
 
-	status, body := this.post("/api/contracts", this.publishBody("pets_api", "1.0.0", contractFragment{"api.yaml", `provides:
+	status, body := this.post("/api/contracts", this.publishBody("pets_api", "1.0.0", contractFragment{"api.yaml", `contract: bidirekt
+provides:
   rest:
     /pets:
       get:

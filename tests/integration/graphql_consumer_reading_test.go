@@ -55,7 +55,8 @@ type Query {
 }
 `
 
-const readingNodeAsObjectContract = `consumes:
+const readingNodeAsObjectContract = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -66,7 +67,8 @@ schemas:
   Node: {type: object, properties: {id: {type: string}}}
 `
 
-const readingNodeAsUnionContract = `consumes:
+const readingNodeAsUnionContract = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -151,7 +153,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AFieldRemovedOnlyFromThe
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerReadingAnOptionalFieldTheProviderLacks_Breaks() {
 	this.deployReadingProvider(readingProviderSDL)
 
-	this.assertReadingResults("petstore_web", `consumes:
+	this.assertReadingResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -176,7 +179,8 @@ schemas:
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerSendingWhatTheSpecCoerces_IsDeployable() {
 	this.deployReadingProvider(readingProviderSDL)
 
-	this.assertReadingResults("petstore_web", `consumes:
+	this.assertReadingResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -191,7 +195,8 @@ schemas:
   Pet: {type: object, properties: {id: {type: string}}}
 `, true, `{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`)
 
-	this.assertReadingResults("petstore_admin", `consumes:
+	this.assertReadingResults("petstore_admin", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -210,7 +215,8 @@ schemas:
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerSendingAnIntegerToAString_BreaksUnderArguments() {
 	this.deployReadingProvider(readingProviderSDL)
 
-	this.assertReadingResults("petstore_web", `consumes:
+	this.assertReadingResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -232,7 +238,8 @@ schemas:
 	}}`)
 }
 
-const readingTypenamesContract = `consumes:
+const readingTypenamesContract = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -256,7 +263,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerReadingT
 
 	this.assertReadingResults("petstore_web", readingTypenamesContract, true, `{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`)
 
-	this.assertReadingResults("petstore_admin", `consumes:
+	this.assertReadingResults("petstore_admin", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -308,7 +316,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerReadingT
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerNotReadingTypenames_KeepsPassingARename() {
 	this.deployReadingProvider(readingProviderWithRenamedPetSDL)
 
-	this.assertReadingResults("petstore_web", `consumes:
+	this.assertReadingResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -323,7 +332,8 @@ schemas:
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerOfTheIntrospectionFields_IsDeployableAndNeverStoresThem() {
 	this.deployReadingProvider(readingProviderSDL)
 
-	this.assertReadingResults("petstore_web", `consumes:
+	this.assertReadingResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -399,7 +409,8 @@ type Query {
 }
 `
 
-const readingMixedNodeContract = `consumes:
+const readingMixedNodeContract = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -447,7 +458,8 @@ type Query {
 }
 `)
 
-	this.assertReadingResults("petstore_web", `consumes:
+	this.assertReadingResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -477,7 +489,8 @@ type Query {
 }
 `)
 
-	this.assertReadingResults("petstore_web", `consumes:
+	this.assertReadingResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:

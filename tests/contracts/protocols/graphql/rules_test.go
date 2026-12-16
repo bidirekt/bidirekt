@@ -236,7 +236,7 @@ func TestRules_ArgumentsOfAConsumedFieldNamingAnythingButAnObject_AreRefusedWith
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			consumer := "consumes:\n  petstore_api:\n    graphql:\n      query:\n        pet: {arguments: " + tc.arguments + ", returns: Pet}\n" +
+			consumer := "contract: bidirekt\nconsumes:\n  petstore_api:\n    graphql:\n      query:\n        pet: {arguments: " + tc.arguments + ", returns: Pet}\n" +
 				"schemas:\n  Pet: {type: object, properties: {name: {type: string}}}\n" + tc.schemas
 
 			assert.Equal(t, []violation.Violation{{
@@ -270,7 +270,7 @@ func TestRules_ArgumentsOfAPropertyNamingAnythingButAnObject_AreRefusedWhereWrit
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			consumer := "consumes:\n  petstore_api:\n    graphql:\n      query:\n        pet: {returns: Pet}\n" +
+			consumer := "contract: bidirekt\nconsumes:\n  petstore_api:\n    graphql:\n      query:\n        pet: {returns: Pet}\n" +
 				"schemas:\n  Pet:\n    type: object\n    properties:\n      reviews: {type: array, items: {type: string}, arguments: ReviewsArgs}\n" + tc.schemas
 
 			assert.Equal(t, []violation.Violation{{
@@ -284,7 +284,8 @@ func TestRules_ArgumentsOfAPropertyNamingAnythingButAnObject_AreRefusedWhereWrit
 }
 
 func TestRules_ArgumentsNamingANonNullableObject_AreAllowed(t *testing.T) {
-	assert.Empty(t, argumentsViolations(t, `consumes:
+	assert.Empty(t, argumentsViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -308,7 +309,8 @@ func TestRules_ArgumentsAnotherProtocolReaches_AreRefusedAsNotAllowedOnly(t *tes
 		Path:      "schemas;Pet;properties;reviews;arguments",
 		Source:    "petstore_web.yaml",
 		Details:   map[string]any{"protocol": "rest"},
-	}}, argumentsViolations(t, `consumes:
+	}}, argumentsViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -325,7 +327,8 @@ schemas:
 }
 
 func TestRules_ANamedInputObjectInsideTheArguments_IsAllowed(t *testing.T) {
-	assert.Empty(t, argumentsViolations(t, `consumes:
+	assert.Empty(t, argumentsViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -341,7 +344,8 @@ func TestRules_ANamedObjectOrEnumAnotherProtocolReaches_IsRefusedLikeAKeyOfAnoth
 	assert.Equal(t, []violation.Violation{
 		{ErrorCode: "schema.key_not_allowed", Path: "schemas;Pet", Source: "petstore_web.yaml", Details: map[string]any{"key": "name", "type": "object"}},
 		{ErrorCode: "schema.key_not_allowed", Path: "schemas;Pet;properties;status", Source: "petstore_web.yaml", Details: map[string]any{"key": "name", "type": "enum"}},
-	}, argumentsViolations(t, `consumes:
+	}, argumentsViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -354,7 +358,7 @@ schemas:
 }
 
 func typenameConsumer(typename, schemas string) string {
-	return "consumes:\n  petstore_api:\n    graphql:\n      query:\n        pet: {returns: Pet}\n" +
+	return "contract: bidirekt\nconsumes:\n  petstore_api:\n    graphql:\n      query:\n        pet: {returns: Pet}\n" +
 		"schemas:\n  Pet:\n    type: object\n    properties:\n      __typename: " + typename + "\n      name: {type: string}\n" + schemas
 }
 
@@ -402,7 +406,8 @@ func TestRules_ATypenameAnotherProtocolReaches_IsRefusedWhereWritten(t *testing.
 		Path:      "schemas;Pet;properties;__typename",
 		Source:    "petstore_web.yaml",
 		Details:   map[string]any{"protocol": "rest"},
-	}}, argumentsViolations(t, `consumes:
+	}}, argumentsViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -422,7 +427,8 @@ func TestRules_AGraphQLConsumerWritingAnInlineMemberAndAny_IsRefusedWhereWritten
 	assert.Equal(t, []violation.Violation{
 		{ErrorCode: "member.inline_not_allowed", Path: "schemas;Pet;properties;id;members;string", Source: "petstore_web.yaml", Details: map[string]any{"member": "string"}},
 		{ErrorCode: "schema.any_not_allowed", Path: "schemas;Pet;properties;payload;type", Source: "petstore_web.yaml"},
-	}, argumentsViolations(t, `consumes:
+	}, argumentsViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -445,7 +451,8 @@ func TestRules_AnyAndAnInlineMemberInsideAFieldsArguments_AreRefusedWhereWritten
 	assert.Equal(t, []violation.Violation{
 		{ErrorCode: "member.inline_not_allowed", Path: "schemas;ReviewsArgs;properties;author;members;string", Source: "petstore_web.yaml", Details: map[string]any{"member": "string"}},
 		{ErrorCode: "schema.any_not_allowed", Path: "schemas;ReviewsArgs;properties;filter;type", Source: "petstore_web.yaml"},
-	}, argumentsViolations(t, `consumes:
+	}, argumentsViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:

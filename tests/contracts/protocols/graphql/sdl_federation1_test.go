@@ -74,7 +74,7 @@ func TestSDLFormat_Federation1_AGraphOutsideTheNameFormat_IsRefusedAtTheGraphNot
 	)
 
 	_, violations, readErr := interpreter.ToViolations([]model.ContractFile{
-		{Source: "graph.yaml", Content: "provides:\n  graphql:\n    graph: petstore.graph\n"},
+		{Source: "graph.yaml", Content: "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore.graph\n"},
 		{Source: "reviews.graphqls", Content: federation1ReviewsSDL},
 	})
 

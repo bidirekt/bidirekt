@@ -6,7 +6,8 @@ import (
 	"strconv"
 )
 
-const unionCheckAPIContract = `provides:
+const unionCheckAPIContract = `contract: bidirekt
+provides:
   rest:
     /orders/*:
       get:
@@ -31,7 +32,8 @@ schemas:
       barcode: { type: string }
 `
 
-const unionCheckWebContract = `consumes:
+const unionCheckWebContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /orders/*:

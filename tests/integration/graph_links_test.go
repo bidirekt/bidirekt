@@ -21,7 +21,8 @@ type Pet @key(fields: "id") {
 }
 `
 
-const graphLinksWebContract = `consumes:
+const graphLinksWebContract = `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -33,7 +34,7 @@ schemas:
 `
 
 func graphLinksGraphFile(graph string) contractFragment {
-	return contractFragment{"graph.yaml", "provides:\n  graphql:\n    graph: " + graph + "\n"}
+	return contractFragment{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: " + graph + "\n"}
 }
 
 func (this *IntegrationSuite) mustPostForGraphLinks(path, body string) {

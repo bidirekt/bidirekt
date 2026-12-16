@@ -7,7 +7,8 @@ import (
 	"strings"
 )
 
-const participantOverviewAPIContract = `provides:
+const participantOverviewAPIContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -20,7 +21,8 @@ schemas:
       id: { type: string }
 `
 
-const participantOverviewWebContract = `consumes:
+const participantOverviewWebContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -40,7 +42,8 @@ schemas:
       id: { type: string }
 `
 
-const participantOverviewAdminContract = `consumes:
+const participantOverviewAdminContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -143,7 +146,7 @@ func (this *IntegrationSuite) TestShowParticipantOverview_PaginatesCallsAndCalle
 	this.mustPostForParticipantOverview("/api/environments", `{"environment":"production"}`)
 	this.mustPostForParticipantOverview("/api/participants", `{"participant":"petstore_web"}`)
 	var consumes strings.Builder
-	consumes.WriteString("consumes:\n")
+	consumes.WriteString("contract: bidirekt\nconsumes:\n")
 	for i := 1; i <= 26; i++ {
 		consumes.WriteString("  provider_" + strconv.Itoa(100+i) + ":\n    rest:\n      /pets:\n        get:\n          responses:\n            200: ~\n")
 	}

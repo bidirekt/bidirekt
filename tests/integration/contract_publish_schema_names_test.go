@@ -6,7 +6,8 @@ import (
 
 const namesParticipantBody = `{"participant":"names_service"}`
 
-const namesEndpointsYAML = `provides:
+const namesEndpointsYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -14,14 +15,16 @@ const namesEndpointsYAML = `provides:
           200: Pets
 `
 
-const namesRequestYAML = `provides:
+const namesRequestYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       post:
         request: Pet
 `
 
-const namesConsumerYAML = `consumes:
+const namesConsumerYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -30,7 +33,8 @@ const namesConsumerYAML = `consumes:
             200: Pets
 `
 
-const namesConsumerRequestYAML = `consumes:
+const namesConsumerRequestYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -38,7 +42,8 @@ const namesConsumerRequestYAML = `consumes:
           request: Pet
 `
 
-const namesDanglingSchemaYAML = `schemas:
+const namesDanglingSchemaYAML = `contract: bidirekt
+schemas:
   Invoice:
     type: object
     properties:
@@ -46,14 +51,16 @@ const namesDanglingSchemaYAML = `schemas:
         ref: Payment
 `
 
-const namesDanglingMapValuesYAML = `schemas:
+const namesDanglingMapValuesYAML = `contract: bidirekt
+schemas:
   Pets:
     type: map
     values:
       ref: Pet
 `
 
-const namesDanglingRefBesideOptionalNullableAndDescriptionYAML = `provides:
+const namesDanglingRefBesideOptionalNullableAndDescriptionYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -70,7 +77,8 @@ schemas:
         description: who walks the pet
 `
 
-const namesResolvedSchemasYAML = `schemas:
+const namesResolvedSchemasYAML = `contract: bidirekt
+schemas:
   Invoice:
     type: object
     properties:
@@ -83,7 +91,8 @@ const namesResolvedSchemasYAML = `schemas:
         type: integer
 `
 
-const namesCyclicSchemasYAML = `schemas:
+const namesCyclicSchemasYAML = `contract: bidirekt
+schemas:
   Pet:
     type: object
     properties:
@@ -96,7 +105,8 @@ const namesCyclicSchemasYAML = `schemas:
         ref: Pet
 `
 
-const namesCyclicEndpointsYAML = `provides:
+const namesCyclicEndpointsYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -105,6 +115,7 @@ const namesCyclicEndpointsYAML = `provides:
 `
 
 const namesSingleFileJSON = `{
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/pets": {

@@ -14,12 +14,12 @@ import (
 func restContractOfElevenThousandSchemaNodes() string {
 	var source strings.Builder
 
-	source.WriteString("provides:\n  rest:\n")
+	source.WriteString("contract: bidirekt\nprovides:\n  rest:\n")
 	for thing := range 100 {
 		fmt.Fprintf(&source, "    /things%d:\n      get:\n        responses:\n          200: Thing%d\n", thing, thing)
 	}
 
-	source.WriteString("schemas:\n")
+	source.WriteString("contract: bidirekt\nschemas:\n")
 	for thing := range 100 {
 		fmt.Fprintf(&source, "  Thing%d:\n    type: object\n    properties:\n", thing)
 

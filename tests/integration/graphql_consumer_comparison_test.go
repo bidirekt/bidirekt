@@ -71,7 +71,8 @@ func (this *IntegrationSuite) assertComparisonResults(consumer, contract string,
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerSendingAnArgumentTheProviderLacks_BreaksUnderArguments() {
 	this.deployComparisonProvider()
 
-	this.assertComparisonResults("petstore_web", `consumes:
+	this.assertComparisonResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -82,7 +83,8 @@ schemas:
   Pet: {type: object, properties: {id: {type: string}}}
 `, true, `{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`)
 
-	this.assertComparisonResults("petstore_admin", `consumes:
+	this.assertComparisonResults("petstore_admin", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -103,7 +105,8 @@ schemas:
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerSendingANestedArgumentTheProviderLacks_BreaksOnTheFieldWithTheArgumentPath() {
 	this.deployComparisonProvider()
 
-	this.assertComparisonResults("petstore_web", `consumes:
+	this.assertComparisonResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -123,7 +126,8 @@ schemas:
   ReviewFilter: {type: object, properties: {minStars: {type: integer}}}
 `, true, `{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`)
 
-	this.assertComparisonResults("petstore_admin", `consumes:
+	this.assertComparisonResults("petstore_admin", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -152,7 +156,8 @@ schemas:
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerSendingANestedArgumentAsAnotherType_NamesItByItsCoordinate() {
 	this.deployComparisonProvider()
 
-	this.assertComparisonResults("petstore_web", `consumes:
+	this.assertComparisonResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -177,7 +182,8 @@ schemas:
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerReadingAnotherScalar_BreaksUnderReturns() {
 	this.deployComparisonProvider()
 
-	this.assertComparisonResults("petstore_web", `consumes:
+	this.assertComparisonResults("petstore_web", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -188,7 +194,8 @@ schemas:
   Pet: {type: object, properties: {bornAt: {type: scalar, name: DateTime}}}
 `, true, `{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`)
 
-	this.assertComparisonResults("petstore_admin", `consumes:
+	this.assertComparisonResults("petstore_admin", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -205,7 +212,8 @@ schemas:
 		]}}}
 	}}`)
 
-	this.assertComparisonResults("petstore_mobile", `consumes:
+	this.assertComparisonResults("petstore_mobile", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
