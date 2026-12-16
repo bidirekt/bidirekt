@@ -77,6 +77,7 @@ func alternativeTypes() []TypeVocabulary {
 		{
 			Name:  model.UnionType,
 			Keys:  Keys{"members": func(vocabulary Vocabulary) Node { return Members(model.UnionType, UnionMembers(vocabulary.Type())) }},
+			Takes: []string{"properties"},
 			Rules: []Rule{membersRequired(model.UnionType)},
 		},
 	}

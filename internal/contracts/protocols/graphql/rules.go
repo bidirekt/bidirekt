@@ -302,6 +302,12 @@ func (this *reachedSchemasWalk) walk(schema contract.Schema, namespace, source s
 	if schema.IsRef() {
 		this.visit(namespace, schema.Ref, reachedBy)
 	}
+
+	// Outside GraphQL the arguments themselves are refused, so what they hold is not reported again.
+	if schema.Arguments != "" && reachedBy == graphqlmodel.Protocol {
+		this.visit(namespace, schema.Arguments, reachedBy)
+	}
+
 	for name, property := range schema.Properties {
 		this.walk(property, namespace, source, append(documentPath, "properties", name), reachedBy)
 	}

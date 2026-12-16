@@ -440,3 +440,30 @@ schemas:
   Dog: {type: object, properties: {name: {type: string}}}
 `))
 }
+
+func TestRules_AnyAndAnInlineMemberInsideAFieldsArguments_AreRefusedWhereWritten(t *testing.T) {
+	assert.Equal(t, []violation.Violation{
+		{ErrorCode: "member.inline_not_allowed", Path: "schemas;ReviewsArgs;properties;author;members;string", Source: "petstore_web.yaml", Details: map[string]any{"member": "string"}},
+		{ErrorCode: "schema.any_not_allowed", Path: "schemas;ReviewsArgs;properties;filter;type", Source: "petstore_web.yaml"},
+	}, argumentsViolations(t, `consumes:
+  petstore_api:
+    graphql:
+      query:
+        pet: {returns: Pet}
+schemas:
+  Pet:
+    type: object
+    properties:
+      reviews: {type: array, items: {type: string}, arguments: ReviewsArgs}
+  ReviewsArgs:
+    type: object
+    properties:
+      filter: {type: any}
+      author:
+        type: union
+        members:
+          string: {type: string}
+          user: {ref: User}
+  User: {type: object, properties: {name: {type: string}}}
+`))
+}

@@ -104,6 +104,10 @@ func (this unionMembersNode) validate(value any, path string) []violation.Violat
 	return validateMapping(value, path, MemberKey, func(key string, member any, memberPath string) []violation.Violation {
 		if declaredType, inline := inlineType(member); inline {
 			violations := this.inlineMember.validate(member, memberPath)
+			if hasRef(member) {
+				return violations
+			}
+
 			if refused := this.inlineMemberRefusal(key, declaredType, memberPath); refused != nil {
 				violations = append(violations, *refused)
 			}
@@ -123,6 +127,13 @@ func (this unionMembersNode) validate(value any, path string) []violation.Violat
 
 		return violations
 	})
+}
+
+func hasRef(member any) bool {
+	fields, _ := member.(map[string]any)
+	_, written := fields["ref"]
+
+	return written
 }
 
 func inlineType(member any) (any, bool) {

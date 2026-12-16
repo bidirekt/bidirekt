@@ -69,6 +69,35 @@ const protocolModulesConsumerResults = `{"pets_service": {
 	]}}}
 }}`
 
+const protocolModulesUnionWithPropertiesYAML = `provides:
+  rest:
+    /pets/*:
+      get:
+        responses:
+          200: Pet
+schemas:
+  Pet:
+    type: union
+    properties:
+      name: { type: string }
+    members:
+      dog: { ref: Dog }
+      cat: { ref: Cat }
+  Dog: { type: object, properties: { name: { type: string }, barks: { type: boolean } } }
+  Cat: { type: object, properties: { name: { type: string }, lives: { type: integer } } }
+`
+
+const protocolModulesUnionFieldsConsumerYAML = `consumes:
+  pets_service:
+    rest:
+      /pets/*:
+        get:
+          responses:
+            200: Pet
+schemas:
+  Pet: { type: object, properties: { name: { type: string }, barks: { type: boolean } } }
+`
+
 type protocolModulesGraphQLFlow struct {
 	publishStatus    int
 	publishBody      string
@@ -116,6 +145,42 @@ func (this *IntegrationSuite) TestRunWith_OnlyREST_YAMLIsPublishedAsWithBothProt
 	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"api.yaml", protocolModulesRESTYAML}))
 	this.Equal(http.StatusOK, status, body)
 	this.Equal(1, this.countRows("contracts"))
+}
+
+func (this *IntegrationSuite) TestRunWith_OnlyREST_AUnionWithPropertiesIsPublishedAndCompared() {
+	this.serveOnlyModules(internal.RESTModule())
+
+	for _, request := range []struct{ path, body string }{
+		{"/api/environments", `{"environment":"production"}`},
+		{"/api/participants", protocolModulesParticipantBody},
+		{"/api/participants", `{"participant":"pets_web"}`},
+		{"/api/contracts", this.publishBody("pets_service", "1", contractFragment{"api.yaml", protocolModulesUnionWithPropertiesYAML})},
+		{"/api/deployments", `{"participant":"pets_service","version":"1","environment":"production"}`},
+		{"/api/contracts", this.publishBody("pets_web", "1", contractFragment{"web.yaml", protocolModulesUnionFieldsConsumerYAML})},
+	} {
+		status, body := this.post(request.path, request.body)
+		this.Require().Equalf(http.StatusOK, status, "POST %s: %s", request.path, body)
+	}
+
+	status, body := this.post("/api/can-i-deploy", `{"participant":"pets_web","version":"1","environment":"production"}`)
+	this.Require().Equal(http.StatusOK, status, body)
+
+	var got struct {
+		Deployable bool `json:"deployable"`
+		Results    map[string]struct {
+			Endpoints map[string]map[string]map[string][]struct {
+				Reason  string            `json:"reason"`
+				Details map[string]string `json:"details"`
+			} `json:"endpoints"`
+		} `json:"results"`
+	}
+	this.Require().NoError(json.Unmarshal([]byte(body), &got))
+
+	this.False(got.Deployable)
+	leaves := got.Results["pets_service"].Endpoints["/pets/*"]["get"]["200"]
+	this.Require().Len(leaves, 1, body)
+	this.Equal("property_missing_in_provider", leaves[0].Reason)
+	this.Equal("$.barks", leaves[0].Details["property"])
 }
 
 func (this *IntegrationSuite) TestRunWith_OnlyGraphQL_TheRESTBlockIsAnUnknownKey() {

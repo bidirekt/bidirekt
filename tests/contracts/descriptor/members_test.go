@@ -327,7 +327,18 @@ func TestMembers_RefBesideANonPrimitiveTypeIsAnUnknownKeyOnAnInlineMember(t *tes
 
 	assert.Equal(t, []violation.Violation{
 		{ErrorCode: "key.unknown", Path: "members;card;ref", Source: "api.yaml", Details: map[string]any{"key": "ref"}},
-		{ErrorCode: "member.inline_not_primitive", Path: "members;card", Source: "api.yaml", Details: map[string]any{"member": "card", "type": "object"}},
+	}, violations)
+}
+
+func TestMembers_RefBesideAPrimitiveTypeIsOnlyAnUnknownKey(t *testing.T) {
+	source := "type: union\n" +
+		"members:\n" +
+		"  card: { ref: CardPayment, type: string }\n"
+
+	violations := descriptor.Validate(descriptor.Property(), membersDocument(t, source), "api.yaml")
+
+	assert.Equal(t, []violation.Violation{
+		{ErrorCode: "key.unknown", Path: "members;card;ref", Source: "api.yaml", Details: map[string]any{"key": "ref"}},
 	}, violations)
 }
 

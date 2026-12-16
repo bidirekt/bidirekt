@@ -21,7 +21,6 @@ func (this Plugin) SchemaVocabulary() descriptor.Vocabulary {
 			},
 			{Name: model.ObjectType, Takes: []string{typeNameKey}},
 			{Name: model.EnumType, Takes: []string{typeNameKey}},
-			{Name: model.UnionType, Takes: []string{"properties"}},
 		},
 		PropertyKeys: descriptor.Keys{argumentsKey: func(descriptor.Vocabulary) descriptor.Node { return descriptor.SchemaRef }},
 	}

@@ -83,16 +83,58 @@ schemas:
       payload: { type: string }
 `
 
+const anyTypeProviderOfANullableAndAnOptionalAny = `provides:
+  rest:
+    /events:
+      get:
+        responses:
+          200: Event
+schemas:
+  Event:
+    type: object
+    properties:
+      payload: { type: any, nullable: true }
+      trace: { type: any, optional: true }
+`
+
+const anyTypeConsumerReadingANonNullableAny = `consumes:
+  events_api:
+    rest:
+      /events:
+        get:
+          responses:
+            200: Event
+schemas:
+  Event:
+    type: object
+    properties:
+      payload: { type: any }
+`
+
+const anyTypeConsumerReadingARequiredAny = `consumes:
+  events_api:
+    rest:
+      /events:
+        get:
+          responses:
+            200: Event
+schemas:
+  Event:
+    type: object
+    properties:
+      trace: { type: any }
+`
+
 func (this *IntegrationSuite) mustPostForAnyType(path, body string) {
 	status, response := this.post(path, body)
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) canIDeployForAnyType(consumer string) anyTypeResponse {
+func (this *IntegrationSuite) canIDeployForAnyType(provider, consumer string) anyTypeResponse {
 	this.mustPostForAnyType("/api/environments", `{"environment":"production"}`)
 	this.mustPostForAnyType("/api/participants", `{"participant":"events_api"}`)
 	this.mustPostForAnyType("/api/participants", `{"participant":"events_web"}`)
-	this.mustPostForAnyType("/api/contracts", this.publishBody("events_api", "1.0.0", contractFragment{"api.yaml", anyTypeProvider}))
+	this.mustPostForAnyType("/api/contracts", this.publishBody("events_api", "1.0.0", contractFragment{"api.yaml", provider}))
 	this.mustPostForAnyType("/api/deployments", `{"participant":"events_api","version":"1.0.0","environment":"production"}`)
 	this.mustPostForAnyType("/api/contracts", this.publishBody("events_web", "1.0.0", contractFragment{"web.yaml", consumer}))
 
@@ -106,14 +148,14 @@ func (this *IntegrationSuite) canIDeployForAnyType(consumer string) anyTypeRespo
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_AReaderOfAny_AcceptsWhatItIsGiven() {
-	got := this.canIDeployForAnyType(anyTypeConsumerReadingAny)
+	got := this.canIDeployForAnyType(anyTypeProvider, anyTypeConsumerReadingAny)
 
 	this.True(got.Deployable)
 	this.Empty(got.Results["events_api"].Endpoints)
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingAStringOfAProviderOfAny_IsATypeMismatch() {
-	got := this.canIDeployForAnyType(anyTypeConsumerReadingAString)
+	got := this.canIDeployForAnyType(anyTypeProvider, anyTypeConsumerReadingAString)
 
 	this.False(got.Deployable)
 	this.Equal(map[string]map[string]map[string][]anyTypeLeaf{
@@ -126,6 +168,42 @@ func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingAStringOfAProviderO
 				"providerName":         "events_api",
 				"consumerPropertyType": "string",
 				"providerPropertyType": "any",
+			}},
+		}}},
+	}, got.Results["events_api"].Endpoints)
+}
+
+func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingANonNullableAnyOfANullableAny_BreaksOnNullability() {
+	got := this.canIDeployForAnyType(anyTypeProviderOfANullableAndAnOptionalAny, anyTypeConsumerReadingANonNullableAny)
+
+	this.False(got.Deployable)
+	this.Equal(map[string]map[string]map[string][]anyTypeLeaf{
+		"/events": {"get": {"200": {
+			{Reason: "property_nullable_in_provider_not_nullable_in_consumer", Role: "consumer", Details: map[string]string{
+				"property":      "$.payload",
+				"consumerField": "Event.payload",
+				"providerField": "Event.payload",
+				"consumerName":  "events_web",
+				"providerName":  "events_api",
+				"propertyType":  "any",
+			}},
+		}}},
+	}, got.Results["events_api"].Endpoints)
+}
+
+func (this *IntegrationSuite) TestCanIDeploy_AConsumerRequiringAnOptionalAny_BreaksOnOptionality() {
+	got := this.canIDeployForAnyType(anyTypeProviderOfANullableAndAnOptionalAny, anyTypeConsumerReadingARequiredAny)
+
+	this.False(got.Deployable)
+	this.Equal(map[string]map[string]map[string][]anyTypeLeaf{
+		"/events": {"get": {"200": {
+			{Reason: "property_optional_in_provider_required_in_consumer", Role: "consumer", Details: map[string]string{
+				"property":      "$.trace",
+				"consumerField": "Event.trace",
+				"providerField": "Event.trace",
+				"consumerName":  "events_web",
+				"providerName":  "events_api",
+				"propertyType":  "any",
 			}},
 		}}},
 	}, got.Results["events_api"].Endpoints)
