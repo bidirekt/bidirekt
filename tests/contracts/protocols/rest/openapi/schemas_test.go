@@ -350,3 +350,149 @@ func TestSchemas_BooleanSchemas_AreAny_AndAFalseAdditionalPropertiesWithoutPrope
 	}}, subjectOf(t, "Subject: {properties: {extra: true}}"))
 	assert.Equal(t, contract.Schema{Type: model.ObjectType}, subjectOf(t, "Subject: {type: object, additionalProperties: false}"))
 }
+
+func allOfViolations(t *testing.T, components string) []violation.Violation {
+	t.Helper()
+
+	_, violations, err := openapi.NewFormat().ToDeclarations(
+		[]model.ContractFile{{Source: "openapi.yaml", Content: schemasDocument(components)}}, protocol.Declarations{})
+	require.NoError(t, err)
+
+	return violations
+}
+
+func allOfOf(first, second string) string {
+	return "Subject: {allOf: [{properties: {value: " + first + "}}, {properties: {value: " + second + "}}]}"
+}
+
+func TestSchemas_AllOfRefiningAProperty_KeepsTheNarrowerSchema(t *testing.T) {
+	cases := []struct {
+		first, second string
+		expected      contract.Schema
+	}{
+		{"{type: string}", "{type: string, enum: [a, b]}", contract.Schema{Type: model.EnumType, Members: []string{"a", "b"}}},
+		{"{type: string, enum: [a, b]}", "{type: string}", contract.Schema{Type: model.EnumType, Members: []string{"a", "b"}}},
+		{"{type: string}", "{const: dog}", contract.Schema{Type: model.EnumType, Members: []string{"dog"}}},
+		{"{enum: [a, b, c]}", "{enum: [c, d, b]}", contract.Schema{Type: model.EnumType, Members: []string{"b", "c"}}},
+		{"{type: number}", "{type: number, format: double}", contract.Schema{Type: model.FloatType}},
+		{"{type: number, format: float}", "{type: number}", contract.Schema{Type: model.FloatType}},
+		{"{type: number}", "{type: integer}", contract.Schema{Type: model.IntegerType}},
+		{"{type: object}", "{properties: {a: {type: string}}}", contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{
+			"a": {Type: model.StringType, Optional: true},
+		}}},
+		{"{}", "{type: string}", contract.Schema{Type: model.StringType}},
+		{"{$ref: '#/components/schemas/Owner'}", "{}", contract.Schema{Ref: "Owner"}},
+		{"{type: integer}", "{type: integer}", contract.Schema{Type: model.IntegerType}},
+		{"{type: string, nullable: true}", "{type: string}", contract.Schema{Type: model.StringType}},
+	}
+
+	for _, tc := range cases {
+		expected := tc.expected
+		expected.Optional = true
+
+		subject := subjectOf(t, allOfOf(tc.first, tc.second)+"\nOwner: {type: string}")
+		assert.Equal(t, expected, subject.Properties["value"], tc.first+" and "+tc.second)
+	}
+}
+
+func TestSchemas_AllOfDeclaringAnObjectPropertyTwice_MergesItsPropertiesAndJoinsRequired(t *testing.T) {
+	assert.Equal(t, contract.Schema{Type: model.ObjectType, Optional: true, Properties: map[string]contract.Schema{
+		"color": {Type: model.EnumType, Members: []string{"brown"}},
+		"size":  {Type: model.IntegerType},
+		"tail":  {Type: model.BooleanType, Optional: true},
+	}}, subjectOf(t, allOfOf(
+		"{type: object, required: [color], properties: {color: {type: string}, size: {type: number}}}",
+		"{type: object, required: [size], properties: {color: {const: brown}, size: {type: integer}, tail: {type: boolean}}}",
+	)).Properties["value"])
+}
+
+func TestSchemas_AllOfDeclaringAPropertyWithTypesThatExcludeEachOther_IsRefused(t *testing.T) {
+	cases := []struct {
+		first, second string
+		types         []string
+	}{
+		{"{type: string}", "{type: integer}", []string{"string", "integer"}},
+		{"{type: array, items: {}}", "{properties: {a: {type: string}}}", []string{"array", "object"}},
+		{"{enum: [a, b]}", "{enum: [c]}", []string{"enum", "enum"}},
+		{"{$ref: '#/components/schemas/Owner'}", "{type: string}", []string{"Owner", "string"}},
+	}
+
+	for _, tc := range cases {
+		assert.Equal(t, []violation.Violation{{
+			ErrorCode: "openapi.allof_conflict",
+			Path:      "components;schemas;Subject;allOf",
+			Source:    "openapi.yaml",
+			Details:   map[string]any{"property": "value", "types": tc.types},
+		}}, allOfViolations(t, allOfOf(tc.first, tc.second)+"\nOwner: {type: string}"), tc.first+" and "+tc.second)
+	}
+}
+
+func TestSchemas_AllOfWithSeveralConflicts_ReportsEachProperty(t *testing.T) {
+	assert.Equal(t, []violation.Violation{
+		{
+			ErrorCode: "openapi.allof_conflict",
+			Path:      "components;schemas;Subject;allOf",
+			Source:    "openapi.yaml",
+			Details:   map[string]any{"property": "id", "types": []string{"string", "integer"}},
+		},
+		{
+			ErrorCode: "openapi.allof_conflict",
+			Path:      "components;schemas;Subject;allOf",
+			Source:    "openapi.yaml",
+			Details:   map[string]any{"property": "owner.name", "types": []string{"string", "boolean"}},
+		},
+		{
+			ErrorCode: "openapi.allof_conflict",
+			Path:      "components;schemas;Subject;allOf",
+			Source:    "openapi.yaml",
+			Details:   map[string]any{"property": "tags", "types": []string{"array", "object"}},
+		},
+	}, allOfViolations(t, `Subject:
+  allOf:
+    - $ref: '#/components/schemas/Base'
+    - properties:
+        id: {type: integer}
+        owner: {properties: {name: {type: boolean}}}
+        tags: {properties: {first: {type: string}}}
+Base:
+  properties:
+    id: {type: string}
+    owner: {properties: {name: {type: string}}}
+    tags: {type: array, items: {type: string}}
+`))
+}
+
+func TestSchemas_AChildNarrowingItsBase_ConvertsWithoutViolations(t *testing.T) {
+	_, response := schemasIn(t, `Subject: {$ref: '#/components/schemas/Dog'}
+Pet:
+  type: object
+  required: [petType, name]
+  properties:
+    petType: {type: string}
+    name: {type: string}
+    price: {type: number}
+    details:
+      type: object
+      properties:
+        color: {type: string}
+Dog:
+  allOf:
+    - $ref: '#/components/schemas/Pet'
+    - properties:
+        petType: {const: dog}
+        price: {format: double}
+        details:
+          properties:
+            size: {type: integer}
+`)
+
+	assert.Equal(t, contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{
+		"petType": {Type: model.EnumType, Members: []string{"dog"}},
+		"name":    {Type: model.StringType},
+		"price":   {Type: model.NumberType, Optional: true},
+		"details": {Type: model.ObjectType, Optional: true, Properties: map[string]contract.Schema{
+			"color": {Type: model.StringType, Optional: true},
+			"size":  {Type: model.IntegerType, Optional: true},
+		}},
+	}}, response["Dog"])
+}

@@ -179,7 +179,9 @@ func withDistinctNames(members []member) map[string]contract.Schema {
 
 func areIdenticalPrimitives(members []member) bool {
 	return !slices.ContainsFunc(members, func(candidate member) bool {
-		return !candidate.schema.IsPrimitive() || candidate.schema.Nullable != members[0].schema.Nullable
+		return !candidate.schema.IsPrimitive() ||
+			candidate.schema.Type != members[0].schema.Type ||
+			candidate.schema.Nullable != members[0].schema.Nullable
 	})
 }
 

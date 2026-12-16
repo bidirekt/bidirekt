@@ -282,3 +282,10 @@ components:
 
 	t.Fatal("no schema Pet")
 }
+
+func TestUnions_PrimitiveMembersOfDifferentTypesSharingATitle_StayApart(t *testing.T) {
+	assert.Equal(t, map[string]contract.Schema{
+		"1": {Type: model.StringType},
+		"2": {Type: model.IntegerType},
+	}, unionMembers(t, "Subject: {oneOf: [{type: string, title: code}, {type: integer, title: code}]}"))
+}

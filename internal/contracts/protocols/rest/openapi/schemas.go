@@ -218,7 +218,7 @@ func (this *conversion) isBaseRef(member *schema) bool {
 }
 
 // mergeProperties copies into object the properties and required names of written and of every allOf member, a member's
-// own refs kept as refs; a property declared with two types is refused at mergeLocation.
+// own refs kept as refs; a property declared more than once is their intersection.
 func (this *conversion) mergeProperties(
 	object *contract.Schema,
 	required map[string]bool,
@@ -260,20 +260,94 @@ func (this *conversion) mergeProperties(
 
 		converted := this.toSchema(property, location.Append("properties", name), direction)
 
-		declared, isDeclared := object.Properties[name]
-		if !isDeclared {
-			object.Properties[name] = converted
-
-			continue
+		if declared, isDeclared := object.Properties[name]; isDeclared {
+			converted = this.toIntersection(declared, converted, name, mergeLocation)
 		}
 
-		if toTypeToken(declared) != toTypeToken(converted) {
-			this.report(allOfConflict(this.source, mergeLocation, name, []string{toTypeToken(declared), toTypeToken(converted)}))
-		}
+		object.Properties[name] = converted
 	}
 
 	for _, name := range written.Required {
 		required[name] = true
+	}
+}
+
+// toIntersection is what both declarations of a property allow: a refinement keeps the narrower schema and two objects
+// merge their properties; types that exclude each other are refused at location, the first declaration kept.
+func (this *conversion) toIntersection(declared, converted contract.Schema, property string, location contract.ResourcePath) contract.Schema {
+	if declared.IsObject() && converted.IsObject() {
+		return this.toObjectIntersection(declared, converted, property, location)
+	}
+
+	narrower, intersects := toNarrower(declared, converted)
+	if !intersects {
+		this.report(allOfConflict(this.source, location, property, []string{toTypeToken(declared), toTypeToken(converted)}))
+
+		return declared
+	}
+
+	narrower.Optional = declared.Optional && converted.Optional
+	narrower.Nullable = declared.Nullable && converted.Nullable
+
+	return narrower
+}
+
+func (this *conversion) toObjectIntersection(declared, converted contract.Schema, property string, location contract.ResourcePath) contract.Schema {
+	merged := contract.Schema{
+		Type:       model.ObjectType,
+		Properties: maps.Clone(declared.Properties),
+		Optional:   declared.Optional && converted.Optional,
+		Nullable:   declared.Nullable && converted.Nullable,
+	}
+
+	if merged.Properties == nil && len(converted.Properties) > 0 {
+		merged.Properties = map[string]contract.Schema{}
+	}
+
+	for _, name := range slices.Sorted(maps.Keys(converted.Properties)) {
+		child := converted.Properties[name]
+		if inherited, isDeclared := merged.Properties[name]; isDeclared {
+			child = this.toIntersection(inherited, child, model.ChildPath(property, model.PropertySegment(name)), location)
+		}
+
+		merged.Properties[name] = child
+	}
+
+	return merged
+}
+
+// refinements are the pairs {wider, narrower} of types where the narrower one refines the wider.
+var refinements = [][2]string{
+	{model.StringType, model.EnumType},
+	{model.NumberType, model.FloatType},
+	{model.NumberType, model.IntegerType},
+	{model.MapType, model.ObjectType},
+}
+
+// toNarrower is the schema of the two that the other contains, or false when neither does.
+func toNarrower(declared, converted contract.Schema) (contract.Schema, bool) {
+	switch {
+	case converted.Type == model.AnyType:
+		return declared, true
+	case declared.Type == model.AnyType:
+		return converted, true
+	case declared.IsRef() || converted.IsRef():
+		return declared, declared.Ref == converted.Ref
+	case declared.Type == model.EnumType && converted.Type == model.EnumType:
+		members := slices.DeleteFunc(slices.Clone(declared.Members), func(value string) bool { return !slices.Contains(converted.Members, value) })
+
+		return contract.Schema{Type: model.EnumType, Members: members}, len(members) > 0
+	case declared.Type == converted.Type:
+		return declared, true
+	}
+
+	switch {
+	case slices.Contains(refinements, [2]string{declared.Type, converted.Type}):
+		return converted, true
+	case slices.Contains(refinements, [2]string{converted.Type, declared.Type}):
+		return declared, true
+	default:
+		return declared, false
 	}
 }
 

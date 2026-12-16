@@ -40,7 +40,7 @@ type conversion struct {
 	document     *document
 	declarations protocol.Declarations
 	violations   []violation.Violation
-	reported     map[[2]string]bool
+	reported     map[[3]string]bool
 	queued       map[[2]string]bool
 	queue        []component
 	children     map[string][]child
@@ -52,7 +52,7 @@ func toDeclarations(source string, openapi *document) (protocol.Declarations, []
 	conversion := &conversion{
 		source:   source,
 		document: openapi,
-		reported: map[[2]string]bool{},
+		reported: map[[3]string]bool{},
 		queued:   map[[2]string]bool{},
 		children: map[string][]child{},
 		inlining: map[contract.ResourcePath]bool{},
@@ -70,9 +70,11 @@ func toDeclarations(source string, openapi *document) (protocol.Declarations, []
 	return conversion.declarations, conversion.violations
 }
 
-// A component reached through several paths is converted once per direction, so its problems are reported once.
+// A component reached through several paths is converted once per direction, so its problems are reported once; one
+// location may hold a problem per property.
 func (this *conversion) report(refusal violation.Violation) {
-	key := [2]string{refusal.ErrorCode, refusal.Path}
+	property, _ := refusal.Details["property"].(string)
+	key := [3]string{refusal.ErrorCode, refusal.Path, property}
 	if this.reported[key] {
 		return
 	}
