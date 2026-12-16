@@ -20,29 +20,65 @@ const typenameField = "__typename"
 func graphQLKeysOutsideGraphQL(declarations protocol.Declarations) []violation.Violation {
 	var violations []violation.Violation
 
-	for _, reached := range schemasWithGraphQLKeys(declarations, func(reachedBy model.Protocol) bool { return reachedBy != graphqlmodel.Protocol }) {
-		if reached.scalar {
+	for _, reached := range schemasReachedBy(declarations, outsideGraphQL, holdsGraphQLKey) {
+		schema := reached.schema
+
+		if schema.Type == model.ScalarType {
 			violations = append(violations, reached.violation("schema.scalar_not_allowed", "type"))
 		}
 
-		if reached.arguments != "" {
+		if declaresArguments(schema) {
 			violations = append(violations, reached.violation("schema.arguments_not_allowed", argumentsKey))
 		}
 
-		if reached.unionProperties {
+		if unionDeclaresProperties(schema) {
 			violations = append(violations, keyNotAllowed(reached, "properties", model.UnionType))
 		}
 
-		if reached.namedSchemaType != "" {
-			violations = append(violations, keyNotAllowed(reached, typeNameKey, reached.namedSchemaType))
+		if namedType := namedSchemaType(schema); namedType != "" {
+			violations = append(violations, keyNotAllowed(reached, typeNameKey, namedType))
 		}
 
-		if reached.typename != nil {
+		if declaresTypename(schema) {
 			violations = append(violations, reached.violation("schema.typename_not_allowed", typenamePath))
 		}
 	}
 
 	return violations
+}
+
+func holdsGraphQLKey(schema contract.Schema) bool {
+	return schema.Type == model.ScalarType || declaresArguments(schema) || unionDeclaresProperties(schema) || namedSchemaType(schema) != "" || declaresTypename(schema)
+}
+
+func unionDeclaresProperties(schema contract.Schema) bool {
+	return schema.IsUnion() && schema.Properties != nil
+}
+
+func namedSchemaType(schema contract.Schema) string {
+	if (schema.Type == model.ObjectType || schema.Type == model.EnumType) && schema.Scalar != "" {
+		return schema.Type
+	}
+
+	return ""
+}
+
+func declaresTypename(schema contract.Schema) bool {
+	_, declared := schema.Properties[typenameField]
+
+	return declared
+}
+
+func declaresArguments(schema contract.Schema) bool {
+	return schema.Arguments != ""
+}
+
+func byGraphQL(reachedBy model.Protocol) bool {
+	return reachedBy == graphqlmodel.Protocol
+}
+
+func outsideGraphQL(reachedBy model.Protocol) bool {
+	return reachedBy != graphqlmodel.Protocol
 }
 
 const typenamePath = "properties;" + typenameField
@@ -52,12 +88,8 @@ const typenamePath = "properties;" + typenameField
 func typenameNotStringOrEnum(declarations protocol.Declarations) []violation.Violation {
 	var violations []violation.Violation
 
-	for _, reached := range schemasWithGraphQLKeys(declarations, func(reachedBy model.Protocol) bool { return reachedBy == graphqlmodel.Protocol }) {
-		if reached.typename == nil {
-			continue
-		}
-
-		if typeName, declared := resolvedType(declarations.Catalog[reached.namespace], *reached.typename); declared && typeName != model.EnumType && typeName != model.StringType {
+	for _, reached := range schemasReachedBy(declarations, byGraphQL, declaresTypename) {
+		if typeName, declared := resolvedType(declarations.Catalog[reached.namespace], reached.schema.Properties[typenameField]); declared && typeName != model.EnumType && typeName != model.StringType {
 			violations = append(violations, violation.Violation{
 				ErrorCode: "schema.typename_not_string_or_enum",
 				Path:      reached.documentPath + ";" + typenamePath,
@@ -122,12 +154,8 @@ func argumentsNotObject(declarations protocol.Declarations) []violation.Violatio
 		}
 	}
 
-	for _, reached := range schemasWithGraphQLKeys(declarations, func(reachedBy model.Protocol) bool { return reachedBy == graphqlmodel.Protocol }) {
-		if reached.arguments == "" {
-			continue
-		}
-
-		if details, refused := toArgumentsRefusal(declarations.Catalog[reached.namespace], reached.arguments); refused {
+	for _, reached := range schemasReachedBy(declarations, byGraphQL, declaresArguments) {
+		if details, refused := toArgumentsRefusal(declarations.Catalog[reached.namespace], reached.schema.Arguments); refused {
 			violations = append(violations, argumentsNotObjectViolation(reached.documentPath+";"+argumentsKey, reached.source, details))
 		}
 	}
@@ -163,17 +191,13 @@ func argumentsNotObjectViolation(path, source string, details map[string]any) vi
 	return violation.Violation{ErrorCode: "schema.arguments_not_object", Path: path, Source: source, Details: details}
 }
 
-// reachedSchema is a schema, or one nested in it, holding a GraphQL key, where it is written, and the first protocol whose body reaches it.
+// reachedSchema is a schema, or one nested in it, where it is written, and the first protocol whose body reaches it.
 type reachedSchema struct {
-	source          string
-	namespace       string
-	documentPath    string
-	scalar          bool
-	arguments       string
-	unionProperties bool
-	namedSchemaType string
-	typename        *contract.Schema
-	protocol        model.Protocol
+	schema       contract.Schema
+	source       string
+	namespace    string
+	documentPath string
+	protocol     model.Protocol
 }
 
 func (this reachedSchema) violation(errorCode, key string) violation.Violation {
@@ -186,9 +210,9 @@ func (this reachedSchema) violation(errorCode, key string) violation.Violation {
 }
 
 // Each schema a body of an accepted protocol reaches is walked once, so a schema many bodies reach is reported once,
-// where it is written. Only what holds a GraphQL key is kept: the schemas of another protocol mostly hold none.
-func schemasWithGraphQLKeys(declarations protocol.Declarations, reaches func(model.Protocol) bool) []reachedSchema {
-	walk := graphQLKeysWalk{declarations: declarations, sources: map[[2]string]string{}, visited: map[[2]string]bool{}}
+// where it is written. Only the schemas the rule keeps are returned: most schemas hold nothing a rule looks at.
+func schemasReachedBy(declarations protocol.Declarations, reaches func(model.Protocol) bool, keeps func(contract.Schema) bool) []reachedSchema {
+	walk := reachedSchemasWalk{declarations: declarations, keeps: keeps, sources: map[[2]string]string{}, visited: map[[2]string]bool{}}
 	for _, declaration := range declarations.Schemas {
 		key := [2]string{declaration.Namespace, declaration.Name}
 		if _, declared := walk.sources[key]; !declared {
@@ -205,14 +229,15 @@ func schemasWithGraphQLKeys(declarations protocol.Declarations, reaches func(mod
 	return walk.reached
 }
 
-type graphQLKeysWalk struct {
+type reachedSchemasWalk struct {
 	declarations protocol.Declarations
+	keeps        func(contract.Schema) bool
 	sources      map[[2]string]string
 	visited      map[[2]string]bool
 	reached      []reachedSchema
 }
 
-func (this *graphQLKeysWalk) visit(namespace, name string, reachedBy model.Protocol) {
+func (this *reachedSchemasWalk) visit(namespace, name string, reachedBy model.Protocol) {
 	key := [2]string{namespace, name}
 	schema, declared := this.declarations.Catalog[namespace][name]
 	if this.visited[key] || !declared {
@@ -224,37 +249,20 @@ func (this *graphQLKeysWalk) visit(namespace, name string, reachedBy model.Proto
 }
 
 // Children is not used: it sorts and copies every child, and this walk runs on every contract, of every protocol.
-func (this *graphQLKeysWalk) walk(schema contract.Schema, namespace, source string, documentPath []string, reachedBy model.Protocol) {
-	unionProperties := schema.IsUnion() && schema.Properties != nil
-
-	var typename *contract.Schema
-	if property, declared := schema.Properties[typenameField]; declared {
-		typename = &property
-	}
-
-	var namedType string
-	if (schema.Type == model.ObjectType || schema.Type == model.EnumType) && schema.Scalar != "" {
-		namedType = schema.Type
-	}
-
-	if schema.Type == model.ScalarType || schema.Arguments != "" || unionProperties || namedType != "" || typename != nil {
+func (this *reachedSchemasWalk) walk(schema contract.Schema, namespace, source string, documentPath []string, reachedBy model.Protocol) {
+	if this.keeps(schema) {
 		this.reached = append(this.reached, reachedSchema{
-			source:          source,
-			namespace:       namespace,
-			documentPath:    strings.Join(documentPath, ";"),
-			scalar:          schema.Type == model.ScalarType,
-			arguments:       schema.Arguments,
-			unionProperties: unionProperties,
-			namedSchemaType: namedType,
-			typename:        typename,
-			protocol:        reachedBy,
+			schema:       schema,
+			source:       source,
+			namespace:    namespace,
+			documentPath: strings.Join(documentPath, ";"),
+			protocol:     reachedBy,
 		})
 	}
 
 	if schema.IsRef() {
 		this.visit(namespace, schema.Ref, reachedBy)
 	}
-
 	for name, property := range schema.Properties {
 		this.walk(property, namespace, source, append(documentPath, "properties", name), reachedBy)
 	}
