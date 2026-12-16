@@ -22,7 +22,7 @@ const petsSDL = "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet {\n  id: ID!\n
 func sdlDeclarations(t *testing.T, sdl string) protocol.Declarations {
 	t.Helper()
 
-	declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphqls", Content: sdl}}, protocol.Declarations{})
+	declarations, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphqls", Content: sdl}}, protocol.Declarations{})
 	require.NoError(t, readErr)
 
 	return declarations
@@ -55,6 +55,14 @@ func sdlSchemaNames(declarations protocol.Declarations) []string {
 
 func TestSDLFormat_ReadsGraphQLGraphQLSAndGQLFiles(t *testing.T) {
 	assert.Equal(t, []string{".graphql", ".graphqls", ".gql"}, graphqlcontracts.NewSDLFormat().Extensions())
+}
+
+func TestSDLFormat_IsRoutedByExtensionOnly_AndExpectsNothingOfOtherFiles(t *testing.T) {
+	format := graphqlcontracts.NewSDLFormat()
+
+	assert.Empty(t, format.ContentExtensions())
+	assert.False(t, format.Recognizes(map[string]any{"type": "Query"}))
+	assert.Empty(t, format.Expects())
 }
 
 func TestSDLFormat_ToDeclarations_DeclaresTheGraphQLFormat(t *testing.T) {
@@ -343,7 +351,7 @@ func TestSDLFormat_EachRootField_IsTwoProvidedResources(t *testing.T) {
 }
 
 func TestSDLFormat_KindsAndNamedTypes_AreTheGraphQLPieceOfEachFile(t *testing.T) {
-	declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+	declarations, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
 		{Source: "schema.graphqls", Content: "type Query {\n  pet(id: ID!, name: String): Pet\n}\n"},
 		{Source: "pet.graphqls", Content: "type Pet {\n  id: ID!\n  tags: [String!]!\n}\n\ninput PetInput {\n  id: ID!\n}\n"},
 	}, protocol.Declarations{})
@@ -388,7 +396,7 @@ func TestSDLFormat_EveryKind_IsDelivered(t *testing.T) {
 }
 
 func TestSDLFormat_SeveralFiles_AreOneSchema(t *testing.T) {
-	declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+	declarations, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
 		{Source: "query.graphqls", Content: "type Query {\n  pet: Pet\n}\n"},
 		{Source: "pet.graphqls", Content: "type Pet {\n  id: ID!\n}\n\nextend type Query {\n  pets: [Pet!]!\n}\n"},
 	}, protocol.Declarations{})
@@ -411,7 +419,7 @@ func TestSDLFormat_SeveralFiles_AreOneSchema(t *testing.T) {
 }
 
 func TestSDLFormat_AnInvalidSDL_IsAReadErrorWithTheParserText(t *testing.T) {
-	_, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+	_, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
 		{Source: "schema.graphqls", Content: "type Query {\n  pet: Pet\n}\n\ntype Pet {\n  owner: Owner\n}\n"},
 	}, protocol.Declarations{})
 
@@ -419,7 +427,7 @@ func TestSDLFormat_AnInvalidSDL_IsAReadErrorWithTheParserText(t *testing.T) {
 }
 
 func TestSDLFormat_AnExtendOfATypeNoFileDefines_IsItsDefinition(t *testing.T) {
-	declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+	declarations, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
 		{Source: "pet.graphqls", Content: "type Pet {\n  id: ID!\n}\n"},
 		{Source: "query.graphqls", Content: "extend type Query {\n  pets: [Pet!]!\n}\n"},
 	}, protocol.Declarations{})
@@ -486,7 +494,7 @@ func TestSDLFormat_AnExtendOfEveryKindNoFileDefines_IsTheCompleteType_WithAndWit
 	}{{"without a graph", protocol.Declarations{}}, {"with a graph", graphDeclaration}} {
 		for _, tc := range cases {
 			t.Run(tc.name+" "+graph.name, func(t *testing.T) {
-				declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphqls", Content: tc.sdl}}, graph.bidirekt)
+				declarations, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphqls", Content: tc.sdl}}, graph.bidirekt)
 				require.NoError(t, readErr)
 
 				assert.Equal(t, tc.expected, sdlSchema(t, declarations, tc.typeName))
@@ -496,7 +504,7 @@ func TestSDLFormat_AnExtendOfEveryKindNoFileDefines_IsTheCompleteType_WithAndWit
 }
 
 func TestSDLFormat_AnExtendOfAScalarWithoutADirective_IsAParseError(t *testing.T) {
-	_, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+	_, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
 		{Source: "schema.graphqls", Content: "type Query {\n  at: DateTime\n}\n\nextend scalar DateTime\n"},
 	}, protocol.Declarations{})
 
@@ -547,7 +555,7 @@ func TestSDLFormat_AFederatedSDLExtendingATypeNoFileDefines_WithAGraphOutsideThe
 }
 
 func TestSDLFormat_ADocumentOfOperations_IsAReadError(t *testing.T) {
-	_, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+	_, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
 		{Source: "schema.graphqls", Content: petsSDL},
 		{Source: "queries.graphql", Content: "query {\n  pet(id: 1) {\n    id\n  }\n}\n"},
 	}, protocol.Declarations{})
@@ -561,7 +569,7 @@ func TestSDLFormat_ADocumentOpeningWithAnyOperationKind_IsAReadErrorOfClientOper
 		"mutation {\n  adoptPet(id: 1) {\n    id\n  }\n}\n",
 		"subscription {\n  petAdded {\n    id\n  }\n}\n",
 	} {
-		_, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+		_, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
 			{Source: "schema.graphqls", Content: petsSDL},
 			{Source: "queries.graphql", Content: operations},
 		}, protocol.Declarations{})
@@ -571,7 +579,7 @@ func TestSDLFormat_ADocumentOpeningWithAnyOperationKind_IsAReadErrorOfClientOper
 }
 
 func TestSDLFormat_ADocumentOfOperationsAfterAComment_IsAReadErrorOfClientOperations(t *testing.T) {
-	_, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+	_, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
 		{Source: "schema.graphqls", Content: petsSDL},
 		{Source: "queries.graphql", Content: "# The pet page\nquery {\n  pet(id: 1) {\n    id\n  }\n}\n"},
 	}, protocol.Declarations{})
@@ -580,7 +588,7 @@ func TestSDLFormat_ADocumentOfOperationsAfterAComment_IsAReadErrorOfClientOperat
 }
 
 func TestSDLFormat_ADocumentOfOperationsAfterADescription_IsAReadErrorOfClientOperations(t *testing.T) {
-	_, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+	_, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
 		{Source: "schema.graphqls", Content: petsSDL},
 		{Source: "queries.graphql", Content: "\"\"\"The pet page\"\"\"\nquery PetPage {\n  pet(id: 1) {\n    id\n  }\n}\n"},
 	}, protocol.Declarations{})
@@ -595,7 +603,7 @@ func TestSDLFormat_ASchemaOpeningWithADescription_IsReadAsTheSchema(t *testing.T
 }
 
 func TestSDLFormat_ADocumentOfFragmentsOnly_IsAReadErrorOfClientOperations(t *testing.T) {
-	_, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+	_, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
 		{Source: "schema.graphqls", Content: petsSDL},
 		{Source: "fragments.graphql", Content: "fragment PetFields on Pet {\n  id\n}\n"},
 	}, protocol.Declarations{})
@@ -604,7 +612,7 @@ func TestSDLFormat_ADocumentOfFragmentsOnly_IsAReadErrorOfClientOperations(t *te
 }
 
 func TestSDLFormat_ADocumentOfOperationsWithASyntaxError_IsAReadErrorAtTheSyntaxPosition(t *testing.T) {
-	_, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+	_, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
 		{Source: "schema.graphqls", Content: petsSDL},
 		{Source: "queries.graphql", Content: "query PetName {\n  pet(id: 1) {\n    id\n  }\n"},
 	}, protocol.Declarations{})
@@ -613,7 +621,7 @@ func TestSDLFormat_ADocumentOfOperationsWithASyntaxError_IsAReadErrorAtTheSyntax
 }
 
 func TestSDLFormat_ASchemaWithAnOperationAfterItsTypes_IsAReadErrorAtTheOperation(t *testing.T) {
-	_, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
+	_, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{
 		{Source: "schema.graphqls", Content: petsSDL + "\nquery {\n  pet(id: 1) {\n    id\n  }\n}\n"},
 	}, protocol.Declarations{})
 

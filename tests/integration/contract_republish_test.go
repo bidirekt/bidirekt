@@ -106,6 +106,22 @@ schemas:
         type: string
 `
 
+const republishPetsWithoutTheMarkerYAML = `provides:
+  rest:
+    /pets:
+      get:
+        responses:
+          200: Pet
+schemas:
+  Pet:
+    type: object
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+`
+
 func (this *IntegrationSuite) createParticipantForRepublish() {
 	status, body := this.post("/api/participants", `{"participant":"`+republishParticipant+`"}`)
 	this.Require().Equal(http.StatusOK, status, body)
@@ -245,4 +261,15 @@ func (this *IntegrationSuite) TestRepublish_OverStoredFilesTheCurrentGrammarRefu
 	this.Equal(http.StatusConflict, status)
 	this.JSONEq(`{"message":"contract version already exists with different content"}`, body)
 	this.Equal([]contractFragment{{"contracts/api.yaml", republishSemicolonSchemaNameYAML}}, this.storedFilesForRepublish())
+}
+
+func (this *IntegrationSuite) TestRepublish_AVersionStoredWithoutTheMarker_WithTheMarkerAdded_Returns409() {
+	this.createParticipantForRepublish()
+	this.storeVersionAcceptedByAnOlderGrammar(contractFragment{"contracts/api.yaml", republishPetsWithoutTheMarkerYAML})
+
+	status, body := this.publishForRepublish(contractFragment{"contracts/api.yaml", republishPetsYAML})
+
+	this.Equal(http.StatusConflict, status)
+	this.JSONEq(`{"message":"contract version already exists with different content"}`, body)
+	this.Equal([]contractFragment{{"contracts/api.yaml", republishPetsWithoutTheMarkerYAML}}, this.storedFilesForRepublish())
 }

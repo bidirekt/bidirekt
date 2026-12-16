@@ -36,7 +36,9 @@ var inPetstoreGraph = protocol.Declarations{ExtensionPieces: map[string][]protoc
 }}
 
 func readSubgraphSDL(sdl string, bidirekt protocol.Declarations) (protocol.Declarations, error) {
-	return graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "reviews.graphqls", Content: sdl}}, bidirekt)
+	declarations, _, err := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "reviews.graphqls", Content: sdl}}, bidirekt)
+
+	return declarations, err
 }
 
 func subgraphSchemaNames(declarations protocol.Declarations) []string {

@@ -11,27 +11,15 @@ import (
 )
 
 func DecodeFragment(source, content string) (Fragment, error) {
-	decoded := Fragment{Source: source}
-
-	trimmed := bytes.TrimSpace([]byte(content))
-	if len(trimmed) == 0 {
-		return decoded, nil
-	}
-
-	file, err := parser.ParseBytes(trimmed, 0)
+	body, err := parseBody(source, content)
 	if err != nil {
-		return Fragment{}, malformedContractFile(source, err)
+		return Fragment{}, err
 	}
 
-	if len(file.Docs) > 1 {
-		return Fragment{}, malformedContractFile(source, errors.New("multiple documents are not supported"))
-	}
-
-	if len(file.Docs) == 0 || file.Docs[0].Body == nil {
+	decoded := Fragment{Source: source}
+	if body == nil {
 		return decoded, nil
 	}
-
-	body := file.Docs[0].Body
 
 	if usesAnchors(body) {
 		return Fragment{}, malformedContractFile(source, errors.New("anchors and aliases are not supported"))
@@ -44,6 +32,45 @@ func DecodeFragment(source, content string) (Fragment, error) {
 	}
 
 	return decoded, nil
+}
+
+// DecodeRoot reads the root of a file of any format, so it takes anchors and aliases.
+func DecodeRoot(source, content string) (map[string]any, error) {
+	body, err := parseBody(source, content)
+	if err != nil || body == nil {
+		return nil, err
+	}
+
+	var document any
+	if err := yaml.NodeToValue(body, &document); err != nil {
+		return nil, malformedContractFile(source, err)
+	}
+
+	root, _ := document.(map[string]any)
+
+	return root, nil
+}
+
+func parseBody(source, content string) (ast.Node, error) {
+	trimmed := bytes.TrimSpace([]byte(content))
+	if len(trimmed) == 0 {
+		return nil, nil
+	}
+
+	file, err := parser.ParseBytes(trimmed, 0)
+	if err != nil {
+		return nil, malformedContractFile(source, err)
+	}
+
+	if len(file.Docs) > 1 {
+		return nil, malformedContractFile(source, errors.New("multiple documents are not supported"))
+	}
+
+	if len(file.Docs) == 0 {
+		return nil, nil
+	}
+
+	return file.Docs[0].Body, nil
 }
 
 func malformedContractFile(source string, err error) error {

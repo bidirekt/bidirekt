@@ -10,6 +10,7 @@ import (
 	"github.com/vektah/gqlparser/v2/parser"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
+	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 	"github.com/bidirekt/bidirekt/internal/model"
 	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
 )
@@ -26,15 +27,27 @@ func (this SDLFormat) Extensions() []string {
 	return []string{".graphql", ".graphqls", ".gql"}
 }
 
+func (this SDLFormat) ContentExtensions() []string {
+	return nil
+}
+
+func (this SDLFormat) Recognizes(map[string]any) bool {
+	return false
+}
+
+func (this SDLFormat) Expects() string {
+	return ""
+}
+
 // All the files are one schema: a type defined in one file may be used or extended in another. An extension of a type
 // no file defines is its definition, as gqlparser reads it.
-func (this SDLFormat) ToDeclarations(files []model.ContractFile, bidirekt protocol.Declarations) (protocol.Declarations, error) {
+func (this SDLFormat) ToDeclarations(files []model.ContractFile, bidirekt protocol.Declarations) (protocol.Declarations, []violation.Violation, error) {
 	sources := make([]*ast.Source, 0, len(files))
 
 	for _, file := range files {
 		source := &ast.Source{Name: file.Source, Input: file.Content}
 		if err := refuseClientOperations(source); err != nil {
-			return protocol.Declarations{}, err
+			return protocol.Declarations{}, nil, err
 		}
 
 		sources = append(sources, source)
@@ -44,15 +57,15 @@ func (this SDLFormat) ToDeclarations(files []model.ContractFile, bidirekt protoc
 
 	federation, err := toFederation(sources, inGraph)
 	if err != nil {
-		return protocol.Declarations{}, err
+		return protocol.Declarations{}, nil, err
 	}
 
 	schema, err := gqlparser.LoadSchema(withDefinitions(sources, federation.definitions)...)
 	if err != nil {
-		return protocol.Declarations{}, err
+		return protocol.Declarations{}, nil, err
 	}
 
-	return toDeclarations(schema, federation), nil
+	return toDeclarations(schema, federation), nil, nil
 }
 
 func declaresGraph(bidirekt protocol.Declarations) bool {

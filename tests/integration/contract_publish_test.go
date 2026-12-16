@@ -391,6 +391,23 @@ func (this *IntegrationSuite) TestPublishContract_MalformedYAML() {
 	this.Equal(0, this.countRows("contracts"))
 }
 
+func (this *IntegrationSuite) TestPublishContract_YAMLWithoutTheMarker_IsNotAContractFile() {
+	status, _ := this.post("/api/participants", petsServiceParticipantBody)
+	this.Require().Equal(http.StatusOK, status)
+
+	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1",
+		contractFragment{"api.yaml", "provides:\n  rest:\n    /pets:\n      get:\n        responses:\n          200: ~\n"},
+		contractFragment{"empty.yml", ""},
+	))
+	this.Equal(http.StatusBadRequest, status)
+	this.JSONEq(`{"message":"contract validation failed","violations":[`+
+		`{"code":"file.unrecognized","path":"","source":"api.yaml","details":{"expected":[]}},`+
+		`{"code":"file.unrecognized","path":"","source":"empty.yml","details":{"expected":[]}}`+
+		`]}`, body)
+
+	this.Equal(0, this.countRows("contracts"))
+}
+
 func (this *IntegrationSuite) TestPublishContract_JSONExtensionRejected() {
 	status, _ := this.post("/api/participants", petsServiceParticipantBody)
 	this.Require().Equal(http.StatusOK, status)
@@ -567,14 +584,14 @@ func (this *IntegrationSuite) TestPublishContract_RefCrossesFragments() {
 	this.Equal([]string{"Pet.", "Pet.petId", "Pets.", "Pets.[]"}, paths)
 }
 
-func (this *IntegrationSuite) TestPublishContract_EmptyFragmentContributesNothing() {
+func (this *IntegrationSuite) TestPublishContract_FragmentWithOnlyTheMarkerContributesNothing() {
 	status, _ := this.post("/api/participants", petsServiceParticipantBody)
 	this.Require().Equal(http.StatusOK, status)
 
 	status, _ = this.post("/api/contracts", this.publishBody("pets_service", "1",
 		contractFragment{"pets.yaml", petsEndpointsYAML},
 		contractFragment{"schemas.yaml", petsSchemasYAML},
-		contractFragment{"empty.yaml", ""},
+		contractFragment{"empty.yaml", "contract: bidirekt\n"},
 	))
 	this.Equal(http.StatusOK, status)
 

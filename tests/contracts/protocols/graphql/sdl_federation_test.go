@@ -39,7 +39,9 @@ type Variant @key(fields: "id", resolvable: false) {
 `
 
 func readFederatedSDL(files ...model.ContractFile) (protocol.Declarations, error) {
-	return graphqlcontracts.NewSDLFormat().ToDeclarations(files, protocol.Declarations{})
+	declarations, _, err := graphqlcontracts.NewSDLFormat().ToDeclarations(files, protocol.Declarations{})
+
+	return declarations, err
 }
 
 func mergedFederationExtension(t *testing.T, files ...model.ContractFile) graphqlmodel.Extension {
@@ -511,10 +513,10 @@ type Product @key(fields: "upc") @extends {
 			require.NoError(t, readErr)
 			assert.Empty(t, violations)
 
-			alone, err := graphqlcontracts.NewSDLFormat().ToDeclarations(files, protocol.Declarations{})
+			alone, _, err := graphqlcontracts.NewSDLFormat().ToDeclarations(files, protocol.Declarations{})
 			require.NoError(t, err)
 
-			member, err := graphqlcontracts.NewSDLFormat().ToDeclarations(files, inGraph)
+			member, _, err := graphqlcontracts.NewSDLFormat().ToDeclarations(files, inGraph)
 			require.NoError(t, err)
 
 			assert.ElementsMatch(t, tc.schemas, federatedSchemaNamesOf(alone))
@@ -542,7 +544,7 @@ func TestSDLFormat_APlainSDLThatDefinesItsOwnKey_IsPublishedWithItsOwnDeclaratio
 	require.NoError(t, readErr)
 	assert.Empty(t, violations)
 
-	declarations, err := graphqlcontracts.NewSDLFormat().ToDeclarations(files, protocol.Declarations{})
+	declarations, _, err := graphqlcontracts.NewSDLFormat().ToDeclarations(files, protocol.Declarations{})
 	require.NoError(t, err)
 
 	assert.ElementsMatch(t, []string{"Pet", "Query", "Query:pet:arguments", "Query:pet:returns"}, federatedSchemaNamesOf(declarations))

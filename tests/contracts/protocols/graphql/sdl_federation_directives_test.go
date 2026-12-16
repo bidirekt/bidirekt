@@ -43,7 +43,7 @@ enum Status {
 func mergedDirectives(t *testing.T, files ...model.ContractFile) graphqlmodel.Extension {
 	t.Helper()
 
-	declarations, err := graphqlcontracts.NewSDLFormat().ToDeclarations(files, protocol.Declarations{})
+	declarations, _, err := graphqlcontracts.NewSDLFormat().ToDeclarations(files, protocol.Declarations{})
 	require.NoError(t, err)
 
 	merged, violations := graphqlcontracts.New().MergeExtensions(declarations.ExtensionPieces["graphql"])

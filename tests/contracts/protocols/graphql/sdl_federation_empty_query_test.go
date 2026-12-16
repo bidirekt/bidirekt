@@ -45,7 +45,9 @@ var inReviewsGraph = protocol.Declarations{ExtensionPieces: map[string][]protoco
 }}
 
 func readEmptyQuerySDL(sdl string, bidirekt protocol.Declarations) (protocol.Declarations, error) {
-	return graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphql", Content: sdl}}, bidirekt)
+	declarations, _, err := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphql", Content: sdl}}, bidirekt)
+
+	return declarations, err
 }
 
 func emptyQuerySchemaNames(declarations protocol.Declarations) []string {
