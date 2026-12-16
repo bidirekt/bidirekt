@@ -14,18 +14,18 @@ func (this Plugin) ToDeclarations(block protocol.Block) protocol.BlockDeclaratio
 		endpointPath := block.Path.Append(endpoint)
 		operations := block.Document.Mapping(endpoint)
 
-		for _, method := range methods {
-			operation := operations.Mapping(method.name)
-			methodPath := endpointPath.Append(method.name)
+		for _, method := range Methods() {
+			operation := operations.Mapping(method.Name)
+			methodPath := endpointPath.Append(method.Name)
 
 			if request, present := operation["request"]; present {
-				identity := restmodel.Identity{Endpoint: normalized, Method: method.name}
+				identity := restmodel.Identity{Endpoint: normalized, Method: method.Name}
 				declarations = append(declarations, block.ToResourceDeclaration(methodPath.Append("request"), model.Input, identity, request))
 			}
 
 			responses := operation.Mapping("responses")
 			for _, status := range responses.Keys() {
-				identity := restmodel.Identity{Endpoint: normalized, Method: method.name, Status: status}
+				identity := restmodel.Identity{Endpoint: normalized, Method: method.Name, Status: status}
 				declarations = append(declarations, block.ToResourceDeclaration(methodPath.Append("responses", status), model.Output, identity, responses[status]))
 			}
 		}

@@ -125,3 +125,13 @@ func TestEndpoint_AcceptsTheRoot(t *testing.T) {
 
 	assert.Empty(t, violations)
 }
+
+func TestMethods_NameWhichMethodsTakeARequest(t *testing.T) {
+	assert.Equal(t, []restcontracts.Method{
+		{Name: "get", TakesRequest: false},
+		{Name: "post", TakesRequest: true},
+		{Name: "put", TakesRequest: true},
+		{Name: "patch", TakesRequest: true},
+		{Name: "delete", TakesRequest: false},
+	}, restcontracts.Methods())
+}
