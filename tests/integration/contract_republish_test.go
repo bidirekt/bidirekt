@@ -273,3 +273,16 @@ func (this *IntegrationSuite) TestRepublish_AVersionStoredWithoutTheMarker_WithT
 	this.JSONEq(`{"message":"contract version already exists with different content"}`, body)
 	this.Equal([]contractFragment{{"contracts/api.yaml", republishPetsWithoutTheMarkerYAML}}, this.storedFilesForRepublish())
 }
+
+func (this *IntegrationSuite) TestRepublish_AVersionStoredWithoutTheMarker_WithTheSameBytes_Returns400FileUnrecognized() {
+	this.createParticipantForRepublish()
+	this.storeVersionAcceptedByAnOlderGrammar(contractFragment{"contracts/api.yaml", republishPetsWithoutTheMarkerYAML})
+
+	status, body := this.publishForRepublish(contractFragment{"contracts/api.yaml", republishPetsWithoutTheMarkerYAML})
+
+	this.Equal(http.StatusBadRequest, status)
+	this.JSONEq(`{"message":"contract validation failed","violations":[`+
+		`{"code":"file.unrecognized","path":"","source":"contracts/api.yaml","details":{"expected":[]}}`+
+		`]}`, body)
+	this.Equal([]contractFragment{{"contracts/api.yaml", republishPetsWithoutTheMarkerYAML}}, this.storedFilesForRepublish())
+}
