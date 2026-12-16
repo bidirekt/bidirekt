@@ -147,7 +147,7 @@ func TestValidator_EveryRule_FiresAtItsLocationSortedBySourceThenPath(t *testing
 	assert.Equal(t, []violation.Violation{
 		{
 			ErrorCode: "resource.duplicate",
-			Path:      "provides;rest;/dup;get;responses;200",
+			Path:      "provides;rest;/dup/;get;responses;200",
 			Source:    "a.yaml",
 			Details:   map[string]any{"resource": "provides GET /dup 200", "declaredIn": "a.yaml", "declaredAt": "provides;rest;/dup;get;responses;200"},
 		},
@@ -177,7 +177,7 @@ func TestValidator_EveryRule_FiresAtItsLocationSortedBySourceThenPath(t *testing
 		},
 		{
 			ErrorCode: "resource.duplicate",
-			Path:      "provides;rest;/pets;get;responses;200",
+			Path:      "provides;rest;/pets/;get;responses;200",
 			Source:    "b.yaml",
 			Details:   map[string]any{"resource": "provides GET /pets 200", "declaredIn": "a.yaml", "declaredAt": "provides;rest;/pets;get;responses;200"},
 		},

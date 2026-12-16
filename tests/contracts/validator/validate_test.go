@@ -692,7 +692,7 @@ schemas:
 	assert.Equal(t, []violation.Violation{
 		{
 			ErrorCode: "resource.duplicate",
-			Path:      "provides;rest;/pets;get;responses;200",
+			Path:      "provides;rest;/pets/;get;responses;200",
 			Source:    "pets.yaml",
 			Details:   map[string]any{"resource": "provides GET /pets 200", "declaredIn": "pets.yaml", "declaredAt": "provides;rest;/pets;get;responses;200"},
 		},
@@ -956,7 +956,7 @@ func TestValidate_TrailingSlashInAnotherFile_CollidesAsDuplicateResource(t *test
 	assert.Equal(t, []violation.Violation{
 		{
 			ErrorCode: "resource.duplicate",
-			Path:      "provides;rest;/pets;get;responses;200",
+			Path:      "provides;rest;/pets/;get;responses;200",
 			Source:    "b.yaml",
 			Details:   map[string]any{"resource": "provides GET /pets 200", "declaredIn": "a.yaml", "declaredAt": "provides;rest;/pets;get;responses;200"},
 		},

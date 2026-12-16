@@ -352,12 +352,12 @@ func TestToDeclarations_CapturesTheSchemaNameOfTheRequestAndOfEachResponse(t *te
 	assert.Equal(t, []model.ResourceBody{{Source: "pets.yaml", Namespace: model.YAMLNamespace, SchemaName: null.StringFrom("Problem")}}, rejected.Resource.Bodies)
 }
 
-func TestToDeclarations_NormalizesTheEndpointInThePath(t *testing.T) {
+func TestToDeclarations_KeepsTheEndpointAsWrittenInThePath(t *testing.T) {
 	declarations := declarationsOf(t, declaredFile{"users.yaml", slashedEndpointsYAML})
 
 	assert.Equal(t, []string{
 		"provides;rest;/;get;responses;200",
-		"provides;rest;/users;get;responses;200",
+		"provides;rest;/users/;get;responses;200",
 	}, resourcePaths(declarations))
 
 	require.Len(t, declarations.Resources, 2)
