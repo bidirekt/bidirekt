@@ -46,6 +46,14 @@ const (
 	ScalarType  = "scalar"
 )
 
+func PrimitiveTypes() []string {
+	return []string{StringType, IntegerType, FloatType, NumberType, BooleanType}
+}
+
+func IsPrimitiveType(schemaType string) bool {
+	return slices.Contains(PrimitiveTypes(), schemaType)
+}
+
 const (
 	ItemsSegment  = "[]"
 	ValuesSegment = "{}"

@@ -29,7 +29,11 @@ type Vocabulary struct {
 }
 
 func CoreVocabulary() Vocabulary {
-	return Vocabulary{Types: []TypeVocabulary{
+	return Vocabulary{Types: slices.Concat(containerTypes(), primitiveTypes(), alternativeTypes())}
+}
+
+func containerTypes() []TypeVocabulary {
+	return []TypeVocabulary{
 		{
 			Name: model.ObjectType,
 			Keys: Keys{"properties": func(vocabulary Vocabulary) Node {
@@ -51,11 +55,20 @@ func CoreVocabulary() Vocabulary {
 			}},
 			Rules: []Rule{mapRequiresValues},
 		},
-		{Name: model.StringType},
-		{Name: model.IntegerType},
-		{Name: model.FloatType},
-		{Name: model.NumberType},
-		{Name: model.BooleanType},
+	}
+}
+
+func primitiveTypes() []TypeVocabulary {
+	primitives := []TypeVocabulary{}
+	for _, name := range model.PrimitiveTypes() {
+		primitives = append(primitives, TypeVocabulary{Name: name})
+	}
+
+	return primitives
+}
+
+func alternativeTypes() []TypeVocabulary {
+	return []TypeVocabulary{
 		{
 			Name:  model.EnumType,
 			Keys:  Keys{"members": func(Vocabulary) Node { return Members(model.EnumType, EnumValues()) }},
@@ -66,7 +79,7 @@ func CoreVocabulary() Vocabulary {
 			Keys:  Keys{"members": func(Vocabulary) Node { return Members(model.UnionType, UnionMembers()) }},
 			Rules: []Rule{membersRequired(model.UnionType)},
 		},
-	}}
+	}
 }
 
 // With adds the keys, taken keys and rules of a type this vocabulary already has to it; it panics on a key either already has.
