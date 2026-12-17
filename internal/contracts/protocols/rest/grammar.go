@@ -13,17 +13,20 @@ const (
 	maxStatusCode = 599
 )
 
-type method struct {
-	name         string
-	takesRequest bool
+type Method struct {
+	Name         string
+	TakesRequest bool
 }
 
-var methods = []method{
-	{name: "get", takesRequest: false},
-	{name: "post", takesRequest: true},
-	{name: "put", takesRequest: true},
-	{name: "patch", takesRequest: true},
-	{name: "delete", takesRequest: false},
+func Methods() []Method {
+	return []Method{
+		{Name: "get", TakesRequest: false},
+		{Name: "post", TakesRequest: true},
+		{Name: "put", TakesRequest: true},
+		{Name: "patch", TakesRequest: true},
+		{Name: "delete", TakesRequest: false},
+		{Name: "query", TakesRequest: true},
+	}
 }
 
 var (
@@ -40,14 +43,14 @@ var (
 func (this Plugin) Grammar() protocol.Grammar {
 	responses := descriptor.Map(StatusCode, descriptor.SchemaRef)
 
-	operations := make(descriptor.Fields, len(methods))
-	for _, method := range methods {
+	operations := descriptor.Fields{}
+	for _, method := range Methods() {
 		operation := descriptor.Fields{"responses": responses}
-		if method.takesRequest {
+		if method.TakesRequest {
 			operation["request"] = descriptor.SchemaRef
 		}
 
-		operations[method.name] = descriptor.Object(operation)
+		operations[method.Name] = descriptor.Object(operation)
 	}
 
 	endpoints := descriptor.Map(Endpoint, descriptor.Object(operations))

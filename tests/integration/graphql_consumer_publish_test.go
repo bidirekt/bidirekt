@@ -102,24 +102,33 @@ schemas:
 			violation: `{"code":"schema.arguments_not_allowed","path":"schemas;Pet;properties;reviews;arguments","source":"web.yaml","details":{"protocol":"rest"}}`,
 		},
 		{
-			name: "union with properties in REST",
+			name: "inline union member in GraphQL",
 			contract: `consumes:
   petstore_api:
-    rest:
-      /nodes:
-        get:
-          responses:
-            200: Node
+    graphql:
+      query:
+        node: {returns: Node}
 schemas:
   Node:
     type: union
-    properties:
-      id: {type: string}
     members:
+      string: {type: string}
       User: {ref: UserName}
   UserName: {type: object, properties: {name: {type: string}}}
 `,
-			violation: `{"code":"schema.key_not_allowed","path":"schemas;Node","source":"web.yaml","details":{"key":"properties","type":"union"}}`,
+			violation: `{"code":"member.inline_not_allowed","path":"schemas;Node;members;string","source":"web.yaml","details":{"member":"string"}}`,
+		},
+		{
+			name: "any in GraphQL",
+			contract: `consumes:
+  petstore_api:
+    graphql:
+      query:
+        pet: {returns: Pet}
+schemas:
+  Pet: {type: object, properties: {payload: {type: any}}}
+`,
+			violation: `{"code":"schema.any_not_allowed","path":"schemas;Pet;properties;payload;type","source":"web.yaml","details":null}`,
 		},
 		{
 			name: "query in provides.graphql",

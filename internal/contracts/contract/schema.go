@@ -135,15 +135,7 @@ func (this *Schema) IsUnion() bool {
 }
 
 func (this *Schema) IsPrimitive() bool {
-	return isPrimitiveType(this.Type)
-}
-
-func isPrimitiveType(schemaType string) bool {
-	return schemaType == model.StringType ||
-		schemaType == model.IntegerType ||
-		schemaType == model.FloatType ||
-		schemaType == model.NumberType ||
-		schemaType == model.BooleanType
+	return model.IsPrimitiveType(this.Type)
 }
 
 func (this *Schema) IsRef() bool {

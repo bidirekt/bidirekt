@@ -63,7 +63,7 @@ func TestSchemaVocabulary_ScalarJoinsTheAllowedTypes(t *testing.T) {
 	violations := vocabularyViolations(t, "schemas:\n  Pet: {type: strng}\n")
 
 	require.Len(t, violations, 1)
-	assert.Equal(t, "object, array, map, string, integer, float, number, boolean, enum, union, scalar", violations[0].Details["allowed"])
+	assert.Equal(t, "object, array, map, string, integer, float, number, boolean, enum, union, any, scalar", violations[0].Details["allowed"])
 }
 
 func TestSchemaVocabulary_ANameOnAnObjectAnEnumOrABuiltInScalar_IsValid(t *testing.T) {
@@ -152,7 +152,7 @@ func restAndGraphQLViolations(t *testing.T, contract string) []violation.Violati
 	return violations
 }
 
-const allowedWithScalar = "object, array, map, string, integer, float, number, boolean, enum, union, scalar"
+const allowedWithScalar = "object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"
 
 func TestSchemaVocabulary_PropertiesUnderAMistypedObject_AreStillValidated(t *testing.T) {
 	violations := restAndGraphQLViolations(t, `provides:
@@ -195,7 +195,7 @@ schemas:
 	}, violations)
 }
 
-func TestSchemaVocabulary_AUnionWithPropertiesRESTReaches_IsAKeyNotAllowed(t *testing.T) {
+func TestSchemaVocabulary_AUnionWithPropertiesRESTReaches_IsAllowed(t *testing.T) {
 	violations := restAndGraphQLViolations(t, `provides:
   rest:
     /nodes:
@@ -212,8 +212,26 @@ schemas:
   UserName: {type: object, properties: {name: {type: string}}}
 `)
 
+	assert.Empty(t, violations)
+}
+
+func TestSchemaVocabulary_AnInlineScalarMemberOfARESTUnion_IsNotPrimitive(t *testing.T) {
+	violations := restAndGraphQLViolations(t, `provides:
+  rest:
+    /ids:
+      get:
+        responses:
+          200: Id
+schemas:
+  Id:
+    type: union
+    members:
+      string: {type: string}
+      scalar: {type: scalar}
+`)
+
 	assert.Equal(t, []violation.Violation{
-		{ErrorCode: "schema.key_not_allowed", Path: "schemas;Node", Source: "api.yaml", Details: map[string]any{"key": "properties", "type": "union"}},
+		{ErrorCode: "member.inline_not_primitive", Path: "schemas;Id;members;scalar", Source: "api.yaml", Details: map[string]any{"member": "scalar", "type": "scalar"}},
 	}, violations)
 }
 

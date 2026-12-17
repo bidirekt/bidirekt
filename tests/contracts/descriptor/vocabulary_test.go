@@ -21,19 +21,19 @@ func TestServiceName_RequiresSnakeCase(t *testing.T) {
 }
 
 func TestSchemaType_AcceptsEveryAllowedType(t *testing.T) {
-	for _, allowed := range []string{"object", "array", "map", "string", "integer", "float", "number", "boolean"} {
-		assert.Empty(t, descriptor.Validate(descriptor.SchemaType, allowed, "api.yaml"), allowed)
+	for _, allowed := range []string{"object", "array", "map", "string", "integer", "float", "number", "boolean", "enum", "union", "any"} {
+		assert.Empty(t, descriptor.Validate(descriptor.CoreVocabulary().Type(), allowed, "api.yaml"), allowed)
 	}
 }
 
 func TestSchemaType_RejectsATypeOutsideTheSet(t *testing.T) {
-	violations := descriptor.Validate(descriptor.SchemaType, "decimal", "api.yaml")
+	violations := descriptor.Validate(descriptor.CoreVocabulary().Type(), "decimal", "api.yaml")
 
 	require.Len(t, violations, 1)
 	assert.Equal(t, "schema.invalid_type", violations[0].ErrorCode)
 	assert.Equal(t, map[string]any{
 		"value":   "decimal",
-		"allowed": "object, array, map, string, integer, float, number, boolean, enum, union",
+		"allowed": "object, array, map, string, integer, float, number, boolean, enum, union, any",
 	}, violations[0].Details)
 }
 

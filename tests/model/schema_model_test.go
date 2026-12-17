@@ -133,3 +133,11 @@ func TestCatalogFor_KeepsOnlyTheNamespacesTheBodiesResolveIn(t *testing.T) {
 		"graphql_generated": generatedSchemas,
 	}, catalog)
 }
+
+func TestIsPrimitiveType_TheFivePrimitives(t *testing.T) {
+	assert.Equal(t, []string{"string", "integer", "float", "number", "boolean"}, model.PrimitiveTypes())
+
+	for _, schemaType := range []string{"object", "array", "map", "enum", "union", "scalar", ""} {
+		assert.False(t, model.IsPrimitiveType(schemaType), schemaType)
+	}
+}

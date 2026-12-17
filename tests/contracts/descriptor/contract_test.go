@@ -218,7 +218,7 @@ func TestContract_EmptySchemaIsAnInvalidType(t *testing.T) {
 	assert.Equal(t, "schema.invalid_type", violations[0].ErrorCode)
 	assert.Equal(t, "schemas;Pet", violations[0].Path)
 	assert.Equal(t, "", violations[0].Details["value"])
-	assert.Equal(t, "object, array, map, string, integer, float, number, boolean, enum, union", violations[0].Details["allowed"])
+	assert.Equal(t, "object, array, map, string, integer, float, number, boolean, enum, union, any", violations[0].Details["allowed"])
 }
 
 func TestContract_NullSchemaIsAnInvalidType(t *testing.T) {

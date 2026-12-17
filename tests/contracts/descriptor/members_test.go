@@ -240,19 +240,106 @@ func TestMembers_UnionMemberWithoutRefIsRejectedAtItsKey(t *testing.T) {
 	}
 }
 
-func TestMembers_UnionMemberWithAnotherKeyIsAnUnknownKey(t *testing.T) {
+func TestMembers_UnionMemberWithAKeyBesideTypeIsAnUnknownKey(t *testing.T) {
+	for _, key := range []string{"ref: CardPayment", "nullable: true", "description: a string"} {
+		t.Run(key, func(t *testing.T) {
+			source := "type: union\n" +
+				"members:\n" +
+				"  string: { type: string, " + key + " }\n"
+
+			violations := descriptor.Validate(descriptor.Property(), membersDocument(t, source), "api.yaml")
+
+			require.Len(t, violations, 1)
+			assert.Equal(t, "key.unknown", violations[0].ErrorCode)
+			assert.Equal(t, "members;string;"+violations[0].Details["key"].(string), violations[0].Path)
+		})
+	}
+}
+
+func TestMembers_UnionOfInlinePrimitivesNamedAfterTheirTypesIsValid(t *testing.T) {
+	source := "type: union\n" +
+		"members:\n" +
+		"  string: { type: string }\n" +
+		"  integer: { type: integer }\n" +
+		"  float: { type: float }\n" +
+		"  number: { type: number }\n" +
+		"  boolean: { type: boolean }\n" +
+		"  card: { ref: CardPayment }\n"
+
+	assert.Empty(t, descriptor.Validate(descriptor.Property(), membersDocument(t, source), "api.yaml"))
+}
+
+func TestMembers_InlinePrimitiveNamedOtherThanItsTypeIsRejectedAtTheMember(t *testing.T) {
+	source := "type: union\n" +
+		"members:\n" +
+		"  id: { type: integer }\n"
+
+	violations := descriptor.Validate(descriptor.Property(), membersDocument(t, source), "api.yaml")
+
+	assert.Equal(t, []violation.Violation{{
+		ErrorCode: "member.key_not_type",
+		Path:      "members;id",
+		Source:    "api.yaml",
+		Details:   map[string]any{"member": "id", "type": "integer"},
+	}}, violations)
+}
+
+func TestMembers_InlineMemberOfANonPrimitiveTypeIsRejectedAtTheMember(t *testing.T) {
+	for _, schemaType := range []string{"object", "array", "map", "enum", "union", "any"} {
+		t.Run(schemaType, func(t *testing.T) {
+			source := "type: union\n" +
+				"members:\n" +
+				"  " + schemaType + ": { type: " + schemaType + " }\n"
+
+			violations := descriptor.Validate(descriptor.Property(), membersDocument(t, source), "api.yaml")
+
+			assert.Equal(t, []violation.Violation{{
+				ErrorCode: "member.inline_not_primitive",
+				Path:      "members;" + schemaType,
+				Source:    "api.yaml",
+				Details:   map[string]any{"member": schemaType, "type": schemaType},
+			}}, violations)
+		})
+	}
+}
+
+func TestMembers_InlineMemberOfAnUnknownTypeIsAnInvalidType(t *testing.T) {
+	source := "type: union\n" +
+		"members:\n" +
+		"  strng: { type: strng }\n"
+
+	violations := descriptor.Validate(descriptor.Property(), membersDocument(t, source), "api.yaml")
+
+	assert.Equal(t, []violation.Violation{{
+		ErrorCode: "schema.invalid_type",
+		Path:      "members;strng;type",
+		Source:    "api.yaml",
+		Details:   map[string]any{"value": "strng", "allowed": "object, array, map, string, integer, float, number, boolean, enum, union, any"},
+	}}, violations)
+}
+
+func TestMembers_RefBesideANonPrimitiveTypeIsAnUnknownKeyOnAnInlineMember(t *testing.T) {
 	source := "type: union\n" +
 		"members:\n" +
 		"  card: { ref: CardPayment, type: object }\n"
 
 	violations := descriptor.Validate(descriptor.Property(), membersDocument(t, source), "api.yaml")
 
-	assert.Equal(t, []violation.Violation{{
-		ErrorCode: "key.unknown",
-		Path:      "members;card;type",
-		Source:    "api.yaml",
-		Details:   map[string]any{"key": "type"},
-	}}, violations)
+	assert.Equal(t, []violation.Violation{
+		{ErrorCode: "key.unknown", Path: "members;card;ref", Source: "api.yaml", Details: map[string]any{"key": "ref"}},
+	}, violations)
+}
+
+func TestMembers_RefBesideAPrimitiveTypeIsOnlyAnUnknownKey(t *testing.T) {
+	source := "type: union\n" +
+		"members:\n" +
+		"  card: { ref: CardPayment, type: string }\n"
+
+	violations := descriptor.Validate(descriptor.Property(), membersDocument(t, source), "api.yaml")
+
+	assert.Equal(t, []violation.Violation{
+		{ErrorCode: "key.unknown", Path: "members;card;ref", Source: "api.yaml", Details: map[string]any{"key": "ref"}},
+	}, violations)
 }
 
 func TestMembers_UnionMemberKeyWithASemicolonIsRejected(t *testing.T) {

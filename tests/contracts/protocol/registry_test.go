@@ -193,7 +193,7 @@ func TestGrammar_TwoRegistriesInOneProcess_EachValidatesSchemasWithItsOwnVocabul
 			Source:    "api.yaml",
 			Details: map[string]any{
 				"value":   "scalar",
-				"allowed": "object, array, map, string, integer, float, number, boolean, enum, union",
+				"allowed": "object, array, map, string, integer, float, number, boolean, enum, union, any",
 			},
 		},
 	}, descriptor.Validate(withoutScalar.Grammar(), document, "api.yaml"))
