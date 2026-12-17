@@ -11,7 +11,7 @@ func (this Plugin) ToDeclarations(block protocol.Block) protocol.BlockDeclaratio
 
 	for _, endpoint := range block.Document.Keys() {
 		normalized := NormalizeEndpoint(endpoint)
-		endpointPath := block.Path.Append(normalized)
+		endpointPath := block.Path.Append(endpoint)
 		operations := block.Document.Mapping(endpoint)
 
 		for _, method := range methods {

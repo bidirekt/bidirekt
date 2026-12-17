@@ -103,13 +103,13 @@ func TestToDeclarations_ABodyWithoutSchema_IsDeclaredWithoutSchema(t *testing.T)
 	assert.Equal(t, []model.ResourceBody{{Source: "api.yaml"}}, declarations[0].Resource.Bodies)
 }
 
-func TestToDeclarations_NormalizesTheEndpointInPathAndIdentity(t *testing.T) {
+func TestToDeclarations_KeepsTheEndpointAsWrittenInPathAndNormalizesItInIdentity(t *testing.T) {
 	block := providerBlock(contract.Document{"/pets/": map[string]any{"get": map[string]any{"responses": map[string]any{"200": "PetList"}}}})
 
 	declarations := restcontracts.New().ToDeclarations(block).Resources
 
 	require.Len(t, declarations, 1)
-	assert.Equal(t, "provides;rest;/pets;get;responses;200", declarations[0].Path.String())
+	assert.Equal(t, "provides;rest;/pets/;get;responses;200", declarations[0].Path.String())
 	assert.Equal(t, "/pets", declarations[0].Resource.Identity.(restmodel.Identity).Endpoint)
 }
 

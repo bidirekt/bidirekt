@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/mapper/declarationmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/mapper/fragmentmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
@@ -277,14 +278,14 @@ func joinedRoot(t *testing.T, body model.BodyRole, files ...joinedFile) schemagr
 	}
 
 	declarations := fragmentmapper.ToDeclarations(fragments, protocol.NewRegistry([]protocol.Protocol{restcontracts.New()}))
-	graph := schemagraph.New(fragmentmapper.ToSchemaModels(declarations))
+	graph := schemagraph.New(declarationmapper.ToSchemaModels(declarations))
 
 	join := schemagraph.Readers
 	if body == model.Input {
 		join = schemagraph.Senders
 	}
 
-	for _, resource := range fragmentmapper.ToResourceModels(declarations) {
+	for _, resource := range declarationmapper.ToResourceModels(declarations) {
 		if resource.Body == body {
 			return graph.Root(resource.Bodies, join)
 		}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/mapper/declarationmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/mapper/fragmentmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
@@ -107,10 +108,10 @@ func groupRequestMergedFrom(t *testing.T, modules ...string) groupsBody {
 	}
 
 	declarations := fragmentmapper.ToDeclarations(fragments, protocol.NewRegistry([]protocol.Protocol{restcontracts.New()}))
-	resources := fragmentmapper.ToResourceModels(declarations)
+	resources := declarationmapper.ToResourceModels(declarations)
 	require.Len(t, resources, 1)
 
-	return groupsBody{bodies: resources[0].Bodies, schemas: fragmentmapper.ToSchemaModels(declarations)[model.YAMLNamespace]}
+	return groupsBody{bodies: resources[0].Bodies, schemas: declarationmapper.ToSchemaModels(declarations)[model.YAMLNamespace]}
 }
 
 func groupsResources(interaction string, consumerBody, providerBody groupsBody) (consumer, provider model.PersistedResource) {

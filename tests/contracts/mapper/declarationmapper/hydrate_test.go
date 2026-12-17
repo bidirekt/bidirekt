@@ -1,9 +1,10 @@
-package fragmentmapper_test
+package declarationmapper_test
 
 import (
 	"testing"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/mapper/declarationmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/mapper/fragmentmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
@@ -52,7 +53,7 @@ func singleFragment(t *testing.T, raw string) []contract.Fragment {
 func toResourceModels(t *testing.T, raw string) []model.UploadedResource {
 	t.Helper()
 
-	return fragmentmapper.ToResourceModels(fragmentmapper.ToDeclarations(singleFragment(t, raw), protocol.NewRegistry([]protocol.Protocol{restcontracts.New()})))
+	return declarationmapper.ToResourceModels(fragmentmapper.ToDeclarations(singleFragment(t, raw), protocol.NewRegistry([]protocol.Protocol{restcontracts.New()})))
 }
 
 func TestToResourceModels_Happy_MaterializesResources(t *testing.T) {

@@ -1,9 +1,10 @@
-package fragmentmapper_test
+package declarationmapper_test
 
 import (
 	"testing"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/mapper/declarationmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/mapper/fragmentmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
@@ -193,7 +194,7 @@ func schemaModelsOf(t *testing.T, files ...schemaFile) model.Schemas {
 		fragments = append(fragments, contract.Fragment{Source: file.source, Document: document})
 	}
 
-	return fragmentmapper.ToSchemaModels(fragmentmapper.ToDeclarations(fragments, protocol.NewRegistry([]protocol.Protocol{restcontracts.New()})))[model.YAMLNamespace]
+	return declarationmapper.ToSchemaModels(fragmentmapper.ToDeclarations(fragments, protocol.NewRegistry([]protocol.Protocol{restcontracts.New()})))[model.YAMLNamespace]
 }
 
 func TestToSchemaModels_PrimitiveBody_IsASchemaWithItsOwnFieldOnly(t *testing.T) {
@@ -306,5 +307,5 @@ func TestToSchemaModels_ASchemaKeptUnreached_IsConvertedWithWhatItReaches(t *tes
 	assert.Equal(t, map[string]model.Schemas{"sdl": {
 		"Owner": {"": {Type: "object"}, "pet": {Ref: "Pet"}},
 		"Pet":   {"": {Type: "string"}},
-	}}, fragmentmapper.ToSchemaModels(declarations))
+	}}, declarationmapper.ToSchemaModels(declarations))
 }

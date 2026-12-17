@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/mapper/declarationmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/mapper/fragmentmapper"
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
@@ -327,7 +328,7 @@ func TestToDeclarations_CatalogKeepsTheFirstDeclarationOfEachName(t *testing.T) 
 	consumer := declarations.Resources[1]
 	assert.Equal(t, "b.yaml", consumer.Source)
 	assert.Equal(t, []model.ResourceBody{{Source: "b.yaml", Namespace: model.YAMLNamespace, SchemaName: null.StringFrom("Pet")}}, consumer.Resource.Bodies)
-	assert.Equal(t, model.Schema{"": {Type: "object"}, "id": {Type: "string"}}, fragmentmapper.ToSchemaModels(declarations)[model.YAMLNamespace]["Pet"])
+	assert.Equal(t, model.Schema{"": {Type: "object"}, "id": {Type: "string"}}, declarationmapper.ToSchemaModels(declarations)[model.YAMLNamespace]["Pet"])
 }
 
 func TestToDeclarations_CapturesTheSchemaNameOfTheRequestAndOfEachResponse(t *testing.T) {
@@ -351,12 +352,12 @@ func TestToDeclarations_CapturesTheSchemaNameOfTheRequestAndOfEachResponse(t *te
 	assert.Equal(t, []model.ResourceBody{{Source: "pets.yaml", Namespace: model.YAMLNamespace, SchemaName: null.StringFrom("Problem")}}, rejected.Resource.Bodies)
 }
 
-func TestToDeclarations_NormalizesTheEndpointInThePath(t *testing.T) {
+func TestToDeclarations_KeepsTheEndpointAsWrittenInThePath(t *testing.T) {
 	declarations := declarationsOf(t, declaredFile{"users.yaml", slashedEndpointsYAML})
 
 	assert.Equal(t, []string{
 		"provides;rest;/;get;responses;200",
-		"provides;rest;/users;get;responses;200",
+		"provides;rest;/users/;get;responses;200",
 	}, resourcePaths(declarations))
 
 	require.Len(t, declarations.Resources, 2)
@@ -467,6 +468,6 @@ func TestToDeclarations_FragmentWithoutDocument_DeclaresNothing(t *testing.T) {
 	assert.Empty(t, declarations.Schemas)
 	assert.NotNil(t, declarations.Catalog)
 	assert.Empty(t, declarations.Catalog)
-	assert.Empty(t, fragmentmapper.ToResourceModels(declarations))
-	assert.Empty(t, fragmentmapper.ToSchemaModels(declarations))
+	assert.Empty(t, declarationmapper.ToResourceModels(declarations))
+	assert.Empty(t, declarationmapper.ToSchemaModels(declarations))
 }

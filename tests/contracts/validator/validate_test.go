@@ -15,6 +15,8 @@ import (
 	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
 	"github.com/bidirekt/bidirekt/internal/contracts/validator"
 	"github.com/bidirekt/bidirekt/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/model"
+	restmodel "github.com/bidirekt/bidirekt/internal/model/protocols/rest"
 )
 
 const validEndpointsYAML = `provides:
@@ -639,19 +641,19 @@ func TestValidate_DuplicateProvidedResources_NameTheResourceAndBothSources(t *te
 			ErrorCode: "resource.duplicate",
 			Path:      "provides;rest;/pets;get;responses;200",
 			Source:    "b.yaml",
-			Details:   map[string]any{"resource": "provides GET /pets 200", "declaredIn": "a.yaml"},
+			Details:   map[string]any{"resource": "provides GET /pets 200", "declaredIn": "a.yaml", "declaredAt": "provides;rest;/pets;get;responses;200"},
 		},
 		{
 			ErrorCode: "resource.duplicate",
 			Path:      "provides;rest;/pets;post;request",
 			Source:    "d.yaml",
-			Details:   map[string]any{"resource": "provides POST /pets request", "declaredIn": "c.yaml"},
+			Details:   map[string]any{"resource": "provides POST /pets request", "declaredIn": "c.yaml", "declaredAt": "provides;rest;/pets;post;request"},
 		},
 		{
 			ErrorCode: "resource.duplicate",
 			Path:      "provides;rest;/pets;post;responses;201",
 			Source:    "d.yaml",
-			Details:   map[string]any{"resource": "provides POST /pets 201", "declaredIn": "c.yaml"},
+			Details:   map[string]any{"resource": "provides POST /pets 201", "declaredIn": "c.yaml", "declaredAt": "provides;rest;/pets;post;responses;201"},
 		},
 	}, violations)
 }
@@ -690,9 +692,9 @@ schemas:
 	assert.Equal(t, []violation.Violation{
 		{
 			ErrorCode: "resource.duplicate",
-			Path:      "provides;rest;/pets;get;responses;200",
+			Path:      "provides;rest;/pets/;get;responses;200",
 			Source:    "pets.yaml",
-			Details:   map[string]any{"resource": "provides GET /pets 200", "declaredIn": "pets.yaml"},
+			Details:   map[string]any{"resource": "provides GET /pets 200", "declaredIn": "pets.yaml", "declaredAt": "provides;rest;/pets;get;responses;200"},
 		},
 	}, violations)
 }
@@ -954,9 +956,43 @@ func TestValidate_TrailingSlashInAnotherFile_CollidesAsDuplicateResource(t *test
 	assert.Equal(t, []violation.Violation{
 		{
 			ErrorCode: "resource.duplicate",
-			Path:      "provides;rest;/pets;get;responses;200",
+			Path:      "provides;rest;/pets/;get;responses;200",
 			Source:    "b.yaml",
-			Details:   map[string]any{"resource": "provides GET /pets 200", "declaredIn": "a.yaml"},
+			Details:   map[string]any{"resource": "provides GET /pets 200", "declaredIn": "a.yaml", "declaredAt": "provides;rest;/pets;get;responses;200"},
+		},
+	}, violations)
+}
+
+func TestValidate_TwoProvidedPathsWithOneIdentity_ReportsDuplicateResourceAtBothPaths(t *testing.T) {
+	declaredAs := func(source, path string) protocol.ResourceDeclaration {
+		return protocol.ResourceDeclaration{
+			Source:        source,
+			Path:          contract.NewResourcePath(path),
+			WithoutSchema: true,
+			Resource: model.UploadedResource{Resource: model.Resource{
+				Direction: model.Provides,
+				Protocol:  restmodel.Protocol,
+				Body:      model.Output,
+				Identity:  restmodel.Identity{Endpoint: "/pets/*", Method: "get", Status: "200"},
+			}},
+		}
+	}
+
+	violations := validator.Validate(protocol.Declarations{Resources: []protocol.ResourceDeclaration{
+		declaredAs("openapi.yaml", "paths;/pets/{id};get;responses;200"),
+		declaredAs("openapi.yaml", "paths;/pets/{name};get;responses;200"),
+	}})
+
+	assert.Equal(t, []violation.Violation{
+		{
+			ErrorCode: "resource.duplicate",
+			Path:      "paths;/pets/{name};get;responses;200",
+			Source:    "openapi.yaml",
+			Details: map[string]any{
+				"resource":   "provides GET /pets/* 200",
+				"declaredIn": "openapi.yaml",
+				"declaredAt": "paths;/pets/{id};get;responses;200",
+			},
 		},
 	}, violations)
 }
@@ -1129,7 +1165,7 @@ func TestValidate_UndescribedProvidedRequestDeclaredTwice_ReportsDuplicateResour
 			ErrorCode: "resource.duplicate",
 			Path:      "provides;rest;/files;post;request",
 			Source:    "b.yaml",
-			Details:   map[string]any{"resource": "provides POST /files request", "declaredIn": "a.yaml"},
+			Details:   map[string]any{"resource": "provides POST /files request", "declaredIn": "a.yaml", "declaredAt": "provides;rest;/files;post;request"},
 		},
 	}, violations)
 }
