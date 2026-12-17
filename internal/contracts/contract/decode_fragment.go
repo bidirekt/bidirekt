@@ -28,8 +28,8 @@ func DecodeRoot(source, content string) (map[string]any, error) {
 	}
 
 	var document any
-	if err := decodeBody(source, body, &document); err != nil {
-		return nil, err
+	if err := yaml.NodeToValue(body, &document); err != nil {
+		return nil, malformedContractFile(source, err)
 	}
 
 	root, _ := document.(map[string]any)
@@ -49,7 +49,13 @@ func DecodeDocument(source, content string, document any) error {
 		return err
 	}
 
-	return decodeBody(source, body, document)
+	keepKeysAsWritten(body)
+
+	if err := yaml.NodeToValue(body, document); err != nil {
+		return malformedContractFile(source, err)
+	}
+
+	return nil
 }
 
 // Undecoded keeps a value as written, for its reader to decode once it knows into what.
@@ -65,16 +71,6 @@ func (this *Undecoded) UnmarshalYAML(node ast.Node) error {
 
 func (this *Undecoded) DecodeInto(target any) error {
 	return yaml.NodeToValue(this.node, target)
-}
-
-func decodeBody(source string, body ast.Node, document any) error {
-	keepKeysAsWritten(body)
-
-	if err := yaml.NodeToValue(body, document); err != nil {
-		return malformedContractFile(source, err)
-	}
-
-	return nil
 }
 
 func parseBody(source, content string) (ast.Node, error) {

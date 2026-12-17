@@ -158,7 +158,14 @@ func TestSchemas_EnumsAndConstsOfStrings_AreEnums_OthersTheirBaseType(t *testing
 		"{type: integer, enum: [1, 2]}":           {Type: model.IntegerType},
 		"{type: integer, const: 1}":               {Type: model.IntegerType},
 		"{type: string, enum: [a, 1]}":            {Type: model.StringType},
-		"{enum: [1, 2]}":                          {Type: model.AnyType},
+		"{enum: [1, 2]}":                          {Type: model.IntegerType},
+		"{const: 1}":                              {Type: model.IntegerType},
+		"{enum: [1, 2.5]}":                        {Type: model.NumberType},
+		"{enum: [true, false]}":                   {Type: model.BooleanType},
+		"{enum: [1, null]}":                       {Type: model.IntegerType, Nullable: true},
+		"{enum: [{a: 1}]}":                        {Type: model.MapType, Values: anySchema()},
+		"{enum: [[1]]}":                           {Type: model.ArrayType, Items: anySchema()},
+		"{enum: [a, 1]}":                          {Type: model.AnyType},
 	}
 
 	for written, expected := range cases {
@@ -486,7 +493,7 @@ B: {type: object, properties: {f: {$ref: '#/components/schemas/B'}, g: {type: st
 	}}, response["Subject"])
 }
 
-func TestSchemas_AllOfOfTwoRecursiveRefs_WhoseIntersectionIsNeither_DeclaresTheIntersectionNamedInTheAllOfsOrder(t *testing.T) {
+func TestSchemas_AllOfOfTwoRecursiveRefs_WhoseIntersectionIsNeither_DeclaresTheIntersectionNamedByItsRefsInByteOrder(t *testing.T) {
 	components := `A: {type: object, properties: {f: {$ref: '#/components/schemas/B'}}}
 B: {type: object, properties: {f: {$ref: '#/components/schemas/A'}, g: {type: string}}}
 `
@@ -494,7 +501,7 @@ B: {type: object, properties: {f: {$ref: '#/components/schemas/A'}, g: {type: st
 	for _, written := range [][2]string{{"A", "B"}, {"B", "A"}} {
 		_, response := schemasIn(t, fmt.Sprintf("Subject:\n  allOf:\n    - $ref: '#/components/schemas/%s'\n    - $ref: '#/components/schemas/%s'\n", written[0], written[1])+components)
 
-		name := written[0] + " & " + written[1]
+		const name = "A & B"
 		intersection := contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{
 			"f": {Ref: name, Optional: true},
 			"g": {Type: model.StringType, Optional: true},
@@ -556,6 +563,62 @@ func TestSchemas_AllOfOfTwoTreesOfDeepPointersTwelveLevelsDeep_IntersectsEachPai
 
 	assert.Len(t, response["Subject"].Properties, 10)
 	assert.Equal(t, contract.Schema{Ref: "L/properties/l11", Optional: true}, response["Subject"].Properties["p9"])
+}
+
+func TestSchemas_AllOfOfARefAndAnInlineSchemaThatReachEachOther_DeclaresTheIntersectionNamedByTheRefAndThePointer(t *testing.T) {
+	_, response := schemasIn(t, `Subject:
+  allOf:
+    - $ref: '#/components/schemas/Node'
+    - {type: object, properties: {child: {$ref: '#/components/schemas/Node'}}}
+Node:
+  type: object
+  properties:
+    child: {type: object, properties: {child: {$ref: '#/components/schemas/Node'}}}
+`)
+
+	const name = "Node & Node/properties/child"
+	intersection := contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{"child": {Ref: name, Optional: true}}}
+	assert.Equal(t, intersection, response["Subject"])
+	assert.Equal(t, intersection, response[name])
+}
+
+func TestSchemas_AllOfIntersectingARefToTheSchemaBeingConverted_IntersectsTheWholeSchema(t *testing.T) {
+	_, response := schemasIn(t, `Subject:
+  allOf:
+    - {type: object, properties: {p: {$ref: '#/components/schemas/Subject'}}}
+    - {type: object, properties: {p: {type: object, properties: {q: {type: string}}}}}
+`)
+
+	const name = "Subject & Subject/allOf/1/properties/p"
+	assert.Equal(t, contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{
+		"p": {Ref: name, Optional: true},
+	}}, response["Subject"])
+	assert.Equal(t, contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{
+		"p": {Ref: name, Optional: true},
+		"q": {Type: model.StringType, Optional: true},
+	}}, response[name])
+}
+
+func TestSchemas_ADocumentWithIntersectionsOfRecursiveRefs_ConvertsTheSameEveryTime(t *testing.T) {
+	content := schemasDocument(`Subject:
+  type: object
+  properties:
+    a: {$ref: '#/components/schemas/X'}
+    b: {$ref: '#/components/schemas/Y'}
+P: {type: object, properties: {f: {$ref: '#/components/schemas/P'}, h: {type: integer}}}
+Q: {type: object, properties: {f: {$ref: '#/components/schemas/Q'}, g: {type: string}}}
+X: {allOf: [{$ref: '#/components/schemas/P'}, {$ref: '#/components/schemas/Q'}]}
+Y: {allOf: [{$ref: '#/components/schemas/Q'}, {$ref: '#/components/schemas/P'}]}
+`)
+
+	first, _, err := openapi.NewFormat().ToDeclarations([]model.ContractFile{{Source: "openapi.yaml", Content: content}}, protocol.Declarations{})
+	require.NoError(t, err)
+
+	for range 30 {
+		declarations, _, err := openapi.NewFormat().ToDeclarations([]model.ContractFile{{Source: "openapi.yaml", Content: content}}, protocol.Declarations{})
+		require.NoError(t, err)
+		require.Equal(t, first, declarations)
+	}
 }
 
 func TestSchemas_PropertiesBesideOneOf_AreAUnionDeclaringThem(t *testing.T) {

@@ -72,8 +72,9 @@ func toReferencedComponents(written *schema, found []string) []string {
 		return found
 	}
 
-	if segments, isLocal := toPointerSegments(written.Ref); isLocal && len(segments) >= 3 && segments[0] == "components" && segments[1] == "schemas" {
-		found = append(found, segments[2])
+	segments, _ := toPointerSegments(written.Ref)
+	if inComponent, isComponent := toComponentSegments(segments); isComponent {
+		found = append(found, inComponent[0])
 	}
 
 	children := slices.Concat(slices.Collect(maps.Values(written.Properties)), written.AllOf, written.OneOf, written.AnyOf)
@@ -85,10 +86,12 @@ func toReferencedComponents(written *schema, found []string) []string {
 }
 
 func toComponentOf(location contract.ResourcePath) (string, bool) {
-	inComponent, isComponent := strings.CutPrefix(location.String(), "components;schemas;")
-	name, _, _ := strings.Cut(inComponent, ";")
+	inComponent, isComponent := toComponentSegments(strings.Split(location.String(), ";"))
+	if !isComponent {
+		return "", false
+	}
 
-	return name, isComponent
+	return inComponent[0], true
 }
 
 // enterRecursiveGroup converts every component of the cycle a location is written in, by name from an empty stack, the
@@ -108,13 +111,13 @@ func (this *conversion) enterRecursiveGroup(key conversionKey) {
 
 	this.enteredGroups[entered] = true
 
-	converting, intersecting, cutAt, keepsEveryResult := this.converting, this.intersecting, this.cutAt, this.keepsEveryResult
-	this.converting, this.intersecting, this.keepsEveryResult = map[conversionKey]int{}, map[conversionKey]*refPair{}, true
+	converting, cutAt, keepsEveryResult := this.converting, this.cutAt, this.keepsEveryResult
+	this.converting, this.keepsEveryResult = map[conversionKey]int{}, true
 
 	direction := toDirection(key.namespace)
 	for _, member := range group {
-		this.toRefTarget(contract.Schema{Ref: member}, direction)
+		this.toTarget(operand{schema: contract.Schema{Ref: member}}, direction)
 	}
 
-	this.converting, this.intersecting, this.cutAt, this.keepsEveryResult = converting, intersecting, cutAt, keepsEveryResult
+	this.converting, this.cutAt, this.keepsEveryResult = converting, cutAt, keepsEveryResult
 }

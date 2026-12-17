@@ -1,158 +1,444 @@
 package openapi
 
 import (
-	"math"
+	"encoding/json"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/model"
 )
+
+// operand is a schema an intersection compares, known by the schemas it intersects, its bases: a ref to a component or
+// a deep pointer, or a schema converted where it is written. A schema known by none is unnamed.
+type operand struct {
+	schema   contract.Schema
+	written  *schema
+	location contract.ResourcePath
+	bases    []operand
+}
+
+// toBases are the bases an operand intersects: a pair's, a ref, the refs of an allOf that writes nothing else, the
+// operand converted where it is written, or those an intersection recorded; none for an unnamed one.
+func (this *conversion) toBases(named operand, direction direction) []operand {
+	switch {
+	case named.schema.IsRef():
+		if pair, isPair := this.pairs[[2]string{direction.namespace, named.schema.Ref}]; isPair {
+			return pair.bases
+		}
+
+		return []operand{{schema: contract.Schema{Ref: named.schema.Ref}}}
+	case named.written != nil:
+		if refs, isAllOfOfRefs := this.toAllOfRefs(named.written, named.location); isAllOfOfRefs {
+			return refs
+		}
+
+		return []operand{named}
+	default:
+		return named.bases
+	}
+}
+
+// toIntersected is schema as the intersection of two operands, known by both of their bases.
+func (this *conversion) toIntersected(schema contract.Schema, first, second operand, direction direction) operand {
+	firstBases, secondBases := this.toBases(first, direction), this.toBases(second, direction)
+	if firstBases == nil || secondBases == nil {
+		return operand{schema: schema}
+	}
+
+	return toKnownBy(schema, slices.Concat(firstBases, secondBases))
+}
+
+// toKnownBy is schema known by bases, each once, in byte order of their names; without bases it is unnamed.
+func toKnownBy(schema contract.Schema, bases []operand) operand {
+	if len(bases) == 0 {
+		return operand{schema: schema}
+	}
+
+	slices.SortStableFunc(bases, func(first, second operand) int { return strings.Compare(toBaseName(first), toBaseName(second)) })
+
+	return operand{schema: schema, bases: slices.CompactFunc(bases, func(first, second operand) bool { return toBaseName(first) == toBaseName(second) })}
+}
+
+func toBaseName(base operand) string {
+	if base.schema.IsRef() {
+		return base.schema.Ref
+	}
+
+	return toPointerName(strings.Split(base.location.String(), ";"))
+}
+
+// toMembers are the names of an operand's bases in byte order, none for an unnamed one.
+func (this *conversion) toMembers(named operand, direction direction) []string {
+	bases := this.toBases(named, direction)
+	if bases == nil {
+		return nil
+	}
+
+	members := make([]string, 0, len(bases))
+	for _, base := range bases {
+		members = append(members, toBaseName(base))
+	}
+
+	return slices.Compact(slices.Sorted(slices.Values(members)))
+}
+
+// toAllOfRefs are the refs an allOf that writes nothing else intersects.
+func (this *conversion) toAllOfRefs(written *schema, location contract.ResourcePath) ([]operand, bool) {
+	if alternatives, _ := written.alternatives(); written.Ref != "" || len(alternatives) > 0 || len(written.AllOf) == 0 || len(written.Properties) > 0 || len(written.Required) > 0 {
+		return nil, false
+	}
+
+	var refs []operand
+
+	for index, member := range written.AllOf {
+		if member == nil || member.isNull() || member.boolean != nil || member.onlyAnnotates() {
+			continue
+		}
+
+		if member.Ref == "" {
+			return nil, false
+		}
+
+		if _, _, found := resolveAs[schema](this, member.Ref, location.Append("allOf", strconv.Itoa(index))); !found {
+			return nil, false
+		}
+
+		refs = append(refs, operand{schema: contract.Schema{Ref: toRefName(member.Ref)}})
+	}
+
+	return refs, len(refs) > 0
+}
+
+func (this *conversion) toName(named operand, direction direction) string {
+	return strings.Join(this.toMembers(named, direction), " & ")
+}
+
+// step leads from a schema to one nested in it: a property, the items or the values.
+type step struct {
+	segment  string
+	property string
+}
+
+var (
+	itemsStep  = step{segment: "items"}
+	valuesStep = step{segment: "additionalProperties"}
+)
+
+func propertyStep(name string) step {
+	return step{segment: "properties", property: name}
+}
+
+func (this step) of(schema contract.Schema) (contract.Schema, bool) {
+	var nested *contract.Schema
+
+	switch this.segment {
+	case itemsStep.segment:
+		nested = schema.Items
+	case valuesStep.segment:
+		nested = schema.Values
+	default:
+		if property, isDeclared := schema.Properties[this.property]; isDeclared {
+			nested = &property
+		}
+	}
+
+	if nested == nil {
+		return contract.Schema{}, false
+	}
+
+	return *nested, true
+}
+
+func (this step) writtenIn(written *schema) (*schema, []string) {
+	switch this.segment {
+	case itemsStep.segment:
+		return written.Items, []string{this.segment}
+	case valuesStep.segment:
+		return written.AdditionalProperties, []string{this.segment}
+	default:
+		return written.Properties[this.property], []string{this.segment, this.property}
+	}
+}
+
+// toChild is the operand step leads to in parent, a schema a ref names: in a schema converted where it is written the
+// one it holds there, in an intersection the intersection of its bases' ones.
+func (this *conversion) toChild(parent operand, step step, direction direction) operand {
+	nested, _ := step.of(parent.schema)
+
+	switch {
+	case parent.written != nil:
+		return this.toWrittenChild(parent, step, nested, direction)
+	case parent.bases == nil:
+		return operand{schema: nested}
+	}
+
+	var bases []operand
+
+	for _, base := range parent.bases {
+		target := this.toKnownTarget(base, direction)
+		if !hasStep(target.schema, step) {
+			continue
+		}
+
+		baseBases := this.toBases(this.toChild(target, step, direction), direction)
+		if baseBases == nil {
+			return operand{schema: nested}
+		}
+
+		bases = append(bases, baseBases...)
+	}
+
+	return toKnownBy(nested, bases)
+}
+
+func hasStep(schema contract.Schema, step step) bool {
+	_, has := step.of(schema)
+
+	return has
+}
+
+// toWrittenChild is where a schema converted where it is written holds nested: a property is the one its properties
+// merge, items and values are written in it.
+func (this *conversion) toWrittenChild(parent operand, step step, nested contract.Schema, direction direction) operand {
+	written := parent.written
+	if alternatives, _ := written.alternatives(); written.boolean != nil || written.Ref != "" || len(alternatives) > 0 || len(written.types()) > 1 {
+		return operand{schema: nested}
+	}
+
+	if step.segment == "properties" && parent.schema.IsObject() {
+		merged, isMerged := this.toMergedProperties(written, parent.location, direction).properties[step.property]
+		if !isMerged {
+			return operand{schema: nested}
+		}
+
+		merged.schema = nested
+
+		return merged
+	}
+
+	child, segments := step.writtenIn(written)
+	if child == nil || len(written.AllOf) > 0 {
+		return operand{schema: nested}
+	}
+
+	return operand{schema: nested, written: child, location: parent.location.Append(segments...)}
+}
 
 type refIntersection struct {
 	schema     contract.Schema
 	intersects bool
 }
 
-// refPair is a pair of refs being intersected: met again inside itself it is the ref name, and isMet tells it was.
-type refPair struct {
-	name  string
-	isMet bool
+// pair is the intersection of named operands, named by their names in byte order, "A & B". isReferred tells a schema
+// refers to it by that name, so the name resolves to the operand the intersection gives back, else to its own schema.
+type pair struct {
+	name                string
+	bases               []operand
+	declared, converted operand
+	property            string
+	location            contract.ResourcePath
+	isReferred          bool
 }
 
-// namesSchema tells a ref whose schema is known: a component, a deep pointer or an intersection already resolved.
-func (this *conversion) namesSchema(schema contract.Schema, direction direction) bool {
-	if !schema.IsRef() {
-		return false
+func (this *conversion) toPair(declared, converted operand, property string, location contract.ResourcePath, direction direction) *pair {
+	intersected := this.toIntersected(contract.Schema{}, declared, converted, direction)
+	name := this.toName(intersected, direction)
+
+	key := [2]string{direction.namespace, name}
+	if _, isKnown := this.pairs[key]; !isKnown {
+		this.pairs[key] = &pair{name: name, bases: intersected.bases, declared: declared, converted: converted, property: property, location: location}
 	}
 
-	if _, isPair := this.pairRefs[[2]string{direction.namespace, schema.Ref}]; isPair {
-		return true
-	}
-
-	_, _, isNamed := this.toNamedLocation(schema.Ref)
-
-	return isNamed
+	return this.pairs[key]
 }
 
-// toRefIntersection intersects two refs by the schemas they name, once per direction and pair. Met again inside itself,
-// the pair is its own ref "A & B": the intersection is then the operand it gives back, else the schema named "A & B".
-func (this *conversion) toRefIntersection(
-	declared, converted contract.Schema,
+// toNamedIntersection intersects two named operands, at least one a ref, by the schemas they name, once per direction
+// and set of names: an operand that already intersects every name of the other is the intersection. Met again inside
+// itself, or before an operand's schema is converted, the pair is referred to by its name.
+func (this *conversion) toNamedIntersection(
+	declared, converted operand,
 	property string,
 	location contract.ResourcePath,
 	direction direction,
 ) (contract.Schema, bool) {
-	done := [3]string{direction.namespace, declared.Ref, converted.Ref}
-	if result, isDone := this.intersections[done]; isDone {
-		return result.schema, result.intersects
-	}
-
-	key := conversionKey{namespace: direction.namespace, refPair: [2]string{min(declared.Ref, converted.Ref), max(declared.Ref, converted.Ref)}}
-	if depth, isIntersecting := this.converting[key]; isIntersecting {
-		this.cutAt = min(this.cutAt, depth)
-		pair := this.intersecting[key]
-		pair.isMet = true
-
-		return contract.Schema{Ref: pair.name}, true
-	}
-
-	declaredTarget, convertedTarget := this.toRefTarget(declared, direction), this.toRefTarget(converted, direction)
-
-	depth := len(this.converting)
-	pair := &refPair{name: this.toPairName(direction, declared.Ref, converted.Ref)}
-	this.converting[key], this.intersecting[key] = depth, pair
-	outerCut := this.cutAt
-	this.cutAt = math.MaxInt
-
-	narrower, intersects := this.toNarrowerTarget(declaredTarget, convertedTarget, property, location, direction)
-
-	asDeclared, asConverted := narrower, narrower
-	if pair.isMet {
-		asDeclared, asConverted = toSchemaWithRef(narrower, pair.name, declared.Ref), toSchemaWithRef(narrower, pair.name, converted.Ref)
-	}
-
-	var result refIntersection
+	declaredMembers, convertedMembers := this.toMembers(declared, direction), this.toMembers(converted, direction)
 
 	switch {
-	case !intersects:
-		result = refIntersection{schema: declared}
-	case isSameSchema(asDeclared, declaredTarget):
-		result = refIntersection{schema: declared, intersects: true}
-	case isSameSchema(asConverted, convertedTarget):
-		result = refIntersection{schema: converted, intersects: true}
-	case pair.isMet:
-		result = refIntersection{schema: contract.Schema{Ref: pair.name}, intersects: true}
-	default:
-		result = refIntersection{schema: narrower, intersects: true}
+	case isSubset(convertedMembers, declaredMembers):
+		return declared.schema, true
+	case isSubset(declaredMembers, convertedMembers):
+		return converted.schema, true
 	}
 
-	if pair.isMet {
-		result.schema = this.toPairRef(direction, pair.name, result.schema, narrower)
-	}
+	pair := this.toPair(declared, converted, property, location, direction)
+	key := conversionKey{namespace: direction.namespace, pair: pair.name}
 
-	delete(this.converting, key)
-	delete(this.intersecting, key)
-
-	if this.cutAt >= depth || this.keepsEveryResult {
-		this.intersections[done] = result
-	}
-
-	this.cutAt = min(outerCut, this.cutAt)
+	result := memoized(this, this.intersections, key, func() refIntersection {
+		return this.referTo(pair, direction)
+	}, func() refIntersection {
+		return this.intersect(pair, declared, converted, property, location, direction)
+	})
 
 	return result.schema, result.intersects
 }
 
-// toPairName names a pair once, by the order the allOf being merged writes its two refs, else declared first.
-func (this *conversion) toPairName(direction direction, declared, converted string) string {
-	key := [3]string{direction.namespace, min(declared, converted), max(declared, converted)}
-	if name, isNamed := this.pairNames[key]; isNamed {
-		return name
-	}
-
-	first, second := declared, converted
-	if declaredAt, convertedAt := slices.Index(this.allOfMembers, declared), slices.Index(this.allOfMembers, converted); declaredAt >= 0 && convertedAt >= 0 && convertedAt < declaredAt {
-		first, second = converted, declared
-	}
-
-	this.pairNames[key] = first + " & " + second
-
-	return this.pairNames[key]
+func isSubset(subset, set []string) bool {
+	return !slices.ContainsFunc(subset, func(member string) bool { return !slices.Contains(set, member) })
 }
 
-// enterAllOf makes members the allOf being merged until the returned function restores the one it was in.
-func (this *conversion) enterAllOf(members []*schema) func() {
-	outer := this.allOfMembers
+// toUnnamedIntersection intersects a ref with an unnamed schema, once per direction and content of that schema; met
+// again inside itself, the intersection keeps the ref.
+func (this *conversion) toUnnamedIntersection(
+	declared, converted operand,
+	property string,
+	location contract.ResourcePath,
+	direction direction,
+) (contract.Schema, bool) {
+	ref, unnamed := declared, converted
+	if !ref.schema.IsRef() {
+		ref, unnamed = converted, declared
+	}
 
-	this.allOfMembers = make([]string, 0, len(members))
-	for _, member := range members {
-		if member != nil && member.Ref != "" {
-			name, isComponent := toComponentName(member.Ref)
-			if !isComponent {
-				name = toDeepPointerName(member.Ref)
-			}
+	unnamed.schema.Optional, unnamed.schema.Nullable = false, false
+	content, _ := json.Marshal(unnamed.schema)
+	key := conversionKey{namespace: direction.namespace, pair: this.toName(ref, direction) + " & " + string(content)}
 
-			this.allOfMembers = append(this.allOfMembers, name)
+	result := memoized(this, this.intersections, key, func() refIntersection {
+		return refIntersection{schema: ref.schema, intersects: true}
+	}, func() refIntersection {
+		declaredTarget, convertedTarget := this.toKnownTarget(declared, direction), this.toKnownTarget(converted, direction)
+		narrower, intersects := this.toNarrowerTarget(declaredTarget, convertedTarget, property, location, direction)
+
+		switch {
+		case !intersects:
+			return refIntersection{schema: declared.schema}
+		case declared.schema.IsRef() && isSameSchema(narrower, declaredTarget.schema):
+			return refIntersection{schema: declared.schema, intersects: true}
+		case converted.schema.IsRef() && isSameSchema(narrower, convertedTarget.schema):
+			return refIntersection{schema: converted.schema, intersects: true}
+		default:
+			return refIntersection{schema: narrower, intersects: true}
 		}
-	}
+	})
 
-	return func() { this.allOfMembers = outer }
+	return result.schema, result.intersects
 }
 
-// toPairRef records what a pair's own ref resolves to, the first time it resolves: the operand given back, or the
-// pair's schema declared under its name.
-func (this *conversion) toPairRef(direction direction, name string, resolved, narrower contract.Schema) contract.Schema {
-	key := [2]string{direction.namespace, name}
+func (this *conversion) referTo(pair *pair, direction direction) refIntersection {
+	pair.isReferred = true
+	this.need(direction, pair.name)
+
+	return refIntersection{schema: contract.Schema{Ref: pair.name}, intersects: true}
+}
+
+// intersect keeps an operand whose schema the intersection equals, its own name read as that operand's.
+func (this *conversion) intersect(
+	pair *pair,
+	declared, converted operand,
+	property string,
+	location contract.ResourcePath,
+	direction direction,
+) refIntersection {
+	declaredTarget, isDeclaredKnown := this.toTarget(declared, direction)
+	convertedTarget, isConvertedKnown := this.toTarget(converted, direction)
+
+	if !isDeclaredKnown || !isConvertedKnown {
+		return this.referTo(pair, direction)
+	}
+
+	narrower, intersects := this.toNarrowerTarget(declaredTarget, convertedTarget, property, location, direction)
+
+	result := operand{schema: narrower}
+
+	switch {
+	case !intersects:
+		result = declared
+	case this.isSameAs(narrower, pair.name, declared, declaredTarget, direction):
+		result = declared
+	case this.isSameAs(narrower, pair.name, converted, convertedTarget, direction):
+		result = converted
+	}
+
+	if pair.isReferred {
+		result = this.resolvePair(pair, result, direction)
+	}
+
+	return refIntersection{schema: result.schema, intersects: intersects}
+}
+
+// isSameAs tells an intersection that equals an operand's schema once the pair's own name reads as the operand's.
+func (this *conversion) isSameAs(narrower contract.Schema, pairName string, named, target operand, direction direction) bool {
+	name := this.toName(named, direction)
+
+	return isSameSchema(toSchemaWithRef(narrower, pairName, name), toSchemaWithRef(target.schema, pairName, name))
+}
+
+// resolvePair records what a pair's name resolves to, the first time it resolves: the ref given back, or the schema
+// declared under the pair's name.
+func (this *conversion) resolvePair(pair *pair, result operand, direction direction) operand {
+	key := [2]string{direction.namespace, pair.name}
 	if ref, isResolved := this.pairRefs[key]; isResolved {
-		return contract.Schema{Ref: ref}
+		return operand{schema: contract.Schema{Ref: ref}}
 	}
 
-	this.pairRefs[key] = resolved.Ref
+	if result.schema.IsRef() {
+		this.pairRefs[key] = result.schema.Ref
 
-	if resolved.Ref == name {
-		this.pairSchemas[key] = narrower
-		this.need(direction, name)
+		return result
 	}
 
-	return resolved
+	this.pairRefs[key] = pair.name
+	this.pairSchemas[key] = result.schema
+
+	return operand{schema: contract.Schema{Ref: pair.name}}
+}
+
+// toPairSchema is the schema declared under a pair's name, intersected once every operand's schema is converted when
+// the pair was referred to before.
+func (this *conversion) toPairSchema(pair *pair, direction direction) contract.Schema {
+	key := [2]string{direction.namespace, pair.name}
+	if _, isResolved := this.pairRefs[key]; !isResolved {
+		delete(this.intersections, conversionKey{namespace: direction.namespace, pair: pair.name})
+		this.toIntersection(pair.declared, pair.converted, pair.property, pair.location, direction)
+	}
+
+	return this.pairSchemas[key]
+}
+
+// toTarget is the schema a ref names, converted where it is written, or false while it or the object it merges is still
+// being converted; any other operand is itself.
+func (this *conversion) toTarget(ref operand, direction direction) (operand, bool) {
+	if !ref.schema.IsRef() {
+		return ref, true
+	}
+
+	name := this.toResolvedRef(direction, ref.schema.Ref)
+
+	if pair, isPair := this.pairs[[2]string{direction.namespace, name}]; isPair {
+		schema, isResolved := this.pairSchemas[[2]string{direction.namespace, name}]
+
+		return operand{schema: schema, bases: pair.bases}, isResolved
+	}
+
+	written, location, isNamed := this.toNamedLocation(name)
+	if !isNamed {
+		return operand{schema: contract.Schema{Type: model.AnyType}}, true
+	}
+
+	if this.isConverting(conversionKey{namespace: direction.namespace, location: location, merges: true}) {
+		return operand{}, false
+	}
+
+	key := conversionKey{namespace: direction.namespace, location: location}
+	target := memoized(this, this.targets, key, func() contract.Schema {
+		return contract.Schema{Type: convertingType}
+	}, func() contract.Schema {
+		return this.toSchema(written, location, direction)
+	})
+
+	return operand{schema: target, written: written, location: location}, target.Type != convertingType
 }
 
 // toResolvedRef follows the refs of intersections to the schema they resolved to.
@@ -174,37 +460,11 @@ func (this *conversion) toResolvedRef(direction direction, ref string) string {
 }
 
 func toSchemaWithRef(schema contract.Schema, from, to string) contract.Schema {
-	if schema.Ref == from {
-		schema.Ref = to
-	}
+	return toEverySchema(schema, func(nested contract.Schema) contract.Schema {
+		if nested.Ref == from {
+			nested.Ref = to
+		}
 
-	schema.Items = toPartWithRef(schema.Items, from, to)
-	schema.Values = toPartWithRef(schema.Values, from, to)
-	schema.Properties = toSchemasWithRef(schema.Properties, from, to)
-	schema.UnionMembers = toSchemasWithRef(schema.UnionMembers, from, to)
-
-	return schema
-}
-
-func toPartWithRef(part *contract.Schema, from, to string) *contract.Schema {
-	if part == nil {
-		return nil
-	}
-
-	renamed := toSchemaWithRef(*part, from, to)
-
-	return &renamed
-}
-
-func toSchemasWithRef(schemas map[string]contract.Schema, from, to string) map[string]contract.Schema {
-	if schemas == nil {
-		return nil
-	}
-
-	renamed := make(map[string]contract.Schema, len(schemas))
-	for name, schema := range schemas {
-		renamed[name] = toSchemaWithRef(schema, from, to)
-	}
-
-	return renamed
+		return nested
+	})
 }

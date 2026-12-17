@@ -59,13 +59,11 @@ type conversion struct {
 	merged       map[conversionKey]mergedProperties
 	targets      map[conversionKey]contract.Schema
 	deepPointers map[string]deepPointer
-	// intersections to allOfMembers intersect two refs once, see toRefIntersection.
-	intersections map[[3]string]refIntersection
-	intersecting  map[conversionKey]*refPair
+	// intersections to pairSchemas intersect two named schemas once, see toNamedIntersection.
+	intersections map[conversionKey]refIntersection
+	pairs         map[[2]string]*pair
 	pairRefs      map[[2]string]string
 	pairSchemas   map[[2]string]contract.Schema
-	pairNames     map[[3]string]string
-	allOfMembers  []string
 	// recursiveGroups and enteredGroups convert each cycle of components once, see enterRecursiveGroup.
 	recursiveGroups  map[string][]string
 	enteredGroups    map[[2]string]bool
@@ -79,12 +77,12 @@ type deepPointer struct {
 }
 
 // conversionKey is a location converted in a direction, either merged as allOf properties or as the target of a ref,
-// or a pair of refs intersected in a direction.
+// or a pair intersected in a direction.
 type conversionKey struct {
 	namespace string
 	location  contract.ResourcePath
 	merges    bool
-	refPair   [2]string
+	pair      string
 }
 
 func toDeclarations(source string, openapi *document) (protocol.Declarations, []violation.Violation) {
@@ -99,11 +97,10 @@ func toDeclarations(source string, openapi *document) (protocol.Declarations, []
 		merged:          map[conversionKey]mergedProperties{},
 		targets:         map[conversionKey]contract.Schema{},
 		deepPointers:    map[string]deepPointer{},
-		intersections:   map[[3]string]refIntersection{},
-		intersecting:    map[conversionKey]*refPair{},
+		intersections:   map[conversionKey]refIntersection{},
+		pairs:           map[[2]string]*pair{},
 		pairRefs:        map[[2]string]string{},
 		pairSchemas:     map[[2]string]contract.Schema{},
-		pairNames:       map[[3]string]string{},
 		recursiveGroups: toRecursiveGroups(openapi),
 		enteredGroups:   map[[2]string]bool{},
 	}
@@ -114,13 +111,19 @@ func toDeclarations(source string, openapi *document) (protocol.Declarations, []
 		next := conversion.queue[0]
 		conversion.queue = conversion.queue[1:]
 
+		schema := conversion.toNamedSchema(next.name, next.direction)
+
 		if ref := conversion.toResolvedRef(next.direction, next.name); ref != next.name {
 			conversion.need(next.direction, ref)
 
 			continue
 		}
 
-		conversion.addSchema(next.direction, next.name, conversion.toNamedSchema(next.name, next.direction))
+		conversion.addSchema(next.direction, next.name, schema)
+	}
+
+	for index, declaration := range conversion.declarations.Schemas {
+		conversion.declarations.Schemas[index].Schema = conversion.toDeclaredSchema(toDirection(declaration.Namespace), declaration.Schema)
 	}
 
 	return conversion.declarations, conversion.violations
@@ -139,10 +142,10 @@ func (this *conversion) report(refusal violation.Violation) {
 	this.violations = append(this.violations, refusal)
 }
 
-// memoized converts each key once. A key reached again while it is being converted is a cycle and gets fallback there;
-// a result that took a fallback for a key converted further up depends on where the conversion entered, so it is not
-// kept, unless the conversion entered at the fixed start of a recursive group.
-func memoized[T any](this *conversion, done map[conversionKey]T, key conversionKey, fallback T, convert func() T) T {
+// memoized converts each key once. A key reached again while it is being converted is a cycle and is what met gives
+// there; a result that met a key converted further up depends on where the conversion entered, so it is not kept,
+// unless the conversion entered at the fixed start of a recursive group.
+func memoized[T any](this *conversion, done map[conversionKey]T, key conversionKey, met func() T, convert func() T) T {
 	if result, isDone := done[key]; isDone {
 		return result
 	}
@@ -153,10 +156,8 @@ func memoized[T any](this *conversion, done map[conversionKey]T, key conversionK
 		return result
 	}
 
-	if depth, isConverting := this.converting[key]; isConverting {
-		this.cutAt = min(this.cutAt, depth)
-
-		return fallback
+	if this.isConverting(key) {
+		return met()
 	}
 
 	depth := len(this.converting)
@@ -177,12 +178,22 @@ func memoized[T any](this *conversion, done map[conversionKey]T, key conversionK
 	return result
 }
 
+// isConverting tells a key being converted further up, where whatever depends on it is cut.
+func (this *conversion) isConverting(key conversionKey) bool {
+	depth, isConverting := this.converting[key]
+	if isConverting {
+		this.cutAt = min(this.cutAt, depth)
+	}
+
+	return isConverting
+}
+
 func (this *conversion) addSchema(direction direction, name string, schema contract.Schema) {
 	this.declarations.Schemas = append(this.declarations.Schemas, protocol.SchemaDeclaration{
 		Source:    this.source,
 		Namespace: direction.namespace,
 		Name:      name,
-		Schema:    this.toDeclaredSchema(direction, schema),
+		Schema:    schema,
 	})
 }
 

@@ -31,22 +31,38 @@ func isExternal(ref string) bool {
 	return !strings.HasPrefix(ref, "#")
 }
 
+// toComponentSegments are the segments of a location past components/schemas, or false when it is elsewhere.
+func toComponentSegments(segments []string) ([]string, bool) {
+	if len(segments) < 3 || segments[0] != "components" || segments[1] != "schemas" {
+		return nil, false
+	}
+
+	return segments[2:], true
+}
+
 // toComponentName is the name of the component schema a $ref points at, or false when it points elsewhere.
 func toComponentName(ref string) (string, bool) {
-	segments, isLocal := toPointerSegments(ref)
-	if !isLocal || len(segments) != 3 || segments[0] != "components" || segments[1] != "schemas" {
+	segments, _ := toPointerSegments(ref)
+	inComponent, isComponent := toComponentSegments(segments)
+	if !isComponent || len(inComponent) != 1 {
 		return "", false
 	}
 
-	return segments[2], true
+	return inComponent[0], true
 }
 
-// toDeepPointerName is a pointer below a component named after its decoded segments past #/components/schemas/, and
-// any other pointer after its decoded segments past #/.
-func toDeepPointerName(ref string) string {
+// toRefName is the name of the schema a $ref points at: a component by its name, a deeper pointer by its pointer.
+func toRefName(ref string) string {
 	segments, _ := toPointerSegments(ref)
-	if len(segments) > 2 && segments[0] == "components" && segments[1] == "schemas" {
-		segments = segments[2:]
+
+	return toPointerName(segments)
+}
+
+// toPointerName names the place segments lead to: below components/schemas after the segments past it, elsewhere after
+// every segment, joined by "/".
+func toPointerName(segments []string) string {
+	if inComponent, isComponent := toComponentSegments(segments); isComponent {
+		segments = inComponent
 	}
 
 	return strings.Join(segments, "/")
