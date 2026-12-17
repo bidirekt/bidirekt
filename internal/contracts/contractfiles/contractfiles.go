@@ -129,7 +129,7 @@ func (this *Interpreter) toCheckedDeclarations(files []model.ContractFile) (prot
 	}
 
 	if len(shapeViolations) > 0 {
-		return protocol.Declarations{}, sortedBySource(shapeViolations), nil
+		return protocol.Declarations{}, violation.SortedBySource(shapeViolations), nil
 	}
 
 	declarations := fragmentmapper.ToDeclarations(fragments, this.registry)
@@ -230,16 +230,6 @@ func (this *Interpreter) recognizer(extension string, root map[string]any) (File
 	}
 
 	return nil, false
-}
-
-func sortedBySource(violations []violation.Violation) []violation.Violation {
-	sorted := slices.Clone(violations)
-
-	slices.SortStableFunc(sorted, func(a, b violation.Violation) int {
-		return strings.Compare(a.Source, b.Source)
-	})
-
-	return sorted
 }
 
 func joinDeclarations(declarations, joined protocol.Declarations) protocol.Declarations {

@@ -13,6 +13,16 @@ type Violation struct {
 	Details   map[string]any `json:"details"`
 }
 
+func SortedBySource(violations []Violation) []Violation {
+	sorted := slices.Clone(violations)
+
+	slices.SortStableFunc(sorted, func(a, b Violation) int {
+		return strings.Compare(a.Source, b.Source)
+	})
+
+	return sorted
+}
+
 func SortedByLocation(violations []Violation) []Violation {
 	sorted := slices.Clone(violations)
 
