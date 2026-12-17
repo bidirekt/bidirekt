@@ -41,6 +41,17 @@ func toComponentName(ref string) (string, bool) {
 	return segments[2], true
 }
 
+// toDeepPointerName is a pointer below a component named after its decoded segments past #/components/schemas/, and
+// any other pointer after its decoded segments past #/.
+func toDeepPointerName(ref string) string {
+	segments, _ := toPointerSegments(ref)
+	if len(segments) > 2 && segments[0] == "components" && segments[1] == "schemas" {
+		segments = segments[2:]
+	}
+
+	return strings.Join(segments, "/")
+}
+
 func (this *document) lookup(segments []string) (any, bool) {
 	var node any = this
 

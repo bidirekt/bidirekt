@@ -263,7 +263,8 @@ components:
 	require.Empty(t, violations)
 
 	assert.Equal(t, []protocol.SchemaDeclaration{
-		{Source: "openapi.yaml", Namespace: "openapi_response", Name: "GET /owners 200", Schema: contract.Schema{Ref: "Pet Type"}},
+		{Source: "openapi.yaml", Namespace: "openapi_response", Name: "GET /owners 200", Schema: contract.Schema{Ref: "paths//pets/{petId}/get/responses/200/content/application/json/schema"}},
+		{Source: "openapi.yaml", Namespace: "openapi_response", Name: "paths//pets/{petId}/get/responses/200/content/application/json/schema", Schema: contract.Schema{Ref: "Pet Type"}},
 		{Source: "openapi.yaml", Namespace: "openapi_response", Name: "Pet Type", Schema: contract.Schema{Type: model.StringType}},
 	}, declarations.Schemas)
 }

@@ -403,3 +403,42 @@ components:
 		}},
 	}, declarations.Schemas)
 }
+
+func TestOperations_APathItemsOtherKeys_AreIgnored_AndItsMethodsDeclared(t *testing.T) {
+	bodies := declaredBodies(t, `openapi: 3.2.0
+paths:
+  /pets:
+    summary: Pets
+    description: Every pet
+    servers: [{url: 'https://api.example.com'}]
+    parameters: [{name: limit, in: query}]
+    x-owner: {team: pets}
+    trace: {responses: {"204": {}}}
+    connect: 5
+    get:
+      responses:
+        "204": {description: none}
+  /owners:
+    $ref: '#/components/pathItems/Owners'
+components:
+  pathItems:
+    Owners:
+      summary: Owners
+      parameters: [{name: limit, in: query}]
+      x-owner: owners
+      delete:
+        responses:
+          "204": {description: none}
+`)
+
+	assert.Equal(t, []declaredBody{
+		{path: "paths;/owners;delete;responses;204", body: "DELETE /owners 204", schema: "~"},
+		{path: "paths;/pets;get;responses;204", body: "GET /pets 204", schema: "~"},
+	}, bodies)
+}
+
+func TestOperations_AMalformedOperation_IsAReadErrorAtItsLine(t *testing.T) {
+	_, _, err := openapi.NewFormat().ToDeclarations([]model.ContractFile{{Source: "openapi.yaml", Content: "openapi: 3.1.0\npaths:\n  /pets:\n    summary: Pets\n    get:\n      responses: 5\n"}}, protocol.Declarations{})
+
+	assert.ErrorContains(t, err, "malformed contract file: openapi.yaml: [6:18] int was used where mapping is expected")
+}

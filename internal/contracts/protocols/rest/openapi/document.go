@@ -1,5 +1,10 @@
 package openapi
 
+import (
+	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
+)
+
 // The document holds only the keys the conversion reads; every other key is left undecoded.
 type document struct {
 	OpenAPI    any                  `yaml:"openapi"`
@@ -15,39 +20,45 @@ type components struct {
 	PathItems     map[string]*pathItem    `yaml:"pathItems"`
 }
 
+// pathItem holds the $ref and the operation of each method rest.Methods names; every other key is left undecoded.
 type pathItem struct {
-	Ref    string     `yaml:"$ref"`
-	Get    *operation `yaml:"get"`
-	Put    *operation `yaml:"put"`
-	Post   *operation `yaml:"post"`
-	Patch  *operation `yaml:"patch"`
-	Delete *operation `yaml:"delete"`
-	Query  *operation `yaml:"query"`
+	Ref        string
+	operations map[string]*operation
 }
 
-type plainPathItem pathItem
-
 func (this *pathItem) UnmarshalYAML(unmarshal func(any) error) error {
-	return decodeMapping(unmarshal, (*plainPathItem)(this))
+	var entries map[string]*contract.Undecoded
+	if err := decodeMapping(unmarshal, &entries); err != nil {
+		return err
+	}
+
+	if ref := entries["$ref"]; ref != nil {
+		if err := ref.DecodeInto(&this.Ref); err != nil {
+			return err
+		}
+	}
+
+	this.operations = map[string]*operation{}
+
+	for _, method := range rest.Methods() {
+		entry := entries[method.Name]
+		if entry == nil {
+			continue
+		}
+
+		operation := &operation{}
+		if err := entry.DecodeInto(operation); err != nil {
+			return err
+		}
+
+		this.operations[method.Name] = operation
+	}
+
+	return nil
 }
 
 func (this *pathItem) operation(method string) *operation {
-	switch method {
-	case "get":
-		return this.Get
-	case "put":
-		return this.Put
-	case "post":
-		return this.Post
-	case "patch":
-		return this.Patch
-	case "delete":
-		return this.Delete
-	case "query":
-		return this.Query
-	default:
-		return nil
-	}
+	return this.operations[method]
 }
 
 type operation struct {

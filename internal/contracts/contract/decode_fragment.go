@@ -12,21 +12,8 @@ import (
 )
 
 func DecodeFragment(source, content string) (Fragment, error) {
-	body, err := parseBody(source, content)
-	if err != nil {
-		return Fragment{}, err
-	}
-
 	decoded := Fragment{Source: source}
-	if body == nil {
-		return decoded, nil
-	}
-
-	if err := refuseAnchors(source, body); err != nil {
-		return Fragment{}, err
-	}
-
-	if err := decodeBody(source, body, &decoded.Document); err != nil {
+	if err := DecodeDocument(source, content, &decoded.Document); err != nil {
 		return Fragment{}, err
 	}
 
@@ -63,6 +50,21 @@ func DecodeDocument(source, content string, document any) error {
 	}
 
 	return decodeBody(source, body, document)
+}
+
+// Undecoded keeps a value as written, for its reader to decode once it knows into what.
+type Undecoded struct {
+	node ast.Node
+}
+
+func (this *Undecoded) UnmarshalYAML(node ast.Node) error {
+	this.node = node
+
+	return nil
+}
+
+func (this *Undecoded) DecodeInto(target any) error {
+	return yaml.NodeToValue(this.node, target)
 }
 
 func decodeBody(source string, body ast.Node, document any) error {

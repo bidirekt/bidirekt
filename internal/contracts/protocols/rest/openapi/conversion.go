@@ -30,6 +30,14 @@ var (
 	}
 )
 
+func toDirection(namespace string) direction {
+	if namespace == requestDirection.namespace {
+		return requestDirection
+	}
+
+	return responseDirection
+}
+
 type component struct {
 	direction direction
 	name      string
@@ -38,42 +46,66 @@ type component struct {
 // conversion turns one document into declarations. Locations are where a thing is written in the document, the path of
 // its keys, so a $ref moves them to its target.
 type conversion struct {
-	source        string
-	document      *document
-	declarations  protocol.Declarations
-	violations    []violation.Violation
-	reported      map[[3]string]bool
-	queued        map[[2]string]bool
-	queue         []component
-	children      map[string][]child
-	converting    map[conversionKey]int
-	cutAt         int
-	merged        map[conversionKey]mergedProperties
-	inlined       map[conversionKey]contract.Schema
-	declaredParts map[*contract.Schema]*contract.Schema
-	declaredMaps  map[uintptr]map[string]contract.Schema
+	source       string
+	document     *document
+	declarations protocol.Declarations
+	violations   []violation.Violation
+	reported     map[[3]string]bool
+	queued       map[[2]string]bool
+	queue        []component
+	children     map[string][]child
+	converting   map[conversionKey]int
+	cutAt        int
+	merged       map[conversionKey]mergedProperties
+	targets      map[conversionKey]contract.Schema
+	deepPointers map[string]deepPointer
+	// intersections to allOfMembers intersect two refs once, see toRefIntersection.
+	intersections map[[3]string]refIntersection
+	intersecting  map[conversionKey]*refPair
+	pairRefs      map[[2]string]string
+	pairSchemas   map[[2]string]contract.Schema
+	pairNames     map[[3]string]string
+	allOfMembers  []string
+	// recursiveGroups and enteredGroups convert each cycle of components once, see enterRecursiveGroup.
+	recursiveGroups  map[string][]string
+	enteredGroups    map[[2]string]bool
+	keepsEveryResult bool
 }
 
-// conversionKey is a location converted in a direction, either merged as allOf properties or inlined as a deep pointer.
+// deepPointer is the schema a $ref below a component points at, declared under the name of its pointer.
+type deepPointer struct {
+	written  *schema
+	location contract.ResourcePath
+}
+
+// conversionKey is a location converted in a direction, either merged as allOf properties or as the target of a ref,
+// or a pair of refs intersected in a direction.
 type conversionKey struct {
 	namespace string
 	location  contract.ResourcePath
 	merges    bool
+	refPair   [2]string
 }
 
 func toDeclarations(source string, openapi *document) (protocol.Declarations, []violation.Violation) {
 	conversion := &conversion{
-		source:        source,
-		document:      openapi,
-		reported:      map[[3]string]bool{},
-		queued:        map[[2]string]bool{},
-		children:      map[string][]child{},
-		converting:    map[conversionKey]int{},
-		cutAt:         math.MaxInt,
-		merged:        map[conversionKey]mergedProperties{},
-		inlined:       map[conversionKey]contract.Schema{},
-		declaredParts: map[*contract.Schema]*contract.Schema{},
-		declaredMaps:  map[uintptr]map[string]contract.Schema{},
+		source:          source,
+		document:        openapi,
+		reported:        map[[3]string]bool{},
+		queued:          map[[2]string]bool{},
+		children:        map[string][]child{},
+		converting:      map[conversionKey]int{},
+		cutAt:           math.MaxInt,
+		merged:          map[conversionKey]mergedProperties{},
+		targets:         map[conversionKey]contract.Schema{},
+		deepPointers:    map[string]deepPointer{},
+		intersections:   map[[3]string]refIntersection{},
+		intersecting:    map[conversionKey]*refPair{},
+		pairRefs:        map[[2]string]string{},
+		pairSchemas:     map[[2]string]contract.Schema{},
+		pairNames:       map[[3]string]string{},
+		recursiveGroups: toRecursiveGroups(openapi),
+		enteredGroups:   map[[2]string]bool{},
 	}
 
 	conversion.addOperations()
@@ -81,7 +113,14 @@ func toDeclarations(source string, openapi *document) (protocol.Declarations, []
 	for len(conversion.queue) > 0 {
 		next := conversion.queue[0]
 		conversion.queue = conversion.queue[1:]
-		conversion.addSchema(next.direction, next.name, conversion.toComponentSchema(next.name, next.direction))
+
+		if ref := conversion.toResolvedRef(next.direction, next.name); ref != next.name {
+			conversion.need(next.direction, ref)
+
+			continue
+		}
+
+		conversion.addSchema(next.direction, next.name, conversion.toNamedSchema(next.name, next.direction))
 	}
 
 	return conversion.declarations, conversion.violations
@@ -101,8 +140,15 @@ func (this *conversion) report(refusal violation.Violation) {
 }
 
 // memoized converts each key once. A key reached again while it is being converted is a cycle and gets fallback there;
-// a result that took a fallback for a key converted further up depends on where the conversion entered, so it is not kept.
+// a result that took a fallback for a key converted further up depends on where the conversion entered, so it is not
+// kept, unless the conversion entered at the fixed start of a recursive group.
 func memoized[T any](this *conversion, done map[conversionKey]T, key conversionKey, fallback T, convert func() T) T {
+	if result, isDone := done[key]; isDone {
+		return result
+	}
+
+	this.enterRecursiveGroup(key)
+
 	if result, isDone := done[key]; isDone {
 		return result
 	}
@@ -122,7 +168,7 @@ func memoized[T any](this *conversion, done map[conversionKey]T, key conversionK
 
 	delete(this.converting, key)
 
-	if this.cutAt >= depth {
+	if this.cutAt >= depth || this.keepsEveryResult {
 		done[key] = result
 	}
 
@@ -136,7 +182,7 @@ func (this *conversion) addSchema(direction direction, name string, schema contr
 		Source:    this.source,
 		Namespace: direction.namespace,
 		Name:      name,
-		Schema:    this.toDeclaredSchema(schema),
+		Schema:    this.toDeclaredSchema(direction, schema),
 	})
 }
 
