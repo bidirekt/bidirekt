@@ -23,7 +23,7 @@ type child struct {
 	component string
 }
 
-func (this *conversion) toAlternatives(written *schema, location contract.ResourcePath, direction direction) contract.Schema {
+func (this *conversion) toAlternatives(written *schema, location keyPath, direction direction) contract.Schema {
 	alternatives, keyword := written.alternatives()
 	mapped := this.toMappedMembers(written.Discriminator, location.Append("discriminator", "mapping"))
 
@@ -52,7 +52,7 @@ func (this *conversion) toAlternatives(written *schema, location contract.Resour
 }
 
 // toTypeUnion reads a list of types as a union of one member per type.
-func (this *conversion) toTypeUnion(written *schema, location contract.ResourcePath, direction direction) contract.Schema {
+func (this *conversion) toTypeUnion(written *schema, location keyPath, direction direction) contract.Schema {
 	var members []member
 
 	for index, name := range written.Type {
@@ -143,7 +143,7 @@ func toDiscriminatorValue(alternative *schema, discriminator *discriminator) (st
 }
 
 // withDistinctNames keeps one of identical primitive members; members that share any other name, or have none, are named
-// by their position.
+// by their position, or by the next position no other member is named.
 func withDistinctNames(members []member) map[string]contract.Schema {
 	sharing := map[string][]member{}
 	for _, candidate := range members {
@@ -152,25 +152,35 @@ func withDistinctNames(members []member) map[string]contract.Schema {
 
 	named := make(map[string]contract.Schema, len(members))
 
+	var unnamed []member
+
 	for _, candidate := range members {
-		name := candidate.name
-		shared := sharing[name]
+		shared := sharing[candidate.name]
 
 		switch {
-		case name == "":
-			name = strconv.Itoa(candidate.position)
-		case len(shared) > 1 && areIdenticalPrimitives(shared):
-			if shared[0].position != candidate.position {
-				continue
-			}
-		case len(shared) > 1:
-			name = strconv.Itoa(candidate.position)
+		case candidate.name == "" || len(shared) > 1 && !areIdenticalPrimitives(shared):
+			unnamed = append(unnamed, candidate)
+		case len(shared) == 1 || shared[0].position == candidate.position:
+			named[candidate.name] = candidate.schema
+		}
+	}
+
+	for _, candidate := range unnamed {
+		position := candidate.position
+		for isNamed(named, position) {
+			position++
 		}
 
-		named[name] = candidate.schema
+		named[strconv.Itoa(position)] = candidate.schema
 	}
 
 	return named
+}
+
+func isNamed(named map[string]contract.Schema, position int) bool {
+	_, isNamed := named[strconv.Itoa(position)]
+
+	return isNamed
 }
 
 func areIdenticalPrimitives(members []member) bool {
@@ -182,7 +192,7 @@ func areIdenticalPrimitives(members []member) bool {
 }
 
 // toMappedMembers maps each component the discriminator mapping names to its first key in byte order.
-func (this *conversion) toMappedMembers(discriminator *discriminator, location contract.ResourcePath) map[string]string {
+func (this *conversion) toMappedMembers(discriminator *discriminator, location keyPath) map[string]string {
 	if discriminator == nil {
 		return nil
 	}
@@ -200,7 +210,7 @@ func (this *conversion) toMappedMembers(discriminator *discriminator, location c
 }
 
 // toMappedComponent reads a mapping value, a schema name or a $ref, as the component it names.
-func (this *conversion) toMappedComponent(value string, location contract.ResourcePath) (string, bool) {
+func (this *conversion) toMappedComponent(value string, location keyPath) (string, bool) {
 	if !strings.ContainsAny(value, "#/") {
 		if this.document.Components.Schemas[value] == nil {
 			this.report(refUnresolved(this.source, location, value))
@@ -239,8 +249,7 @@ func (this *conversion) toChildren(base string) []child {
 	var children []child
 
 	if mapping := written.Discriminator.Mapping; len(mapping) > 0 {
-		root := contract.NewResourcePath("")
-		location := root.Append("components", "schemas", base, "discriminator", "mapping")
+		location := keyPath("").Append("components", "schemas", base, "discriminator", "mapping")
 
 		for _, key := range slices.Sorted(maps.Keys(mapping)) {
 			if component, found := this.toMappedComponent(mapping[key], location.Append(key)); found {
@@ -275,7 +284,7 @@ func refersTo(base string) func(*schema) bool {
 
 // toInheritanceUnion reads a base as the union of its children, each the base merged with the child; answered, the union
 // declares the base's properties, so a reader of the base as an object reads them.
-func (this *conversion) toInheritanceUnion(base string, written *schema, children []child, location contract.ResourcePath, direction direction) contract.Schema {
+func (this *conversion) toInheritanceUnion(base string, written *schema, children []child, location keyPath, direction direction) contract.Schema {
 	object := this.toMergedObject(written, location, direction)
 
 	members := make(map[string]contract.Schema, len(children))
@@ -286,7 +295,6 @@ func (this *conversion) toInheritanceUnion(base string, written *schema, childre
 			continue
 		}
 
-		this.need(direction, inheriting.component)
 		members[inheriting.key] = contract.Schema{Ref: inheriting.component}
 	}
 

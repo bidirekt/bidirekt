@@ -51,8 +51,7 @@ func (this *conversion) toNamedSchema(name string, direction direction) contract
 // a child's own allOf the base is the object it declares.
 func (this *conversion) toComponentSchema(name string, direction direction) contract.Schema {
 	written := this.document.Components.Schemas[name]
-	root := contract.NewResourcePath("")
-	location := root.Append("components", "schemas", name)
+	location := keyPath("").Append("components", "schemas", name)
 
 	if children := this.childrenOf(name); len(children) > 0 {
 		return this.toInheritanceUnion(name, written, children, location, direction)
@@ -68,7 +67,7 @@ func (this *conversion) toComponentSchema(name string, direction direction) cont
 	return this.toSchema(written, location, direction)
 }
 
-func (this *conversion) toSchema(written *schema, location contract.ResourcePath, direction direction) contract.Schema {
+func (this *conversion) toSchema(written *schema, location keyPath, direction direction) contract.Schema {
 	if written == nil || written.boolean != nil {
 		return contract.Schema{Type: model.AnyType}
 	}
@@ -94,7 +93,7 @@ func (this *conversion) toSchema(written *schema, location contract.ResourcePath
 }
 
 // toRefSchema reads a $ref as a ref to the schema it names: a component by its name, a deeper pointer by the pointer.
-func (this *conversion) toRefSchema(ref string, location contract.ResourcePath, direction direction) contract.Schema {
+func (this *conversion) toRefSchema(ref string, location keyPath, direction direction) contract.Schema {
 	target, targetLocation, found := resolveAs[schema](this, ref, location)
 	if !found {
 		return contract.Schema{Type: model.AnyType}
@@ -105,12 +104,10 @@ func (this *conversion) toRefSchema(ref string, location contract.ResourcePath, 
 		this.deepPointers[name] = deepPointer{written: target, location: targetLocation}
 	}
 
-	this.need(direction, name)
-
 	return contract.Schema{Ref: name}
 }
 
-func (this *conversion) toTyped(written *schema, location contract.ResourcePath, direction direction) contract.Schema {
+func (this *conversion) toTyped(written *schema, location keyPath, direction direction) contract.Schema {
 	switch toTypeName(written) {
 	case "object":
 		return this.toObject(written, location, direction)
@@ -181,7 +178,7 @@ func toValueType(value any) string {
 		return "string"
 	case bool:
 		return "boolean"
-	case int, int64, uint64:
+	case int64, uint64:
 		return "integer"
 	case float64:
 		if typed == math.Trunc(typed) {
@@ -224,7 +221,7 @@ func toStringEnum(written *schema) ([]string, bool) {
 	return members, len(members) > 0
 }
 
-func (this *conversion) toObject(written *schema, location contract.ResourcePath, direction direction) contract.Schema {
+func (this *conversion) toObject(written *schema, location keyPath, direction direction) contract.Schema {
 	if len(written.Properties) > 0 {
 		return this.toMergedObject(written, location, direction)
 	}
@@ -244,7 +241,7 @@ func (this *conversion) toObject(written *schema, location contract.ResourcePath
 
 // toAllOf is what every member allows: members that only annotate are left out, a member left alone is that member
 // (except a base in a child's own allOf), object members merge into one object and other members intersect.
-func (this *conversion) toAllOf(written *schema, location contract.ResourcePath, direction direction, ownAllOf bool) contract.Schema {
+func (this *conversion) toAllOf(written *schema, location keyPath, direction direction, ownAllOf bool) contract.Schema {
 	if len(written.Properties) > 0 || len(written.Required) > 0 {
 		return this.toMergedObject(written, location, direction)
 	}
@@ -281,8 +278,6 @@ func (this *conversion) toAllOf(written *schema, location contract.ResourcePath,
 		intersection = this.toIntersected(this.toIntersection(intersection, member, "", location.Append("allOf"), direction), intersection, member, direction)
 	}
 
-	this.needRef(direction, intersection.schema)
-
 	return intersection.schema
 }
 
@@ -318,7 +313,7 @@ func isFormatOnly(schema contract.Schema) bool {
 
 // toOperand is the schema a declaration brings to an intersection: a component $ref stays a ref, declared only once it
 // is kept.
-func (this *conversion) toOperand(written *schema, location contract.ResourcePath, direction direction) operand {
+func (this *conversion) toOperand(written *schema, location keyPath, direction direction) operand {
 	if written == nil {
 		return operand{schema: this.toSchema(written, location, direction)}
 	}
@@ -333,12 +328,6 @@ func (this *conversion) toOperand(written *schema, location contract.ResourcePat
 	}
 
 	return operand{schema: contract.Schema{Ref: name, Nullable: written.isNullable()}}
-}
-
-func (this *conversion) needRef(direction direction, schema contract.Schema) {
-	if schema.IsRef() {
-		this.need(direction, schema.Ref)
-	}
 }
 
 // toDeclaredSchema is a schema as it is declared, where a format that refined nothing allows anything and a ref to an
@@ -405,13 +394,12 @@ type mergedProperties struct {
 }
 
 // The reader decides: a property the provider does not list in required is optional.
-func (this *conversion) toMergedObject(written *schema, location contract.ResourcePath, direction direction) contract.Schema {
+func (this *conversion) toMergedObject(written *schema, location keyPath, direction direction) contract.Schema {
 	merged := this.toMergedProperties(written, location, direction)
 	object := toObjectSchema()
 
 	for _, name := range slices.Sorted(maps.Keys(merged.properties)) {
 		property := merged.properties[name].schema
-		this.needRef(direction, property)
 		property.Optional = !merged.required[name]
 		object.Properties[name] = property
 	}
@@ -419,7 +407,7 @@ func (this *conversion) toMergedObject(written *schema, location contract.Resour
 	return object
 }
 
-func (this *conversion) toMergedProperties(written *schema, location contract.ResourcePath, direction direction) mergedProperties {
+func (this *conversion) toMergedProperties(written *schema, location keyPath, direction direction) mergedProperties {
 	key := conversionKey{namespace: direction.namespace, location: location, merges: true}
 
 	return memoized(this, this.merged, key, func() mergedProperties { return mergedProperties{} }, func() mergedProperties {
@@ -427,9 +415,10 @@ func (this *conversion) toMergedProperties(written *schema, location contract.Re
 	})
 }
 
-// mergeProperties joins the properties of written and of every allOf member, a member's own refs kept as refs; a
-// property declared more than once is their intersection, refused at the allOf where they meet.
-func (this *conversion) mergeProperties(written *schema, location contract.ResourcePath, direction direction) mergedProperties {
+// mergeProperties joins the properties of written and of every allOf member, past the members that are only a ref, a
+// member's own refs kept as refs; a property declared more than once is their intersection, refused at the allOf where
+// they meet.
+func (this *conversion) mergeProperties(written *schema, location keyPath, direction direction) mergedProperties {
 	merged := mergedProperties{properties: map[string]operand{}, required: map[string]bool{}}
 	allOfLocation := location.Append("allOf")
 
@@ -438,12 +427,9 @@ func (this *conversion) mergeProperties(written *schema, location contract.Resou
 			continue
 		}
 
-		target, targetLocation := member, allOfLocation.Append(strconv.Itoa(index))
-		if member.Ref != "" {
-			var found bool
-			if target, targetLocation, found = resolveAs[schema](this, member.Ref, targetLocation); !found {
-				continue
-			}
+		target, targetLocation, found := follow(this, member, allOfLocation.Append(strconv.Itoa(index)), func(written *schema) string { return written.Ref })
+		if !found {
+			continue
 		}
 
 		inherited := this.toMergedProperties(target, targetLocation, direction)
@@ -456,7 +442,7 @@ func (this *conversion) mergeProperties(written *schema, location contract.Resou
 
 	for _, name := range slices.Sorted(maps.Keys(written.Properties)) {
 		property := written.Properties[name]
-		if property != nil && direction.leavesOut(property) {
+		if this.leavesOut(property, direction) {
 			continue
 		}
 
@@ -470,7 +456,23 @@ func (this *conversion) mergeProperties(written *schema, location contract.Resou
 	return merged
 }
 
-func (this *conversion) mergeProperty(merged mergedProperties, name string, property operand, location contract.ResourcePath, direction direction) {
+// leavesOut tells a property the direction leaves out, marked so itself or on a schema its chain of $refs reaches.
+func (this *conversion) leavesOut(property *schema, direction direction) bool {
+	followed := map[string]bool{}
+
+	for property != nil && !direction.leavesOut(property) {
+		if property.Ref == "" || followed[property.Ref] {
+			return false
+		}
+
+		followed[property.Ref] = true
+		property = this.document.lookupSchema(property.Ref)
+	}
+
+	return property != nil
+}
+
+func (this *conversion) mergeProperty(merged mergedProperties, name string, property operand, location keyPath, direction direction) {
 	if declared, isDeclared := merged.properties[name]; isDeclared {
 		property = this.toIntersected(this.toIntersection(declared, property, name, location, direction), declared, property, direction)
 	}
@@ -483,7 +485,7 @@ func (this *conversion) mergeProperty(merged mergedProperties, name string, prop
 func (this *conversion) toIntersection(
 	declared, converted operand,
 	property string,
-	location contract.ResourcePath,
+	location keyPath,
 	direction direction,
 ) contract.Schema {
 	narrower, intersects := this.toNarrower(declared, converted, property, location, direction)
@@ -503,7 +505,7 @@ func (this *conversion) toIntersection(
 func (this *conversion) toNarrower(
 	declared, converted operand,
 	property string,
-	location contract.ResourcePath,
+	location keyPath,
 	direction direction,
 ) (contract.Schema, bool) {
 	if declared.schema.IsRef() && declared.schema.Ref == converted.schema.Ref {
@@ -530,15 +532,13 @@ func (this *conversion) toKnownTarget(ref operand, direction direction) operand 
 	return target
 }
 
-func (this *conversion) toNamedLocation(name string) (*schema, contract.ResourcePath, bool) {
+func (this *conversion) toNamedLocation(name string) (*schema, keyPath, bool) {
 	if pointer, isDeep := this.deepPointers[name]; isDeep {
 		return pointer.written, pointer.location, true
 	}
 
 	written := this.document.Components.Schemas[name]
-	root := contract.NewResourcePath("")
-
-	return written, root.Append("components", "schemas", name), written != nil
+	return written, keyPath("").Append("components", "schemas", name), written != nil
 }
 
 func isSameSchema(first, second contract.Schema) bool {
@@ -551,7 +551,7 @@ func isSameSchema(first, second contract.Schema) bool {
 func (this *conversion) toObjectIntersection(
 	declared, converted operand,
 	property string,
-	location contract.ResourcePath,
+	location keyPath,
 	direction direction,
 ) contract.Schema {
 	merged := contract.Schema{
@@ -593,7 +593,7 @@ var refinements = [][2]string{
 func (this *conversion) toNarrowerTarget(
 	declared, converted operand,
 	property string,
-	location contract.ResourcePath,
+	location keyPath,
 	direction direction,
 ) (contract.Schema, bool) {
 	declaredSchema, convertedSchema := declared.schema, converted.schema

@@ -20,7 +20,7 @@ const extensionPrefix = "x-"
 var wholeParameter = regexp.MustCompile(`^\{[^{}/]+\}$`)
 
 func (this *conversion) addOperations() {
-	paths := contract.NewResourcePath("paths")
+	paths := keyPath("").Append("paths")
 
 	for _, path := range slices.Sorted(maps.Keys(this.document.Paths)) {
 		if strings.HasPrefix(path, extensionPrefix) || this.document.Paths[path] == nil {
@@ -78,7 +78,7 @@ func (this *conversion) toEndpoint(path string) (string, bool) {
 }
 
 // A resource is declared where its paths key names it, its body read where it is written.
-func (this *conversion) addOperation(operation *operation, path, endpoint string, method rest.Method, location contract.ResourcePath) {
+func (this *conversion) addOperation(operation *operation, path, endpoint string, method rest.Method, location keyPath) {
 	methodName := strings.ToUpper(method.Name)
 	paths := contract.NewResourcePath("paths")
 	resourceLocation := paths.Append(path, method.Name)
@@ -114,7 +114,7 @@ func (this *conversion) addBody(
 	direction direction,
 	resourcePath contract.ResourcePath,
 	content map[string]*mediaType,
-	location contract.ResourcePath,
+	location keyPath,
 	inlineName string,
 ) {
 	resource := model.Resource{Direction: model.Provides, Protocol: restmodel.Protocol, Body: body, Identity: identity}
@@ -157,7 +157,7 @@ func (this *conversion) toComponentBody(media *mediaType) (string, bool) {
 	return name, true
 }
 
-func (this *conversion) toMediaTypeSchema(media *mediaType, location contract.ResourcePath, direction direction) contract.Schema {
+func (this *conversion) toMediaTypeSchema(media *mediaType, location keyPath, direction direction) contract.Schema {
 	if media == nil || media.Schema == nil {
 		return contract.Schema{Type: model.AnyType}
 	}

@@ -1,7 +1,9 @@
 package openapi
 
 import (
-	"github.com/bidirekt/bidirekt/internal/contracts/contract"
+	"github.com/goccy/go-yaml"
+	"github.com/goccy/go-yaml/ast"
+
 	"github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
 )
 
@@ -27,13 +29,13 @@ type pathItem struct {
 }
 
 func (this *pathItem) UnmarshalYAML(unmarshal func(any) error) error {
-	var entries map[string]*contract.Undecoded
+	var entries map[string]*undecoded
 	if err := decodeMapping(unmarshal, &entries); err != nil {
 		return err
 	}
 
 	if ref := entries["$ref"]; ref != nil {
-		if err := ref.DecodeInto(&this.Ref); err != nil {
+		if err := ref.decodeInto(&this.Ref); err != nil {
 			return err
 		}
 	}
@@ -47,7 +49,7 @@ func (this *pathItem) UnmarshalYAML(unmarshal func(any) error) error {
 		}
 
 		operation := &operation{}
-		if err := entry.DecodeInto(operation); err != nil {
+		if err := entry.decodeInto(operation); err != nil {
 			return err
 		}
 
@@ -55,6 +57,21 @@ func (this *pathItem) UnmarshalYAML(unmarshal func(any) error) error {
 	}
 
 	return nil
+}
+
+// undecoded keeps a value as written, for its reader to decode once it knows into what.
+type undecoded struct {
+	node ast.Node
+}
+
+func (this *undecoded) UnmarshalYAML(node ast.Node) error {
+	this.node = node
+
+	return nil
+}
+
+func (this *undecoded) decodeInto(target any) error {
+	return yaml.NodeToValue(this.node, target)
 }
 
 func (this *pathItem) operation(method string) *operation {
@@ -104,6 +121,7 @@ type schema struct {
 	OneOf                []*schema          `yaml:"oneOf"`
 	AnyOf                []*schema          `yaml:"anyOf"`
 	Discriminator        *discriminator     `yaml:"discriminator"`
+	Defs                 map[string]*schema `yaml:"$defs"`
 	// boolean is set for a schema written as true or false (OpenAPI 3.1).
 	boolean *bool
 }

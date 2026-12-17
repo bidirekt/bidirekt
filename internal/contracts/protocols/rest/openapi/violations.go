@@ -24,17 +24,20 @@ func providesRestConflict(source, openapi string) violation.Violation {
 	return violation.Violation{ErrorCode: "openapi.provides_rest_conflict", Path: location.String(), Source: source, Details: map[string]any{"openapi": openapi}}
 }
 
-func refExternal(source string, location contract.ResourcePath, ref string) violation.Violation {
+func refExternal(source string, location keyPath, ref string) violation.Violation {
 	return violation.Violation{ErrorCode: "openapi.ref_external", Path: location.String(), Source: source, Details: map[string]any{"ref": ref}}
 }
 
-func refUnresolved(source string, location contract.ResourcePath, ref string) violation.Violation {
+func refUnresolved(source string, location keyPath, ref string) violation.Violation {
 	return violation.Violation{ErrorCode: "openapi.ref_unresolved", Path: location.String(), Source: source, Details: map[string]any{"ref": ref}}
 }
 
+func allOfTooComplex(source string, location keyPath) violation.Violation {
+	return violation.Violation{ErrorCode: "openapi.allof_too_complex", Path: location.String(), Source: source}
+}
+
 func endpointSegment(source, endpoint, segment string) violation.Violation {
-	paths := contract.NewResourcePath("paths")
-	location := paths.Append(endpoint)
+	location := keyPath("").Append("paths", endpoint)
 
 	return violation.Violation{
 		ErrorCode: "openapi.endpoint_segment",
@@ -44,7 +47,7 @@ func endpointSegment(source, endpoint, segment string) violation.Violation {
 	}
 }
 
-func allOfConflict(source string, location contract.ResourcePath, property string, types []string) violation.Violation {
+func allOfConflict(source string, location keyPath, property string, types []string) violation.Violation {
 	return violation.Violation{
 		ErrorCode: "openapi.allof_conflict",
 		Path:      location.String(),

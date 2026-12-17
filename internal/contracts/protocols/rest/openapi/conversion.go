@@ -1,7 +1,11 @@
 package openapi
 
 import (
+	"cmp"
+	"maps"
 	"math"
+	"slices"
+	"strings"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
@@ -64,6 +68,7 @@ type conversion struct {
 	pairs         map[[2]string]*pair
 	pairRefs      map[[2]string]string
 	pairSchemas   map[[2]string]contract.Schema
+	isTooComplex  bool
 	// recursiveGroups and enteredGroups convert each cycle of components once, see enterRecursiveGroup.
 	recursiveGroups  map[string][]string
 	enteredGroups    map[[2]string]bool
@@ -73,14 +78,14 @@ type conversion struct {
 // deepPointer is the schema a $ref below a component points at, declared under the name of its pointer.
 type deepPointer struct {
 	written  *schema
-	location contract.ResourcePath
+	location keyPath
 }
 
 // conversionKey is a location converted in a direction, either merged as allOf properties or as the target of a ref,
 // or a pair intersected in a direction.
 type conversionKey struct {
 	namespace string
-	location  contract.ResourcePath
+	location  keyPath
 	merges    bool
 	pair      string
 }
@@ -126,7 +131,47 @@ func toDeclarations(source string, openapi *document) (protocol.Declarations, []
 		conversion.declarations.Schemas[index].Schema = conversion.toDeclaredSchema(toDirection(declaration.Namespace), declaration.Schema)
 	}
 
+	conversion.refuseRefCycles()
+
 	return conversion.declarations, conversion.violations
+}
+
+// refuseRefCycles refuses schemas that are each only a ref to the next, round to the first: their refs point to nothing.
+// A cycle is refused once, at its first schema in byte order.
+func (this *conversion) refuseRefCycles() {
+	refs := map[[2]string]string{}
+	for _, declaration := range this.declarations.Schemas {
+		if declaration.Schema.IsRef() {
+			refs[[2]string{declaration.Namespace, declaration.Name}] = declaration.Schema.Ref
+		}
+	}
+
+	for _, start := range slices.SortedFunc(maps.Keys(refs), compareKeys) {
+		_, location, isNamed := this.toNamedLocation(start[1])
+		_, target, isTargetNamed := this.toNamedLocation(refs[start])
+
+		if isNamed && isTargetNamed && isFirstOfRefCycle(refs, start) {
+			this.report(refUnresolved(this.source, location, "#"+string(target)))
+		}
+	}
+}
+
+func isFirstOfRefCycle(refs map[[2]string]string, start [2]string) bool {
+	walked := map[string]bool{}
+
+	for name, isRef := refs[start], true; isRef && !walked[name]; name, isRef = refs[[2]string{start[0], name}] {
+		if name <= start[1] {
+			return name == start[1]
+		}
+
+		walked[name] = true
+	}
+
+	return false
+}
+
+func compareKeys(first, second [2]string) int {
+	return cmp.Or(strings.Compare(first[0], second[0]), strings.Compare(first[1], second[1]))
 }
 
 // A component reached through several paths is converted once per direction, so its problems are reported once; one
@@ -188,7 +233,21 @@ func (this *conversion) isConverting(key conversionKey) bool {
 	return isConverting
 }
 
+// addSchema declares a schema and needs every schema it refers to.
 func (this *conversion) addSchema(direction direction, name string, schema contract.Schema) {
+	refs := map[string]bool{}
+	toEverySchema(schema, func(nested contract.Schema) contract.Schema {
+		if nested.IsRef() {
+			refs[nested.Ref] = true
+		}
+
+		return nested
+	})
+
+	for _, ref := range slices.Sorted(maps.Keys(refs)) {
+		this.need(direction, ref)
+	}
+
 	this.declarations.Schemas = append(this.declarations.Schemas, protocol.SchemaDeclaration{
 		Source:    this.source,
 		Namespace: direction.namespace,
@@ -197,7 +256,8 @@ func (this *conversion) addSchema(direction direction, name string, schema contr
 	})
 }
 
-// need declares the component in the direction once a schema refers to it, so only the schemas a body reaches are kept.
+// need declares the schema in the direction once a declared schema refers to it, so only the schemas a body reaches are
+// kept.
 func (this *conversion) need(direction direction, name string) {
 	key := [2]string{direction.namespace, name}
 	if this.queued[key] {
@@ -208,7 +268,7 @@ func (this *conversion) need(direction direction, name string) {
 	this.queue = append(this.queue, component{direction: direction, name: name})
 }
 
-func (this *conversion) resolve(ref string, location contract.ResourcePath) (node any, target contract.ResourcePath, found bool) {
+func (this *conversion) resolve(ref string, location keyPath) (node any, target keyPath, found bool) {
 	if isExternal(ref) {
 		this.report(refExternal(this.source, location, ref))
 
@@ -226,12 +286,10 @@ func (this *conversion) resolve(ref string, location contract.ResourcePath) (nod
 		return nil, "", false
 	}
 
-	root := contract.NewResourcePath("")
-
-	return node, root.Append(segments...), true
+	return node, keyPath("").Append(segments...), true
 }
 
-func resolveAs[T any](this *conversion, ref string, location contract.ResourcePath) (*T, contract.ResourcePath, bool) {
+func resolveAs[T any](this *conversion, ref string, location keyPath) (*T, keyPath, bool) {
 	node, target, found := this.resolve(ref, location)
 	if !found {
 		return nil, "", false
@@ -248,7 +306,7 @@ func resolveAs[T any](this *conversion, ref string, location contract.ResourcePa
 }
 
 // follow resolves an object written as a $ref until it reaches one written in full; a chain back to itself points to nothing.
-func follow[T any](this *conversion, node *T, location contract.ResourcePath, refOf func(*T) string) (*T, contract.ResourcePath, bool) {
+func follow[T any](this *conversion, node *T, location keyPath, refOf func(*T) string) (*T, keyPath, bool) {
 	followed := map[string]bool{}
 
 	for ref := refOf(node); ref != ""; ref = refOf(node) {

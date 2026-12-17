@@ -255,6 +255,23 @@ Pet:
 	assert.NotContains(t, response, "Pet")
 }
 
+func TestSchemas_ADeepPointerIntoDefs_IsASchemaNamedAfterThePointer(t *testing.T) {
+	_, response := schemasIn(t, `Subject:
+  type: object
+  properties:
+    tag: {$ref: '#/components/schemas/Pet/$defs/Tag'}
+Pet:
+  type: object
+  $defs:
+    Tag: {type: string}
+`)
+
+	assert.Equal(t, map[string]contract.Schema{
+		"Subject":       {Type: model.ObjectType, Properties: map[string]contract.Schema{"tag": {Ref: "Pet/$defs/Tag", Optional: true}}},
+		"Pet/$defs/Tag": {Type: model.StringType},
+	}, response)
+}
+
 func TestSchemas_ThousandsOfComponents_EachDeclareOnlyTheirOwnProperties_WhileTheGarbageCollectorRuns(t *testing.T) {
 	defer debug.SetGCPercent(debug.SetGCPercent(5))
 
@@ -511,6 +528,128 @@ B: {type: object, properties: {f: {$ref: '#/components/schemas/A'}, g: {type: st
 	}
 }
 
+func TestSchemas_AllOfOfTwoRefsWhoseIntersectionIsNeither_IsDeclaredOnceNamedByItsRefs_WithoutRecursionToo(t *testing.T) {
+	_, response := schemasIn(t, `Subject: {allOf: [{$ref: '#/components/schemas/B'}, {$ref: '#/components/schemas/A'}]}
+A: {type: object, properties: {p: {$ref: '#/components/schemas/C'}, q: {$ref: '#/components/schemas/D'}}}
+B: {type: object, properties: {p: {$ref: '#/components/schemas/D'}, q: {$ref: '#/components/schemas/C'}}}
+C: {type: object, properties: {c: {type: string}}}
+D: {type: object, properties: {d: {type: string}}}
+`)
+
+	assert.Equal(t, map[string]contract.Schema{
+		"Subject": {Type: model.ObjectType, Properties: map[string]contract.Schema{
+			"p": {Ref: "C & D", Optional: true},
+			"q": {Ref: "C & D", Optional: true},
+		}},
+		"C & D": {Type: model.ObjectType, Properties: map[string]contract.Schema{
+			"c": {Type: model.StringType, Optional: true},
+			"d": {Type: model.StringType, Optional: true},
+		}},
+	}, response)
+}
+
+func TestSchemas_AllOfOfTwoChainsOfRefsCrossingThirtyLevels_DeclaresEachPairOnce(t *testing.T) {
+	const levels = 30
+
+	crossed := "Subject: {allOf: [{$ref: '#/components/schemas/A0'}, {$ref: '#/components/schemas/B0'}]}\n"
+	for level := range levels {
+		for _, chain := range [][2]string{{"A", "B"}, {"B", "A"}} {
+			crossed += fmt.Sprintf("%s%d: {type: object, properties: {p: {$ref: '#/components/schemas/%s%d'}, q: {$ref: '#/components/schemas/%s%d'}, %s: {type: string}}}\n",
+				chain[0], level, chain[0], level+1, chain[1], level+1, strings.ToLower(chain[0]))
+		}
+	}
+
+	ends := map[string]string{
+		"ending":  fmt.Sprintf("A%d: {type: string}\nB%[1]d: {type: string}\n", levels),
+		"cycling": fmt.Sprintf("A%d: {type: object, properties: {p: {$ref: '#/components/schemas/A0'}}}\nB%[1]d: {type: object, properties: {p: {$ref: '#/components/schemas/B0'}}}\n", levels),
+	}
+
+	for name, end := range ends {
+		_, response := schemasIn(t, crossed+end)
+
+		for level := range levels {
+			next := contract.Schema{Ref: fmt.Sprintf("A%d & B%d", level+1, level+1), Optional: true}
+			intersection := response[fmt.Sprintf("A%d & B%d", level, level)]
+			if level == 0 {
+				intersection = response["Subject"]
+			}
+
+			if level+1 == levels && name == "ending" {
+				next = contract.Schema{Ref: fmt.Sprintf("A%d", levels), Optional: true}
+			}
+
+			assert.Equal(t, next, intersection.Properties["p"], "%s level %d", name, level)
+			assert.Equal(t, next, intersection.Properties["q"], "%s level %d", name, level)
+		}
+
+		assert.LessOrEqual(t, len(response), levels+2, name)
+	}
+}
+
+func TestSchemas_AllOfOfTwoChainsCrossingTwelveLevelsThroughInlineSchemas_DeclaresAPolynomialNumberOfPairs(t *testing.T) {
+	const levels = 12
+
+	components := "Subject: {allOf: [{$ref: '#/components/schemas/A0'}, {$ref: '#/components/schemas/B0'}]}\n"
+	for level := range levels {
+		for _, chain := range [][2]string{{"A", "B"}, {"B", "A"}} {
+			same, other := fmt.Sprintf("{$ref: '#/components/schemas/%s%d'}", chain[0], level+1), fmt.Sprintf("{$ref: '#/components/schemas/%s%d'}", chain[1], level+1)
+			components += fmt.Sprintf("%s%d: {type: object, properties: {p: {type: object, properties: {p: %s, q: %s}}, q: {allOf: [%s, {type: object, properties: {p: %s}}]}}}\n",
+				chain[0], level, same, other, other, same)
+		}
+	}
+
+	components += fmt.Sprintf("A%d: {type: object, properties: {z: {type: string}}}\nB%[1]d: {type: object, properties: {y: {type: string}}}\n", levels)
+
+	_, response := schemasIn(t, components)
+
+	assert.LessOrEqual(t, len(response), 2*levels*levels)
+}
+
+func TestSchemas_AllOfOfComponentsThatAreOnlyARef_IntersectsTheSchemasTheyReach(t *testing.T) {
+	_, response := schemasIn(t, `Subject:
+  allOf:
+    - $ref: '#/components/schemas/AliasA'
+    - $ref: '#/components/schemas/AliasB'
+    - {properties: {v: {$ref: '#/components/schemas/AliasNumber'}}}
+    - {properties: {v: {$ref: '#/components/schemas/AliasInteger'}}}
+AliasA: {$ref: '#/components/schemas/A'}
+AliasB: {$ref: '#/components/schemas/B'}
+AliasNumber: {$ref: '#/components/schemas/Number'}
+AliasInteger: {$ref: '#/components/schemas/Integer'}
+A: {type: object, properties: {a: {type: string}}}
+B: {type: object, properties: {b: {type: string}}}
+Number: {type: number}
+Integer: {type: integer}
+`)
+
+	assert.Equal(t, contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{
+		"a": {Type: model.StringType, Optional: true},
+		"b": {Type: model.StringType, Optional: true},
+		"v": {Ref: "AliasInteger", Optional: true},
+	}}, response["Subject"])
+}
+
+func TestSchemas_AllOfsInRecursiveSchemasIntersectingTooManySetsOfSchemas_AreRefusedWhereTheyRunOut(t *testing.T) {
+	const levels = 4
+
+	components := "Subject: {allOf: [{$ref: '#/components/schemas/A0'}, {$ref: '#/components/schemas/B0'}]}\n"
+	for level := range levels {
+		for _, chain := range [][2]string{{"A", "B"}, {"B", "A"}} {
+			same, other := fmt.Sprintf("{$ref: '#/components/schemas/%s%d'}", chain[0], level+1), fmt.Sprintf("{$ref: '#/components/schemas/%s%d'}", chain[1], level+1)
+			components += fmt.Sprintf("%s%d: {type: object, properties: {p: {type: object, properties: {p: %s, q: %s}}, q: {allOf: [%s, {type: object, properties: {p: %s}}]}}}\n",
+				chain[0], level, same, other, other, same)
+		}
+	}
+
+	components += fmt.Sprintf("A%d: {type: object, properties: {p: {$ref: '#/components/schemas/A0'}}}\nB%[1]d: {type: object, properties: {p: {$ref: '#/components/schemas/B0'}}}\n", levels)
+
+	assert.Equal(t, []violation.Violation{{
+		ErrorCode: "openapi.allof_too_complex",
+		Path:      "components;schemas;Subject;allOf",
+		Source:    "openapi.yaml",
+	}}, allOfViolations(t, components))
+}
+
 func TestSchemas_AllOfsOfComponentsThatAreEachOthersAllOf_Converts(t *testing.T) {
 	_, response := schemasIn(t, `Subject: {$ref: '#/components/schemas/A'}
 A:
@@ -580,6 +719,39 @@ Node:
 	intersection := contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{"child": {Ref: name, Optional: true}}}
 	assert.Equal(t, intersection, response["Subject"])
 	assert.Equal(t, intersection, response[name])
+}
+
+func TestSchemas_AComponentWhoseNameHoldsASemicolon_NamesAnIntersectionAndIsGroupedInItsCycleByItsWholeName(t *testing.T) {
+	_, response := schemasIn(t, `Subject:
+  allOf:
+    - $ref: '#/components/schemas/Node;v1'
+    - {type: object, properties: {child: {$ref: '#/components/schemas/Node;v1'}}}
+Node;v1:
+  type: object
+  properties:
+    child: {type: object, properties: {child: {$ref: '#/components/schemas/Node;v1'}}}
+`)
+
+	const name = "Node;v1 & Node;v1/properties/child"
+	intersection := contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{"child": {Ref: name, Optional: true}}}
+	assert.Equal(t, intersection, response["Subject"])
+	assert.Equal(t, intersection, response[name])
+
+	cycle := `A;1:
+  type: object
+  properties:
+    q: {type: string}
+    p: {allOf: [{$ref: '#/components/schemas/B;1'}, {type: object, properties: {z: {type: string}}}]}
+B;1:
+  type: object
+  properties:
+    r: {type: string}
+    p: {allOf: [{$ref: '#/components/schemas/A;1'}, {type: object, properties: {w: {type: string}}}]}
+`
+	_, throughA := schemasIn(t, "Subject: {type: object, properties: {a: {$ref: '#/components/schemas/A;1'}, b: {$ref: '#/components/schemas/B;1'}}}\n"+cycle)
+	_, throughB := schemasIn(t, "Subject: {type: object, properties: {b: {$ref: '#/components/schemas/B;1'}, c: {$ref: '#/components/schemas/A;1'}}}\n"+cycle)
+
+	assert.Equal(t, throughA["B;1"], throughB["B;1"])
 }
 
 func TestSchemas_AllOfIntersectingARefToTheSchemaBeingConverted_IntersectsTheWholeSchema(t *testing.T) {
@@ -661,6 +833,34 @@ func TestSchemas_ReadOnlyAndWriteOnlyProperties_StayOnTheirSide(t *testing.T) {
 	}}, response["Subject"])
 }
 
+func TestSchemas_PropertiesWhoseRefsReachAReadOnlyOrWriteOnlySchema_StayOnTheirSide(t *testing.T) {
+	request, response := schemasIn(t, `Subject:
+  type: object
+  required: [id, password, owner, name]
+  properties:
+    id: {$ref: '#/components/schemas/Id'}
+    password: {$ref: '#/components/schemas/Secret'}
+    owner: {$ref: '#/components/schemas/Owner/properties/id'}
+    name: {type: string}
+Id: {$ref: '#/components/schemas/GeneratedId'}
+GeneratedId: {type: integer, readOnly: true}
+Secret: {type: string, writeOnly: true}
+Owner:
+  properties:
+    id: {type: string, readOnly: true}
+`)
+
+	assert.Equal(t, contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{
+		"password": {Ref: "Secret"},
+		"name":     {Type: model.StringType},
+	}}, request["Subject"])
+	assert.Equal(t, contract.Schema{Type: model.ObjectType, Properties: map[string]contract.Schema{
+		"id":    {Ref: "Id"},
+		"owner": {Ref: "Owner/properties/id"},
+		"name":  {Type: model.StringType},
+	}}, response["Subject"])
+}
+
 func TestSchemas_NamesWithReservedCharacters_KeepTheirSpelling(t *testing.T) {
 	_, response := schemasIn(t, `Subject:
   type: object
@@ -702,6 +902,29 @@ func allOfViolations(t *testing.T, components string) []violation.Violation {
 	require.NoError(t, err)
 
 	return violations
+}
+
+func TestSchemas_ACycleOfSchemasThatAreOnlyRefs_PointsToNothing_AtItsFirstSchema(t *testing.T) {
+	cases := map[string]string{
+		"refs":             "Subject: {$ref: '#/components/schemas/B'}\nA: {$ref: '#/components/schemas/B'}\nB: {$ref: '#/components/schemas/A'}\n",
+		"one-member allOf": "Subject: {$ref: '#/components/schemas/B'}\nA: {allOf: [{$ref: '#/components/schemas/B'}]}\nB: {oneOf: [{$ref: '#/components/schemas/A'}]}\n",
+	}
+
+	for name, components := range cases {
+		assert.Equal(t, []violation.Violation{{
+			ErrorCode: "openapi.ref_unresolved",
+			Path:      "components;schemas;A",
+			Source:    "openapi.yaml",
+			Details:   map[string]any{"ref": "#/components/schemas/B"},
+		}}, allOfViolations(t, components), name)
+	}
+
+	assert.Equal(t, []violation.Violation{{
+		ErrorCode: "openapi.ref_unresolved",
+		Path:      "components;schemas;Subject",
+		Source:    "openapi.yaml",
+		Details:   map[string]any{"ref": "#/components/schemas/Subject"},
+	}}, allOfViolations(t, "Subject: {allOf: [{$ref: '#/components/schemas/Subject'}]}\n"))
 }
 
 func allOfOf(first, second string) string {

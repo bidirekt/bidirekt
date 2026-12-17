@@ -6,6 +6,41 @@ import (
 	"strings"
 )
 
+// keyPath is where a thing is written in the document: the keys that lead to it, as a JSON pointer without "#", so a
+// key holding ";" or "/" is kept apart from the next.
+type keyPath string
+
+var (
+	pointerEscapes   = strings.NewReplacer("~", "~0", "/", "~1")
+	pointerUnescapes = strings.NewReplacer("~1", "/", "~0", "~")
+)
+
+func (this keyPath) Append(keys ...string) keyPath {
+	for _, key := range keys {
+		this += keyPath("/" + pointerEscapes.Replace(key))
+	}
+
+	return this
+}
+
+func (this keyPath) keys() []string {
+	if this == "" {
+		return nil
+	}
+
+	keys := strings.Split(string(this)[1:], "/")
+	for index, key := range keys {
+		keys[index] = pointerUnescapes.Replace(key)
+	}
+
+	return keys
+}
+
+// String is the path a violation points at: the keys joined by ";".
+func (this keyPath) String() string {
+	return strings.Join(this.keys(), ";")
+}
+
 // toPointerSegments reads a local $ref (#/...) as its JSON pointer segments, percent-decoded as a URI fragment and then
 // ~1 and ~0 decoded; a segment that does not percent-decode points nowhere.
 func toPointerSegments(ref string) ([]string, bool) {
@@ -21,7 +56,7 @@ func toPointerSegments(ref string) ([]string, bool) {
 			return nil, false
 		}
 
-		segments[index] = strings.NewReplacer("~1", "/", "~0", "~").Replace(unescaped)
+		segments[index] = pointerUnescapes.Replace(unescaped)
 	}
 
 	return segments, true
@@ -81,6 +116,19 @@ func (this *document) lookup(segments []string) (any, bool) {
 	}
 
 	return node, true
+}
+
+// lookupSchema is the schema a local $ref points at, or nil.
+func (this *document) lookupSchema(ref string) *schema {
+	segments, isLocal := toPointerSegments(ref)
+	if !isLocal {
+		return nil
+	}
+
+	node, _ := this.lookup(segments)
+	target, _ := node.(*schema)
+
+	return target
 }
 
 func childOf(node any, segment string) (any, bool) {
@@ -166,6 +214,8 @@ func schemaChild(parent *schema, segment string) (any, bool) {
 		return parent.OneOf, true
 	case "anyOf":
 		return parent.AnyOf, true
+	case "$defs":
+		return parent.Defs, true
 	default:
 		return nil, false
 	}

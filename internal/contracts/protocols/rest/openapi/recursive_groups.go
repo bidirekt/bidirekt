@@ -3,7 +3,6 @@ package openapi
 import (
 	"maps"
 	"slices"
-	"strings"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
 )
@@ -77,7 +76,7 @@ func toReferencedComponents(written *schema, found []string) []string {
 		found = append(found, inComponent[0])
 	}
 
-	children := slices.Concat(slices.Collect(maps.Values(written.Properties)), written.AllOf, written.OneOf, written.AnyOf)
+	children := slices.Concat(slices.Collect(maps.Values(written.Properties)), slices.Collect(maps.Values(written.Defs)), written.AllOf, written.OneOf, written.AnyOf)
 	for _, child := range append(children, written.Items, written.AdditionalProperties) {
 		found = toReferencedComponents(child, found)
 	}
@@ -85,8 +84,8 @@ func toReferencedComponents(written *schema, found []string) []string {
 	return found
 }
 
-func toComponentOf(location contract.ResourcePath) (string, bool) {
-	inComponent, isComponent := toComponentSegments(strings.Split(location.String(), ";"))
+func toComponentOf(location keyPath) (string, bool) {
+	inComponent, isComponent := toComponentSegments(location.keys())
 	if !isComponent {
 		return "", false
 	}

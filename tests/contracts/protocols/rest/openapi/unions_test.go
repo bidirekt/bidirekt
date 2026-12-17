@@ -170,6 +170,28 @@ func TestUnions_IdenticalPrimitives_AreOneMember_AndOtherSharedNamesFallBackToPo
 	}, members)
 }
 
+func TestUnions_AMemberNamedByPosition_TakesTheNextPositionNoOtherMemberIsNamed(t *testing.T) {
+	members := unionMembers(t, `Subject:
+  oneOf:
+    - $ref: '#/components/schemas/Card'
+    - $ref: '#/components/schemas/Cash'
+    - {type: object, properties: {code: {type: string}}}
+    - {type: object, properties: {iban: {type: string}}}
+  discriminator:
+    propertyName: kind
+    mapping:
+      "3": Card
+      "4": Cash
+`+unionsPayments)
+
+	assert.Equal(t, map[string]contract.Schema{
+		"3": {Ref: "Card"},
+		"4": {Ref: "Cash"},
+		"5": {Type: model.ObjectType, Properties: map[string]contract.Schema{"code": {Type: model.StringType, Optional: true}}},
+		"6": {Type: model.ObjectType, Properties: map[string]contract.Schema{"iban": {Type: model.StringType, Optional: true}}},
+	}, members)
+}
+
 const unionsPets = `Pet:
   type: object
   required: [petType, name]

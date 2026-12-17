@@ -15,7 +15,7 @@ import (
 type operand struct {
 	schema   contract.Schema
 	written  *schema
-	location contract.ResourcePath
+	location keyPath
 	bases    []operand
 }
 
@@ -66,7 +66,7 @@ func toBaseName(base operand) string {
 		return base.schema.Ref
 	}
 
-	return toPointerName(strings.Split(base.location.String(), ";"))
+	return toPointerName(base.location.keys())
 }
 
 // toMembers are the names of an operand's bases in byte order, none for an unnamed one.
@@ -85,7 +85,7 @@ func (this *conversion) toMembers(named operand, direction direction) []string {
 }
 
 // toAllOfRefs are the refs an allOf that writes nothing else intersects.
-func (this *conversion) toAllOfRefs(written *schema, location contract.ResourcePath) ([]operand, bool) {
+func (this *conversion) toAllOfRefs(written *schema, location keyPath) ([]operand, bool) {
 	if alternatives, _ := written.alternatives(); written.Ref != "" || len(alternatives) > 0 || len(written.AllOf) == 0 || len(written.Properties) > 0 || len(written.Required) > 0 {
 		return nil, false
 	}
@@ -238,29 +238,45 @@ type pair struct {
 	bases               []operand
 	declared, converted operand
 	property            string
-	location            contract.ResourcePath
+	location            keyPath
 	isReferred          bool
 }
 
-func (this *conversion) toPair(declared, converted operand, property string, location contract.ResourcePath, direction direction) *pair {
+// maxIntersections bounds the distinct pairs a document intersects: allOfs nested in recursive schemas can intersect
+// a number of sets of schemas exponential in the document.
+const maxIntersections = 10000
+
+// toPair is the pair of two operands, or false once the document intersects maxIntersections pairs, refused at the
+// allOf where they ran out.
+func (this *conversion) toPair(declared, converted operand, property string, location keyPath, direction direction) (*pair, bool) {
 	intersected := this.toIntersected(contract.Schema{}, declared, converted, direction)
 	name := this.toName(intersected, direction)
 
 	key := [2]string{direction.namespace, name}
 	if _, isKnown := this.pairs[key]; !isKnown {
+		if len(this.pairs) >= maxIntersections {
+			if !this.isTooComplex {
+				this.isTooComplex = true
+				this.report(allOfTooComplex(this.source, location))
+			}
+
+			return nil, false
+		}
+
 		this.pairs[key] = &pair{name: name, bases: intersected.bases, declared: declared, converted: converted, property: property, location: location}
 	}
 
-	return this.pairs[key]
+	return this.pairs[key], true
 }
 
 // toNamedIntersection intersects two named operands, at least one a ref, by the schemas they name, once per direction
-// and set of names: an operand that already intersects every name of the other is the intersection. Met again inside
-// itself, or before an operand's schema is converted, the pair is referred to by its name.
+// and set of names: an operand that already intersects every name of the other is the intersection, and a pair whose
+// name resolved is what it resolved to. Met again inside itself, or before an operand's schema is converted, the pair
+// is referred to by its name.
 func (this *conversion) toNamedIntersection(
 	declared, converted operand,
 	property string,
-	location contract.ResourcePath,
+	location keyPath,
 	direction direction,
 ) (contract.Schema, bool) {
 	declaredMembers, convertedMembers := this.toMembers(declared, direction), this.toMembers(converted, direction)
@@ -272,7 +288,15 @@ func (this *conversion) toNamedIntersection(
 		return converted.schema, true
 	}
 
-	pair := this.toPair(declared, converted, property, location, direction)
+	pair, isPaired := this.toPair(declared, converted, property, location, direction)
+	if !isPaired {
+		return declared.schema, true
+	}
+
+	if ref, isResolved := this.pairRefs[[2]string{direction.namespace, pair.name}]; isResolved {
+		return contract.Schema{Ref: ref}, true
+	}
+
 	key := conversionKey{namespace: direction.namespace, pair: pair.name}
 
 	result := memoized(this, this.intersections, key, func() refIntersection {
@@ -293,7 +317,7 @@ func isSubset(subset, set []string) bool {
 func (this *conversion) toUnnamedIntersection(
 	declared, converted operand,
 	property string,
-	location contract.ResourcePath,
+	location keyPath,
 	direction direction,
 ) (contract.Schema, bool) {
 	ref, unnamed := declared, converted
@@ -326,6 +350,8 @@ func (this *conversion) toUnnamedIntersection(
 	return result.schema, result.intersects
 }
 
+// referTo is a pair by its name, declared before any schema holding it is, so a pair intersected with it later finds it
+// resolved.
 func (this *conversion) referTo(pair *pair, direction direction) refIntersection {
 	pair.isReferred = true
 	this.need(direction, pair.name)
@@ -333,12 +359,14 @@ func (this *conversion) referTo(pair *pair, direction direction) refIntersection
 	return refIntersection{schema: contract.Schema{Ref: pair.name}, intersects: true}
 }
 
-// intersect keeps an operand whose schema the intersection equals, its own name read as that operand's.
+// intersect keeps an operand whose schema the intersection equals, its own name read as that operand's; any other
+// intersection of a ref with a schema that holds a ref is declared once under the pair's name, so a pair met in many
+// places is written once.
 func (this *conversion) intersect(
 	pair *pair,
 	declared, converted operand,
 	property string,
-	location contract.ResourcePath,
+	location keyPath,
 	direction direction,
 ) refIntersection {
 	declaredTarget, isDeclaredKnown := this.toTarget(declared, direction)
@@ -350,7 +378,7 @@ func (this *conversion) intersect(
 
 	narrower, intersects := this.toNarrowerTarget(declaredTarget, convertedTarget, property, location, direction)
 
-	result := operand{schema: narrower}
+	result, isOperand := operand{schema: narrower}, true
 
 	switch {
 	case !intersects:
@@ -359,13 +387,26 @@ func (this *conversion) intersect(
 		result = declared
 	case this.isSameAs(narrower, pair.name, converted, convertedTarget, direction):
 		result = converted
+	default:
+		isOperand = false
 	}
 
-	if pair.isReferred {
+	if pair.isReferred || !isOperand && (declared.schema.IsRef() || converted.schema.IsRef()) && holdsRef(declared.schema) && holdsRef(converted.schema) {
 		result = this.resolvePair(pair, result, direction)
 	}
 
 	return refIntersection{schema: result.schema, intersects: intersects}
+}
+
+func holdsRef(schema contract.Schema) bool {
+	holds := false
+	toEverySchema(schema, func(nested contract.Schema) contract.Schema {
+		holds = holds || nested.IsRef()
+
+		return nested
+	})
+
+	return holds
 }
 
 // isSameAs tells an intersection that equals an operand's schema once the pair's own name reads as the operand's.
@@ -407,9 +448,33 @@ func (this *conversion) toPairSchema(pair *pair, direction direction) contract.S
 	return this.pairSchemas[key]
 }
 
-// toTarget is the schema a ref names, converted where it is written, or false while it or the object it merges is still
-// being converted; any other operand is itself.
+// toTarget is the schema a ref names, past the schemas that are only a ref to a schema of the document already known,
+// converted where it is written, or false while it or the object it merges is still being converted; any other operand
+// is itself.
 func (this *conversion) toTarget(ref operand, direction direction) (operand, bool) {
+	target, isKnown := this.toRefTarget(ref, direction)
+
+	for followed := map[string]bool{}; isKnown && target.schema.IsRef() && !followed[target.schema.Ref] && !this.isPair(direction, target.schema.Ref); {
+		followed[target.schema.Ref] = true
+
+		next, isNextKnown := this.toRefTarget(operand{schema: contract.Schema{Ref: target.schema.Ref}}, direction)
+		if !isNextKnown {
+			break
+		}
+
+		target = next
+	}
+
+	return target, isKnown
+}
+
+func (this *conversion) isPair(direction direction, ref string) bool {
+	_, isPair := this.pairs[[2]string{direction.namespace, this.toResolvedRef(direction, ref)}]
+
+	return isPair
+}
+
+func (this *conversion) toRefTarget(ref operand, direction direction) (operand, bool) {
 	if !ref.schema.IsRef() {
 		return ref, true
 	}

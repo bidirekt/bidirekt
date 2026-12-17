@@ -58,21 +58,6 @@ func DecodeDocument(source, content string, document any) error {
 	return nil
 }
 
-// Undecoded keeps a value as written, for its reader to decode once it knows into what.
-type Undecoded struct {
-	node ast.Node
-}
-
-func (this *Undecoded) UnmarshalYAML(node ast.Node) error {
-	this.node = node
-
-	return nil
-}
-
-func (this *Undecoded) DecodeInto(target any) error {
-	return yaml.NodeToValue(this.node, target)
-}
-
 func parseBody(source, content string) (ast.Node, error) {
 	trimmed := bytes.TrimSpace([]byte(strings.TrimPrefix(content, "\ufeff")))
 	if len(trimmed) == 0 {
