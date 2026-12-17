@@ -25,9 +25,13 @@ func TestNewReportTree_IsAnEmptyOperationsTree(t *testing.T) {
 
 func TestFieldName_OfAnArgument_IsItsGraphQLCoordinate(t *testing.T) {
 	for path, expected := range map[string]string{
-		"id":         "Query.pet(id:)",
-		"ids[]":      "Query.pet(ids:)[]",
-		"filter.max": "Query.pet(filter:).max",
+		"id":                  "Query.pet(id:)",
+		"ids[]":               "Query.pet(ids:)[]",
+		"filter.max":          "Query.pet(filter:).max",
+		`["user.name"]`:       `Query.pet(["user.name"]:)`,
+		`["user.name"].first`: `Query.pet(["user.name"]:).first`,
+		`filter["min.stars"]`: `Query.pet(filter:)["min.stars"]`,
+		`["a(b)"][]`:          `Query.pet(["a(b)"]:)[]`,
 	} {
 		name, named := graphqlcontracts.New().FieldName(&model.PersistedResource{}, schemagraph.Site{Namespace: "graphql", Schema: "Query:pet:arguments", Path: path})
 
@@ -45,12 +49,13 @@ func TestFieldName_OfANestedFieldArgument_IsItsGraphQLCoordinate(t *testing.T) {
 
 func TestFieldName_OfWhatAFieldReturnsOrOfItsWholeArguments_IsTheFieldCoordinate(t *testing.T) {
 	for site, expected := range map[schemagraph.Site]string{
-		{Namespace: "graphql", Schema: "Query:pet:returns"}:                "Query.pet",
-		{Namespace: "graphql", Schema: "Mutation:adoptPet:returns"}:        "Mutation.adoptPet",
-		{Namespace: "graphql", Schema: "Query:pets:returns", Path: "[]"}:   "Query.pets[]",
-		{Namespace: "graphql", Schema: "Query:pet:returns", Path: "name"}:  "Query.pet.name",
-		{Namespace: "graphql", Schema: "Query:grid:returns", Path: "[][]"}: "Query.grid[][]",
-		{Namespace: "graphql", Schema: "Query:pet:arguments"}:              "Query.pet",
+		{Namespace: "graphql", Schema: "Query:pet:returns"}:                        "Query.pet",
+		{Namespace: "graphql", Schema: "Mutation:adoptPet:returns"}:                "Mutation.adoptPet",
+		{Namespace: "graphql", Schema: "Query:pets:returns", Path: "[]"}:           "Query.pets[]",
+		{Namespace: "graphql", Schema: "Query:pet:returns", Path: "name"}:          "Query.pet.name",
+		{Namespace: "graphql", Schema: "Query:grid:returns", Path: "[][]"}:         "Query.grid[][]",
+		{Namespace: "graphql", Schema: "Query:pet:arguments"}:                      "Query.pet",
+		{Namespace: "graphql", Schema: "Query:pet:returns", Path: `["user.name"]`}: `Query.pet["user.name"]`,
 	} {
 		name, named := graphqlcontracts.New().FieldName(&model.PersistedResource{}, site)
 
@@ -91,6 +96,8 @@ func TestFieldName_OfAConsumedRootFieldsBodySchema_IsTheFieldCoordinate(t *testi
 		{consumedRootField("mutation", "adoptPet", "returns", "PetRead"), schemagraph.Site{Namespace: "yaml", Schema: "PetRead"}, "Mutation.adoptPet"},
 		{consumedRootField("query", "pets", "returns", "PetList"), schemagraph.Site{Namespace: "yaml", Schema: "PetList", Path: "[]"}, "Query.pets[]"},
 		{consumedRootField("query", "item", "returns", "Result"), schemagraph.Site{Namespace: "yaml", Schema: "Result", Path: "(Book)"}, "Query.item(Book)"},
+		{consumedRootField("query", "item", "returns", "Result"), schemagraph.Site{Namespace: "yaml", Schema: "Result", Path: `("Book.v2")`}, `Query.item("Book.v2")`},
+		{consumedRootField("query", "pet", "arguments", "PetArgs"), schemagraph.Site{Namespace: "yaml", Schema: "PetArgs", Path: `["user.name"]`}, `Query.pet(["user.name"]:)`},
 		{consumedRootField("query", "pet", "arguments", "PetArgs"), schemagraph.Site{Namespace: "yaml", Schema: "PetArgs", Path: "tag"}, "Query.pet(tag:)"},
 		{consumedRootField("query", "pet", "arguments", "PetArgs"), schemagraph.Site{Namespace: "yaml", Schema: "PetArgs"}, "Query.pet"},
 	} {
@@ -108,6 +115,8 @@ func TestFieldName_OfAFieldOrSchemaBelowAConsumedRootField_KeepsTheSchemaName(t 
 	}{
 		{consumedRootField("query", "pet", "returns", "PetRead"), schemagraph.Site{Namespace: "yaml", Schema: "PetRead", Path: "bornAt"}},
 		{consumedRootField("query", "pets", "returns", "PetList"), schemagraph.Site{Namespace: "yaml", Schema: "PetList", Path: "[].name"}},
+		{consumedRootField("query", "pet", "returns", "PetRead"), schemagraph.Site{Namespace: "yaml", Schema: "PetRead", Path: `["user.name"]`}},
+		{consumedRootField("query", "pets", "returns", "PetList"), schemagraph.Site{Namespace: "yaml", Schema: "PetList", Path: `[]["user.name"]`}},
 		{consumedRootField("query", "pet", "returns", "PetRead"), schemagraph.Site{Namespace: "yaml", Schema: "Pet", Path: "bornAt"}},
 		{consumedRootField("query", "pet", "returns", "PetRead"), schemagraph.Site{Namespace: "yaml", Schema: "ReviewsArgs", Path: "first"}},
 	} {

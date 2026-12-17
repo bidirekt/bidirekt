@@ -44,18 +44,26 @@ func TestFlag_RequiresABoolean(t *testing.T) {
 	assert.Equal(t, map[string]any{"expected": "boolean", "got": "string"}, violations[0].Details)
 }
 
-func TestPropertyName_RejectsAPathCharacterInAnyPosition(t *testing.T) {
+func TestPropertyName_RejectsASemicolonInAnyPosition(t *testing.T) {
 	subject := descriptor.Map(descriptor.PropertyName, descriptor.Object(descriptor.Fields{}))
 
-	for _, name := range []string{".name", "user.name", "name.", "[tags", "tags[]", "a]b", "a{b", "pets}", ";y", "x;y", "card(x)", "a)b"} {
+	for _, name := range []string{";y", "x;y", "y;"} {
 		t.Run(name, func(t *testing.T) {
 			violations := descriptor.Validate(subject, map[string]any{name: nil}, "api.yaml")
 
 			require.Len(t, violations, 1)
 			assert.Equal(t, "property.name_syntax", violations[0].ErrorCode)
 			assert.Equal(t, name, violations[0].Path)
-			assert.Equal(t, map[string]any{"key": name, "error": `must not contain ".", "[", "]", "{", "}", ";", "(" or ")"`}, violations[0].Details)
+			assert.Equal(t, map[string]any{"key": name, "error": `must not contain ";" or control characters`}, violations[0].Details)
 		})
+	}
+}
+
+func TestPropertyName_AcceptsReservedPathCharacters(t *testing.T) {
+	subject := descriptor.Map(descriptor.PropertyName, descriptor.Object(descriptor.Fields{}))
+
+	for _, name := range []string{".name", "user.name", "name.", "[tags", "tags[]", "a]b", "a{b", "pets}", "card(x)", "a)b", `say "hi"`, `back\slash`} {
+		assert.Empty(t, descriptor.Validate(subject, map[string]any{name: nil}, "api.yaml"), name)
 	}
 }
 
@@ -80,18 +88,9 @@ func TestPropertyName_RejectsControlCharacters(t *testing.T) {
 			require.Len(t, violations, 1)
 			assert.Equal(t, "property.name_syntax", violations[0].ErrorCode)
 			assert.Equal(t, name, violations[0].Path)
-			assert.Equal(t, map[string]any{"key": name, "error": "must not contain control characters"}, violations[0].Details)
+			assert.Equal(t, map[string]any{"key": name, "error": `must not contain ";" or control characters`}, violations[0].Details)
 		})
 	}
-}
-
-func TestPropertyName_ReportsAPathCharacterBeforeAControlCharacter(t *testing.T) {
-	subject := descriptor.Map(descriptor.PropertyName, descriptor.Object(descriptor.Fields{}))
-
-	violations := descriptor.Validate(subject, map[string]any{"user.\tname": nil}, "api.yaml")
-
-	require.Len(t, violations, 1)
-	assert.Equal(t, `must not contain ".", "[", "]", "{", "}", ";", "(" or ")"`, violations[0].Details["error"])
 }
 
 func TestPropertyName_AcceptsNamesFromRealBodies(t *testing.T) {
@@ -102,18 +101,26 @@ func TestPropertyName_AcceptsNamesFromRealBodies(t *testing.T) {
 	}
 }
 
-func TestSchemaName_RejectsAPathCharacterInAnyPosition(t *testing.T) {
+func TestSchemaName_RejectsASemicolonInAnyPosition(t *testing.T) {
 	subject := descriptor.Map(descriptor.SchemaName, descriptor.Object(descriptor.Fields{}))
 
-	for _, name := range []string{".Pet", "Pet.v2", "Pet.", "[Pets", "Pets[]", "Pet]s", "Pet{s", "Pets}", ";Pet", "Pet;v2", "Pet(v2)", "Pet)"} {
+	for _, name := range []string{";Pet", "Pet;v2", "Pet;"} {
 		t.Run(name, func(t *testing.T) {
 			violations := descriptor.Validate(subject, map[string]any{name: nil}, "api.yaml")
 
 			require.Len(t, violations, 1)
 			assert.Equal(t, "schema.name_syntax", violations[0].ErrorCode)
 			assert.Equal(t, name, violations[0].Path)
-			assert.Equal(t, map[string]any{"key": name, "error": `must not contain ".", "[", "]", "{", "}", ";", "(" or ")"`}, violations[0].Details)
+			assert.Equal(t, map[string]any{"key": name, "error": `must not contain ";" or control characters`}, violations[0].Details)
 		})
+	}
+}
+
+func TestSchemaName_AcceptsReservedPathCharacters(t *testing.T) {
+	subject := descriptor.Map(descriptor.SchemaName, descriptor.Object(descriptor.Fields{}))
+
+	for _, name := range []string{".Pet", "com.acme.Card", "Pet.", "[Pets", "Pets[]", "Pet]s", "Pet{s", "Pets}", "Pet(v2)", "Pet)"} {
+		assert.Empty(t, descriptor.Validate(subject, map[string]any{name: nil}, "api.yaml"), name)
 	}
 }
 
@@ -138,7 +145,7 @@ func TestSchemaName_RejectsControlCharacters(t *testing.T) {
 			require.Len(t, violations, 1)
 			assert.Equal(t, "schema.name_syntax", violations[0].ErrorCode)
 			assert.Equal(t, name, violations[0].Path)
-			assert.Equal(t, map[string]any{"key": name, "error": "must not contain control characters"}, violations[0].Details)
+			assert.Equal(t, map[string]any{"key": name, "error": `must not contain ";" or control characters`}, violations[0].Details)
 		})
 	}
 }

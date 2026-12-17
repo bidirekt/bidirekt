@@ -346,13 +346,10 @@ func TestContract_InvalidServiceNameStopsTheDescent(t *testing.T) {
 	assert.Equal(t, map[string]any{"key": "Bad;Svc", "error": "must be lowercase letters and digits, words joined by _ or -"}, violations[0].Details)
 }
 
-func TestContract_PropertyNameWithAPathCharacterIsRejected(t *testing.T) {
+func TestContract_PropertyNameWithASemicolonIsRejected(t *testing.T) {
 	for name, path := range map[string]string{
-		"user.name": "schemas;Pet;properties;user.name",
-		"tags[]":    "schemas;Pet;properties;tags[]",
-		"a{b":       "schemas;Pet;properties;a{b",
-		"x;y":       "schemas;Pet;properties;x;y",
-		"card(x)":   "schemas;Pet;properties;card(x)",
+		"x;y": "schemas;Pet;properties;x;y",
+		";y":  "schemas;Pet;properties;;y",
 	} {
 		t.Run(name, func(t *testing.T) {
 			source := "schemas:\n  Pet:\n    type: object\n    properties:\n      \"" + name + "\":\n        type: string\n"
@@ -363,9 +360,20 @@ func TestContract_PropertyNameWithAPathCharacterIsRejected(t *testing.T) {
 			assert.Equal(t, "property.name_syntax", violations[0].ErrorCode)
 			assert.Equal(t, path, violations[0].Path)
 			assert.Equal(t, "api.yaml", violations[0].Source)
-			assert.Equal(t, map[string]any{"key": name, "error": `must not contain ".", "[", "]", "{", "}", ";", "(" or ")"`}, violations[0].Details)
+			assert.Equal(t, map[string]any{"key": name, "error": `must not contain ";" or control characters`}, violations[0].Details)
 		})
 	}
+}
+
+func TestContract_PropertyAndSchemaNamesWithReservedPathCharactersAreAccepted(t *testing.T) {
+	source := "schemas:\n" +
+		"  com.acme.Card:\n    type: object\n    properties:\n" +
+		"      user.name: { type: string }\n" +
+		"      tags[]: { type: string }\n" +
+		"      \"a{b}\": { type: string }\n" +
+		"      card(x): { type: string }\n"
+
+	assert.Empty(t, descriptor.Validate(contractGrammar, contractDocument(t, source), "api.yaml"))
 }
 
 func TestContract_EmptyPropertyNameIsRejected(t *testing.T) {
@@ -395,32 +403,32 @@ func TestContract_PropertyNameWithAControlCharacterIsRejected(t *testing.T) {
 	require.Len(t, violations, 2)
 	assert.Equal(t, "property.name_syntax", violations[0].ErrorCode)
 	assert.Equal(t, "schemas;Pet;properties;a\x00b", violations[0].Path)
-	assert.Equal(t, map[string]any{"key": "a\x00b", "error": "must not contain control characters"}, violations[0].Details)
+	assert.Equal(t, map[string]any{"key": "a\x00b", "error": `must not contain ";" or control characters`}, violations[0].Details)
 	assert.Equal(t, "property.name_syntax", violations[1].ErrorCode)
 	assert.Equal(t, "schemas;Pet;properties;a\tb", violations[1].Path)
-	assert.Equal(t, map[string]any{"key": "a\tb", "error": "must not contain control characters"}, violations[1].Details)
+	assert.Equal(t, map[string]any{"key": "a\tb", "error": `must not contain ";" or control characters`}, violations[1].Details)
 }
 
 func TestContract_RejectedPropertyIsReportedOnlyByItsName(t *testing.T) {
-	source := "schemas:\n  Pet:\n    type: object\n    properties:\n      user.name:\n        type: decimal\n"
+	source := "schemas:\n  Pet:\n    type: object\n    properties:\n      user;name:\n        type: decimal\n"
 
 	violations := descriptor.Validate(contractGrammar, contractDocument(t, source), "api.yaml")
 
 	require.Len(t, violations, 1)
 	assert.Equal(t, "property.name_syntax", violations[0].ErrorCode)
-	assert.Equal(t, "schemas;Pet;properties;user.name", violations[0].Path)
+	assert.Equal(t, "schemas;Pet;properties;user;name", violations[0].Path)
 }
 
-func TestContract_SchemaNameWithAPathCharacterIsRejected(t *testing.T) {
-	source := "schemas:\n  Pet.v2:\n    type: object\n    properties:\n      id:\n        type: string\n"
+func TestContract_SchemaNameWithASemicolonIsRejected(t *testing.T) {
+	source := "schemas:\n  Pet;v2:\n    type: object\n    properties:\n      id:\n        type: string\n"
 
 	violations := descriptor.Validate(contractGrammar, contractDocument(t, source), "api.yaml")
 
 	require.Len(t, violations, 1)
 	assert.Equal(t, "schema.name_syntax", violations[0].ErrorCode)
-	assert.Equal(t, "schemas;Pet.v2", violations[0].Path)
+	assert.Equal(t, "schemas;Pet;v2", violations[0].Path)
 	assert.Equal(t, "api.yaml", violations[0].Source)
-	assert.Equal(t, map[string]any{"key": "Pet.v2", "error": `must not contain ".", "[", "]", "{", "}", ";", "(" or ")"`}, violations[0].Details)
+	assert.Equal(t, map[string]any{"key": "Pet;v2", "error": `must not contain ";" or control characters`}, violations[0].Details)
 }
 
 func TestContract_EmptySchemaNameIsRejected(t *testing.T) {
@@ -448,7 +456,7 @@ func TestContract_SchemaNameWithAControlCharacterIsRejected(t *testing.T) {
 	require.Len(t, violations, 1)
 	assert.Equal(t, "schema.name_syntax", violations[0].ErrorCode)
 	assert.Equal(t, "schemas;Pet\x00", violations[0].Path)
-	assert.Equal(t, map[string]any{"key": "Pet\x00", "error": "must not contain control characters"}, violations[0].Details)
+	assert.Equal(t, map[string]any{"key": "Pet\x00", "error": `must not contain ";" or control characters`}, violations[0].Details)
 }
 
 func TestContract_RejectedSchemaIsReportedOnlyByItsName(t *testing.T) {
@@ -456,9 +464,9 @@ func TestContract_RejectedSchemaIsReportedOnlyByItsName(t *testing.T) {
   rest:
     /pets:
       post:
-        request: Pet.v2
+        request: Pet;v2
 schemas:
-  Pet.v2:
+  Pet;v2:
     type: decimal
 `
 
@@ -466,5 +474,5 @@ schemas:
 
 	require.Len(t, violations, 1)
 	assert.Equal(t, "schema.name_syntax", violations[0].ErrorCode)
-	assert.Equal(t, "schemas;Pet.v2", violations[0].Path)
+	assert.Equal(t, "schemas;Pet;v2", violations[0].Path)
 }

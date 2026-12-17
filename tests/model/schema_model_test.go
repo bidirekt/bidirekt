@@ -28,6 +28,18 @@ var schemaPathSpellings = []struct {
 	{"payment(card)", "number", "payment(card).number"},
 	{"items[]", model.MemberSegment("pix"), "items[](pix)"},
 	{"$.payment", model.MemberSegment("card"), "$.payment(card)"},
+	{"Pet", model.PropertySegment("user.name"), `Pet["user.name"]`},
+	{"$.owner", model.PropertySegment("first.name"), `$.owner["first.name"]`},
+	{"", model.PropertySegment("a(b)"), `["a(b)"]`},
+	{`["com.acme.Card"]`, "number", `["com.acme.Card"].number`},
+	{`Pet["user.name"]`, model.PropertySegment("x[0]"), `Pet["user.name"]["x[0]"]`},
+	{`$["a.b"]`, model.ItemsSegment, `$["a.b"][]`},
+	{"Order.payment", model.MemberSegment("card.v2"), `Order.payment("card.v2")`},
+	{`Order.payment("card.v2")`, "number", `Order.payment("card.v2").number`},
+	{"", model.PropertySegment(`say "hi". \o/`), `["say \"hi\". \\o/"]`},
+	{"x", model.MemberSegment(`"q`), `x("q)`},
+	{`["x("]`, model.MemberSegment(`q"`), `["x("](q")`},
+	{"x", model.PropertySegment(`a"b`), `x.a"b`},
 }
 
 func TestChildPath_SpellsPropertiesItemsAndValues(t *testing.T) {
@@ -52,6 +64,24 @@ func TestParentOf_TheSchemaItself_HasNoParent(t *testing.T) {
 	assert.False(t, nested)
 }
 
+func TestPropertySegment_PlainName_IsTheNameItself(t *testing.T) {
+	for _, name := range []string{"city", "first_name", `say "hi"`, `back\slash`, "a;b"} {
+		assert.Equal(t, name, model.PropertySegment(name))
+	}
+}
+
+func TestPropertySegment_NameWithAReservedCharacter_IsQuotedInBrackets(t *testing.T) {
+	for _, reserved := range []string{".", "[", "]", "{", "}", "(", ")"} {
+		assert.Equal(t, `["a`+reserved+`b"]`, model.PropertySegment("a"+reserved+"b"), reserved)
+	}
+}
+
+func TestMemberSegment_NameWithAReservedCharacter_IsQuotedInParentheses(t *testing.T) {
+	assert.Equal(t, "(card)", model.MemberSegment("card"))
+	assert.Equal(t, `("card.v2")`, model.MemberSegment("card.v2"))
+	assert.Equal(t, `("a\"b.c\\")`, model.MemberSegment(`a"b.c\`))
+}
+
 func TestFieldName_SpellsTheSchemaFollowedByThePathInsideIt(t *testing.T) {
 	fieldNames := []struct {
 		schema, path, field string
@@ -65,6 +95,11 @@ func TestFieldName_SpellsTheSchemaFollowedByThePathInsideIt(t *testing.T) {
 		{"Order", "payment(card)", "Order.payment(card)"},
 		{"Order", "payment(card).number", "Order.payment(card).number"},
 		{"Payment", "(card)", "Payment(card)"},
+		{"com.acme.Card", "", `["com.acme.Card"]`},
+		{"com.acme.Card", "number", `["com.acme.Card"].number`},
+		{"com.acme.Tags", "[]", `["com.acme.Tags"][]`},
+		{"Pet", `["user.name"]`, `Pet["user.name"]`},
+		{"Order", `payment("card.v2")`, `Order.payment("card.v2")`},
 	}
 
 	for _, tc := range fieldNames {
@@ -73,7 +108,9 @@ func TestFieldName_SpellsTheSchemaFollowedByThePathInsideIt(t *testing.T) {
 }
 
 func TestMemberKey_IsTheKeyMemberSegmentWrapped(t *testing.T) {
-	assert.Equal(t, "card", model.MemberKey(model.MemberSegment("card")))
+	for _, key := range []string{"card", "card.v2", `a"b.c\`, `"q"`, `"q`, `q"`} {
+		assert.Equal(t, key, model.MemberKey(model.MemberSegment(key)), key)
+	}
 }
 
 func TestCatalogFor_KeepsOnlyTheNamespacesTheBodiesResolveIn(t *testing.T) {

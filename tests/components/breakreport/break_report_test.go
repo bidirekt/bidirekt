@@ -244,6 +244,20 @@ func TestProviderSideFieldBreakPutsTheCheckedProviderFixFirst(t *testing.T) {
 	assert.Equal(t, []restbreakreport.Place{{Method: "GET", Endpoint: "/pets", Interaction: "response 200", Property: "the body", CounterpartField: "Pets"}}, field.Places)
 }
 
+func TestAQuotedNameInAPropertyPath_IsPrintedWithoutEscaping(t *testing.T) {
+	report := fromStoredCheck(model.CompatibilityCheck{
+		ParticipantName: checkedParticipant,
+		EnvironmentName: checkEnvironment,
+		Report: []byte(`{"petstore_api": {"deployable": false, "participantVersion": "1.4.0", "endpoints": {
+			"/pets/*": {"get": {"200": [{"reason": "property_missing_in_provider", "role": "consumer", "details": {"property": "$.owner[\"first.name\"]", "consumerField": "Owner[\"first.name\"]", "propertyType": "string"}}]}}
+		}}}`),
+	}, []model.CompatibilityCheckResult{{CounterpartName: "petstore_api", Role: model.CounterpartProvider, CounterpartVersion: null.StringFrom("1.4.0"), CounterpartParticipantID: null.IntFrom(1)}})
+
+	field := restResources(t, report.Counterparts[0]).Fields[0]
+	assert.Equal(t, `Owner["first.name"]`, field.Field)
+	assert.Equal(t, []restbreakreport.Place{{Method: "GET", Endpoint: "/pets/*", Interaction: "response 200", Property: `"$.owner["first.name"]"`}}, field.Places)
+}
+
 func TestDistinctFieldBreaksCountSeparately(t *testing.T) {
 	report := fromStoredCheck(model.CompatibilityCheck{
 		ParticipantName: checkedParticipant,

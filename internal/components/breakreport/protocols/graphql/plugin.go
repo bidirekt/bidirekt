@@ -139,5 +139,5 @@ func (this checkedOperation) resource() string {
 }
 
 func propertyPathPhrase(path string) string {
-	return fmt.Sprintf("%q", path)
+	return `"` + path + `"`
 }
