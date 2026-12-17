@@ -23,7 +23,7 @@ var interfaceGraph = protocol.Declarations{ExtensionPieces: map[string][]protoco
 func interfaceMember(t *testing.T, name, version, sdl string) *model.PersistedContract {
 	t.Helper()
 
-	declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: name + ".graphqls", Content: interfaceLink + sdl}}, interfaceGraph)
+	declarations, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: name + ".graphqls", Content: interfaceLink + sdl}}, interfaceGraph)
 	require.NoError(t, readErr)
 
 	catalogued := protocol.Declarations{Resources: declarations.Resources}

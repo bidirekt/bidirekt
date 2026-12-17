@@ -35,8 +35,10 @@ var inPetstoreGraph = protocol.Declarations{ExtensionPieces: map[string][]protoc
 	"graphql": {{Source: "graph.yaml", Value: graphqlmodel.Extension{Graph: "petstore_graph", GraphSource: "graph.yaml"}}},
 }}
 
-func readSubgraphSDL(sdl string, yaml protocol.Declarations) (protocol.Declarations, error) {
-	return graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "reviews.graphqls", Content: sdl}}, yaml)
+func readSubgraphSDL(sdl string, bidirekt protocol.Declarations) (protocol.Declarations, error) {
+	declarations, _, err := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "reviews.graphqls", Content: sdl}}, bidirekt)
+
+	return declarations, err
 }
 
 func subgraphSchemaNames(declarations protocol.Declarations) []string {
@@ -49,8 +51,8 @@ func subgraphSchemaNames(declarations protocol.Declarations) []string {
 }
 
 func TestSDLFormat_Federation1_ASubgraphWithoutALink_IsReadWithTheFederation1Directives_WithAndWithoutAGraph(t *testing.T) {
-	for name, yaml := range map[string]protocol.Declarations{"with a graph": inPetstoreGraph, "without a graph": {}} {
-		declarations, err := readSubgraphSDL(federation1ReviewsSDL, yaml)
+	for name, bidirekt := range map[string]protocol.Declarations{"with a graph": inPetstoreGraph, "without a graph": {}} {
+		declarations, err := readSubgraphSDL(federation1ReviewsSDL, bidirekt)
 		require.NoError(t, err, name)
 
 		merged, violations := graphqlcontracts.New().MergeExtensions(declarations.ExtensionPieces["graphql"])
@@ -74,7 +76,7 @@ func TestSDLFormat_Federation1_AGraphOutsideTheNameFormat_IsRefusedAtTheGraphNot
 	)
 
 	_, violations, readErr := interpreter.ToViolations([]model.ContractFile{
-		{Source: "graph.yaml", Content: "provides:\n  graphql:\n    graph: petstore.graph\n"},
+		{Source: "graph.yaml", Content: "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore.graph\n"},
 		{Source: "reviews.graphqls", Content: federation1ReviewsSDL},
 	})
 

@@ -16,16 +16,20 @@ import (
 	"github.com/bidirekt/bidirekt/internal/model"
 )
 
-const yamlFormat = "yaml"
+var bidirektExtensions = []string{".yaml", ".yml"}
 
-var yamlExtensions = []string{".yaml", ".yml"}
+const bidirektMarker = "bidirekt"
 
-// FileFormat reads the contract files of its extensions by what the YAML files of the same contract declare; the
-// error is a read error, answered as the file's own. Its declarations list their schemas in Schemas only: the catalog
-// is built when they are joined with the others.
+// FileFormat reads the contract files routed to it by what the Bidirekt files of the same contract declare: the files
+// of its Extensions, and the .yaml, .yml or ContentExtensions files whose root it Recognizes. The error is a read
+// error, answered as the file's own; violations come with no declarations. Its declarations list their schemas in
+// Schemas only: the catalog is built when they are joined with the others.
 type FileFormat interface {
 	Extensions() []string
-	ToDeclarations(files []model.ContractFile, yaml protocol.Declarations) (protocol.Declarations, error)
+	ContentExtensions() []string
+	Recognizes(root map[string]any) bool
+	Expects() string
+	ToDeclarations(files []model.ContractFile, bidirekt protocol.Declarations) (protocol.Declarations, []violation.Violation, error)
 }
 
 func HasBlankSource(files []model.ContractFile) bool {
@@ -35,32 +39,47 @@ func HasBlankSource(files []model.ContractFile) bool {
 }
 
 type Interpreter struct {
-	registry    *protocol.Registry
-	formats     []FileFormat
-	formatOf    map[string]FileFormat
-	unsupported string
+	registry          *protocol.Registry
+	formats           []FileFormat
+	formatOf          map[string]FileFormat
+	contentExtensions []string
+	expected          []string
+	unsupported       string
 }
 
 func NewInterpreter(registry *protocol.Registry, formats []FileFormat) *Interpreter {
-	extensions := slices.Clone(yamlExtensions)
+	extensions := slices.Clone(bidirektExtensions)
+	contentExtensions := slices.Clone(bidirektExtensions)
 	formatOf := map[string]FileFormat{}
+	expected := []string{}
 
 	for _, format := range formats {
-		for _, extension := range format.Extensions() {
+		for _, extension := range slices.Concat(format.Extensions(), format.ContentExtensions()) {
 			if slices.Contains(extensions, extension) {
 				panic(fmt.Errorf("contract file extension %q is registered twice", extension))
 			}
 
 			extensions = append(extensions, extension)
+		}
+
+		for _, extension := range format.Extensions() {
 			formatOf[extension] = format
+		}
+
+		contentExtensions = append(contentExtensions, format.ContentExtensions()...)
+
+		if format.Expects() != "" {
+			expected = append(expected, format.Expects())
 		}
 	}
 
 	return &Interpreter{
-		registry:    registry,
-		formats:     formats,
-		formatOf:    formatOf,
-		unsupported: strings.Join(extensions[:len(extensions)-1], ", ") + " or " + extensions[len(extensions)-1],
+		registry:          registry,
+		formats:           formats,
+		formatOf:          formatOf,
+		contentExtensions: contentExtensions,
+		expected:          expected,
+		unsupported:       strings.Join(extensions[:len(extensions)-1], ", ") + " or " + extensions[len(extensions)-1],
 	}
 }
 
@@ -95,40 +114,44 @@ func (this *Interpreter) ToViolations(files []model.ContractFile) (extensions ma
 	return declarations.Extensions, violations, readErr
 }
 
-// The shape violations of the YAML win over a format's read error, since a format reads its files by what the YAML
-// declares.
+// The violations of the classification and of the Bidirekt grammar win over a format's read error, since a format
+// reads its files by what the Bidirekt files declare. A format's violations are the answer alone, so the validator never
+// repeats them in Bidirekt terms.
 func (this *Interpreter) toCheckedDeclarations(files []model.ContractFile) (protocol.Declarations, []violation.Violation, error) {
-	fragments, formatFiles, readErr := this.toFragmentsAndFormatFiles(files)
+	fragments, formatFiles, unrecognized, readErr := this.toClassifiedFiles(files)
 	if readErr != nil {
 		return protocol.Declarations{}, nil, readErr
 	}
 
-	var shapeViolations []violation.Violation
+	shapeViolations := unrecognized
 	for _, fragment := range contract.SortedBySource(fragments) {
 		shapeViolations = append(shapeViolations, descriptor.Validate(this.registry.Grammar(), fragment.Document, fragment.Source)...)
 	}
 
 	if len(shapeViolations) > 0 {
-		return protocol.Declarations{}, shapeViolations, nil
+		return protocol.Declarations{}, violation.SortedBySource(shapeViolations), nil
 	}
 
 	declarations := fragmentmapper.ToDeclarations(fragments, this.registry)
-	if len(fragments) > 0 {
-		declarations.Formats = []string{yamlFormat}
-	}
 
+	var formatViolations []violation.Violation
 	formatDeclarations := make([]protocol.Declarations, 0, len(this.formats))
 	for _, format := range this.formats {
 		if len(formatFiles[format]) == 0 {
 			continue
 		}
 
-		read, readErr := format.ToDeclarations(formatFiles[format], declarations)
+		read, violations, readErr := format.ToDeclarations(formatFiles[format], declarations)
 		if readErr != nil {
 			return protocol.Declarations{}, nil, readErr
 		}
 
+		formatViolations = append(formatViolations, violations...)
 		formatDeclarations = append(formatDeclarations, read)
+	}
+
+	if len(formatViolations) > 0 {
+		return protocol.Declarations{}, formatViolations, nil
 	}
 
 	for _, joined := range formatDeclarations {
@@ -143,33 +166,70 @@ func (this *Interpreter) toCheckedDeclarations(files []model.ContractFile) (prot
 	return declarations, violation.SortedByLocation(violations), nil
 }
 
-// toFragmentsAndFormatFiles decodes the YAML files and groups the others by format, failing on the first unreadable file in request order.
-func (this *Interpreter) toFragmentsAndFormatFiles(files []model.ContractFile) ([]contract.Fragment, map[FileFormat][]model.ContractFile, error) {
-	fragments := make([]contract.Fragment, 0, len(files))
-	formatFiles := map[FileFormat][]model.ContractFile{}
+// toClassifiedFiles decodes the Bidirekt files, groups the others by format and refuses the files no format recognizes,
+// failing on the first unreadable file in request order.
+func (this *Interpreter) toClassifiedFiles(files []model.ContractFile) (
+	fragments []contract.Fragment,
+	formatFiles map[FileFormat][]model.ContractFile,
+	unrecognized []violation.Violation,
+	readErr error,
+) {
+	formatFiles = map[FileFormat][]model.ContractFile{}
 
 	for _, file := range files {
 		extension := strings.ToLower(filepath.Ext(file.Source))
 
-		if format, registered := this.formatOf[extension]; registered {
+		if format, routed := this.formatOf[extension]; routed {
 			formatFiles[format] = append(formatFiles[format], file)
 
 			continue
 		}
 
-		if !slices.Contains(yamlExtensions, extension) {
-			return nil, nil, fmt.Errorf("unsupported contract file: %s (expected %s)", file.Source, this.unsupported)
+		if !slices.Contains(this.contentExtensions, extension) {
+			return nil, nil, nil, fmt.Errorf("unsupported contract file: %s (expected %s)", file.Source, this.unsupported)
 		}
 
-		fragment, err := contract.DecodeFragment(file.Source, file.Content)
+		root, err := contract.DecodeRoot(file.Source, file.Content)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 
-		fragments = append(fragments, fragment)
+		if slices.Contains(bidirektExtensions, extension) && root["contract"] == bidirektMarker {
+			fragment, err := contract.DecodeFragment(file.Source, file.Content)
+			if err != nil {
+				return nil, nil, nil, err
+			}
+
+			fragments = append(fragments, fragment)
+
+			continue
+		}
+
+		if format, recognized := this.recognizer(extension, root); recognized {
+			formatFiles[format] = append(formatFiles[format], file)
+
+			continue
+		}
+
+		unrecognized = append(unrecognized, violation.Violation{
+			ErrorCode: "file.unrecognized",
+			Source:    file.Source,
+			Details:   map[string]any{"expected": this.expected},
+		})
 	}
 
-	return fragments, formatFiles, nil
+	return fragments, formatFiles, unrecognized, nil
+}
+
+func (this *Interpreter) recognizer(extension string, root map[string]any) (FileFormat, bool) {
+	for _, format := range this.formats {
+		reads := slices.Contains(bidirektExtensions, extension) || slices.Contains(format.ContentExtensions(), extension)
+		if reads && format.Recognizes(root) {
+			return format, true
+		}
+	}
+
+	return nil, false
 }
 
 func joinDeclarations(declarations, joined protocol.Declarations) protocol.Declarations {

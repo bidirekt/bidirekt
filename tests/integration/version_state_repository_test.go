@@ -9,7 +9,8 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-const versionStateAPIContract = `provides:
+const versionStateAPIContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -17,7 +18,8 @@ const versionStateAPIContract = `provides:
           200: ~
 `
 
-const versionStateWebContract = `consumes:
+const versionStateWebContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:

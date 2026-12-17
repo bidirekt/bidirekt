@@ -15,7 +15,8 @@ const (
 	listEnvironmentPagesReaderPassword = "reader-correct-horse-battery"
 )
 
-const listEnvironmentPagesContract = `provides:
+const listEnvironmentPagesContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:

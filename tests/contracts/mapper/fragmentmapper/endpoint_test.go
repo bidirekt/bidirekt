@@ -17,6 +17,7 @@ import (
 
 func endpointProvidesJSON(endpoint string) string {
 	return `{
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "` + endpoint + `": {

@@ -23,7 +23,8 @@ const unsupportedNotesError = "unsupported contract file: notes.txt (expected .y
 
 var participant = &model.Participant{ID: 7, Name: "pets_service"}
 
-const petsEndpointYAML = `provides:
+const petsEndpointYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -31,7 +32,8 @@ const petsEndpointYAML = `provides:
           200: Pet
 `
 
-const petSchemaYAML = `schemas:
+const petSchemaYAML = `contract: bidirekt
+schemas:
   Pet:
     type: object
     properties:
@@ -39,7 +41,8 @@ const petSchemaYAML = `schemas:
         type: string
 `
 
-const statusOutOfRangeYAML = `provides:
+const statusOutOfRangeYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -284,4 +287,17 @@ func TestToViolations_ValidFiles_ReturnsNoViolation(t *testing.T) {
 
 	require.NoError(t, readErr)
 	assert.Empty(t, violations)
+}
+
+func TestToViolations_YAMLWithoutTheMarker_IsUnrecognized_WithNothingExpectedBeyondTheMarker(t *testing.T) {
+	for _, content := range []string{"provides:\n  rest:\n    /pets:\n      get:\n        responses:\n          200: ~\n", ""} {
+		_, violations, readErr := interpreter.ToViolations([]model.ContractFile{{Source: "api.yaml", Content: content}})
+
+		require.NoError(t, readErr)
+		assert.Equal(t, []violation.Violation{{
+			ErrorCode: "file.unrecognized",
+			Source:    "api.yaml",
+			Details:   map[string]any{"expected": []string{}},
+		}}, violations)
+	}
 }

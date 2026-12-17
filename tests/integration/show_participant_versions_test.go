@@ -14,7 +14,8 @@ const (
 	showParticipantVersionsReaderPassword = "reader-correct-horse-battery"
 )
 
-const showParticipantVersionsAPIContract = `provides:
+const showParticipantVersionsAPIContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -22,7 +23,8 @@ const showParticipantVersionsAPIContract = `provides:
           200: ~
 `
 
-const showParticipantVersionsWebContract = `provides:
+const showParticipantVersionsWebContract = `contract: bidirekt
+provides:
   rest:
     /config:
       get:
@@ -49,7 +51,8 @@ consumes:
             200: ~
 `
 
-const showParticipantVersionsWebConsumerContract = `provides:
+const showParticipantVersionsWebConsumerContract = `contract: bidirekt
+provides:
   rest:
     /reviews:
       get:

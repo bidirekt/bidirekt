@@ -42,7 +42,8 @@ const graphqlCheckWebV2SDL = `type Query {
 }
 `
 
-const graphqlCheckAdminContract = `consumes:
+const graphqlCheckAdminContract = `contract: bidirekt
+consumes:
   petstore_web:
     graphql:
       query:
@@ -51,7 +52,8 @@ schemas:
   Stats: {type: integer}
 `
 
-const graphqlCheckWebV2Contract = `consumes:
+const graphqlCheckWebV2Contract = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -75,7 +77,8 @@ schemas:
   OrderList: {type: array, items: {type: string}}
 `
 
-const graphqlCheckRESTProviderContract = `provides:
+const graphqlCheckRESTProviderContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -85,7 +88,8 @@ schemas:
   Pet: {type: object, properties: {id: {type: string}}}
 `
 
-const graphqlCheckRESTConsumerContract = `consumes:
+const graphqlCheckRESTConsumerContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -219,7 +223,8 @@ func (this *IntegrationSuite) TestShowCheck_AFieldTheGraphQLProviderLacksIsFixed
 	}
 	this.publishForGraphQLCheck("petstore_api", "1.4.0", contractFragment{"schema.graphqls", graphqlCheckAPISDL})
 	this.deployForGraphQLCheck("petstore_api", "1.4.0")
-	this.publishForGraphQLCheck("petstore_web", "2.0.0", contractFragment{"web.yaml", `consumes:
+	this.publishForGraphQLCheck("petstore_web", "2.0.0", contractFragment{"web.yaml", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -257,7 +262,8 @@ type Pet {
 }
 `})
 	this.deployForGraphQLCheck("petstore_api", "1.4.0")
-	this.publishForGraphQLCheck("petstore_web", "2.0.0", contractFragment{"web.yaml", `consumes:
+	this.publishForGraphQLCheck("petstore_web", "2.0.0", contractFragment{"web.yaml", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:

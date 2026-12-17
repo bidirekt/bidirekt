@@ -62,3 +62,17 @@ func TestSortedByLocation_LeavesTheInputUnchanged(t *testing.T) {
 
 	assert.Equal(t, []violation.Violation{{Source: "b.yaml"}, {Source: "a.yaml"}}, violations)
 }
+
+func TestSortedBySource_KeepsTheOrderWithinASource(t *testing.T) {
+	violations := []violation.Violation{
+		{ErrorCode: "schema.duplicate", Path: "z", Source: "b.yaml"},
+		{ErrorCode: "schema.duplicate", Path: "z", Source: "a.yaml"},
+		{ErrorCode: "schema.duplicate", Path: "a", Source: "a.yaml"},
+	}
+
+	assert.Equal(t, []violation.Violation{
+		{ErrorCode: "schema.duplicate", Path: "z", Source: "a.yaml"},
+		{ErrorCode: "schema.duplicate", Path: "a", Source: "a.yaml"},
+		{ErrorCode: "schema.duplicate", Path: "z", Source: "b.yaml"},
+	}, violation.SortedBySource(violations))
+}

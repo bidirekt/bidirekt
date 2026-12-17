@@ -32,7 +32,8 @@ type Review {
 }
 `
 
-const compositionRulesWebContract = `consumes:
+const compositionRulesWebContract = `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -49,7 +50,7 @@ type compositionRulesCheck struct {
 }
 
 func compositionRulesGraphFile() contractFragment {
-	return contractFragment{"graph.yaml", "provides:\n  graphql:\n    graph: petstore_graph\n"}
+	return contractFragment{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore_graph\n"}
 }
 
 func compositionRulesReviews(sdl string) []contractFragment {
@@ -144,7 +145,8 @@ func (this *IntegrationSuite) assertGraphRuleForCompositionRules(apiSDL string, 
   </ul>`)
 }
 
-const compositionRulesIDOnlyWebContract = `consumes:
+const compositionRulesIDOnlyWebContract = `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -207,7 +209,8 @@ func (this *IntegrationSuite) assertLeftOutForCompositionRules(leftOut compositi
 }
 
 func compositionRulesAppContract(pet, schemas string) string {
-	return `consumes:
+	return `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -522,7 +525,8 @@ func (this *IntegrationSuite) TestCompositionRules_AnArgumentContextualInOneSubg
 }
 
 func compositionRulesGreetingWebContract(greeting string) string {
-	return `consumes:
+	return `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -577,7 +581,8 @@ type Pet @key(fields: "id") {
 }
 `
 
-const compositionRulesPetNameContract = `consumes:
+const compositionRulesPetNameContract = `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -589,7 +594,8 @@ schemas:
 `
 
 func compositionRulesReviewedPetContract(pet string) string {
-	return `consumes:
+	return `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -668,7 +674,8 @@ type Pet @key(fields: "id") {
 }
 `, map[string]string{
 		"petstore_web": compositionRulesPetNameContract,
-		"petstore_feed": `consumes:
+		"petstore_feed": `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -713,7 +720,8 @@ type Review @context(name: "review") {
 }
 `, map[string]string{
 		"petstore_web": compositionRulesPetNameContract,
-		"petstore_app": `consumes:
+		"petstore_app": `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:

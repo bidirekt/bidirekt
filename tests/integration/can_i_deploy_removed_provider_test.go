@@ -39,6 +39,7 @@ const removedProviderReason = "provider_resource_removed_but_still_consumed"
 
 const removalCatalogV1Contract = `
 {
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/items": { "get": { "responses": { "200": "Item" } } },
@@ -53,6 +54,7 @@ const removalCatalogV1Contract = `
 
 const removalCatalogV2Contract = `
 {
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/stock": { "get": { "responses": { "200": "Stock" } } }
@@ -65,6 +67,7 @@ const removalCatalogV2Contract = `
 
 const removalCatalogV3Contract = `
 {
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/stock": { "get": { "responses": { "200": "Stock" } } }
@@ -83,6 +86,7 @@ const removalCatalogV3Contract = `
 
 const removalWebV1Contract = `
 {
+  "contract": "bidirekt",
   "consumes": {
     "catalog": {
       "rest": {
@@ -99,6 +103,7 @@ const removalWebV1Contract = `
 
 const removalWebV2Contract = `
 {
+  "contract": "bidirekt",
   "consumes": {
     "catalog": {
       "rest": {
@@ -113,6 +118,7 @@ const removalWebV2Contract = `
 
 const removalWebBreakingContract = `
 {
+  "contract": "bidirekt",
   "consumes": {
     "catalog": {
       "rest": {

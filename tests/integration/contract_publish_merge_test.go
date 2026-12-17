@@ -8,7 +8,8 @@ import (
 
 const frontParticipantBody = `{"participant":"front_app"}`
 
-const invoiceListModuleYAML = `consumes:
+const invoiceListModuleYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -25,7 +26,8 @@ schemas:
         type: string
 `
 
-const invoiceDetailModuleYAML = `consumes:
+const invoiceDetailModuleYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -42,7 +44,8 @@ schemas:
         type: string
 `
 
-const invoiceCreateModuleYAML = `consumes:
+const invoiceCreateModuleYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -58,7 +61,8 @@ schemas:
         type: string
 `
 
-const invoiceImportModuleYAML = `consumes:
+const invoiceImportModuleYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -74,7 +78,8 @@ schemas:
         type: string
 `
 
-const invoiceBothSpellingsYAML = `consumes:
+const invoiceBothSpellingsYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -87,7 +92,8 @@ const invoiceBothSpellingsYAML = `consumes:
             200: InvoiceDetail
 `
 
-const invoiceBothSpellingsSchemasYAML = `schemas:
+const invoiceBothSpellingsSchemasYAML = `contract: bidirekt
+schemas:
   InvoiceList:
     type: object
     properties:
@@ -100,7 +106,8 @@ const invoiceBothSpellingsSchemasYAML = `schemas:
         type: string
 `
 
-const invoiceStringIDModuleYAML = `consumes:
+const invoiceStringIDModuleYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -115,7 +122,8 @@ schemas:
         type: string
 `
 
-const invoiceIntegerIDModuleYAML = `consumes:
+const invoiceIntegerIDModuleYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:

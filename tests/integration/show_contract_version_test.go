@@ -19,7 +19,8 @@ const (
 	contractVersionSchemasSource  = "contracts/schemas.yaml"
 )
 
-const contractVersionProviderContract = `provides:
+const contractVersionProviderContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -33,6 +34,7 @@ schemas:
 `
 
 const contractVersionConsumesFile = `# reads <pets> & "owners"
+contract: bidirekt
 consumes:
   version_api:
     rest:
@@ -47,7 +49,8 @@ consumes:
             200: ~
 `
 
-const contractVersionSchemasFile = `schemas:
+const contractVersionSchemasFile = `contract: bidirekt
+schemas:
   Pet:
     type: object
     properties:
@@ -109,8 +112,8 @@ func (this *IntegrationSuite) TestShowContractVersion_ShowsTheFilesExactlyAsPubl
 	this.Regexp(`<p class="sub">Published <time class="time" datetime="[^"]+Z" title="\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC">\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC</time> <span class="time">· just now</span></p>`, body)
 	this.Contains(body, `<h2 class="h2">Contract <span class="muted">· exactly as published</span></h2><span class="muted">2 files</span>`)
 
-	this.Contains(body, `<span class="path">`+contractVersionConsumesSource+`</span><span class="muted">13 lines · select the text to copy</span>`)
-	this.Contains(body, `<span class="path">`+contractVersionSchemasSource+`</span><span class="muted">6 lines · select the text to copy</span>`)
+	this.Contains(body, `<span class="path">`+contractVersionConsumesSource+`</span><span class="muted">14 lines · select the text to copy</span>`)
+	this.Contains(body, `<span class="path">`+contractVersionSchemasSource+`</span><span class="muted">7 lines · select the text to copy</span>`)
 	this.Less(strings.Index(body, `<span class="path">`+contractVersionConsumesSource), strings.Index(body, `<span class="path">`+contractVersionSchemasSource))
 
 	blocks := contractVersionCodeBlock.FindAllStringSubmatch(body, -1)

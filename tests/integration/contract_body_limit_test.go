@@ -15,13 +15,13 @@ const limitEndpointCount = 200
 // long description, the way a monolith's contract grows.
 func largeContractFragments(paddingBytes int) []contractFragment {
 	endpoints := &strings.Builder{}
-	endpoints.WriteString("provides:\n  rest:\n")
+	endpoints.WriteString("contract: bidirekt\nprovides:\n  rest:\n")
 	for index := range limitEndpointCount {
 		fmt.Fprintf(endpoints, "    /resources/%04d:\n      get:\n        responses:\n          200: Resource\n", index)
 	}
 
 	schemas := fmt.Sprintf(
-		"schemas:\n  Resource:\n    type: object\n    description: %s\n    properties:\n      id:\n        type: string\n",
+		"contract: bidirekt\nschemas:\n  Resource:\n    type: object\n    description: %s\n    properties:\n      id:\n        type: string\n",
 		strings.Repeat("x", paddingBytes),
 	)
 

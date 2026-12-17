@@ -10,7 +10,8 @@ import (
 	restrepository "github.com/bidirekt/bidirekt/internal/repository/protocols/rest"
 )
 
-const enumPetsProviderContract = `provides:
+const enumPetsProviderContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -27,7 +28,8 @@ schemas:
         type: string
 `
 
-const invalidEnumsContract = `provides:
+const invalidEnumsContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:

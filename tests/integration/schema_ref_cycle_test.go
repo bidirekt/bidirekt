@@ -5,7 +5,8 @@ import (
 	"net/http"
 )
 
-const refCycleRESTContract = `consumes:
+const refCycleRESTContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -17,7 +18,8 @@ schemas:
   B: {ref: A}
 `
 
-const refCycleGraphQLContract = `consumes:
+const refCycleGraphQLContract = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:

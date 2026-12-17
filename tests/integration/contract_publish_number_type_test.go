@@ -7,7 +7,8 @@ import (
 
 const numberTypeParticipantBody = `{"participant":"priced_service"}`
 
-const pricedProductYAML = `provides:
+const pricedProductYAML = `contract: bidirekt
+provides:
   rest:
     /products:
       get:

@@ -6,7 +6,8 @@ import (
 	"strings"
 )
 
-const participantNameRuleConsumerYAML = `consumes:
+const participantNameRuleConsumerYAML = `contract: bidirekt
+consumes:
   payments-api:
     rest:
       /payments:

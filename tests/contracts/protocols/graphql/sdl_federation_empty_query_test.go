@@ -44,8 +44,10 @@ var inReviewsGraph = protocol.Declarations{ExtensionPieces: map[string][]protoco
 	"graphql": {{Source: "graph.yaml", Value: graphqlmodel.Extension{Graph: "reviews_graph", GraphSource: "graph.yaml"}}},
 }}
 
-func readEmptyQuerySDL(sdl string, yaml protocol.Declarations) (protocol.Declarations, error) {
-	return graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphql", Content: sdl}}, yaml)
+func readEmptyQuerySDL(sdl string, bidirekt protocol.Declarations) (protocol.Declarations, error) {
+	declarations, _, err := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphql", Content: sdl}}, bidirekt)
+
+	return declarations, err
 }
 
 func emptyQuerySchemaNames(declarations protocol.Declarations) []string {
@@ -66,7 +68,7 @@ func emptyQueryChecksumInAGraph(t *testing.T, sdl string) string {
 	)
 
 	uploaded, violations, readErr, err := interpreter.ToUploadedContract(
-		[]model.ContractFile{{Source: "graph.yaml", Content: "provides:\n  graphql:\n    graph: reviews_graph\n"}, {Source: "schema.graphqls", Content: sdl}},
+		[]model.ContractFile{{Source: "graph.yaml", Content: "contract: bidirekt\nprovides:\n  graphql:\n    graph: reviews_graph\n"}, {Source: "schema.graphqls", Content: sdl}},
 		&model.Participant{ID: 1, Name: "petstore_reviews"},
 		"1.0.0",
 	)
@@ -104,8 +106,8 @@ type Product @key(fields: "id") {
 }
 
 func TestSDLFormat_Federation1_AnEmptyQueryRoot_IsReadWithNoQueryResource_WithAndWithoutAGraph(t *testing.T) {
-	for name, yaml := range map[string]protocol.Declarations{"with a graph": inReviewsGraph, "without a graph": {}} {
-		declarations, err := readEmptyQuerySDL(federationJVMEntitiesOnlySubgraphSDL, yaml)
+	for name, bidirekt := range map[string]protocol.Declarations{"with a graph": inReviewsGraph, "without a graph": {}} {
+		declarations, err := readEmptyQuerySDL(federationJVMEntitiesOnlySubgraphSDL, bidirekt)
 		require.NoError(t, err, name)
 
 		assert.ElementsMatch(t, []string{"Product", "Query", "Review"}, emptyQuerySchemaNames(declarations), name)

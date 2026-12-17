@@ -18,6 +18,7 @@ import (
 const ordersParticipantBody = `{"participant":"orders_service"}`
 
 const ordersContractBody = `{
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/orders": {
@@ -88,7 +89,8 @@ func (this *IntegrationSuite) TestLoadContract_PopulatedOptionalFieldsArePreserv
 	this.Equal("200", resource.Identity.(restmodel.Identity).Status)
 }
 
-const nullableAccountsProviderContract = `provides:
+const nullableAccountsProviderContract = `contract: bidirekt
+provides:
   rest:
     /accounts:
       get:
@@ -105,7 +107,8 @@ schemas:
         type: string
 `
 
-const nullableAccountsConsumerContract = `consumes:
+const nullableAccountsConsumerContract = `contract: bidirekt
+consumes:
   accounts_api:
     rest:
       /accounts:
@@ -217,7 +220,8 @@ func (this *IntegrationSuite) TestContractRepository_OnlyNullabilityChanged_Writ
 	this.True(second.Schemas[model.YAMLNamespace]["Account"]["avatar"].Nullable)
 }
 
-const undescribedBodyProviderContract = `provides:
+const undescribedBodyProviderContract = `contract: bidirekt
+provides:
   rest:
     /files/*:
       get:
@@ -225,7 +229,8 @@ const undescribedBodyProviderContract = `provides:
           200: ~
 `
 
-const describedBodyProviderContract = `provides:
+const describedBodyProviderContract = `contract: bidirekt
+provides:
   rest:
     /files/*:
       get:
@@ -239,7 +244,8 @@ schemas:
         type: string
 `
 
-const undescribedBodyProviderWithHealthContract = `provides:
+const undescribedBodyProviderWithHealthContract = `contract: bidirekt
+provides:
   rest:
     /files/*:
       get:
@@ -257,7 +263,8 @@ schemas:
         type: string
 `
 
-const undescribedBodyConsumerContract = `consumes:
+const undescribedBodyConsumerContract = `contract: bidirekt
+consumes:
   files_api:
     rest:
       /files/*:
@@ -266,7 +273,8 @@ const undescribedBodyConsumerContract = `consumes:
             200: ~
 `
 
-const describedBodyConsumerContract = `consumes:
+const describedBodyConsumerContract = `contract: bidirekt
+consumes:
   files_api:
     rest:
       /files/*:
@@ -431,7 +439,8 @@ func (this *IntegrationSuite) TestContractRepository_RemovedResource_ComesBackRe
 	this.Len(latest.Resources, 1)
 }
 
-const schemaRowsOrdersContract = `provides:
+const schemaRowsOrdersContract = `contract: bidirekt
+provides:
   rest:
     /orders:
       post:
@@ -625,7 +634,7 @@ func (this *IntegrationSuite) TestContractRepository_ReadsByVersion_ReturnEachVe
 
 func schemaRowsExponentialContract(levels int) string {
 	var contract strings.Builder
-	contract.WriteString("provides:\n  rest:\n    /deep:\n      get:\n        responses:\n          200: S0\nschemas:\n")
+	contract.WriteString("contract: bidirekt\nprovides:\n  rest:\n    /deep:\n      get:\n        responses:\n          200: S0\nschemas:\n")
 	for level := 0; level < levels; level++ {
 		fmt.Fprintf(&contract, "  S%d:\n    type: object\n    properties:\n      left:\n        ref: S%d\n      right:\n        ref: S%d\n",
 			level, level+1, level+1)
@@ -649,7 +658,8 @@ func (this *IntegrationSuite) TestContractRepository_ExponentialSchema_WritesOnl
 	this.Equal(model.Schema{"": {Type: "object"}, "left": {Ref: "S1"}, "right": {Ref: "S1"}}, contract.Schemas[model.YAMLNamespace]["S0"])
 }
 
-const schemaRowsAccountsProviderContract = `provides:
+const schemaRowsAccountsProviderContract = `contract: bidirekt
+provides:
   rest:
     /accounts:
       get:
@@ -664,7 +674,8 @@ schemas:
         nullable: %t
 `
 
-const schemaRowsAccountsWebContract = `consumes:
+const schemaRowsAccountsWebContract = `contract: bidirekt
+consumes:
   accounts_api:
     rest:
       /accounts:
@@ -679,7 +690,8 @@ schemas:
         type: string
 `
 
-const schemaRowsAccountsWidgetContract = `consumes:
+const schemaRowsAccountsWidgetContract = `contract: bidirekt
+consumes:
   accounts_api:
     rest:
       /accounts:
@@ -747,7 +759,8 @@ func (this *IntegrationSuite) TestContractRepository_CounterpartReads_CarryTheCa
 	this.Equal(consumers[0].Schemas, counterparts.Consumers[consumer.ProviderHash][0].Schemas)
 }
 
-const registeredNamesOrdersContract = `provides:
+const registeredNamesOrdersContract = `contract: bidirekt
+provides:
   rest:
     /orders:
       get:
@@ -755,7 +768,8 @@ const registeredNamesOrdersContract = `provides:
           204: ~
 `
 
-const registeredNamesBillingContract = `provides:
+const registeredNamesBillingContract = `contract: bidirekt
+provides:
   rest:
     /invoices:
       get:
@@ -763,7 +777,8 @@ const registeredNamesBillingContract = `provides:
           200: ~
 `
 
-const registeredNamesFrontContract = `consumes:
+const registeredNamesFrontContract = `contract: bidirekt
+consumes:
   orders:
     rest:
       /orders:

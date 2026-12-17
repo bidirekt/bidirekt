@@ -16,7 +16,7 @@ const (
 	inputDoorParticipant  = "pets"
 	inputDoorEnvironment  = "production"
 	inputDoorPassword     = "input-door-correct-horse"
-	inputDoorContractYAML = "provides:\n  rest:\n    /pets:\n      get:\n        responses:\n          200: ~\n"
+	inputDoorContractYAML = "contract: bidirekt\nprovides:\n  rest:\n    /pets:\n      get:\n        responses:\n          200: ~\n"
 )
 
 func (this *IntegrationSuite) TestInputDoor_RefusesTextThatIsNotUTF8OrCarriesNUL() {

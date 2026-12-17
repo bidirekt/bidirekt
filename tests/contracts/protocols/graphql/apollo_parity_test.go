@@ -23,7 +23,7 @@ const (
 )
 
 // A subgraph is published with the YAML that puts it in its graph, as publish requires.
-var apolloGraphFile = model.ContractFile{Source: "graph.yaml", Content: "provides:\n  graphql:\n    graph: " + apolloGraph + "\n"}
+var apolloGraphFile = model.ContractFile{Source: "graph.yaml", Content: "contract: bidirekt\nprovides:\n  graphql:\n    graph: " + apolloGraph + "\n"}
 
 type apolloResult struct {
 	Composes bool `json:"composes"`

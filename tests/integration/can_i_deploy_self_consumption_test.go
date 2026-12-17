@@ -25,7 +25,8 @@ type selfConsumptionResponse struct {
 	Results    map[string]selfConsumptionResult `json:"results"`
 }
 
-const selfConsumingPetContract = `provides:
+const selfConsumingPetContract = `contract: bidirekt
+provides:
   rest:
     /pets/*:
       get:
@@ -48,7 +49,8 @@ schemas:
         type: string
 `
 
-const selfConsumingPetAndOwnerContract = `provides:
+const selfConsumingPetAndOwnerContract = `contract: bidirekt
+provides:
   rest:
     /pets/*:
       get:
@@ -84,7 +86,8 @@ schemas:
         type: string
 `
 
-const selfConsumingPetSummaryContract = `provides:
+const selfConsumingPetSummaryContract = `contract: bidirekt
+provides:
   rest:
     /pets/*:
       get:

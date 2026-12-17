@@ -19,7 +19,8 @@ type escapedNamesResponse struct {
 	} `json:"results"`
 }
 
-const escapedNamesProviderV1 = `provides:
+const escapedNamesProviderV1 = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -37,7 +38,8 @@ schemas:
       first.name: { type: string }
 `
 
-const escapedNamesProviderV2 = `provides:
+const escapedNamesProviderV2 = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -54,7 +56,8 @@ schemas:
       last: { type: string }
 `
 
-const escapedNamesConsumer = `consumes:
+const escapedNamesConsumer = `contract: bidirekt
+consumes:
   pets_api:
     rest:
       /pets:

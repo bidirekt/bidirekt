@@ -24,7 +24,7 @@ var overrideGraph = protocol.Declarations{ExtensionPieces: map[string][]protocol
 func overrideMember(t *testing.T, name, version, sdl string) *model.PersistedContract {
 	t.Helper()
 
-	declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: name + ".graphqls", Content: overrideLink + sdl}}, overrideGraph)
+	declarations, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: name + ".graphqls", Content: overrideLink + sdl}}, overrideGraph)
 	require.NoError(t, readErr)
 
 	catalogued := protocol.Declarations{Resources: declarations.Resources}

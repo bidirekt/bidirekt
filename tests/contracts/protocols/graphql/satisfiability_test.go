@@ -24,7 +24,7 @@ var satisfiabilityGraph = protocol.Declarations{ExtensionPieces: map[string][]pr
 func satisfiabilityMember(t *testing.T, name, version, sdl string) *model.PersistedContract {
 	t.Helper()
 
-	declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: name + ".graphqls", Content: satisfiabilityLink + sdl}}, satisfiabilityGraph)
+	declarations, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: name + ".graphqls", Content: satisfiabilityLink + sdl}}, satisfiabilityGraph)
 	require.NoError(t, readErr)
 
 	catalogued := protocol.Declarations{Resources: declarations.Resources}

@@ -14,7 +14,8 @@ const (
 	environmentDeploymentsReaderPassword = "reader-correct-horse-battery"
 )
 
-const environmentDeploymentsContract = `provides:
+const environmentDeploymentsContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:

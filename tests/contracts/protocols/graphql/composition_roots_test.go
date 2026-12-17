@@ -23,7 +23,7 @@ var rootsGraph = protocol.Declarations{ExtensionPieces: map[string][]protocol.Ex
 func rootsMember(t *testing.T, sdl string) *model.PersistedContract {
 	t.Helper()
 
-	declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "api.graphqls", Content: rootsLink + sdl}}, rootsGraph)
+	declarations, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "api.graphqls", Content: rootsLink + sdl}}, rootsGraph)
 	require.NoError(t, readErr)
 
 	catalogued := protocol.Declarations{Resources: declarations.Resources}

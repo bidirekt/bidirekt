@@ -26,7 +26,8 @@ const (
 	checkSectionsProbesStylesheet    = `<link rel="stylesheet" href="/assets/protocols/probes.css">`
 )
 
-const checkSectionsAPIContract = `provides:
+const checkSectionsAPIContract = `contract: bidirekt
+provides:
   rest:
     /pets/*:
       get:
@@ -34,7 +35,8 @@ const checkSectionsAPIContract = `provides:
           200: ~
 `
 
-const checkSectionsReviewsContract = `provides:
+const checkSectionsReviewsContract = `contract: bidirekt
+provides:
   rest:
     /reviews:
       get:
@@ -42,7 +44,8 @@ const checkSectionsReviewsContract = `provides:
           200: ~
 `
 
-const checkSectionsBreakingWebContract = `consumes:
+const checkSectionsBreakingWebContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets/*:
@@ -57,7 +60,8 @@ const checkSectionsBreakingWebContract = `consumes:
             200: ~
 `
 
-const checkSectionsCompatibleWebContract = `consumes:
+const checkSectionsCompatibleWebContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets/*:

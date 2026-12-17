@@ -13,7 +13,8 @@ const protocolModulesParticipantBody = `{"participant":"pets_service"}`
 
 const protocolModulesSDL = "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet {\n  id: ID!\n}\n"
 
-const protocolModulesRESTYAML = `provides:
+const protocolModulesRESTYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -27,7 +28,8 @@ schemas:
         type: string
 `
 
-const protocolModulesGraphQLYAML = `provides:
+const protocolModulesGraphQLYAML = `contract: bidirekt
+provides:
   graphql:
     query:
       pet: {arguments: PetArgs, returns: Pet}
@@ -36,7 +38,8 @@ schemas:
   Pet: {type: object, properties: {id: {type: string}}}
 `
 
-const protocolModulesScalarYAML = `provides:
+const protocolModulesScalarYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -50,7 +53,8 @@ schemas:
         type: scalar
 `
 
-const protocolModulesConsumerYAML = `consumes:
+const protocolModulesConsumerYAML = `contract: bidirekt
+consumes:
   pets_service:
     graphql:
       query:
@@ -69,7 +73,8 @@ const protocolModulesConsumerResults = `{"pets_service": {
 	]}}}
 }}`
 
-const protocolModulesUnionWithPropertiesYAML = `provides:
+const protocolModulesUnionWithPropertiesYAML = `contract: bidirekt
+provides:
   rest:
     /pets/*:
       get:
@@ -87,7 +92,8 @@ schemas:
   Cat: { type: object, properties: { name: { type: string }, lives: { type: integer } } }
 `
 
-const protocolModulesUnionFieldsConsumerYAML = `consumes:
+const protocolModulesUnionFieldsConsumerYAML = `contract: bidirekt
+consumes:
   pets_service:
     rest:
       /pets/*:

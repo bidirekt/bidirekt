@@ -121,7 +121,7 @@ const (
 )
 
 func showGraphGraphFile() contractFragment {
-	return contractFragment{"graph.yaml", "provides:\n  graphql:\n    graph: petstore_graph\n"}
+	return contractFragment{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore_graph\n"}
 }
 
 func showGraphMemberRow(participant, version string) string {

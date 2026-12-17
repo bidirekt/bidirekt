@@ -29,6 +29,7 @@ curl -sL bidirekt.com/demo | sh
 **1. Declare.** Each service keeps a contract in `contracts/`: what it provides and what it reads. This is `petstore_web`, which reads a pet from `petstore_api`:
 
 ```yaml
+contract: bidirekt
 consumes:
   petstore_api:
     rest:

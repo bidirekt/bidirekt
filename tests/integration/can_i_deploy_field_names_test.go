@@ -19,7 +19,8 @@ type fieldNamesResponse struct {
 	Results map[string]fieldNamesResult `json:"results"`
 }
 
-const fieldNamesAPIContract = `provides:
+const fieldNamesAPIContract = `contract: bidirekt
+provides:
   rest:
     /invoices/*:
       get:
@@ -37,7 +38,8 @@ schemas:
       street: { type: string }
 `
 
-const fieldNamesSPAContract = `consumes:
+const fieldNamesSPAContract = `contract: bidirekt
+consumes:
   invoices_api:
     rest:
       /invoices/*:

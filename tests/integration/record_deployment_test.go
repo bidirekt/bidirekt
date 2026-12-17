@@ -19,6 +19,7 @@ const (
 
 const apiV1ContractBody = `
 {
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/things": {
@@ -42,6 +43,7 @@ const apiV1ContractBody = `
 
 const apiV2ContractBody = `
 {
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/things": {

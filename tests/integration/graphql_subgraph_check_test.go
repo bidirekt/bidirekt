@@ -38,7 +38,8 @@ type Pet @key(fields: "id") {
 }
 `
 
-const subgraphCheckWebContract = `consumes:
+const subgraphCheckWebContract = `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -85,7 +86,7 @@ func (this *IntegrationSuite) setUpSubgraphCheck(participants ...string) {
 }
 
 func subgraphCheckGraphFile(graph string) contractFragment {
-	return contractFragment{"graph.yaml", "provides:\n  graphql:\n    graph: " + graph + "\n"}
+	return contractFragment{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: " + graph + "\n"}
 }
 
 func (this *IntegrationSuite) deploySubgraphCheckEnvironment() {
@@ -226,7 +227,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphLeavingTheGraph
 	}}`)
 }
 
-const subgraphCheckAdminContract = `consumes:
+const subgraphCheckAdminContract = `contract: bidirekt
+consumes:
   other_graph:
     graphql:
       query:
@@ -267,7 +269,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphSwitchingGraphs
 func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphEnteringTheGraph_IsComposedWithoutADeployedVersion() {
 	this.setUpSubgraphCheck("petstore_api", "petstore_reviews", "petstore_web")
 	this.publishForSubgraphCheck("petstore_api", "1.4.0", subgraphCheckGraphFile(subgraphCheckGraph), contractFragment{"api.graphqls", subgraphCheckAPISDL})
-	this.publishForSubgraphCheck("petstore_web", "3.0.0", contractFragment{"web.yaml", `consumes:
+	this.publishForSubgraphCheck("petstore_web", "3.0.0", contractFragment{"web.yaml", `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -300,7 +303,8 @@ schemas:
 func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphTakingAFieldOutOfTheGraph_IsRemovedButStillConsumed() {
 	this.deploySubgraphCheckEnvironment()
 	this.mustPostForSubgraphCheck("/api/participants", `{"participant":"petstore_feed"}`)
-	this.publishForSubgraphCheck("petstore_feed", "1.0.0", contractFragment{"feed.yaml", `consumes:
+	this.publishForSubgraphCheck("petstore_feed", "1.0.0", contractFragment{"feed.yaml", `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -386,7 +390,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_ABreakTheDeployedGraphAl
 	this.setUpSubgraphCheck("petstore_api", "petstore_reviews", "petstore_web")
 	this.publishForSubgraphCheck("petstore_api", "1.4.0", subgraphCheckGraphFile(subgraphCheckGraph), contractFragment{"api.graphqls", subgraphCheckAPISDL})
 	this.publishForSubgraphCheck("petstore_reviews", "2.0.0", subgraphCheckGraphFile(subgraphCheckGraph), contractFragment{"reviews.graphqls", subgraphCheckReviewsSDL})
-	this.publishForSubgraphCheck("petstore_web", "3.0.0", contractFragment{"web.yaml", `consumes:
+	this.publishForSubgraphCheck("petstore_web", "3.0.0", contractFragment{"web.yaml", `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -437,7 +442,8 @@ type Money @shareable {
   amount: String!
 }
 `})
-	this.publishForSubgraphCheck("petstore_web", "3.0.0", contractFragment{"web.yaml", `consumes:
+	this.publishForSubgraphCheck("petstore_web", "3.0.0", contractFragment{"web.yaml", `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -457,7 +463,8 @@ schemas:
 	}, true, `{}`)
 }
 
-const subgraphCheckAPIReadingItsGraph = `consumes:
+const subgraphCheckAPIReadingItsGraph = `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -558,7 +565,8 @@ type Money @shareable {
 }
 `
 
-const subgraphCheckWebReadingNameAndAgeAsText = `consumes:
+const subgraphCheckWebReadingNameAndAgeAsText = `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -690,7 +698,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphCandidate_Never
 	this.setUpSubgraphCheck("petstore_api", "petstore_reviews", "petstore_web")
 	this.publishForSubgraphCheck("petstore_api", "1.4.0", subgraphCheckGraphFile(subgraphCheckGraph), contractFragment{"api.graphqls", subgraphCheckAPISDL})
 	this.publishForSubgraphCheck("petstore_reviews", "2.0.0", subgraphCheckGraphFile(subgraphCheckGraph), contractFragment{"reviews.graphqls", subgraphCheckReviewsSDL})
-	this.publishForSubgraphCheck("petstore_web", "3.0.0", contractFragment{"web.yaml", `consumes:
+	this.publishForSubgraphCheck("petstore_web", "3.0.0", contractFragment{"web.yaml", `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:

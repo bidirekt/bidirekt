@@ -16,7 +16,8 @@ type interactionNotFoundResponse struct {
 	Results    map[string]interactionNotFoundResult `json:"results"`
 }
 
-const interactionNotFoundProviderYAML = `provides:
+const interactionNotFoundProviderYAML = `contract: bidirekt
+provides:
   rest:
     /newsletter/unsubscribe:
       post:
@@ -32,7 +33,8 @@ const interactionNotFoundProviderYAML = `provides:
         request: ~
 `
 
-const interactionNotFoundProviderAnswering200YAML = `provides:
+const interactionNotFoundProviderAnswering200YAML = `contract: bidirekt
+provides:
   rest:
     /newsletter/unsubscribe:
       post:
@@ -41,7 +43,8 @@ const interactionNotFoundProviderAnswering200YAML = `provides:
           204: ~
 `
 
-const interactionNotFoundConsumerYAML = `consumes:
+const interactionNotFoundConsumerYAML = `contract: bidirekt
+consumes:
   api:
     rest:
       /newsletter/unsubscribe:
@@ -82,7 +85,8 @@ const interactionNotFoundConsumerEndpoints = `{
   }
 }`
 
-const interactionNotFoundUnsubscribeConsumerYAML = `consumes:
+const interactionNotFoundUnsubscribeConsumerYAML = `contract: bidirekt
+consumes:
   api:
     rest:
       /newsletter/unsubscribe:
@@ -91,7 +95,8 @@ const interactionNotFoundUnsubscribeConsumerYAML = `consumes:
             200: ~
 `
 
-const interactionNotFoundPetsProviderYAML = `provides:
+const interactionNotFoundPetsProviderYAML = `contract: bidirekt
+provides:
   rest:
     /newsletter/unsubscribe:
       post:
@@ -109,7 +114,8 @@ schemas:
         type: string
 `
 
-const interactionNotFoundPetsConsumerYAML = `consumes:
+const interactionNotFoundPetsConsumerYAML = `contract: bidirekt
+consumes:
   api:
     rest:
       /newsletter/unsubscribe:

@@ -6,7 +6,8 @@ import (
 	"net/http"
 )
 
-const subgraphGraphYAML = `provides:
+const subgraphGraphYAML = `contract: bidirekt
+provides:
   graphql:
     graph: petstore_graph
 `
@@ -115,7 +116,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 		{
 			name: "a graph outside the participant name format",
 			fragments: []contractFragment{
-				{"graph.yaml", "provides:\n  graphql:\n    graph: Petstore-Graph\n"},
+				{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: Petstore-Graph\n"},
 				{"schema.graphqls", subgraphSDL},
 			},
 			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"Petstore-Graph","error":"must be lowercase letters and digits, words joined by _ or -"}}`,
@@ -123,7 +124,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 		{
 			name: "a Federation 1 SDL with a graph outside the participant name format",
 			fragments: []contractFragment{
-				{"graph.yaml", "provides:\n  graphql:\n    graph: petstore.graph\n"},
+				{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore.graph\n"},
 				{"schema.graphqls", subgraphFederation1SDL},
 			},
 			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore.graph","error":"must be lowercase letters and digits, words joined by _ or -"}}`,
@@ -131,7 +132,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 		{
 			name: "a federated SDL extending a Query no file defines, with a graph outside the participant name format",
 			fragments: []contractFragment{
-				{"graph.yaml", "provides:\n  graphql:\n    graph: petstore.graph\n"},
+				{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore.graph\n"},
 				{"schema.graphqls", subgraphExtendingQuerySDL},
 			},
 			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore.graph","error":"must be lowercase letters and digits, words joined by _ or -"}}`,
@@ -140,7 +141,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 			name: "two YAML files with different graphs",
 			fragments: []contractFragment{
 				{"api.yaml", subgraphGraphYAML},
-				{"graph.yaml", "provides:\n  graphql:\n    graph: orders_graph\n"},
+				{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: orders_graph\n"},
 				{"schema.graphqls", subgraphSDL},
 			},
 			violation: `{"code":"graph.conflict","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"orders_graph","declaredIn":"api.yaml","declared":"petstore_graph"}}`,
@@ -148,7 +149,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 		{
 			name: "a graph named after a participant",
 			fragments: []contractFragment{
-				{"graph.yaml", "provides:\n  graphql:\n    graph: petstore_web\n"},
+				{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore_web\n"},
 				{"schema.graphqls", subgraphSDL},
 			},
 			violation: `{"code":"graph.name_taken","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore_web"}}`,
@@ -189,7 +190,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Validate_AnswersTheSameNa
 	this.Require().Equal(http.StatusOK, status, body)
 
 	status, body = this.validateSubgraph("production",
-		contractFragment{"graph.yaml", "provides:\n  graphql:\n    graph: petstore_web\n"},
+		contractFragment{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore_web\n"},
 		contractFragment{"schema.graphqls", subgraphSDL},
 	)
 
@@ -204,7 +205,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_ValidateWithoutParticipan
 	requestBody, err := json.Marshal(struct {
 		Contracts []contractFragment `json:"contracts"`
 	}{[]contractFragment{
-		{"graph.yaml", "provides:\n  graphql:\n    graph: petstore_web\n"},
+		{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore_web\n"},
 		{"schema.graphqls", subgraphSDL},
 	}})
 	this.Require().NoError(err)
@@ -277,7 +278,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_AVersionThatChangesOnlyTh
 		contractFragment{"schema.graphqls", subgraphSDL},
 	)
 	this.mustPublishSubgraph("2",
-		contractFragment{"graph.yaml", "provides:\n  graphql:\n    graph: orders_graph\n"},
+		contractFragment{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: orders_graph\n"},
 		contractFragment{"schema.graphqls", subgraphSDL},
 	)
 

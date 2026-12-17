@@ -18,7 +18,8 @@ type anyTypeResponse struct {
 	} `json:"results"`
 }
 
-const anyTypeProvider = `provides:
+const anyTypeProvider = `contract: bidirekt
+provides:
   rest:
     /events:
       post:
@@ -44,7 +45,8 @@ schemas:
       name: { type: string }
 `
 
-const anyTypeConsumerReadingAny = `consumes:
+const anyTypeConsumerReadingAny = `contract: bidirekt
+consumes:
   events_api:
     rest:
       /events:
@@ -69,7 +71,8 @@ schemas:
         values: { type: any }
 `
 
-const anyTypeConsumerReadingAString = `consumes:
+const anyTypeConsumerReadingAString = `contract: bidirekt
+consumes:
   events_api:
     rest:
       /events:
@@ -83,7 +86,8 @@ schemas:
       payload: { type: string }
 `
 
-const anyTypeProviderOfANullableAndAnOptionalAny = `provides:
+const anyTypeProviderOfANullableAndAnOptionalAny = `contract: bidirekt
+provides:
   rest:
     /events:
       get:
@@ -97,7 +101,8 @@ schemas:
       trace: { type: any, optional: true }
 `
 
-const anyTypeConsumerReadingANonNullableAny = `consumes:
+const anyTypeConsumerReadingANonNullableAny = `contract: bidirekt
+consumes:
   events_api:
     rest:
       /events:
@@ -111,7 +116,8 @@ schemas:
       payload: { type: any }
 `
 
-const anyTypeConsumerReadingARequiredAny = `consumes:
+const anyTypeConsumerReadingARequiredAny = `contract: bidirekt
+consumes:
   events_api:
     rest:
       /events:
@@ -125,7 +131,8 @@ schemas:
       trace: { type: any }
 `
 
-const anyTypeProviderOfAnAnyRoot = `provides:
+const anyTypeProviderOfAnAnyRoot = `contract: bidirekt
+provides:
   rest:
     /events:
       get:
@@ -135,7 +142,8 @@ schemas:
   Payload: { type: any }
 `
 
-const anyTypeConsumerReadingTheRootAsAnObject = `consumes:
+const anyTypeConsumerReadingTheRootAsAnObject = `contract: bidirekt
+consumes:
   events_api:
     rest:
       /events:
@@ -149,7 +157,8 @@ schemas:
       kind: { type: string }
 `
 
-const anyTypeConsumerReadingTheRootAsAny = `consumes:
+const anyTypeConsumerReadingTheRootAsAny = `contract: bidirekt
+consumes:
   events_api:
     rest:
       /events:

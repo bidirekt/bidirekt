@@ -7,7 +7,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const patchRouteProviderContract = `provides:
+const patchRouteProviderContract = `contract: bidirekt
+provides:
   rest:
     /pets/*:
       patch:
@@ -29,7 +30,8 @@ schemas:
         type: string
 `
 
-const patchRouteConsumerContract = `consumes:
+const patchRouteConsumerContract = `contract: bidirekt
+consumes:
   pets_api:
     rest:
       /pets/*:

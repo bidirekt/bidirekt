@@ -30,7 +30,8 @@ func contractDocument(t *testing.T, source string) any {
 }
 
 func TestContract_AValidContractHasNoViolation(t *testing.T) {
-	source := `provides:
+	source := `contract: bidirekt
+provides:
   rest:
     "/todos":
       get:
@@ -116,7 +117,8 @@ func TestContract_EachSideTakesOnlyItsOwnGrammar(t *testing.T) {
 }
 
 func TestContract_PatchWithRequestAndResponses_IsAcceptedInProvidesAndConsumes(t *testing.T) {
-	source := `provides:
+	source := `contract: bidirekt
+provides:
   rest:
     /pets/*:
       patch:
@@ -150,7 +152,8 @@ schemas:
 }
 
 func TestContract_FiveErrorsInOnePass(t *testing.T) {
-	source := `provides:
+	source := `contract: bidirekt
+provides:
   rest:
     /pets:
       options:
@@ -204,7 +207,7 @@ schemas:
 }
 
 func TestContract_MessageIsAnUnknownKey(t *testing.T) {
-	violations := descriptor.Validate(contractGrammar, contractDocument(t, "provides:\n  message:\n    greeting: hello\n"), "api.yaml")
+	violations := descriptor.Validate(contractGrammar, contractDocument(t, "contract: bidirekt\nprovides:\n  message:\n    greeting: hello\n"), "api.yaml")
 
 	require.Len(t, violations, 1)
 	assert.Equal(t, "key.unknown", violations[0].ErrorCode)
@@ -212,7 +215,7 @@ func TestContract_MessageIsAnUnknownKey(t *testing.T) {
 }
 
 func TestContract_EmptySchemaIsAnInvalidType(t *testing.T) {
-	violations := descriptor.Validate(contractGrammar, contractDocument(t, "schemas:\n  Pet: {}\n"), "api.yaml")
+	violations := descriptor.Validate(contractGrammar, contractDocument(t, "contract: bidirekt\nschemas:\n  Pet: {}\n"), "api.yaml")
 
 	require.Len(t, violations, 1)
 	assert.Equal(t, "schema.invalid_type", violations[0].ErrorCode)
@@ -222,7 +225,7 @@ func TestContract_EmptySchemaIsAnInvalidType(t *testing.T) {
 }
 
 func TestContract_NullSchemaIsAnInvalidType(t *testing.T) {
-	violations := descriptor.Validate(contractGrammar, contractDocument(t, "schemas:\n  Pet:\n"), "api.yaml")
+	violations := descriptor.Validate(contractGrammar, contractDocument(t, "contract: bidirekt\nschemas:\n  Pet:\n"), "api.yaml")
 
 	require.Len(t, violations, 1)
 	assert.Equal(t, "schema.invalid_type", violations[0].ErrorCode)
@@ -230,7 +233,7 @@ func TestContract_NullSchemaIsAnInvalidType(t *testing.T) {
 }
 
 func TestContract_NonBooleanOptionalIsAnInvalidKind(t *testing.T) {
-	source := "schemas:\n  Pet:\n    type: object\n    properties:\n      id:\n        type: string\n        optional: maybe\n"
+	source := "contract: bidirekt\nschemas:\n  Pet:\n    type: object\n    properties:\n      id:\n        type: string\n        optional: maybe\n"
 
 	violations := descriptor.Validate(contractGrammar, contractDocument(t, source), "api.yaml")
 
@@ -243,7 +246,7 @@ func TestContract_NonBooleanOptionalIsAnInvalidKind(t *testing.T) {
 func TestContract_OptionalOnANamedSchemaIsNotAllowed(t *testing.T) {
 	for _, optional := range []string{"true", "false"} {
 		t.Run(optional, func(t *testing.T) {
-			source := "schemas:\n  Pet:\n    type: object\n    optional: " + optional + "\n    properties:\n      id:\n        type: string\n"
+			source := "contract: bidirekt\nschemas:\n  Pet:\n    type: object\n    optional: " + optional + "\n    properties:\n      id:\n        type: string\n"
 
 			violations := descriptor.Validate(contractGrammar, contractDocument(t, source), "api.yaml")
 
@@ -262,7 +265,7 @@ func TestContract_NullOptionalOrNullableOnANamedSchemaIsValid(t *testing.T) {
 		"nullable":      "nullable: true",
 	} {
 		t.Run(name, func(t *testing.T) {
-			source := "schemas:\n  Pet:\n    type: object\n    " + flag + "\n    properties:\n      id:\n        type: string\n"
+			source := "contract: bidirekt\nschemas:\n  Pet:\n    type: object\n    " + flag + "\n    properties:\n      id:\n        type: string\n"
 
 			violations := descriptor.Validate(contractGrammar, contractDocument(t, source), "api.yaml")
 
@@ -287,7 +290,7 @@ func TestContract_RootThatIsNotAMappingIsAnInvalidKind(t *testing.T) {
 }
 
 func TestContract_DecodedJSONFollowsTheSamePath(t *testing.T) {
-	source := `{"provides": {"rest": {"/pets": {"get": {"responses": {"200": "Pet", "600": "Nope"}}}}}}`
+	source := `{"contract": "bidirekt","provides": {"rest": {"/pets": {"get": {"responses": {"200": "Pet", "600": "Nope"}}}}}}`
 
 	violations := descriptor.Validate(contractGrammar, contractDocument(t, source), "api.yaml")
 
@@ -298,7 +301,8 @@ func TestContract_DecodedJSONFollowsTheSamePath(t *testing.T) {
 }
 
 func TestContract_EndpointWithAParameterIsRejectedInProvidesAndConsumes(t *testing.T) {
-	source := `provides:
+	source := `contract: bidirekt
+provides:
   rest:
     "/users/{userId}":
       get:
@@ -329,7 +333,8 @@ consumes:
 }
 
 func TestContract_InvalidServiceNameStopsTheDescent(t *testing.T) {
-	source := `consumes:
+	source := `contract: bidirekt
+consumes:
   "Bad;Svc":
     rest:
       "/users/{id}":
@@ -352,7 +357,7 @@ func TestContract_PropertyNameWithASemicolonIsRejected(t *testing.T) {
 		";y":  "schemas;Pet;properties;;y",
 	} {
 		t.Run(name, func(t *testing.T) {
-			source := "schemas:\n  Pet:\n    type: object\n    properties:\n      \"" + name + "\":\n        type: string\n"
+			source := "contract: bidirekt\nschemas:\n  Pet:\n    type: object\n    properties:\n      \"" + name + "\":\n        type: string\n"
 
 			violations := descriptor.Validate(contractGrammar, contractDocument(t, source), "api.yaml")
 
@@ -366,7 +371,7 @@ func TestContract_PropertyNameWithASemicolonIsRejected(t *testing.T) {
 }
 
 func TestContract_PropertyAndSchemaNamesWithReservedPathCharactersAreAccepted(t *testing.T) {
-	source := "schemas:\n" +
+	source := "contract: bidirekt\nschemas:\n" +
 		"  com.acme.Card:\n    type: object\n    properties:\n" +
 		"      user.name: { type: string }\n" +
 		"      tags[]: { type: string }\n" +
@@ -377,7 +382,7 @@ func TestContract_PropertyAndSchemaNamesWithReservedPathCharactersAreAccepted(t 
 }
 
 func TestContract_EmptyPropertyNameIsRejected(t *testing.T) {
-	source := "schemas:\n  Pet:\n    type: object\n    properties:\n      \"\":\n        type: string\n"
+	source := "contract: bidirekt\nschemas:\n  Pet:\n    type: object\n    properties:\n      \"\":\n        type: string\n"
 
 	violations := descriptor.Validate(contractGrammar, contractDocument(t, source), "api.yaml")
 
@@ -388,7 +393,8 @@ func TestContract_EmptyPropertyNameIsRejected(t *testing.T) {
 }
 
 func TestContract_PropertyNameWithAControlCharacterIsRejected(t *testing.T) {
-	source := `schemas:
+	source := `contract: bidirekt
+schemas:
   Pet:
     type: object
     properties:
@@ -410,7 +416,7 @@ func TestContract_PropertyNameWithAControlCharacterIsRejected(t *testing.T) {
 }
 
 func TestContract_RejectedPropertyIsReportedOnlyByItsName(t *testing.T) {
-	source := "schemas:\n  Pet:\n    type: object\n    properties:\n      user;name:\n        type: decimal\n"
+	source := "contract: bidirekt\nschemas:\n  Pet:\n    type: object\n    properties:\n      user;name:\n        type: decimal\n"
 
 	violations := descriptor.Validate(contractGrammar, contractDocument(t, source), "api.yaml")
 
@@ -420,7 +426,7 @@ func TestContract_RejectedPropertyIsReportedOnlyByItsName(t *testing.T) {
 }
 
 func TestContract_SchemaNameWithASemicolonIsRejected(t *testing.T) {
-	source := "schemas:\n  Pet;v2:\n    type: object\n    properties:\n      id:\n        type: string\n"
+	source := "contract: bidirekt\nschemas:\n  Pet;v2:\n    type: object\n    properties:\n      id:\n        type: string\n"
 
 	violations := descriptor.Validate(contractGrammar, contractDocument(t, source), "api.yaml")
 
@@ -432,7 +438,7 @@ func TestContract_SchemaNameWithASemicolonIsRejected(t *testing.T) {
 }
 
 func TestContract_EmptySchemaNameIsRejected(t *testing.T) {
-	source := "schemas:\n  \"\":\n    type: object\n    properties:\n      id:\n        type: string\n"
+	source := "contract: bidirekt\nschemas:\n  \"\":\n    type: object\n    properties:\n      id:\n        type: string\n"
 
 	violations := descriptor.Validate(contractGrammar, contractDocument(t, source), "api.yaml")
 
@@ -443,7 +449,8 @@ func TestContract_EmptySchemaNameIsRejected(t *testing.T) {
 }
 
 func TestContract_SchemaNameWithAControlCharacterIsRejected(t *testing.T) {
-	source := `schemas:
+	source := `contract: bidirekt
+schemas:
   "Pet\x00":
     type: object
     properties:
@@ -460,7 +467,8 @@ func TestContract_SchemaNameWithAControlCharacterIsRejected(t *testing.T) {
 }
 
 func TestContract_RejectedSchemaIsReportedOnlyByItsName(t *testing.T) {
-	source := `provides:
+	source := `contract: bidirekt
+provides:
   rest:
     /pets:
       post:

@@ -19,7 +19,8 @@ import (
 	restmodel "github.com/bidirekt/bidirekt/internal/model/protocols/rest"
 )
 
-const validEndpointsYAML = `provides:
+const validEndpointsYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -38,7 +39,8 @@ consumes:
             200: Invoice
 `
 
-const validSchemasYAML = `schemas:
+const validSchemasYAML = `contract: bidirekt
+schemas:
   Pet:
     type: object
     properties:
@@ -51,7 +53,8 @@ const validSchemasYAML = `schemas:
         type: integer
 `
 
-const unresolvedNamesYAML = `provides:
+const unresolvedNamesYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -69,7 +72,8 @@ consumes:
             200: Vanished
 `
 
-const unreachedRefYAML = `schemas:
+const unreachedRefYAML = `contract: bidirekt
+schemas:
   Invoice:
     type: object
     properties:
@@ -81,7 +85,8 @@ const unreachedRefYAML = `schemas:
           ref: Line
 `
 
-const refBehindRefYAML = `schemas:
+const refBehindRefYAML = `contract: bidirekt
+schemas:
   Pets:
     type: array
     items:
@@ -93,14 +98,16 @@ const refBehindRefYAML = `schemas:
         ref: Ghost
 `
 
-const unresolvedMapValuesRefYAML = `schemas:
+const unresolvedMapValuesRefYAML = `contract: bidirekt
+schemas:
   Prices:
     type: map
     values:
       ref: Price
 `
 
-const unresolvedNestedMapValuesRefsYAML = `schemas:
+const unresolvedNestedMapValuesRefsYAML = `contract: bidirekt
+schemas:
   Catalog:
     type: object
     properties:
@@ -122,19 +129,22 @@ const unresolvedNestedMapValuesRefsYAML = `schemas:
         ref: Price
 `
 
-const unresolvedWholeSchemaRefYAML = `schemas:
+const unresolvedWholeSchemaRefYAML = `contract: bidirekt
+schemas:
   Order:
     ref: Missing
 `
 
-const unresolvedArrayItemsRefYAML = `schemas:
+const unresolvedArrayItemsRefYAML = `contract: bidirekt
+schemas:
   Tags:
     type: array
     items:
       ref: Missing
 `
 
-const cyclicSchemasYAML = `schemas:
+const cyclicSchemasYAML = `contract: bidirekt
+schemas:
   Pet:
     type: object
     properties:
@@ -147,7 +157,8 @@ const cyclicSchemasYAML = `schemas:
         ref: Pet
 `
 
-const selfReferencingCommentYAML = `schemas:
+const selfReferencingCommentYAML = `contract: bidirekt
+schemas:
   Comment:
     type: object
     properties:
@@ -157,7 +168,8 @@ const selfReferencingCommentYAML = `schemas:
           ref: Comment
 `
 
-const nodeChildrenMapCycleYAML = `schemas:
+const nodeChildrenMapCycleYAML = `contract: bidirekt
+schemas:
   Node:
     type: object
     properties:
@@ -167,7 +179,8 @@ const nodeChildrenMapCycleYAML = `schemas:
           ref: Node
 `
 
-const postUserCycleYAML = `schemas:
+const postUserCycleYAML = `contract: bidirekt
+schemas:
   Post:
     type: object
     properties:
@@ -182,7 +195,8 @@ const postUserCycleYAML = `schemas:
           ref: Post
 `
 
-const feedReachingCommentCycleYAML = `schemas:
+const feedReachingCommentCycleYAML = `contract: bidirekt
+schemas:
   Feed:
     type: object
     properties:
@@ -200,12 +214,14 @@ const feedReachingCommentCycleYAML = `schemas:
         ref: Comment
 `
 
-const loopYAML = `schemas:
+const loopYAML = `contract: bidirekt
+schemas:
   Loop:
     ref: Loop
 `
 
-const refCycleYAML = `schemas:
+const refCycleYAML = `contract: bidirekt
+schemas:
   B:
     ref: A
   A:
@@ -217,7 +233,8 @@ const refCycleYAML = `schemas:
         ref: A
 `
 
-const refCycleReachedByAChainYAML = `schemas:
+const refCycleReachedByAChainYAML = `contract: bidirekt
+schemas:
   Entry:
     ref: Middle
   Middle:
@@ -228,7 +245,8 @@ const refCycleReachedByAChainYAML = `schemas:
     ref: Ring
 `
 
-const nullableRefCycleYAML = `schemas:
+const nullableRefCycleYAML = `contract: bidirekt
+schemas:
   MaybePet:
     ref: Pet
     nullable: true
@@ -236,7 +254,8 @@ const nullableRefCycleYAML = `schemas:
     ref: MaybePet
 `
 
-const longRefChainYAML = `schemas:
+const longRefChainYAML = `contract: bidirekt
+schemas:
   Feed:
     type: object
     properties:
@@ -268,7 +287,8 @@ const longRefChainYAML = `schemas:
         type: string
 `
 
-const siblingBranchesYAML = `schemas:
+const siblingBranchesYAML = `contract: bidirekt
+schemas:
   Post:
     type: object
     properties:
@@ -283,7 +303,8 @@ const siblingBranchesYAML = `schemas:
         type: string
 `
 
-const petsResponseYAML = `provides:
+const petsResponseYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -291,7 +312,8 @@ const petsResponseYAML = `provides:
           200: Pet
 `
 
-const petsRequestYAML = `provides:
+const petsRequestYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       post:
@@ -300,7 +322,8 @@ const petsRequestYAML = `provides:
           201: Pet
 `
 
-const invoicesConsumerYAML = `consumes:
+const invoicesConsumerYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -309,7 +332,8 @@ const invoicesConsumerYAML = `consumes:
             200: Invoice
 `
 
-const invoiceStringConsumerYAML = `consumes:
+const invoiceStringConsumerYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -324,7 +348,8 @@ schemas:
         type: string
 `
 
-const invoiceIntegerConsumerYAML = `consumes:
+const invoiceIntegerConsumerYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -361,7 +386,7 @@ func validateFiles(t *testing.T, files ...validatedFile) []violation.Violation {
 func deepInlinePetYAML(levels int) string {
 	var source strings.Builder
 
-	source.WriteString("schemas:\n  Pet:\n")
+	source.WriteString("contract: bidirekt\nschemas:\n  Pet:\n")
 	indent := "    "
 
 	for level := 1; level <= levels; level++ {
@@ -582,8 +607,8 @@ func TestValidate_RefCyclesAcrossFiles_ReportAtTheFirstNameWhereItIsWritten(t *t
 			Details:   map[string]any{"schemas": []string{"A", "B"}},
 		},
 	}, validateFiles(t,
-		validatedFile{"b.yaml", "schemas:\n  B:\n    ref: A\n"},
-		validatedFile{"a.yaml", "schemas:\n  A:\n    ref: B\n"},
+		validatedFile{"b.yaml", "contract: bidirekt\nschemas:\n  B:\n    ref: A\n"},
+		validatedFile{"a.yaml", "contract: bidirekt\nschemas:\n  A:\n    ref: B\n"},
 	))
 }
 
@@ -669,7 +694,8 @@ func TestValidate_DuplicateConsumedResource_ReportsNothing(t *testing.T) {
 }
 
 func TestValidate_BothProvidedSpellingsInOneFile_ReportsDuplicateResource(t *testing.T) {
-	bothSpellings := `provides:
+	bothSpellings := `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -700,7 +726,8 @@ schemas:
 }
 
 func TestValidate_BothConsumedSpellingsInOneFile_ReportsNothing(t *testing.T) {
-	bothSpellings := `consumes:
+	bothSpellings := `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -747,7 +774,8 @@ func TestValidate_ConsumedResourceWithConflictingTypes_NamesBothDeclarations(t *
 }
 
 func TestValidate_ConsumedPropertyAsAMapAndAsAnObject_IsATypeConflict(t *testing.T) {
-	const asAMap = `consumes:
+	const asAMap = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -763,7 +791,8 @@ schemas:
         values:
           type: integer
 `
-	const asAnObject = `consumes:
+	const asAnObject = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -803,7 +832,8 @@ schemas:
 }
 
 func TestValidate_ConsumedResourceWithConflictingTypesInOneFile_NamesTheFileTwice(t *testing.T) {
-	bothSpellings := `consumes:
+	bothSpellings := `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -846,7 +876,8 @@ schemas:
 }
 
 func TestValidate_SeveralConflictingProperties_ReportEachInPropertyPathOrder(t *testing.T) {
-	invoice := `consumes:
+	invoice := `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -863,7 +894,8 @@ schemas:
         type: string
 `
 
-	charge := `consumes:
+	charge := `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -914,7 +946,8 @@ schemas:
 }
 
 func TestValidate_ConflictAgainstUnresolvedSchema_ReportsOnlyTheUnresolvedName(t *testing.T) {
-	ghost := `consumes:
+	ghost := `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -939,7 +972,8 @@ func TestValidate_ConflictAgainstUnresolvedSchema_ReportsOnlyTheUnresolvedName(t
 }
 
 func TestValidate_TrailingSlashInAnotherFile_CollidesAsDuplicateResource(t *testing.T) {
-	slashed := `provides:
+	slashed := `contract: bidirekt
+provides:
   rest:
     /pets/:
       get:
@@ -1048,7 +1082,8 @@ func TestValidate_SameInputTwice_ReportsTheSameOrder(t *testing.T) {
 	assert.Equal(t, first, second)
 }
 
-const invoiceNumberConsumerYAML = `consumes:
+const invoiceNumberConsumerYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -1091,7 +1126,8 @@ func TestValidate_ConsumedResourceWithNumberAndIntegerTypes_IsATypeConflict(t *t
 	}, violations)
 }
 
-const undescribedBodiesYAML = `provides:
+const undescribedBodiesYAML = `contract: bidirekt
+provides:
   rest:
     /files/*:
       get:
@@ -1113,7 +1149,8 @@ consumes:
             201:
 `
 
-const emptySchemaNamesYAML = `provides:
+const emptySchemaNamesYAML = `contract: bidirekt
+provides:
   rest:
     /files:
       post:
@@ -1122,7 +1159,8 @@ const emptySchemaNamesYAML = `provides:
           204: ""
 `
 
-const undescribedUploadYAML = `provides:
+const undescribedUploadYAML = `contract: bidirekt
+provides:
   rest:
     /files:
       post:
@@ -1170,7 +1208,8 @@ func TestValidate_UndescribedProvidedRequestDeclaredTwice_ReportsDuplicateResour
 	}, violations)
 }
 
-const orderWithStringCitiesYAML = `consumes:
+const orderWithStringCitiesYAML = `contract: bidirekt
+consumes:
   shop:
     rest:
       /orders:
@@ -1192,7 +1231,8 @@ schemas:
       city: { type: string }
 `
 
-const orderWithIntegerCitiesYAML = `consumes:
+const orderWithIntegerCitiesYAML = `contract: bidirekt
+consumes:
   shop:
     rest:
       /orders:
@@ -1234,7 +1274,8 @@ func TestValidate_ConflictInsideASchemaUsedInManyPlaces_ReportedOnceAtItsFirstPa
 }
 
 func TestValidate_ConflictingCollections_ReportedOnTheCollectionOnly(t *testing.T) {
-	listOfLines := `consumes:
+	listOfLines := `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -1252,7 +1293,8 @@ schemas:
           properties:
             total: { type: integer }
 `
-	mapOfLines := `consumes:
+	mapOfLines := `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -1291,7 +1333,8 @@ schemas:
 }
 
 func TestValidate_ConflictInsideRecursiveSchemas_EndsAndIsReportedOnce(t *testing.T) {
-	stringText := `consumes:
+	stringText := `contract: bidirekt
+consumes:
   blog:
     rest:
       /comments:
@@ -1307,7 +1350,8 @@ schemas:
         type: array
         items: { ref: Comment }
 `
-	integerText := `consumes:
+	integerText := `contract: bidirekt
+consumes:
   blog:
     rest:
       /comments:
@@ -1348,7 +1392,8 @@ schemas:
 }
 
 func petStatusConsumerYAML(schema, status string) string {
-	return `consumes:
+	return `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -1418,7 +1463,8 @@ func TestValidate_ConsumedEnumAndString_IsATypeConflictWithoutValues(t *testing.
 	}, violations)
 }
 
-const orderPaymentUnionYAML = `provides:
+const orderPaymentUnionYAML = `contract: bidirekt
+provides:
   rest:
     /orders:
       get:
@@ -1463,7 +1509,8 @@ func TestValidate_UnionMemberRefToAnUndeclaredSchema_ReportedAtTheMember(t *test
 }
 
 func orderPaymentConsumerYAML(schema, members string) string {
-	return `consumes:
+	return `contract: bidirekt
+consumes:
   shop_api:
     rest:
       /orders:
@@ -1480,7 +1527,8 @@ schemas:
 ` + members
 }
 
-const paymentSchemasYAML = `schemas:
+const paymentSchemasYAML = `contract: bidirekt
+schemas:
   CardPayment:
     type: object
     properties:
@@ -1502,7 +1550,8 @@ func TestValidate_ConsumedUnionWithDifferentMembers_JoinsThemWithoutAConflict(t 
 }
 
 func petConsumerYAML(schema, bornAt string) string {
-	return `consumes:
+	return `contract: bidirekt
+consumes:
   petstore:
     rest:
       /pets:
@@ -1607,7 +1656,8 @@ func TestValidate_ConsumedPropertyWithDifferentArguments_IsATypeConflictNamingTh
 }
 
 func petOwnerAndVetConsumerYAML(schema, person, vetArguments string) string {
-	return `consumes:
+	return `contract: bidirekt
+consumes:
   petstore:
     rest:
       /pets:
@@ -1627,7 +1677,8 @@ schemas:
 `
 }
 
-const personSchemasYAML = `schemas:
+const personSchemasYAML = `contract: bidirekt
+schemas:
   Person:
     type: object
     properties:
@@ -1714,7 +1765,8 @@ func TestValidate_ConsumedRefsToOneSchemaWithDifferentArguments_ReportAConflictI
 }
 
 func TestValidate_UnresolvedArguments_ReportedAsAnUnresolvedRefWhereWritten(t *testing.T) {
-	violations := validateFiles(t, validatedFile{"pets.yaml", `schemas:
+	violations := validateFiles(t, validatedFile{"pets.yaml", `contract: bidirekt
+schemas:
   Pet:
     type: object
     properties:

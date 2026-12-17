@@ -23,7 +23,7 @@ func graphRuleViolations(extension graphqlmodel.Extension, formats ...string) []
 }
 
 func TestRules_AGraphWithoutTheSDL_IsRefusedAtTheGraph(t *testing.T) {
-	violations := graphRuleViolations(graphqlmodel.Extension{Graph: "petstore_graph", GraphSource: "graph.yaml"}, "yaml")
+	violations := graphRuleViolations(graphqlmodel.Extension{Graph: "petstore_graph", GraphSource: "graph.yaml"})
 
 	assert.Equal(t, []violation.Violation{{
 		ErrorCode: "graph.without_schema",
@@ -34,7 +34,7 @@ func TestRules_AGraphWithoutTheSDL_IsRefusedAtTheGraph(t *testing.T) {
 }
 
 func TestRules_AGraphWithTheSDL_IsAccepted(t *testing.T) {
-	violations := graphRuleViolations(graphqlmodel.Extension{Graph: "petstore_graph", GraphSource: "graph.yaml"}, "yaml", "graphql")
+	violations := graphRuleViolations(graphqlmodel.Extension{Graph: "petstore_graph", GraphSource: "graph.yaml"}, "graphql")
 
 	assert.Empty(t, violations)
 }
@@ -46,7 +46,7 @@ func TestRules_ASDLWithoutGraph_IsAccepted(t *testing.T) {
 func TestRules_WithoutGraphQLExtension_NoGraphRuleApplies(t *testing.T) {
 	var violations []violation.Violation
 	for _, rule := range graphqlcontracts.New().Rules() {
-		violations = append(violations, rule(protocol.Declarations{Formats: []string{"yaml"}})...)
+		violations = append(violations, rule(protocol.Declarations{})...)
 	}
 
 	assert.Empty(t, violations)

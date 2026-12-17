@@ -23,7 +23,8 @@ type Pet @key(fields: "id") {
 }
 `
 
-const graphPageWebContract = `consumes:
+const graphPageWebContract = `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -35,7 +36,7 @@ schemas:
 `
 
 func graphPageGraphFile() contractFragment {
-	return contractFragment{"graph.yaml", "provides:\n  graphql:\n    graph: petstore_graph\n"}
+	return contractFragment{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore_graph\n"}
 }
 
 func graphPageReviewsSDL(petFields string) string {
@@ -172,7 +173,8 @@ func (this *IntegrationSuite) TestShowCheck_ASubgraphThatMakesItsGraphFailToComp
 func (this *IntegrationSuite) TestCanIDeployAndShowCheck_AFieldReadDirectlyAndThroughTheGraph_BreaksInBothWhenRemoved() {
 	this.setUpGraphPage("petstore_api", "petstore_web")
 	this.publishForGraphPage("petstore_api", "1.4.0", graphPageGraphFile(), contractFragment{"api.graphqls", graphPageAPISDL})
-	this.publishForGraphPage("petstore_web", "3.0.0", contractFragment{"web.yaml", `consumes:
+	this.publishForGraphPage("petstore_web", "3.0.0", contractFragment{"web.yaml", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:

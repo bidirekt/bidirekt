@@ -14,7 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const invoiceListModuleYAML = `consumes:
+const invoiceListModuleYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -29,7 +30,8 @@ schemas:
       name: { type: string }
 `
 
-const invoiceDetailModuleYAML = `consumes:
+const invoiceDetailModuleYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -44,7 +46,8 @@ schemas:
       created_at: { type: string }
 `
 
-const invoiceCreateModuleYAML = `consumes:
+const invoiceCreateModuleYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -60,7 +63,8 @@ schemas:
       name: { type: string }
 `
 
-const invoiceImportModuleYAML = `consumes:
+const invoiceImportModuleYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -76,7 +80,8 @@ schemas:
       email: { type: string }
 `
 
-const optionalTotalReaderYAML = `consumes:
+const optionalTotalReaderYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -91,7 +96,8 @@ schemas:
       status: { type: string, optional: true }
 `
 
-const requiredTotalReaderYAML = `consumes:
+const requiredTotalReaderYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -105,7 +111,8 @@ schemas:
       total: { type: integer }
 `
 
-const otherOptionalTotalReaderYAML = `consumes:
+const otherOptionalTotalReaderYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -119,7 +126,8 @@ schemas:
       total: { type: integer, optional: true }
 `
 
-const optionalNoteSenderYAML = `consumes:
+const optionalNoteSenderYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -133,7 +141,8 @@ schemas:
       note: { type: string, optional: true }
 `
 
-const requiredNoteSenderYAML = `consumes:
+const requiredNoteSenderYAML = `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -147,7 +156,8 @@ schemas:
       note: { type: string }
 `
 
-const groupWithAddressYAML = `consumes:
+const groupWithAddressYAML = `contract: bidirekt
+consumes:
   api:
     rest:
       /api/groups:
@@ -166,7 +176,8 @@ schemas:
           city: { type: string }
 `
 
-const groupNameYAML = `consumes:
+const groupNameYAML = `contract: bidirekt
+consumes:
   api:
     rest:
       /api/groups:
@@ -181,7 +192,8 @@ schemas:
       name: { type: string }
 `
 
-const groupWithCityAndStateYAML = `consumes:
+const groupWithCityAndStateYAML = `contract: bidirekt
+consumes:
   api:
     rest:
       /api/groups:
@@ -199,7 +211,8 @@ schemas:
           state: { type: string }
 `
 
-const groupUndescribedBodyYAML = `consumes:
+const groupUndescribedBodyYAML = `contract: bidirekt
+consumes:
   api:
     rest:
       /api/groups:
@@ -209,7 +222,8 @@ const groupUndescribedBodyYAML = `consumes:
             201: ~
 `
 
-const profileNullableModuleYAML = `consumes:
+const profileNullableModuleYAML = `contract: bidirekt
+consumes:
   api:
     rest:
       /api/profiles:
@@ -226,7 +240,8 @@ schemas:
       nickname: { type: string, nullable: true }
 `
 
-const profileNotNullableModuleYAML = `consumes:
+const profileNotNullableModuleYAML = `contract: bidirekt
+consumes:
   api:
     rest:
       /api/profiles:
@@ -498,7 +513,8 @@ func TestJoin_ResponseNullableOnlyWhenEveryReaderAllowsNull(t *testing.T) {
 }
 
 func TestJoin_TypeOfAFieldDeclaredDifferently_IsTheFirstBodys(t *testing.T) {
-	stringID := `consumes:
+	stringID := `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:
@@ -511,7 +527,8 @@ schemas:
     properties:
       id: { type: string }
 `
-	integerID := `consumes:
+	integerID := `contract: bidirekt
+consumes:
   payments:
     rest:
       /invoices:

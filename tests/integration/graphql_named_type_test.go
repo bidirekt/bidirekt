@@ -43,7 +43,8 @@ type Pet implements Node {
 }
 `
 
-const namedTypeWebContract = `consumes:
+const namedTypeWebContract = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -71,7 +72,8 @@ schemas:
   TaggedPets: {type: array, items: {ref: AddedPet}}
 `
 
-const namedTypeNamelessWebContract = `consumes:
+const namedTypeNamelessWebContract = `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -92,7 +94,8 @@ schemas:
   TaggedPets: {type: array, items: {ref: AddedPet}}
 `
 
-const namedTypeGraphYAML = `provides:
+const namedTypeGraphYAML = `contract: bidirekt
+provides:
   graphql:
     graph: petstore_graph
 `
@@ -125,7 +128,8 @@ type Pet @key(fields: "id") {
 }
 `
 
-const namedTypeGraphWebContract = `consumes:
+const namedTypeGraphWebContract = `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       query:
@@ -534,7 +538,8 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AProviderRenamingAnInter
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AConsumerSendingADeclaredScalarToAListArgument_BreaksInItsOwnCheck() {
 	this.deployNamedTypeProviderAndWeb(namedTypeNamelessWebContract)
 
-	contract := `consumes:
+	contract := `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:

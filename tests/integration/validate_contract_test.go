@@ -56,7 +56,8 @@ var validateTables = []string{
 	"compatibility_check_results",
 }
 
-const validateCatalogItemsAndStockYAML = `provides:
+const validateCatalogItemsAndStockYAML = `contract: bidirekt
+provides:
   rest:
     /items:
       get:
@@ -79,7 +80,8 @@ schemas:
         type: integer
 `
 
-const validateCatalogStockYAML = `provides:
+const validateCatalogStockYAML = `contract: bidirekt
+provides:
   rest:
     /stock:
       get:
@@ -93,7 +95,8 @@ schemas:
         type: integer
 `
 
-const validateCatalogIntegerItemsYAML = `provides:
+const validateCatalogIntegerItemsYAML = `contract: bidirekt
+provides:
   rest:
     /items:
       get:
@@ -107,7 +110,8 @@ schemas:
         type: integer
 `
 
-const validateWebItemsYAML = `consumes:
+const validateWebItemsYAML = `contract: bidirekt
+consumes:
   catalog:
     rest:
       /items:
@@ -122,7 +126,8 @@ schemas:
         type: string
 `
 
-const validateWebIntegerItemsYAML = `consumes:
+const validateWebIntegerItemsYAML = `contract: bidirekt
+consumes:
   catalog:
     rest:
       /items:
@@ -137,13 +142,15 @@ schemas:
         type: integer
 `
 
-const validateUnknownKeyYAML = `provides:
+const validateUnknownKeyYAML = `contract: bidirekt
+provides:
   message:
     items.created:
       payload: Item
 `
 
-const validateUnresolvedSchemaYAML = `provides:
+const validateUnresolvedSchemaYAML = `contract: bidirekt
+provides:
   rest:
     /items:
       get:
@@ -151,7 +158,8 @@ const validateUnresolvedSchemaYAML = `provides:
           200: Missing
 `
 
-const validateSchemaWithoutTypeYAML = `provides:
+const validateSchemaWithoutTypeYAML = `contract: bidirekt
+provides:
   rest:
     /items:
       get:
@@ -173,7 +181,8 @@ schemas:
           type: integer
 `
 
-const validateShapeKeyBesideRefYAML = `provides:
+const validateShapeKeyBesideRefYAML = `contract: bidirekt
+provides:
   rest:
     /items:
       get:
@@ -201,7 +210,8 @@ schemas:
         type: string
 `
 
-const validateObjectWithoutPropertiesYAML = `provides:
+const validateObjectWithoutPropertiesYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -222,7 +232,8 @@ schemas:
           type: boolean
 `
 
-const validateOptionalOnANamedSchemaYAML = `provides:
+const validateOptionalOnANamedSchemaYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -237,7 +248,8 @@ schemas:
         type: string
 `
 
-const validateSchemaNameWithASemicolonYAML = `provides:
+const validateSchemaNameWithASemicolonYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -251,7 +263,8 @@ schemas:
         type: string
 `
 
-const validateColonParamEndpointYAML = `provides:
+const validateColonParamEndpointYAML = `contract: bidirekt
+provides:
   rest:
     "/pets/:petId":
       get:
@@ -259,7 +272,8 @@ const validateColonParamEndpointYAML = `provides:
           200: ~
 `
 
-const validateDescriptionOutsideTheRuleYAML = `provides:
+const validateDescriptionOutsideTheRuleYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:

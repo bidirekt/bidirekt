@@ -8,7 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const queryMethodProviderContract = `provides:
+const queryMethodProviderContract = `contract: bidirekt
+provides:
   rest:
     /pets/search:
       query:
@@ -26,7 +27,8 @@ schemas:
       total: { type: integer }
 `
 
-const queryMethodConsumerContract = `consumes:
+const queryMethodConsumerContract = `contract: bidirekt
+consumes:
   pets_api:
     rest:
       /pets/search:

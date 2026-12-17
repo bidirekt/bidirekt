@@ -37,12 +37,14 @@ type memoizationResponse struct {
 
 const memoizationOrdersProviderContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/orders": { "get": { "responses": { "200": "Order" } } } } },
   "schemas": { "Order": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const memoizationOrdersConsumerContract = `
 {
+  "contract": "bidirekt",
   "consumes": { "orders": { "rest": { "/orders": { "get": { "responses": { "200": "Order" } } } } } },
   "schemas": {
     "Order": {
@@ -57,12 +59,14 @@ const memoizationOrdersConsumerContract = `
 
 const memoizationCompatibleConsumerContract = `
 {
+  "contract": "bidirekt",
   "consumes": { "orders": { "rest": { "/orders": { "get": { "responses": { "200": "Order" } } } } } },
   "schemas": { "Order": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`
 
 const memoizationMixedConsumerContract = `
 {
+  "contract": "bidirekt",
   "consumes": {
     "orders": {
       "rest": {
@@ -88,6 +92,7 @@ const memoizationMixedConsumerContract = `
 
 const memoizationBillingProviderContract = `
 {
+  "contract": "bidirekt",
   "provides": { "rest": { "/invoices": { "get": { "responses": { "200": "Invoice" } } } } },
   "schemas": { "Invoice": { "type": "object", "properties": { "id": { "type": "string" } } } }
 }`

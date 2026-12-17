@@ -30,7 +30,7 @@ type Pet @key(fields: "id") @connect__unlisted(reason: "namespaced") {
 func readLinkedSDL(t *testing.T, sdl string) (protocol.Declarations, graphqlmodel.Extension) {
 	t.Helper()
 
-	declarations, err := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphqls", Content: sdl}}, protocol.Declarations{})
+	declarations, _, err := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphqls", Content: sdl}}, protocol.Declarations{})
 	require.NoError(t, err)
 
 	merged, violations := graphqlcontracts.New().MergeExtensions(declarations.ExtensionPieces["graphql"])

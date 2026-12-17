@@ -23,7 +23,7 @@ var compatibleTypesGraph = protocol.Declarations{ExtensionPieces: map[string][]p
 func compatibleTypesMember(t *testing.T, name, version, sdl string) *model.PersistedContract {
 	t.Helper()
 
-	declarations, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: name + ".graphqls", Content: compatibleTypesLink + sdl}}, compatibleTypesGraph)
+	declarations, _, readErr := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: name + ".graphqls", Content: compatibleTypesLink + sdl}}, compatibleTypesGraph)
 	require.NoError(t, readErr)
 
 	catalogued := protocol.Declarations{Resources: declarations.Resources}

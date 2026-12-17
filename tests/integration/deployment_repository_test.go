@@ -11,6 +11,7 @@ const stagingEnvBody = `{"environment":"staging"}`
 
 const deploymentRepositoryApiV1Contract = `
 {
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/things": {
@@ -32,7 +33,8 @@ const deploymentRepositoryApiV1Contract = `
   }
 }`
 
-const deploymentRepositoryApiV2Contract = `provides:
+const deploymentRepositoryApiV2Contract = `contract: bidirekt
+provides:
   rest:
     /things:
       get:

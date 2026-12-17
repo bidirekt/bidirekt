@@ -15,7 +15,8 @@ const (
 	showEnvironmentReaderPassword = "reader-correct-horse-battery"
 )
 
-const showEnvironmentAPIContract = `provides:
+const showEnvironmentAPIContract = `contract: bidirekt
+provides:
   rest:
     /pets:
       get:
@@ -40,7 +41,8 @@ schemas:
       id: { type: string }
 `
 
-const showEnvironmentWebBreakingContract = `consumes:
+const showEnvironmentWebBreakingContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -84,7 +86,8 @@ schemas:
       status: { type: string }
 `
 
-const showEnvironmentWebCompatibleContract = `consumes:
+const showEnvironmentWebCompatibleContract = `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets/*:
@@ -94,7 +97,8 @@ const showEnvironmentWebCompatibleContract = `consumes:
             404: ~
 `
 
-const showEnvironmentReviewsContract = `provides:
+const showEnvironmentReviewsContract = `contract: bidirekt
+provides:
   rest:
     /reviews:
       get:

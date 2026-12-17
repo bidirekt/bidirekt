@@ -53,7 +53,8 @@ func (this *IntegrationSuite) TestPublishGraphQLConsumer_EachRefusal_IsA400WithI
 	}{
 		{
 			name: "subscription",
-			contract: `consumes:
+			contract: `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       subscription:
@@ -65,7 +66,8 @@ schemas:
 		},
 		{
 			name: "scalar in REST",
-			contract: `consumes:
+			contract: `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -82,7 +84,8 @@ schemas:
 		},
 		{
 			name: "arguments in REST",
-			contract: `consumes:
+			contract: `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -103,7 +106,8 @@ schemas:
 		},
 		{
 			name: "inline union member in GraphQL",
-			contract: `consumes:
+			contract: `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -120,7 +124,8 @@ schemas:
 		},
 		{
 			name: "any in GraphQL",
-			contract: `consumes:
+			contract: `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -132,7 +137,8 @@ schemas:
 		},
 		{
 			name: "query in provides.graphql",
-			contract: `provides:
+			contract: `contract: bidirekt
+provides:
   graphql:
     query:
       pet: {returns: Pet}
@@ -143,7 +149,8 @@ schemas:
 		},
 		{
 			name: "graph in consumes",
-			contract: `consumes:
+			contract: `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       graph: petstore_graph
@@ -152,7 +159,8 @@ schemas:
 		},
 		{
 			name: "field without returns",
-			contract: `consumes:
+			contract: `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -164,7 +172,8 @@ schemas:
 		},
 		{
 			name: "scalar without name",
-			contract: `consumes:
+			contract: `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -179,7 +188,8 @@ schemas:
 		},
 		{
 			name: "arguments in the field name",
-			contract: `consumes:
+			contract: `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -191,7 +201,8 @@ schemas:
 		},
 		{
 			name: "typename by ref to an object",
-			contract: `consumes:
+			contract: `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -208,7 +219,8 @@ schemas:
 		},
 		{
 			name: "typename in REST",
-			contract: `consumes:
+			contract: `contract: bidirekt
+consumes:
   petstore_api:
     rest:
       /pets:
@@ -240,7 +252,8 @@ schemas:
 func (this *IntegrationSuite) TestPublishGraphQLConsumer_ATypenameAsAString_Publishes() {
 	this.createConsumerPublishParticipant()
 
-	status, body := this.publishConsumer(contractFragment{"web.yaml", `consumes:
+	status, body := this.publishConsumer(contractFragment{"web.yaml", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -260,7 +273,8 @@ schemas:
 func (this *IntegrationSuite) TestPublishGraphQLConsumer_AFieldWithoutArguments_SendsTheGeneratedEmptyArguments() {
 	this.createConsumerPublishParticipant()
 
-	status, body := this.publishConsumer(contractFragment{"web.yaml", `consumes:
+	status, body := this.publishConsumer(contractFragment{"web.yaml", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -283,7 +297,8 @@ func (this *IntegrationSuite) TestPublishGraphQLConsumer_AYAMLSchemaNamedEmptyAr
 	this.createConsumerPublishParticipant()
 
 	status, body := this.publishConsumer(
-		contractFragment{"profile.yaml", `consumes:
+		contractFragment{"profile.yaml", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -295,7 +310,8 @@ schemas:
   PetList: {type: array, items: {ref: Pet}}
   Pet: {type: object, properties: {name: {type: string}}}
 `},
-		contractFragment{"search.yaml", `consumes:
+		contractFragment{"search.yaml", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -319,7 +335,8 @@ func (this *IntegrationSuite) TestPublishGraphQLConsumer_FieldsWithoutArgumentsI
 	this.createConsumerPublishParticipant()
 
 	status, body := this.publishConsumer(
-		contractFragment{"api.yaml", `consumes:
+		contractFragment{"api.yaml", `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -332,7 +349,8 @@ schemas:
   PetList: {type: array, items: {type: string}}
   OwnerList: {type: array, items: {type: string}}
 `},
-		contractFragment{"graph.yaml", `consumes:
+		contractFragment{"graph.yaml", `contract: bidirekt
+consumes:
   petstore_graph:
     graphql:
       mutation:

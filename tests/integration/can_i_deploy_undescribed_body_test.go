@@ -26,7 +26,8 @@ type undescribedBodyFile struct {
 	Content string `json:"content"`
 }
 
-const undescribedDownloadProviderYAML = `provides:
+const undescribedDownloadProviderYAML = `contract: bidirekt
+provides:
   rest:
     /files/*:
       get:
@@ -34,7 +35,8 @@ const undescribedDownloadProviderYAML = `provides:
           200: ~
 `
 
-const describedDownloadProviderYAML = `provides:
+const describedDownloadProviderYAML = `contract: bidirekt
+provides:
   rest:
     /files/*:
       get:
@@ -48,7 +50,8 @@ schemas:
         type: string
 `
 
-const undescribedDownloadConsumerYAML = `consumes:
+const undescribedDownloadConsumerYAML = `contract: bidirekt
+consumes:
   files_api:
     rest:
       /files/*:
@@ -57,7 +60,8 @@ const undescribedDownloadConsumerYAML = `consumes:
             200: ~
 `
 
-const describedDownloadConsumerYAML = `consumes:
+const describedDownloadConsumerYAML = `contract: bidirekt
+consumes:
   files_api:
     rest:
       /files/*:
@@ -72,14 +76,16 @@ schemas:
         type: string
 `
 
-const undescribedUploadProviderYAML = `provides:
+const undescribedUploadProviderYAML = `contract: bidirekt
+provides:
   rest:
     /files:
       post:
         request: ~
 `
 
-const uploadWithoutRequestProviderYAML = `provides:
+const uploadWithoutRequestProviderYAML = `contract: bidirekt
+provides:
   rest:
     /files:
       post:
@@ -87,7 +93,8 @@ const uploadWithoutRequestProviderYAML = `provides:
           201: ~
 `
 
-const describedUploadConsumerYAML = `consumes:
+const describedUploadConsumerYAML = `contract: bidirekt
+consumes:
   files_api:
     rest:
       /files:

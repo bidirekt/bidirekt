@@ -11,7 +11,8 @@ import (
 	restrepository "github.com/bidirekt/bidirekt/internal/repository/protocols/rest"
 )
 
-const directivesGraphYAML = `provides:
+const directivesGraphYAML = `contract: bidirekt
+provides:
   graphql:
     graph: petstore_graph
 `

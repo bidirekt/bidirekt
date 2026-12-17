@@ -6,7 +6,8 @@ import (
 	"strings"
 )
 
-const participantTabHeaderContract = `provides:
+const participantTabHeaderContract = `contract: bidirekt
+provides:
   rest:
     /orders:
       get:
@@ -56,7 +57,7 @@ func (this *IntegrationSuite) seedForParticipantTabHeader() {
 		this.mustPostForParticipantTabHeader("/api/contracts", this.publishBody(published.participant, published.version, contractFragment{"contract.yaml", participantTabHeaderContract}))
 	}
 	this.mustPostForParticipantTabHeader("/api/contracts", this.publishBody("orders_subgraph", "3.0.0",
-		contractFragment{"graph.yaml", "provides:\n  graphql:\n    graph: orders_graph\n"},
+		contractFragment{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: orders_graph\n"},
 		contractFragment{"orders.graphqls", participantTabHeaderSubgraphFiles}))
 	this.mustPostForParticipantTabHeader("/api/deployments", `{"participant":"orders_subgraph","version":"3.0.0","environment":"production"}`)
 	for _, deployed := range []struct{ version, environment string }{

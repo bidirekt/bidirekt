@@ -25,7 +25,8 @@ func grammarViolations(t *testing.T, source string) []violation.Violation {
 }
 
 func TestGrammar_AConsumerOfQueriesAndMutations_IsValid(t *testing.T) {
-	violations := grammarViolations(t, `consumes:
+	violations := grammarViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -39,19 +40,20 @@ func TestGrammar_AConsumerOfQueriesAndMutations_IsValid(t *testing.T) {
 }
 
 func TestGrammar_AnEmptyBlock_IsValidOnBothSides(t *testing.T) {
-	violations := grammarViolations(t, "provides:\n  graphql: {}\nconsumes:\n  petstore_api:\n    graphql: ~\n")
+	violations := grammarViolations(t, "contract: bidirekt\nprovides:\n  graphql: {}\nconsumes:\n  petstore_api:\n    graphql: ~\n")
 
 	assert.Empty(t, violations)
 }
 
 func TestGrammar_TheGraphUnderProvides_IsAccepted(t *testing.T) {
-	violations := grammarViolations(t, "provides:\n  graphql:\n    graph: petstore_graph\n")
+	violations := grammarViolations(t, "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore_graph\n")
 
 	assert.Empty(t, violations)
 }
 
 func TestGrammar_KeysOfTheOtherSideAndSubscriptions_AreUnknown(t *testing.T) {
-	violations := grammarViolations(t, `provides:
+	violations := grammarViolations(t, `contract: bidirekt
+provides:
   graphql:
     query:
       pet: {returns: Pet}
@@ -74,7 +76,8 @@ consumes:
 }
 
 func TestGrammar_AFieldWithoutReturns_IsRefusedAtTheField(t *testing.T) {
-	violations := grammarViolations(t, `consumes:
+	violations := grammarViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -92,7 +95,8 @@ func TestGrammar_AFieldWithoutReturns_IsRefusedAtTheField(t *testing.T) {
 }
 
 func TestGrammar_ReturnsAndArguments_TakeOneNameOrAList(t *testing.T) {
-	violations := grammarViolations(t, `consumes:
+	violations := grammarViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -105,7 +109,8 @@ func TestGrammar_ReturnsAndArguments_TakeOneNameOrAList(t *testing.T) {
 }
 
 func TestGrammar_AListEntryThatIsNotAName_IsRefusedAtItsIndex(t *testing.T) {
-	violations := grammarViolations(t, `consumes:
+	violations := grammarViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -119,7 +124,8 @@ func TestGrammar_AListEntryThatIsNotAName_IsRefusedAtItsIndex(t *testing.T) {
 }
 
 func TestGrammar_AReturnsListWithoutASchemaInEveryEntry_IsRefusedAtTheField(t *testing.T) {
-	violations := grammarViolations(t, `consumes:
+	violations := grammarViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -134,7 +140,8 @@ func TestGrammar_AReturnsListWithoutASchemaInEveryEntry_IsRefusedAtTheField(t *t
 }
 
 func TestGrammar_AFieldNameOutsideTheGraphQLName_IsRefusedAtTheKey(t *testing.T) {
-	violations := grammarViolations(t, `consumes:
+	violations := grammarViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -152,7 +159,8 @@ func TestGrammar_AFieldNameOutsideTheGraphQLName_IsRefusedAtTheKey(t *testing.T)
 }
 
 func TestGrammar_GraphQLNames_AreAccepted(t *testing.T) {
-	violations := grammarViolations(t, `consumes:
+	violations := grammarViolations(t, `contract: bidirekt
+consumes:
   petstore_api:
     graphql:
       query:
@@ -164,7 +172,7 @@ func TestGrammar_GraphQLNames_AreAccepted(t *testing.T) {
 }
 
 func TestGrammar_AGraphOutsideTheParticipantNameFormat_IsRefusedAtTheGraph(t *testing.T) {
-	violations := grammarViolations(t, "provides:\n  graphql:\n    graph: Petstore-Graph\n")
+	violations := grammarViolations(t, "contract: bidirekt\nprovides:\n  graphql:\n    graph: Petstore-Graph\n")
 
 	assert.Equal(t, []violation.Violation{
 		{ErrorCode: "graph.name_syntax", Path: "provides;graphql;graph", Source: "web.yaml", Details: map[string]any{"graph": "Petstore-Graph", "error": "must be lowercase letters and digits, words joined by _ or -"}},

@@ -15,6 +15,7 @@ import (
 )
 
 const primitiveTopLevelJSON = `{
+  "contract": "bidirekt",
   "consumes": {
     "ping-service": {
       "rest": {
@@ -30,6 +31,7 @@ const primitiveTopLevelJSON = `{
 }`
 
 const arrayOfObjectsJSON = `{
+  "contract": "bidirekt",
   "consumes": {
     "pets_service": {
       "rest": {
@@ -53,6 +55,7 @@ const arrayOfObjectsJSON = `{
 }`
 
 const refBodyJSON = `{
+  "contract": "bidirekt",
   "consumes": {
     "pets_service": {
       "rest": {
@@ -72,6 +75,7 @@ const refBodyJSON = `{
 }`
 
 const wideShallowContractJSON = `{
+  "contract": "bidirekt",
   "provides": {
     "rest": {
       "/users": {
@@ -117,7 +121,8 @@ const wideShallowContractJSON = `{
   }
 }`
 
-const petListModuleYAML = `consumes:
+const petListModuleYAML = `contract: bidirekt
+consumes:
   pets_api:
     rest:
       /pets:
@@ -138,7 +143,8 @@ schemas:
       note: { type: string }
 `
 
-const petSummaryModuleYAML = `consumes:
+const petSummaryModuleYAML = `contract: bidirekt
+consumes:
   pets_api:
     rest:
       /pets:
@@ -152,7 +158,8 @@ schemas:
       name: { type: string }
 `
 
-const petCreationProviderYAML = `provides:
+const petCreationProviderYAML = `contract: bidirekt
+provides:
   rest:
     /pets:
       post:
@@ -166,7 +173,8 @@ schemas:
       name: { type: string }
 `
 
-const undescribedBodiesOnlyYAML = `provides:
+const undescribedBodiesOnlyYAML = `contract: bidirekt
+provides:
   rest:
     /files:
       post:

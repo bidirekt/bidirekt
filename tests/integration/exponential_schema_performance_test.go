@@ -26,11 +26,11 @@ func exponentialSchemaCatalog() string {
 }
 
 func exponentialSchemaProviderContract() string {
-	return "provides:\n  rest:\n    /tree:\n      get:\n        responses:\n          200: S0\n" + exponentialSchemaCatalog()
+	return "contract: bidirekt\nprovides:\n  rest:\n    /tree:\n      get:\n        responses:\n          200: S0\n" + exponentialSchemaCatalog()
 }
 
 func exponentialSchemaConsumerContract() string {
-	return "consumes:\n  tree_api:\n    rest:\n      /tree:\n        get:\n          responses:\n            200: S0\n" + exponentialSchemaCatalog()
+	return "contract: bidirekt\nconsumes:\n  tree_api:\n    rest:\n      /tree:\n        get:\n          responses:\n            200: S0\n" + exponentialSchemaCatalog()
 }
 
 func (this *IntegrationSuite) timedPostForExponentialSchema(label, path, body string) string {

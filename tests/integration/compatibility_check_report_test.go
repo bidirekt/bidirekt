@@ -17,7 +17,8 @@ const (
 	checkReportBackfillMigrationTable = "public.schema_migrations"
 )
 
-const checkReportOrdersV1YAML = `provides:
+const checkReportOrdersV1YAML = `contract: bidirekt
+provides:
   rest:
     /orders:
       get:
@@ -32,7 +33,8 @@ consumes:
             204: ~
 `
 
-const checkReportOrdersV2YAML = `provides:
+const checkReportOrdersV2YAML = `contract: bidirekt
+provides:
   rest:
     /orders:
       get:
@@ -59,7 +61,8 @@ consumes:
             200: ~
 `
 
-const checkReportBillingYAML = `provides:
+const checkReportBillingYAML = `contract: bidirekt
+provides:
   rest:
     /invoices:
       get:
@@ -67,7 +70,8 @@ const checkReportBillingYAML = `provides:
           204: ~
 `
 
-const checkReportFrontYAML = `consumes:
+const checkReportFrontYAML = `contract: bidirekt
+consumes:
   orders:
     rest:
       /orders:

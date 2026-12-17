@@ -102,7 +102,7 @@ type readingBreak struct {
 func readingProviderSchemas(t *testing.T, sdl string) model.Schemas {
 	t.Helper()
 
-	declarations, err := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphqls", Content: sdl}}, protocol.Declarations{})
+	declarations, _, err := graphqlcontracts.NewSDLFormat().ToDeclarations([]model.ContractFile{{Source: "schema.graphqls", Content: sdl}}, protocol.Declarations{})
 	require.NoError(t, err)
 
 	catalog := contract.SchemasMap{}

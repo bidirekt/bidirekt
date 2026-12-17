@@ -16,7 +16,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const orderedContractYAML = `consumes:
+const orderedContractYAML = `contract: bidirekt
+consumes:
   zoo_api:
     rest:
       "/animals":
@@ -52,7 +53,8 @@ provides:
           "200": PetList
 `
 
-const petByIdYAML = `provides:
+const petByIdYAML = `contract: bidirekt
+provides:
   rest:
     "/pets":
       get:
@@ -71,7 +73,8 @@ schemas:
         type: string
 `
 
-const petByNameYAML = `consumes:
+const petByNameYAML = `contract: bidirekt
+consumes:
   pets_api:
     rest:
       "/pets":
@@ -86,7 +89,8 @@ schemas:
         type: string
 `
 
-const createPetYAML = `provides:
+const createPetYAML = `contract: bidirekt
+provides:
   rest:
     "/pets":
       post:
@@ -112,7 +116,8 @@ schemas:
         type: string
 `
 
-const slashedEndpointsYAML = `provides:
+const slashedEndpointsYAML = `contract: bidirekt
+provides:
   rest:
     "/users/":
       get:
@@ -132,7 +137,8 @@ schemas:
     type: string
 `
 
-const unresolvedSchemaYAML = `provides:
+const unresolvedSchemaYAML = `contract: bidirekt
+provides:
   rest:
     "/ghosts":
       get:
@@ -140,7 +146,8 @@ const unresolvedSchemaYAML = `provides:
           "200": Ghost
 `
 
-const patchRoutesYAML = `consumes:
+const patchRoutesYAML = `contract: bidirekt
+consumes:
   pets_api:
     rest:
       "/pets/*":
@@ -168,7 +175,8 @@ schemas:
         type: string
 `
 
-const everyMethodYAML = `provides:
+const everyMethodYAML = `contract: bidirekt
+provides:
   rest:
     "/pets/*":
       delete:
@@ -188,7 +196,8 @@ const everyMethodYAML = `provides:
           "200": Pet
 `
 
-const undescribedBodiesYAML = `provides:
+const undescribedBodiesYAML = `contract: bidirekt
+provides:
   rest:
     "/files/*":
       get:
@@ -213,7 +222,8 @@ schemas:
         type: string
 `
 
-const emptySchemaNamesYAML = `provides:
+const emptySchemaNamesYAML = `contract: bidirekt
+provides:
   rest:
     "/files":
       post:
