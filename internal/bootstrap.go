@@ -11,6 +11,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 	graphqlcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/graphql"
 	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocols/rest/openapi"
 	"github.com/bidirekt/bidirekt/internal/features/can_i_deploy"
 	"github.com/bidirekt/bidirekt/internal/features/create_api_key"
 	"github.com/bidirekt/bidirekt/internal/features/create_environment"
@@ -76,10 +77,11 @@ func RESTModule() Module {
 	plugin := restcontracts.New()
 
 	return Module{
-		Protocol: plugin,
-		Hooks:    plugin,
-		Table:    restrepository.New(),
-		Section:  restbreakreport.New(),
+		Protocol:   plugin,
+		Hooks:      plugin,
+		Table:      restrepository.New(),
+		Section:    restbreakreport.New(),
+		FileFormat: openapi.NewFormat(),
 	}
 }
 

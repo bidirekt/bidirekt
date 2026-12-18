@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/goccy/go-yaml"
+	"github.com/guregu/null"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -999,17 +1000,12 @@ provides:
 
 func TestValidate_TwoProvidedPathsWithOneIdentity_ReportsDuplicateResourceAtBothPaths(t *testing.T) {
 	declaredAs := func(source, path string) protocol.ResourceDeclaration {
-		return protocol.ResourceDeclaration{
-			Source:        source,
-			Path:          contract.NewResourcePath(path),
-			WithoutSchema: true,
-			Resource: model.UploadedResource{Resource: model.Resource{
-				Direction: model.Provides,
-				Protocol:  restmodel.Protocol,
-				Body:      model.Output,
-				Identity:  restmodel.Identity{Endpoint: "/pets/*", Method: "get", Status: "200"},
-			}},
-		}
+		return protocol.NewResourceDeclaration(source, contract.NewResourcePath(path), model.Resource{
+			Direction: model.Provides,
+			Protocol:  restmodel.Protocol,
+			Body:      model.Output,
+			Identity:  restmodel.Identity{Endpoint: "/pets/*", Method: "get", Status: "200"},
+		}, "", null.String{})
 	}
 
 	violations := validator.Validate(protocol.Declarations{Resources: []protocol.ResourceDeclaration{

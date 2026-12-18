@@ -20,8 +20,8 @@ func ToResourceModels(declarations protocol.Declarations) []model.UploadedResour
 func ToSchemaModels(declarations protocol.Declarations) map[string]model.Schemas {
 	roots := map[string][]string{}
 	for _, declaration := range declarations.Resources {
-		if !declaration.WithoutSchema {
-			roots[declaration.Namespace] = append(roots[declaration.Namespace], declaration.SchemaName)
+		if !declaration.WithoutSchema() {
+			roots[declaration.Namespace()] = append(roots[declaration.Namespace()], declaration.SchemaName())
 		}
 	}
 

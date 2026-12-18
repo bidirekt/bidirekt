@@ -282,7 +282,7 @@ func (this *IntegrationSuite) TestRepublish_AVersionStoredWithoutTheMarker_WithT
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"file.unrecognized","path":"","source":"contracts/api.yaml","details":{"expected":[]}}`+
+		`{"code":"file.unrecognized","path":"","source":"contracts/api.yaml","details":{"expected":["openapi: 3.x"]}}`+
 		`]}`, body)
 	this.Equal([]contractFragment{{"contracts/api.yaml", republishPetsWithoutTheMarkerYAML}}, this.storedFilesForRepublish())
 }

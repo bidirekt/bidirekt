@@ -12,24 +12,9 @@ import (
 )
 
 func DecodeFragment(source, content string) (Fragment, error) {
-	body, err := parseBody(source, content)
-	if err != nil {
-		return Fragment{}, err
-	}
-
 	decoded := Fragment{Source: source}
-	if body == nil {
-		return decoded, nil
-	}
-
-	if usesAnchors(body) {
-		return Fragment{}, malformedContractFile(source, errors.New("anchors and aliases are not supported"))
-	}
-
-	keepKeysAsWritten(body)
-
-	if err := yaml.NodeToValue(body, &decoded.Document); err != nil {
-		return Fragment{}, malformedContractFile(source, err)
+	if err := DecodeDocument(source, content, &decoded.Document); err != nil {
+		return Fragment{}, err
 	}
 
 	return decoded, nil
@@ -50,6 +35,27 @@ func DecodeRoot(source, content string) (map[string]any, error) {
 	root, _ := document.(map[string]any)
 
 	return root, nil
+}
+
+// DecodeDocument reads a file of a format into document, refusing anchors and aliases as a Bidirekt file does; an empty
+// file leaves it as it is.
+func DecodeDocument(source, content string, document any) error {
+	body, err := parseBody(source, content)
+	if err != nil || body == nil {
+		return err
+	}
+
+	if err := refuseAnchors(source, body); err != nil {
+		return err
+	}
+
+	keepKeysAsWritten(body)
+
+	if err := yaml.NodeToValue(body, document); err != nil {
+		return malformedContractFile(source, err)
+	}
+
+	return nil
 }
 
 func parseBody(source, content string) (ast.Node, error) {
@@ -93,11 +99,15 @@ func (this *anchorFinder) Visit(node ast.Node) ast.Visitor {
 	return this
 }
 
-func usesAnchors(body ast.Node) bool {
+func refuseAnchors(source string, body ast.Node) error {
 	finder := &anchorFinder{}
 	ast.Walk(finder, body)
 
-	return finder.found
+	if finder.found {
+		return malformedContractFile(source, errors.New("anchors and aliases are not supported"))
+	}
+
+	return nil
 }
 
 // YAML reads an unquoted numeric key as a number, so 0200 would become 128.

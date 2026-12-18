@@ -3,6 +3,7 @@ package protocol
 import (
 	"github.com/bidirekt/bidirekt/internal/contracts/contract"
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 )
 
 type Declarations struct {
@@ -27,12 +28,41 @@ type ExtensionPiece struct {
 }
 
 type ResourceDeclaration struct {
-	Source        string
-	Path          contract.ResourcePath
-	Namespace     string
-	SchemaName    string
-	WithoutSchema bool
-	Resource      model.UploadedResource
+	Source   string
+	Path     contract.ResourcePath
+	Resource model.UploadedResource
+}
+
+// NewResourceDeclaration gives resource its one body from source: the schema schemaName in namespace, or none when
+// schemaName is null.
+func NewResourceDeclaration(
+	source string,
+	path contract.ResourcePath,
+	resource model.Resource,
+	namespace string,
+	schemaName null.String,
+) ResourceDeclaration {
+	body := model.ResourceBody{Source: source}
+	if schemaName.Valid {
+		body.Namespace = namespace
+		body.SchemaName = schemaName
+	}
+
+	resource.Bodies = []model.ResourceBody{body}
+
+	return ResourceDeclaration{Source: source, Path: path, Resource: model.UploadedResource{Resource: resource}}
+}
+
+func (this ResourceDeclaration) WithoutSchema() bool {
+	return !this.Resource.Bodies[0].SchemaName.Valid
+}
+
+func (this ResourceDeclaration) Namespace() string {
+	return this.Resource.Bodies[0].Namespace
+}
+
+func (this ResourceDeclaration) SchemaName() string {
+	return this.Resource.Bodies[0].SchemaName.String
 }
 
 type SchemaDeclaration struct {

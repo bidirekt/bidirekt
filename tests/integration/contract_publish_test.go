@@ -375,7 +375,7 @@ func (this *IntegrationSuite) TestPublishContract_UnsupportedExtension() {
 
 	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"notes.txt", contractBody}))
 	this.Equal(http.StatusBadRequest, status)
-	this.JSONEq(`{"message":"unsupported contract file: notes.txt (expected .yaml, .yml, .graphql, .graphqls or .gql)"}`, body)
+	this.JSONEq(`{"message":"unsupported contract file: notes.txt (expected .yaml, .yml, .json, .graphql, .graphqls or .gql)"}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
 }
@@ -401,22 +401,36 @@ func (this *IntegrationSuite) TestPublishContract_YAMLWithoutTheMarker_IsNotACon
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"file.unrecognized","path":"","source":"api.yaml","details":{"expected":[]}},`+
-		`{"code":"file.unrecognized","path":"","source":"empty.yml","details":{"expected":[]}}`+
+		`{"code":"file.unrecognized","path":"","source":"api.yaml","details":{"expected":["openapi: 3.x"]}},`+
+		`{"code":"file.unrecognized","path":"","source":"empty.yml","details":{"expected":["openapi: 3.x"]}}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
 }
 
-func (this *IntegrationSuite) TestPublishContract_JSONExtensionRejected() {
+func (this *IntegrationSuite) TestPublishContract_JSONWithTheMarker_IsNotAContractFile() {
 	status, _ := this.post("/api/participants", petsServiceParticipantBody)
 	this.Require().Equal(http.StatusOK, status)
 
-	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"broken.json", contractBody}))
+	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"api.json", contractBody}))
 	this.Equal(http.StatusBadRequest, status)
-	this.JSONEq(`{"message":"unsupported contract file: broken.json (expected .yaml, .yml, .graphql, .graphqls or .gql)"}`, body)
+	this.JSONEq(`{"message":"contract validation failed","violations":[`+
+		`{"code":"file.unrecognized","path":"","source":"api.json","details":{"expected":["openapi: 3.x"]}}`+
+		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
+}
+
+func (this *IntegrationSuite) TestPublishContract_OpenAPIJSON_IsAccepted() {
+	status, _ := this.post("/api/participants", petsServiceParticipantBody)
+	this.Require().Equal(http.StatusOK, status)
+
+	openapi := `{"openapi": "3.1.0", "paths": {"/pets": {"get": {"responses": {"204": {"description": "none"}}}}}}`
+
+	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"openapi.json", openapi}))
+	this.Equal(http.StatusOK, status, body)
+
+	this.Equal(1, this.countRows("contracts"))
 }
 
 func (this *IntegrationSuite) TestPublishContract_CommitHashVersion() {

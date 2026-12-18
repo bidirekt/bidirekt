@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/goccy/go-yaml"
+	"github.com/guregu/null"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -62,12 +63,13 @@ func rulesDeclarations(t *testing.T, resources ...protocol.ResourceDeclaration) 
 }
 
 func rulesResource(resourceProtocol model.Protocol, schemaName string) protocol.ResourceDeclaration {
-	return protocol.ResourceDeclaration{
-		Source:     "web.yaml",
-		Namespace:  model.YAMLNamespace,
-		SchemaName: schemaName,
-		Resource:   model.UploadedResource{Resource: model.Resource{Direction: model.Consumes, Protocol: resourceProtocol, Body: model.Output}},
-	}
+	return protocol.NewResourceDeclaration(
+		"web.yaml",
+		contract.NewResourcePath(""),
+		model.Resource{Direction: model.Consumes, Protocol: resourceProtocol, Body: model.Output},
+		model.YAMLNamespace,
+		null.NewString(schemaName, schemaName != ""),
+	)
 }
 
 func rulesViolations(declarations protocol.Declarations) []violation.Violation {
@@ -99,10 +101,7 @@ func TestRules_SchemasOnlyGraphQLReaches_AreAllowed(t *testing.T) {
 }
 
 func TestRules_AResourceWithoutSchema_ReachesNothing(t *testing.T) {
-	undescribed := rulesResource("rest", "")
-	undescribed.WithoutSchema = true
-
-	assert.Empty(t, rulesViolations(rulesDeclarations(t, undescribed)))
+	assert.Empty(t, rulesViolations(rulesDeclarations(t, rulesResource("rest", ""))))
 }
 
 func TestRules_AScalarAtTheTopOfASchema_IsRefusedAtItsType(t *testing.T) {

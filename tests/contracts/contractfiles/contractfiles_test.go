@@ -10,16 +10,17 @@ import (
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
 	graphqlcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/graphql"
 	restcontracts "github.com/bidirekt/bidirekt/internal/contracts/protocols/rest"
+	"github.com/bidirekt/bidirekt/internal/contracts/protocols/rest/openapi"
 	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 	"github.com/bidirekt/bidirekt/internal/model"
 )
 
 var interpreter = contractfiles.NewInterpreter(
 	protocol.NewRegistry([]protocol.Protocol{restcontracts.New(), graphqlcontracts.New()}),
-	[]contractfiles.FileFormat{graphqlcontracts.NewSDLFormat()},
+	[]contractfiles.FileFormat{openapi.NewFormat(), graphqlcontracts.NewSDLFormat()},
 )
 
-const unsupportedNotesError = "unsupported contract file: notes.txt (expected .yaml, .yml, .graphql, .graphqls or .gql)"
+const unsupportedNotesError = "unsupported contract file: notes.txt (expected .yaml, .yml, .json, .graphql, .graphqls or .gql)"
 
 var participant = &model.Participant{ID: 7, Name: "pets_service"}
 
@@ -289,7 +290,7 @@ func TestToViolations_ValidFiles_ReturnsNoViolation(t *testing.T) {
 	assert.Empty(t, violations)
 }
 
-func TestToViolations_YAMLWithoutTheMarker_IsUnrecognized_WithNothingExpectedBeyondTheMarker(t *testing.T) {
+func TestToViolations_YAMLWithoutTheMarker_IsUnrecognized_ExpectingTheOpenAPIMarker(t *testing.T) {
 	for _, content := range []string{"provides:\n  rest:\n    /pets:\n      get:\n        responses:\n          200: ~\n", ""} {
 		_, violations, readErr := interpreter.ToViolations([]model.ContractFile{{Source: "api.yaml", Content: content}})
 
@@ -297,7 +298,7 @@ func TestToViolations_YAMLWithoutTheMarker_IsUnrecognized_WithNothingExpectedBey
 		assert.Equal(t, []violation.Violation{{
 			ErrorCode: "file.unrecognized",
 			Source:    "api.yaml",
-			Details:   map[string]any{"expected": []string{}},
+			Details:   map[string]any{"expected": []string{"openapi: 3.x"}},
 		}}, violations)
 	}
 }

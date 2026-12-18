@@ -86,22 +86,17 @@ func isIntrospectionField(field string) bool {
 
 // No arguments means none are sent: an empty object, never `~`, which would leave the body optional to the sender.
 func toEmptyArgumentsDeclaration(block protocol.Block, path contract.ResourcePath, identity graphqlmodel.Identity) protocol.ResourceDeclaration {
-	return protocol.ResourceDeclaration{
-		Source:     block.Source,
-		Path:       path,
-		Namespace:  graphqlmodel.GeneratedNamespace,
-		SchemaName: graphqlmodel.EmptyArgumentsSchema,
-		Resource: model.UploadedResource{Resource: model.Resource{
+	return protocol.NewResourceDeclaration(
+		block.Source,
+		path,
+		model.Resource{
 			Direction:        block.Direction,
 			Protocol:         block.Protocol,
 			Body:             model.Input,
 			Identity:         identity,
 			ConsumedProvider: block.ConsumedProvider,
-			Bodies: []model.ResourceBody{{
-				Source:     block.Source,
-				Namespace:  graphqlmodel.GeneratedNamespace,
-				SchemaName: null.StringFrom(graphqlmodel.EmptyArgumentsSchema),
-			}},
-		}},
-	}
+		},
+		graphqlmodel.GeneratedNamespace,
+		null.StringFrom(graphqlmodel.EmptyArgumentsSchema),
+	)
 }

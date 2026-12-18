@@ -27,10 +27,8 @@ func TestToResourceDeclaration_ANamedSchema_IsTheBody(t *testing.T) {
 	declaration := consumedPetsBlock.ToResourceDeclaration(path, model.Output, identity, "Pet")
 
 	assert.Equal(t, protocol.ResourceDeclaration{
-		Source:     "web.yaml",
-		Path:       path,
-		Namespace:  model.YAMLNamespace,
-		SchemaName: "Pet",
+		Source: "web.yaml",
+		Path:   path,
 		Resource: model.UploadedResource{Resource: model.Resource{
 			Direction:        model.Consumes,
 			Protocol:         restmodel.Protocol,
@@ -48,8 +46,8 @@ func TestToResourceDeclaration_ANullSchemaRef_IsABodyWithoutSchema(t *testing.T)
 
 	declaration := consumedPetsBlock.ToResourceDeclaration(path, model.Input, identity, nil)
 
-	assert.True(t, declaration.WithoutSchema)
-	assert.Empty(t, declaration.Namespace)
-	assert.Empty(t, declaration.SchemaName)
+	assert.True(t, declaration.WithoutSchema())
+	assert.Empty(t, declaration.Namespace())
+	assert.Empty(t, declaration.SchemaName())
 	assert.Equal(t, []model.ResourceBody{{Source: "web.yaml"}}, declaration.Resource.Bodies)
 }
