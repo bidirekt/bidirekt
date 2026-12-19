@@ -53,11 +53,10 @@ func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_InvalidatesT
 		&model.OneTimeLink{TokenHash: []byte("first-link"), Purpose: model.LinkPurposeInvite, ExpiresAt: time.Now().Add(24 * time.Hour)},
 	))
 
-	email, userFound, deactivated, replacedUsable := repo.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("second-link"), UserID: user.ID, ExpiresAt: time.Now().Add(24 * time.Hour)})
-	this.True(userFound)
-	this.False(deactivated)
-	this.True(replacedUsable)
-	this.Equal(oneTimeLinkRepositoryEmail, email)
+	result := repo.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("second-link"), UserID: user.ID, ExpiresAt: time.Now().Add(24 * time.Hour)})
+	this.Equal(repository.OpenLinkReplaced, result.Outcome)
+	this.True(result.ReplacedUsable)
+	this.Equal(oneTimeLinkRepositoryEmail, result.Email)
 
 	_, _, ok := repo.FindUsable(ctx, []byte("first-link"))
 	this.False(ok)
@@ -81,11 +80,11 @@ func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_ReportsNoUsa
 	repo := repository.NewOneTimeLinkRepository(this.Components.Databases)
 	userID := this.oneTimeLinkRepositoryCreateActiveUser()
 
-	_, _, _, replacedUsable := repo.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("first-link"), UserID: userID, ExpiresAt: time.Now().Add(-time.Minute)})
-	this.False(replacedUsable, "there was no link before")
+	result := repo.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("first-link"), UserID: userID, ExpiresAt: time.Now().Add(-time.Minute)})
+	this.False(result.ReplacedUsable, "there was no link before")
 
-	_, _, _, replacedUsable = repo.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("second-link"), UserID: userID, ExpiresAt: time.Now().Add(24 * time.Hour)})
-	this.False(replacedUsable, "the replaced link had expired")
+	result = repo.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("second-link"), UserID: userID, ExpiresAt: time.Now().Add(24 * time.Hour)})
+	this.False(result.ReplacedUsable, "the replaced link had expired")
 	this.Equal(1, this.countRows("one_time_links"))
 }
 
@@ -101,18 +100,16 @@ func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_RefusesAUser
 	_, err = deactivation.Exec(ctx, `UPDATE users SET active = false, updated_at = now() WHERE id = $1`, userID)
 	this.Require().NoError(err)
 
-	var email string
-	var found, deactivated bool
+	var result repository.ReplaceOpenLinkResult
 	replaceFinished := oneTimeLinkRepositoryInBackground(func() {
-		email, found, deactivated, _ = repo.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("ana-reset"), UserID: userID, ExpiresAt: time.Now().Add(24 * time.Hour)})
+		result = repo.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("ana-reset"), UserID: userID, ExpiresAt: time.Now().Add(24 * time.Hour)})
 	})
 	this.oneTimeLinkRepositoryAwaitLockWaiters(1)
 
 	this.Require().NoError(deactivation.Commit(ctx))
 	this.Nil(<-replaceFinished)
-	this.True(found)
-	this.True(deactivated)
-	this.Equal(oneTimeLinkRepositoryEmail, email)
+	this.Equal(repository.LinkUserDeactivated, result.Outcome)
+	this.Equal(oneTimeLinkRepositoryEmail, result.Email)
 	this.Equal(0, this.countRows("one_time_links"))
 
 	this.Require().True(users.Reactivate(ctx, userID))
@@ -126,14 +123,13 @@ func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_ReportsAnUnk
 
 	repo := repository.NewOneTimeLinkRepository(this.Components.Databases)
 
-	email, found, deactivated, replacedUsable := repo.ReplaceOpen(context.Background(),
+	result := repo.ReplaceOpen(context.Background(),
 		&model.OneTimeLink{TokenHash: []byte("nobody-link"), UserID: 1, ExpiresAt: time.Now().Add(24 * time.Hour)},
 	)
 
-	this.Empty(email)
-	this.False(found)
-	this.False(deactivated)
-	this.False(replacedUsable)
+	this.Equal(repository.LinkUserNotFound, result.Outcome)
+	this.Empty(result.Email)
+	this.False(result.ReplacedUsable)
 	this.Equal(0, this.countRows("one_time_links"))
 }
 

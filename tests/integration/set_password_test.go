@@ -46,11 +46,10 @@ func (this *IntegrationSuite) createResetLink(userID int64) (token string) {
 	token, err := tokens.Random()
 	this.Require().NoError(err)
 
-	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(context.Background(),
+	result := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(context.Background(),
 		&model.OneTimeLink{TokenHash: tokens.Hash(token), UserID: userID, ExpiresAt: time.Now().Add(24 * time.Hour)},
 	)
-	this.Require().True(found)
-	this.Require().False(deactivated)
+	this.Require().Equal(repository.OpenLinkReplaced, result.Outcome)
 
 	return token
 }

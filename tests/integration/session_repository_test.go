@@ -99,11 +99,10 @@ func (this *IntegrationSuite) TestSessionRepository_CreateAfterAResetLinkSetAnot
 	users := repository.NewUserRepository(this.Components.Databases)
 	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
-	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(ctx,
+	result := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(ctx,
 		&model.OneTimeLink{TokenHash: []byte("ana-reset"), UserID: userID, ExpiresAt: time.Now().Add(24 * time.Hour)},
 	)
-	this.Require().True(found)
-	this.Require().False(deactivated)
+	this.Require().Equal(repository.OpenLinkReplaced, result.Outcome)
 
 	signInRead, found := users.FindByID(ctx, userID)
 	this.Require().True(found)

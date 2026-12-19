@@ -58,21 +58,20 @@ func (this *GenerateLinkUseCase) Execute(ctx context.Context, input GenerateLink
 		UserID:    input.UserID,
 		ExpiresAt: time.Now().Add(linkLifetime),
 	}
-	email, found, deactivated, replacedOpenLink := this.linkRepository.ReplaceOpen(ctx, link)
-	if !found {
+	result := this.linkRepository.ReplaceOpen(ctx, link)
+	switch result.Outcome {
+	case repository.LinkUserNotFound:
 		return GenerateLinkOutput{Status: UserNotFound}, nil
-	}
-
-	if deactivated {
-		return GenerateLinkOutput{Status: UserDeactivated, Email: email}, nil
+	case repository.LinkUserDeactivated:
+		return GenerateLinkOutput{Status: UserDeactivated, Email: result.Email}, nil
 	}
 
 	return GenerateLinkOutput{
 		Status:           LinkGenerated,
-		Email:            email,
+		Email:            result.Email,
 		Purpose:          link.Purpose,
 		Link:             this.publicURL + setPasswordPath + token,
 		ExpiresAt:        link.ExpiresAt,
-		ReplacedOpenLink: replacedOpenLink,
+		ReplacedOpenLink: result.ReplacedUsable,
 	}, nil
 }

@@ -324,9 +324,9 @@ func (this *IntegrationSuite) TestUserRepository_SetPasswordWithLinkWhileReplace
 	this.userRepositoryAwaitLockWaiters(1)
 
 	reset := &model.OneTimeLink{TokenHash: []byte("ana-reset"), UserID: user.ID, ExpiresAt: time.Now().Add(24 * time.Hour)}
-	var userFound, deactivated bool
+	var result repository.ReplaceOpenLinkResult
 	replaceFinished := userRepositoryInBackground(func() {
-		_, userFound, deactivated, _ = links.ReplaceOpen(ctx, reset)
+		result = links.ReplaceOpen(ctx, reset)
 	})
 	this.userRepositoryAwaitLockWaiters(2)
 
@@ -335,8 +335,7 @@ func (this *IntegrationSuite) TestUserRepository_SetPasswordWithLinkWhileReplace
 	this.Nil(<-replaceFinished)
 
 	this.True(set)
-	this.True(userFound)
-	this.False(deactivated)
+	this.Equal(repository.OpenLinkReplaced, result.Outcome)
 	this.Equal(model.LinkPurposeReset, reset.Purpose)
 	found, ok := repo.FindByID(ctx, user.ID)
 	this.Require().True(ok)
@@ -424,9 +423,8 @@ func (this *IntegrationSuite) TestUserRepository_ChangePasswordKeepingSession_En
 		&model.OneTimeLink{TokenHash: []byte("ana-invite"), Purpose: model.LinkPurposeInvite, ExpiresAt: time.Now().Add(24 * time.Hour)},
 	))
 	this.Require().True(repo.SetPasswordWithLink(ctx, []byte("ana-invite"), userRepositoryPasswordHash))
-	_, found, deactivated, _ := links.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("ana-reset"), UserID: user.ID, ExpiresAt: time.Now().Add(24 * time.Hour)})
-	this.Require().True(found)
-	this.Require().False(deactivated)
+	result := links.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("ana-reset"), UserID: user.ID, ExpiresAt: time.Now().Add(24 * time.Hour)})
+	this.Require().Equal(repository.OpenLinkReplaced, result.Outcome)
 	_, _, usable := links.FindUsable(ctx, []byte("ana-reset"))
 	this.Require().True(usable)
 
@@ -448,9 +446,8 @@ func (this *IntegrationSuite) TestUserRepository_ChangePasswordKeepingSessionAft
 		&model.OneTimeLink{TokenHash: []byte("ana-invite"), Purpose: model.LinkPurposeInvite, ExpiresAt: time.Now().Add(24 * time.Hour)},
 	))
 	this.Require().True(repo.SetPasswordWithLink(ctx, []byte("ana-invite"), userRepositoryPasswordHash))
-	_, found, deactivated, _ := links.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("ana-reset"), UserID: user.ID, ExpiresAt: time.Now().Add(24 * time.Hour)})
-	this.Require().True(found)
-	this.Require().False(deactivated)
+	result := links.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("ana-reset"), UserID: user.ID, ExpiresAt: time.Now().Add(24 * time.Hour)})
+	this.Require().Equal(repository.OpenLinkReplaced, result.Outcome)
 	this.Require().True(repo.SetPasswordWithLink(ctx, []byte("ana-reset"), userRepositoryResetPasswordHash))
 	this.Require().True(sessions.Create(ctx, &model.Session{IDHash: []byte("ana-laptop"), UserID: user.ID, CSRFToken: "laptop-csrf"}, userRepositoryResetPasswordHash))
 	this.Require().True(sessions.Create(ctx, &model.Session{IDHash: []byte("ana-phone"), UserID: user.ID, CSRFToken: "phone-csrf"}, userRepositoryResetPasswordHash))

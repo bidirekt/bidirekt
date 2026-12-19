@@ -72,13 +72,15 @@ func NewOneTimeLinkRepository(databases Databases) *OneTimeLinkRepository {
 }
 
 // ReplaceOpen sets link.Purpose (invite for a user without a password, reset otherwise) and link.ExpiresAt to the stored value.
-func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.OneTimeLink) (email string, found, deactivated, replacedUsable bool) {
+func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.OneTimeLink) ReplaceOpenLinkResult {
+	result := ReplaceOpenLinkResult{Outcome: LinkUserNotFound}
+
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		// Locking the user serializes two concurrent replacements, which would otherwise both delete
 		// the same open link and then clash on the one-open-link-per-user index, and keeps the state
 		// read here, which decides the purpose, unchanged until the new link is committed.
 		var active, hasPassword bool
-		err := tx.QueryRow(ctx, lockLinkUserQuery, link.UserID).Scan(&email, &active, &hasPassword)
+		err := tx.QueryRow(ctx, lockLinkUserQuery, link.UserID).Scan(&result.Email, &active, &hasPassword)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false
 		}
@@ -88,7 +90,7 @@ func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.
 		}
 
 		if !active {
-			found, deactivated = true, true
+			result.Outcome = LinkUserDeactivated
 			return false
 		}
 
@@ -97,7 +99,7 @@ func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.
 			link.Purpose = model.LinkPurposeInvite
 		}
 
-		if err := tx.QueryRow(ctx, deleteOpenLinkQuery, link.UserID).Scan(&replacedUsable); err != nil {
+		if err := tx.QueryRow(ctx, deleteOpenLinkQuery, link.UserID).Scan(&result.ReplacedUsable); err != nil {
 			panic(fmt.Errorf("error deleting open link: %w", err))
 		}
 
@@ -105,12 +107,12 @@ func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.
 			panic(fmt.Errorf("error inserting link: %w", err))
 		}
 
-		found = true
+		result.Outcome = OpenLinkReplaced
 
 		return true
 	})
 
-	return email, found, deactivated, replacedUsable
+	return result
 }
 
 func (this *OneTimeLinkRepository) FindUsable(ctx context.Context, tokenHash []byte) (*model.OneTimeLink, *model.User, bool) {
