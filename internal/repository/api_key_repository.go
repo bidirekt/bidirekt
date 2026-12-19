@@ -175,7 +175,7 @@ func (this *APIKeyRepository) FindByHash(ctx context.Context, keyHash []byte) (*
 	key := &model.APIKey{}
 	owner := &model.User{}
 
-	err := PoolOf(ctx, this.databases).QueryRow(ctx, findAPIKeyByHashQuery, keyHash).Scan(
+	targets := []any{
 		&key.ID,
 		&key.UserID,
 		&key.KeyHash,
@@ -185,14 +185,9 @@ func (this *APIKeyRepository) FindByHash(ctx context.Context, keyHash []byte) (*
 		&key.CreatedAt,
 		&key.LastUsedAt,
 		&key.ExpiresAt,
-		&owner.ID,
-		&owner.Email,
-		&owner.Permission,
-		&owner.PasswordHash,
-		&owner.Active,
-		&owner.CreatedAt,
-		&owner.UpdatedAt,
-	)
+	}
+
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findAPIKeyByHashQuery, keyHash).Scan(append(targets, userScanTargets(owner)...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, false
 	}

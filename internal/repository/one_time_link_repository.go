@@ -117,20 +117,15 @@ func (this *OneTimeLinkRepository) FindUsable(ctx context.Context, tokenHash []b
 	link := &model.OneTimeLink{}
 	user := &model.User{}
 
-	err := PoolOf(ctx, this.databases).QueryRow(ctx, findUsableLinkQuery, tokenHash).Scan(
+	targets := []any{
 		&link.TokenHash,
 		&link.UserID,
 		&link.Purpose,
 		&link.ExpiresAt,
 		&link.UsedAt,
-		&user.ID,
-		&user.Email,
-		&user.Permission,
-		&user.PasswordHash,
-		&user.Active,
-		&user.CreatedAt,
-		&user.UpdatedAt,
-	)
+	}
+
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findUsableLinkQuery, tokenHash).Scan(append(targets, userScanTargets(user)...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, false
 	}

@@ -399,7 +399,12 @@ func (this *UserRepository) ChangePasswordKeepingSession(
 
 func scanUser(row pgx.CollectableRow) (*model.User, error) {
 	user := &model.User{}
-	err := row.Scan(
+	err := row.Scan(userScanTargets(user)...)
+	return user, err
+}
+
+func userScanTargets(user *model.User) []any {
+	return []any{
 		&user.ID,
 		&user.Email,
 		&user.Permission,
@@ -407,6 +412,5 @@ func scanUser(row pgx.CollectableRow) (*model.User, error) {
 		&user.Active,
 		&user.CreatedAt,
 		&user.UpdatedAt,
-	)
-	return user, err
+	}
 }
