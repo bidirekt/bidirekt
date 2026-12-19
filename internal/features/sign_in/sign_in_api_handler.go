@@ -2,10 +2,8 @@ package sign_in
 
 import (
 	"encoding/json"
-	"mime"
 	"time"
 
-	"github.com/bidirekt/bidirekt/internal/components/access"
 	"github.com/bidirekt/bidirekt/internal/components/bearer"
 	"github.com/bidirekt/bidirekt/internal/components/config"
 	"github.com/gofiber/fiber/v3"
@@ -18,20 +16,6 @@ type SignInApiHandler struct {
 
 func NewSignInApiHandler(useCase *SignInUseCase, settings config.Settings) *SignInApiHandler {
 	return &SignInApiHandler{useCase: useCase, settings: settings}
-}
-
-func (this *SignInApiHandler) RequireJsonFromPublicOrigin(ctx fiber.Ctx) error {
-	if origin := ctx.Get(fiber.HeaderOrigin); origin != "" && origin != this.settings.PublicURL {
-		return ctx.Status(fiber.StatusForbidden).JSON(SignInResponseBody{
-			Message: access.ForbiddenMessage,
-		})
-	}
-
-	if mediaType, _, err := mime.ParseMediaType(ctx.Get(fiber.HeaderContentType)); err != nil || mediaType != fiber.MIMEApplicationJSON {
-		return this.respondInvalidInput(ctx)
-	}
-
-	return ctx.Next()
 }
 
 func (this *SignInApiHandler) Handle(ctx fiber.Ctx) error {

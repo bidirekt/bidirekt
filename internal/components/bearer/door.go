@@ -33,8 +33,12 @@ func NewKeeper(settings config.Settings, users *repository.UserRepository, apiKe
 }
 
 func (this *Keeper) Door(ctx fiber.Ctx) error {
-	if !pages.IsAPIPath(ctx.Path()) || slices.Contains(this.exemptPaths, ctx.Path()) {
+	if !pages.IsAPIPath(ctx.Path()) {
 		return ctx.Next()
+	}
+
+	if slices.Contains(this.exemptPaths, ctx.Path()) {
+		return this.requireJSONFromPublicOrigin(ctx)
 	}
 
 	principal, ok := this.toPrincipal(ctx)
