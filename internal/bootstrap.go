@@ -160,20 +160,25 @@ func RunWith(modules []Module) (*components.Components, error) {
 		}
 	}
 
+	create_participant.RegisterAPI(kernel, reserved)
 	// registers /participants/new-participant, which must precede show_participant_overview's /participants/:name
-	create_participant.Register(kernel, reserved)
+	create_participant.RegisterPages(kernel, reserved)
+	create_environment.RegisterAPI(kernel)
 	// registers /environments/new-environment, which must precede show_environment's /environments/:id
-	create_environment.Register(kernel)
+	create_environment.RegisterPages(kernel)
 	publish_contract.Register(kernel, interpreter, protocols)
 	validate_contract.Register(kernel, interpreter, protocols, hooks)
 	can_i_deploy.Register(kernel, protocols, hooks)
 	record_deployment.Register(kernel)
-	rename_environment.Register(kernel)
+	rename_environment.RegisterAPI(kernel)
+	rename_environment.RegisterPages(kernel)
 	move_environment.Register(kernel)
 	health.Register(kernel)
 	list_participants.Register(kernel)
 	list_environments.Register(kernel)
-	sign_in.Register(kernel)
+	signInLimiter := sign_in.NewSignInLimiter()
+	sign_in.RegisterAPI(kernel, signInLimiter)
+	sign_in.RegisterPages(kernel, signInLimiter)
 	sign_out.Register(kernel)
 	update_profile.Register(kernel)
 	create_api_key.Register(kernel)

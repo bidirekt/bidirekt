@@ -67,14 +67,6 @@ func (this *SignInUiHandler) next(ctx fiber.Ctx) string {
 	return safeNextPathFrom(ctx.FormValue(nextField))
 }
 
-func (this *SignInUiHandler) RespondTooManyAttempts(ctx fiber.Ctx) error {
-	return pages.Render(ctx, fiber.StatusTooManyRequests, pageFiles, signInTemplate, SignInPage{
-		Email:   this.Email(ctx),
-		Next:    this.next(ctx),
-		Message: TooManySignInAttemptsMessage,
-	})
-}
-
 func (this *SignInUiHandler) respondForbidden(ctx fiber.Ctx) error {
 	return respond.Problem(ctx, fiber.StatusForbidden, access.ForbiddenMessage)
 }
@@ -84,5 +76,13 @@ func (this *SignInUiHandler) respondInvalidCredentials(ctx fiber.Ctx, email stri
 		Email:   email,
 		Next:    this.next(ctx),
 		Message: PageInvalidCredentialsMessage,
+	})
+}
+
+func respondTooManyAttemptsPage(ctx fiber.Ctx) error {
+	return pages.Render(ctx, fiber.StatusTooManyRequests, pageFiles, signInTemplate, SignInPage{
+		Email:   ctx.FormValue(emailFormField),
+		Next:    safeNextPathFrom(ctx.FormValue(nextField)),
+		Message: TooManySignInAttemptsMessage,
 	})
 }
