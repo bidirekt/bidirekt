@@ -19,7 +19,8 @@ const (
 )
 
 type GenerateLinkInput struct {
-	UserID int64
+	UserID   int64
+	UserUUID string
 }
 
 type GenerateLinkOutput struct {
@@ -42,7 +43,12 @@ func NewGenerateLinkUseCase(userRepository *repository.UserRepository, linkRepos
 }
 
 func (this *GenerateLinkUseCase) Execute(ctx context.Context, input GenerateLinkInput) (GenerateLinkOutput, error) {
-	if user, found := this.userRepository.FindByID(ctx, input.UserID); found && user.Permission == model.PermissionAdmin {
+	user, found := this.findUser(ctx, input)
+	if !found {
+		return GenerateLinkOutput{Status: UserNotFound}, nil
+	}
+
+	if user.Permission == model.PermissionAdmin {
 		return GenerateLinkOutput{Status: TargetIsTheAdmin}, nil
 	}
 
@@ -51,7 +57,7 @@ func (this *GenerateLinkUseCase) Execute(ctx context.Context, input GenerateLink
 		return GenerateLinkOutput{}, err
 	}
 
-	link.UserID = input.UserID
+	link.UserID = user.ID
 	result := this.linkRepository.ReplaceOpen(ctx, link)
 	switch result.Outcome {
 	case repository.LinkUserNotFound:
@@ -68,4 +74,12 @@ func (this *GenerateLinkUseCase) Execute(ctx context.Context, input GenerateLink
 		ExpiresAt:        link.ExpiresAt,
 		ReplacedOpenLink: result.ReplacedUsable,
 	}, nil
+}
+
+func (this *GenerateLinkUseCase) findUser(ctx context.Context, input GenerateLinkInput) (*model.User, bool) {
+	if input.UserUUID != "" {
+		return this.userRepository.FindByUUID(ctx, input.UserUUID)
+	}
+
+	return this.userRepository.FindByID(ctx, input.UserID)
 }

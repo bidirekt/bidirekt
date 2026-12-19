@@ -12,6 +12,7 @@ const (
 
 type Principal struct {
 	UserID     int64
+	UserUUID   string
 	Email      string
 	Permission model.Permission
 }
@@ -35,7 +36,7 @@ func PrincipalCappedBy(user *model.User, ceiling model.Permission) (Principal, b
 		return Principal{}, false
 	}
 
-	return Principal{UserID: user.ID, Email: user.Email, Permission: user.Permission.CappedBy(ceiling)}, true
+	return Principal{UserID: user.ID, UserUUID: user.UUID, Email: user.Email, Permission: user.Permission.CappedBy(ceiling)}, true
 }
 
 func (this Principal) ManagesUsers() bool {

@@ -26,7 +26,7 @@ type SetupAdminInput struct {
 
 type SetupAdminOutput struct {
 	Status       SetupAdminStatus
-	UserID       int64
+	User         *model.User
 	PasswordHash string
 }
 
@@ -65,5 +65,5 @@ func (this *SetupAdminUseCase) Execute(ctx context.Context, input SetupAdminInpu
 		return SetupAdminOutput{Status: SetUpConcurrently}, nil
 	}
 
-	return SetupAdminOutput{Status: AdminCreated, UserID: admin.ID, PasswordHash: passwordHash}, nil
+	return SetupAdminOutput{Status: AdminCreated, User: admin, PasswordHash: passwordHash}, nil
 }

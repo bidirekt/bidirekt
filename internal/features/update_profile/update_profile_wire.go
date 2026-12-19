@@ -11,3 +11,14 @@ const (
 
 	profilePath = "/profile"
 )
+
+const UpdateProfileInvalidInputMessage = "update profile invalid input"
+
+type UpdateProfileRequestBody struct {
+	CurrentPassword string `json:"currentPassword"`
+	NewPassword     string `json:"newPassword"`
+}
+
+type UpdateProfileResponseBody struct {
+	Message string `json:"message"`
+}

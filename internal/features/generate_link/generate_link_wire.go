@@ -23,3 +23,21 @@ type GenerateLinkPage struct {
 	ReplacedOpenLink bool
 	Message          string
 }
+
+const (
+	LinkGeneratedMessage            = "link generated"
+	GenerateLinkInvalidInputMessage = "generate link invalid input"
+)
+
+type GenerateLinkRequestBody struct {
+	UUID string `json:"uuid"`
+}
+
+type GenerateLinkResponseBody struct {
+	Message          string            `json:"message"`
+	Email            string            `json:"email"`
+	Purpose          model.LinkPurpose `json:"purpose"`
+	Link             string            `json:"link"`
+	ExpiresAt        time.Time         `json:"expiresAt"`
+	ReplacedOpenLink bool              `json:"replacedOpenLink"`
+}

@@ -59,3 +59,64 @@ func toAPIKeyRows(keys []*model.APIKey, ownerPermission model.Permission, now ti
 
 	return rows
 }
+
+const (
+	userUUIDParam = "uuid"
+
+	UserAPIKeysListedMessage = "API keys listed"
+	InvalidUUIDMessage       = "invalid uuid"
+	InvalidPageMessage       = "invalid page"
+	PageNotFoundMessage      = "page not found"
+)
+
+type ListUserAPIKeysResponseBody struct {
+	Message   string       `json:"message"`
+	User      UserBody     `json:"user"`
+	APIKeys   []APIKeyBody `json:"apiKeys"`
+	Page      int64        `json:"page"`
+	PageCount int64        `json:"pageCount"`
+	Total     int          `json:"total"`
+}
+
+type UserBody struct {
+	UUID  string `json:"uuid"`
+	Email string `json:"email"`
+}
+
+type APIKeyBody struct {
+	ID            int64            `json:"id"`
+	Name          string           `json:"name"`
+	DisplayPrefix string           `json:"displayPrefix"`
+	Permission    model.Permission `json:"permission"`
+	ActsAs        model.Permission `json:"actsAs"`
+	CreatedAt     time.Time        `json:"createdAt"`
+	LastUsedAt    null.Time        `json:"lastUsedAt"`
+	ExpiresAt     null.Time        `json:"expiresAt"`
+	Expired       bool             `json:"expired"`
+}
+
+func toListUserAPIKeysResponseBody(page, pageCount int64, output ListUserAPIKeysOutput, now time.Time) ListUserAPIKeysResponseBody {
+	body := ListUserAPIKeysResponseBody{
+		Message:   UserAPIKeysListedMessage,
+		User:      UserBody{UUID: output.User.UUID, Email: output.User.Email},
+		APIKeys:   make([]APIKeyBody, 0, len(output.Keys)),
+		Page:      page,
+		PageCount: pageCount,
+		Total:     output.Total,
+	}
+	for _, key := range output.Keys {
+		body.APIKeys = append(body.APIKeys, APIKeyBody{
+			ID:            key.ID,
+			Name:          key.Name,
+			DisplayPrefix: key.DisplayPrefix,
+			Permission:    key.Permission,
+			ActsAs:        key.Permission.CappedBy(output.User.Permission),
+			CreatedAt:     key.CreatedAt,
+			LastUsedAt:    key.LastUsedAt,
+			ExpiresAt:     key.ExpiresAt,
+			Expired:       key.IsExpiredAt(now),
+		})
+	}
+
+	return body
+}

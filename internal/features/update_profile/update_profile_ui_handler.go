@@ -45,7 +45,3 @@ func (this *UpdateProfileUiHandler) UpdateProfile(ctx fiber.Ctx) error {
 	this.sessionKeeper.AddMessage(ctx, model.MessageSuccess, PasswordChangedMessage)
 	return pages.Redirect(ctx, profilePath)
 }
-
-func (this *UpdateProfileUiHandler) RespondTooManyAttempts(ctx fiber.Ctx) error {
-	return this.renderProfile(ctx, fiber.StatusTooManyRequests, "", TooManyProfileAttemptsMessage)
-}

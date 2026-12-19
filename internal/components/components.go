@@ -22,6 +22,7 @@ type Components struct {
 	ListenAddr    string
 	Settings      config.Settings
 	SessionKeeper *sessions.Keeper
+	BearerKeeper  *bearer.Keeper
 }
 
 func New(sections []breakreport.ProtocolSection, apiPathsOutsideBearerDoor []string) (*Components, error) {
@@ -36,8 +37,9 @@ func New(sections []breakreport.ProtocolSection, apiPathsOutsideBearerDoor []str
 	}
 	databases := database.NewSingle(pool)
 	users := repository.NewUserRepository(databases)
-	sessionKeeper := sessions.NewKeeper(settings, repository.NewSessionRepository(databases), users)
-	bearerKeeper := bearer.NewKeeper(settings, users, repository.NewAPIKeyRepository(databases), apiPathsOutsideBearerDoor)
+	sessionRepository := repository.NewSessionRepository(databases)
+	sessionKeeper := sessions.NewKeeper(settings, sessionRepository, users)
+	bearerKeeper := bearer.NewKeeper(settings, users, repository.NewAPIKeyRepository(databases), sessionRepository, apiPathsOutsideBearerDoor)
 	httpServer := server.New(settings, sessionKeeper, bearerKeeper, sections)
 
 	if err := database.Migrate(pool); err != nil {
@@ -56,5 +58,6 @@ func New(sections []breakreport.ProtocolSection, apiPathsOutsideBearerDoor []str
 		ListenAddr:    config.ListenAddr(),
 		Settings:      settings,
 		SessionKeeper: sessionKeeper,
+		BearerKeeper:  bearerKeeper,
 	}, nil
 }

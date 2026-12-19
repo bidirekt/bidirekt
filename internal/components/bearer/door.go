@@ -25,11 +25,18 @@ type Keeper struct {
 	settings    config.Settings
 	users       *repository.UserRepository
 	apiKeys     *repository.APIKeyRepository
+	sessions    *repository.SessionRepository
 	exemptPaths []string
 }
 
-func NewKeeper(settings config.Settings, users *repository.UserRepository, apiKeys *repository.APIKeyRepository, exemptPaths []string) *Keeper {
-	return &Keeper{settings: settings, users: users, apiKeys: apiKeys, exemptPaths: exemptPaths}
+func NewKeeper(
+	settings config.Settings,
+	users *repository.UserRepository,
+	apiKeys *repository.APIKeyRepository,
+	sessions *repository.SessionRepository,
+	exemptPaths []string,
+) *Keeper {
+	return &Keeper{settings: settings, users: users, apiKeys: apiKeys, sessions: sessions, exemptPaths: exemptPaths}
 }
 
 func (this *Keeper) Door(ctx fiber.Ctx) error {
@@ -41,25 +48,29 @@ func (this *Keeper) Door(ctx fiber.Ctx) error {
 		return this.requireJSONFromPublicOrigin(ctx)
 	}
 
-	principal, ok := this.toPrincipal(ctx)
+	principal, sessionIDHash, ok := this.toPrincipal(ctx)
 	if !ok {
 		ctx.Set(fiber.HeaderWWWAuthenticate, "Bearer")
 		return respond.Problem(ctx, fiber.StatusUnauthorized, unauthenticatedMessage)
 	}
 
 	access.GrantPrincipal(ctx, principal)
+	if sessionIDHash != nil {
+		access.GrantSession(ctx, access.Session{IDHash: sessionIDHash})
+	}
 
 	return ctx.Next()
 }
 
-func (this *Keeper) toPrincipal(ctx fiber.Ctx) (access.Principal, bool) {
+func (this *Keeper) toPrincipal(ctx fiber.Ctx) (principal access.Principal, sessionIDHash []byte, ok bool) {
 	credential, found := strings.CutPrefix(ctx.Get(fiber.HeaderAuthorization), bearerPrefix)
 	if !found {
-		return access.Principal{}, false
+		return access.Principal{}, nil, false
 	}
 
 	if strings.HasPrefix(credential, model.APIKeyPrefix) {
-		return this.apiKeyToPrincipal(ctx, credential)
+		principal, ok = this.apiKeyToPrincipal(ctx, credential)
+		return principal, nil, ok
 	}
 
 	return this.tokenToPrincipal(ctx, credential)
@@ -83,16 +94,18 @@ func (this *Keeper) apiKeyToPrincipal(ctx fiber.Ctx, key string) (access.Princip
 	return principal, true
 }
 
-func (this *Keeper) tokenToPrincipal(ctx fiber.Ctx, token string) (access.Principal, bool) {
-	userID, valid := UserIDFrom(this.settings, token)
+func (this *Keeper) tokenToPrincipal(ctx fiber.Ctx, token string) (access.Principal, []byte, bool) {
+	userID, sessionIDHash, valid := UserIDFrom(this.settings, token)
 	if !valid {
-		return access.Principal{}, false
+		return access.Principal{}, nil, false
 	}
 
 	user, found := this.users.FindByID(ctx.Context(), userID)
 	if !found {
-		return access.Principal{}, false
+		return access.Principal{}, nil, false
 	}
 
-	return access.PrincipalOf(user)
+	principal, active := access.PrincipalOf(user)
+
+	return principal, sessionIDHash, active
 }

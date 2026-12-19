@@ -27,3 +27,18 @@ type SetPasswordPage struct {
 type LinkInvalidPage struct {
 	Message string
 }
+
+const (
+	PasswordSetMessage             = "password set"
+	SetPasswordInvalidInputMessage = "set password invalid input"
+)
+
+type SetPasswordRequestBody struct {
+	Token    string `json:"token"`
+	Password string `json:"password"`
+}
+
+type PasswordSetResponseBody struct {
+	Message string `json:"message"`
+	Email   string `json:"email"`
+}

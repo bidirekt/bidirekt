@@ -32,7 +32,8 @@ type SignInResponseBody struct {
 }
 
 type SignedInResponseBody struct {
-	Message   string `json:"message"`
-	Token     string `json:"token"`
-	ExpiresAt string `json:"expiresAt"`
+	Message      string `json:"message"`
+	Token        string `json:"token"`
+	ExpiresAt    string `json:"expiresAt"`
+	RefreshToken string `json:"refreshToken"`
 }

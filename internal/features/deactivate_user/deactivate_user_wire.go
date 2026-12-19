@@ -28,3 +28,17 @@ func usersPathFor(page int64) string {
 
 	return usersPath + "?" + pageParam + "=" + strconv.FormatInt(page, 10)
 }
+
+const (
+	UserDeactivatedMessage            = "user deactivated"
+	UserAlreadyDeactivatedMessage     = "user already deactivated"
+	DeactivateUserInvalidInputMessage = "deactivate user invalid input"
+)
+
+type DeactivateUserRequestBody struct {
+	UUID string `json:"uuid"`
+}
+
+type DeactivateUserResponseBody struct {
+	Message string `json:"message"`
+}

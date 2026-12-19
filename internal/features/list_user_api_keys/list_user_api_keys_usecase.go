@@ -17,8 +17,9 @@ const (
 )
 
 type ListUserAPIKeysInput struct {
-	UserID int64
-	Page   int64
+	UserID   int64
+	UserUUID string
+	Page     int64
 }
 
 type ListUserAPIKeysOutput struct {
@@ -41,7 +42,7 @@ func NewListUserAPIKeysUseCase(
 }
 
 func (this *ListUserAPIKeysUseCase) Execute(ctx context.Context, input ListUserAPIKeysInput) ListUserAPIKeysOutput {
-	user, found := this.userRepository.FindByID(ctx, input.UserID)
+	user, found := this.findUser(ctx, input)
 	if !found {
 		return ListUserAPIKeysOutput{Status: UserNotFound}
 	}
@@ -53,4 +54,12 @@ func (this *ListUserAPIKeysUseCase) Execute(ctx context.Context, input ListUserA
 	keys, total := this.apiKeyRepository.ListByUser(ctx, user.ID, pages.PageSize, pages.Offset(input.Page))
 
 	return ListUserAPIKeysOutput{Status: APIKeysListed, User: user, Keys: keys, Total: total}
+}
+
+func (this *ListUserAPIKeysUseCase) findUser(ctx context.Context, input ListUserAPIKeysInput) (*model.User, bool) {
+	if input.UserUUID != "" {
+		return this.userRepository.FindByUUID(ctx, input.UserUUID)
+	}
+
+	return this.userRepository.FindByID(ctx, input.UserID)
 }

@@ -20,12 +20,15 @@ const (
 )
 
 type InviteUserInput struct {
-	Email      string
-	Permission string
+	Email            string
+	Permission       string
+	CreateLinkAnswer bool
 }
 
+// InviteUserOutput carries the invited User, or the one already holding the email when EmailAlreadyInUse.
 type InviteUserOutput struct {
 	Status    InviteUserStatus
+	User      *model.User
 	Link      string
 	ExpiresAt time.Time
 }
@@ -55,9 +58,16 @@ func (this *InviteUserUseCase) Execute(ctx context.Context, input InviteUserInpu
 	}
 
 	link.Purpose = model.LinkPurposeInvite
-	if !this.userRepository.CreateInvited(ctx, &model.User{Email: input.Email, Permission: permission}, link) {
-		return InviteUserOutput{Status: EmailAlreadyInUse}, nil
+	user := &model.User{Email: input.Email, Permission: permission}
+	if !this.userRepository.CreateInvited(ctx, user, link) {
+		existing, _ := this.userRepository.FindByEmail(ctx, input.Email)
+		return InviteUserOutput{Status: EmailAlreadyInUse, User: existing}, nil
 	}
 
-	return InviteUserOutput{Status: UserInvited, Link: url, ExpiresAt: link.ExpiresAt}, nil
+	output := InviteUserOutput{Status: UserInvited, User: user, ExpiresAt: link.ExpiresAt}
+	if input.CreateLinkAnswer {
+		output.Link = url
+	}
+
+	return output, nil
 }

@@ -36,7 +36,9 @@ import (
 	"github.com/bidirekt/bidirekt/internal/features/publish_contract"
 	"github.com/bidirekt/bidirekt/internal/features/reactivate_user"
 	"github.com/bidirekt/bidirekt/internal/features/record_deployment"
+	"github.com/bidirekt/bidirekt/internal/features/refresh_token"
 	"github.com/bidirekt/bidirekt/internal/features/rename_environment"
+	"github.com/bidirekt/bidirekt/internal/features/request_password_reset"
 	"github.com/bidirekt/bidirekt/internal/features/revoke_api_key"
 	"github.com/bidirekt/bidirekt/internal/features/revoke_user_api_key"
 	"github.com/bidirekt/bidirekt/internal/features/set_password"
@@ -107,7 +109,14 @@ func GraphQLModule() Module {
 	}
 }
 
-var apiPathsOutsideBearerDoor = []string{"/api/sign-in"}
+var apiPathsOutsideBearerDoor = []string{
+	"/api/sign-in",
+	"/api/refresh-token",
+	"/api/sign-out",
+	"/api/set-password",
+	"/api/request-password-reset",
+	"/api/setup",
+}
 
 func Run() (*components.Components, error) {
 	return RunWith([]Module{RESTModule(), GraphQLModule()})
@@ -185,20 +194,39 @@ func RunWith(modules []Module) (*components.Components, error) {
 	signInLimiter := sign_in.NewSignInLimiter()
 	sign_in.RegisterAPI(kernel, signInLimiter)
 	sign_in.RegisterPages(kernel, signInLimiter)
-	sign_out.Register(kernel)
-	update_profile.Register(kernel, show_profile.RegisterPages(kernel))
-	create_api_key.Register(kernel)
-	revoke_api_key.Register(kernel)
-	list_users.Register(kernel)
-	invite_user.Register(kernel)
-	edit_user.Register(kernel)
-	generate_link.Register(kernel)
-	list_user_api_keys.Register(kernel)
-	revoke_user_api_key.Register(kernel)
-	deactivate_user.Register(kernel)
-	reactivate_user.Register(kernel)
-	set_password.Register(kernel)
-	setup_admin.Register(kernel)
+	refresh_token.RegisterAPI(kernel)
+	sign_out.RegisterAPI(kernel)
+	sign_out.RegisterPages(kernel)
+	show_profile.RegisterAPI(kernel)
+	renderProfile := show_profile.RegisterPages(kernel)
+	profileLimiter := update_profile.NewUpdateProfileLimiter(renderProfile)
+	update_profile.RegisterAPI(kernel, profileLimiter)
+	update_profile.RegisterPages(kernel, profileLimiter, renderProfile)
+	create_api_key.RegisterAPI(kernel)
+	create_api_key.RegisterPages(kernel)
+	revoke_api_key.RegisterAPI(kernel)
+	revoke_api_key.RegisterPages(kernel)
+	list_users.RegisterAPI(kernel)
+	list_users.RegisterPages(kernel)
+	invite_user.RegisterAPI(kernel, true)
+	invite_user.RegisterPages(kernel)
+	edit_user.RegisterAPI(kernel)
+	edit_user.RegisterPages(kernel)
+	generate_link.RegisterAPI(kernel)
+	generate_link.RegisterPages(kernel)
+	list_user_api_keys.RegisterAPI(kernel)
+	list_user_api_keys.RegisterPages(kernel)
+	revoke_user_api_key.RegisterAPI(kernel)
+	revoke_user_api_key.RegisterPages(kernel)
+	deactivate_user.RegisterAPI(kernel)
+	deactivate_user.RegisterPages(kernel)
+	reactivate_user.RegisterAPI(kernel)
+	reactivate_user.RegisterPages(kernel)
+	set_password.RegisterAPI(kernel)
+	set_password.RegisterPages(kernel)
+	request_password_reset.RegisterAPI(kernel)
+	setup_admin.RegisterAPI(kernel)
+	setup_admin.RegisterPages(kernel)
 	show_check.RegisterAPI(kernel, reportReader, links)
 	show_check.RegisterPages(kernel, reportReader, links)
 	list_participant_pages.RegisterAPI(kernel, links)

@@ -23,7 +23,7 @@ const (
 			(email, permission, password_hash)
 		VALUES
 			($1, 'admin', $2)
-		RETURNING id, uuid, permission, active, created_at, updated_at
+		RETURNING id, uuid, permission, password_hash, active, created_at, updated_at
 	`
 
 	findUserByIDQuery = `
@@ -228,7 +228,7 @@ func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User,
 func (this *UserRepository) CreateAdmin(ctx context.Context, admin *model.User, passwordHash string) (created bool) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		err := tx.QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
-			Scan(&admin.ID, &admin.UUID, &admin.Permission, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
+			Scan(&admin.ID, &admin.UUID, &admin.Permission, &admin.PasswordHash, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
 		if isUniqueViolation(err) {
 			return false
 		}

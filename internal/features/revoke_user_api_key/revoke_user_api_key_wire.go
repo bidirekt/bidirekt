@@ -24,3 +24,17 @@ type RevokeUserAPIKeyPage struct {
 func userAPIKeysPath(userID int64) string {
 	return "/users/" + strconv.FormatInt(userID, 10) + "/api-keys"
 }
+
+const (
+	APIKeyRevokedMessage                = "API key revoked"
+	RevokeUserAPIKeyInvalidInputMessage = "revoke user API key invalid input"
+)
+
+type RevokeUserAPIKeyRequestBody struct {
+	UUID  string `json:"uuid"`
+	KeyID int64  `json:"keyId"`
+}
+
+type RevokeUserAPIKeyResponseBody struct {
+	Message string `json:"message"`
+}

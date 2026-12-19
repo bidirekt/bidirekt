@@ -17,7 +17,8 @@ const (
 )
 
 type ReactivateUserInput struct {
-	UserID int64
+	UserID   int64
+	UserUUID string
 }
 
 type ReactivateUserOutput struct {
@@ -34,7 +35,7 @@ func NewReactivateUserUseCase(userRepository *repository.UserRepository) *Reacti
 }
 
 func (this *ReactivateUserUseCase) Execute(ctx context.Context, input ReactivateUserInput) ReactivateUserOutput {
-	user, found := this.userRepository.FindByID(ctx, input.UserID)
+	user, found := this.findUser(ctx, input)
 	if !found {
 		return ReactivateUserOutput{Status: UserNotFound}
 	}
@@ -43,9 +44,17 @@ func (this *ReactivateUserUseCase) Execute(ctx context.Context, input Reactivate
 		return ReactivateUserOutput{Status: TargetIsTheAdmin}
 	}
 
-	if !this.userRepository.Reactivate(ctx, input.UserID) {
+	if !this.userRepository.Reactivate(ctx, user.ID) {
 		return ReactivateUserOutput{Status: UserAlreadyActive, User: user}
 	}
 
 	return ReactivateUserOutput{Status: UserReactivated, User: user}
+}
+
+func (this *ReactivateUserUseCase) findUser(ctx context.Context, input ReactivateUserInput) (*model.User, bool) {
+	if input.UserUUID != "" {
+		return this.userRepository.FindByUUID(ctx, input.UserUUID)
+	}
+
+	return this.userRepository.FindByID(ctx, input.UserID)
 }

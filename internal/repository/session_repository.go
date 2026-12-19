@@ -13,9 +13,9 @@ import (
 const (
 	insertSessionQuery = `
 		INSERT INTO sessions
-			(id_hash, user_id, csrf_token)
+			(id_hash, user_id, csrf_token, kind)
 		SELECT
-			$1, id, $3
+			$1, id, $3, $5
 		FROM
 			users
 		WHERE
@@ -30,7 +30,7 @@ const (
 		FROM
 			sessions
 		WHERE
-			id_hash = $1
+			id_hash = $1 AND kind = $2
 	`
 
 	markSessionSeenQuery = `
@@ -64,7 +64,7 @@ const (
 	deleteSessionQuery = `
 		DELETE FROM sessions
 		WHERE
-			id_hash = $1
+			id_hash = $1 AND kind = $2
 	`
 
 	deleteExpiredSessionsQuery = `
@@ -84,9 +84,17 @@ func NewSessionRepository(databases Databases) *SessionRepository {
 }
 
 func (this *SessionRepository) Create(ctx context.Context, session *model.Session, verifiedPasswordHash string) (created bool) {
+	return this.create(ctx, session, verifiedPasswordHash, model.SessionPage)
+}
+
+func (this *SessionRepository) CreateRefresh(ctx context.Context, session *model.Session, verifiedPasswordHash string) (created bool) {
+	return this.create(ctx, session, verifiedPasswordHash, model.SessionRefresh)
+}
+
+func (this *SessionRepository) create(ctx context.Context, session *model.Session, verifiedPasswordHash string, kind model.SessionKind) (created bool) {
 	// the user is read again under a share lock, so a deactivation or password change since the
 	// sign-in read it either makes this insert nothing or waits for it and then deletes the session
-	err := PoolOf(ctx, this.databases).QueryRow(ctx, insertSessionQuery, session.IDHash, session.UserID, session.CSRFToken, verifiedPasswordHash).Scan(
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, insertSessionQuery, session.IDHash, session.UserID, session.CSRFToken, verifiedPasswordHash, kind).Scan(
 		&session.CreatedAt,
 		&session.LastSeenAt,
 	)
@@ -102,8 +110,16 @@ func (this *SessionRepository) Create(ctx context.Context, session *model.Sessio
 }
 
 func (this *SessionRepository) FindByIDHash(ctx context.Context, idHash []byte) (*model.Session, bool) {
+	return this.find(ctx, idHash, model.SessionPage)
+}
+
+func (this *SessionRepository) FindRefreshByIDHash(ctx context.Context, idHash []byte) (*model.Session, bool) {
+	return this.find(ctx, idHash, model.SessionRefresh)
+}
+
+func (this *SessionRepository) find(ctx context.Context, idHash []byte, kind model.SessionKind) (*model.Session, bool) {
 	session := &model.Session{}
-	err := PoolOf(ctx, this.databases).QueryRow(ctx, findSessionByIDHashQuery, idHash).Scan(
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findSessionByIDHashQuery, idHash, kind).Scan(
 		&session.IDHash,
 		&session.UserID,
 		&session.CSRFToken,
@@ -147,8 +163,8 @@ func (this *SessionRepository) AddMessage(ctx context.Context, idHash []byte, me
 	}
 }
 
-func (this *SessionRepository) Delete(ctx context.Context, idHash []byte) {
-	if _, err := PoolOf(ctx, this.databases).Exec(ctx, deleteSessionQuery, idHash); err != nil {
+func (this *SessionRepository) Delete(ctx context.Context, idHash []byte, kind model.SessionKind) {
+	if _, err := PoolOf(ctx, this.databases).Exec(ctx, deleteSessionQuery, idHash, kind); err != nil {
 		panic(fmt.Errorf("error deleting session: %w", err))
 	}
 }

@@ -7,7 +7,7 @@ import (
 
 func RegisterAPI(kernel *components.Components, limiter *SignInLimiter) {
 	useCase := NewSignInUseCase(repository.NewUserRepository(kernel.Databases))
-	apiHandler := NewSignInApiHandler(useCase, kernel.Settings)
+	apiHandler := NewSignInApiHandler(useCase, kernel.Settings, kernel.BearerKeeper)
 	kernel.Server.Post("/api/sign-in", limiter.PerIP, limiter.PerAccount(apiHandler.Email), apiHandler.Handle)
 }
 

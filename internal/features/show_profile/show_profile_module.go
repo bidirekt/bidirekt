@@ -6,6 +6,11 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
+func RegisterAPI(kernel *components.Components) {
+	apiHandler := NewShowProfileApiHandler(NewShowProfileUseCase(repository.NewAPIKeyRepository(kernel.Databases)))
+	kernel.Server.Get("/api/show-profile", apiHandler.Handle)
+}
+
 func RegisterPages(kernel *components.Components) (renderFirstPage func(ctx fiber.Ctx, status int, field, message string) error) {
 	uiHandler := NewShowProfileUiHandler(NewShowProfileUseCase(repository.NewAPIKeyRepository(kernel.Databases)))
 	kernel.Server.Get(profilePath, uiHandler.Handle)

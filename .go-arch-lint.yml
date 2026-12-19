@@ -26,7 +26,9 @@ components:
   feature_publish_contract:   { in: internal/features/publish_contract }
   feature_reactivate_user:    { in: internal/features/reactivate_user }
   feature_record_deployment:  { in: internal/features/record_deployment }
+  feature_refresh_token:      { in: internal/features/refresh_token }
   feature_rename_environment: { in: internal/features/rename_environment }
+  feature_request_password_reset: { in: internal/features/request_password_reset }
   feature_revoke_api_key:     { in: internal/features/revoke_api_key }
   feature_revoke_user_api_key: { in: internal/features/revoke_user_api_key }
   feature_set_password:       { in: internal/features/set_password }
@@ -143,7 +145,9 @@ deps:
       - feature_publish_contract
       - feature_reactivate_user
       - feature_record_deployment
+      - feature_refresh_token
       - feature_rename_environment
+      - feature_request_password_reset
       - feature_revoke_api_key
       - feature_revoke_user_api_key
       - feature_set_password
@@ -182,13 +186,13 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]
     canUse: [fiber]
   feature_deactivate_user:
-    mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model]
+    mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]
     canUse: [fiber]
   feature_edit_user:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_generate_link:
-    mayDependOn: [components, components_access, components_onetimelinks, components_pages, components_respond, repository, model]
+    mayDependOn: [components, components_access, components_onetimelinks, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_health:
     mayDependOn: [components, components_respond, components_versions, repository]
@@ -206,7 +210,7 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
     canUse: [fiber, guregu_null]
   feature_list_user_api_keys:
-    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber, guregu_null]
   feature_list_users:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
@@ -218,10 +222,16 @@ deps:
     mayDependOn: [contracts, components, components_access, repository, model, validations]
     canUse: [fiber]
   feature_reactivate_user:
-    mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model]
+    mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]
     canUse: [fiber]
   feature_record_deployment:
     mayDependOn: [components, components_access, repository, model, validations]
+    canUse: [fiber]
+  feature_refresh_token:
+    mayDependOn: [components, components_bearer, components_config, components_respond, components_tokens, repository, model]
+    canUse: [fiber]
+  feature_request_password_reset:
+    mayDependOn: [components, components_onetimelinks, components_respond, repository, model]
     canUse: [fiber]
   feature_rename_environment:
     mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]
@@ -230,7 +240,7 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model]
     canUse: [fiber]
   feature_revoke_user_api_key:
-    mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model]
+    mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]
     canUse: [fiber]
   feature_set_password:
     mayDependOn: [components, components_access, components_pages, components_passwords, components_respond, components_sessions, components_tokens, repository, model, validations]
@@ -254,7 +264,7 @@ deps:
     mayDependOn: [components, components_access, components_bearer, components_config, components_pages, components_passwords, components_respond, components_sessions, repository, model]
     canUse: [fiber]
   feature_sign_out:
-    mayDependOn: [components, components_access, components_pages, components_sessions, repository]
+    mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, components_tokens, repository, model]
     canUse: [fiber]
   feature_show_profile:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]

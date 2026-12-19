@@ -5,10 +5,13 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-func Register(kernel *components.Components) {
-	apiKeyRepository := repository.NewAPIKeyRepository(kernel.Databases)
-	useCase := NewRevokeAPIKeyUseCase(apiKeyRepository)
-	uiHandler := NewRevokeAPIKeyUiHandler(useCase, kernel.SessionKeeper)
+func RegisterAPI(kernel *components.Components) {
+	apiHandler := NewRevokeAPIKeyApiHandler(NewRevokeAPIKeyUseCase(repository.NewAPIKeyRepository(kernel.Databases)))
+	kernel.Server.Post("/api/revoke-api-key", apiHandler.Handle)
+}
+
+func RegisterPages(kernel *components.Components) {
+	uiHandler := NewRevokeAPIKeyUiHandler(NewRevokeAPIKeyUseCase(repository.NewAPIKeyRepository(kernel.Databases)), kernel.SessionKeeper)
 	kernel.Server.Get("/profile/api-keys/:id/revoke", uiHandler.ShowConfirmation)
 	kernel.Server.Post("/profile/api-keys/:id/revoke", uiHandler.Handle)
 }

@@ -7,6 +7,13 @@ const (
 	SessionAbsoluteLimit = 7 * 24 * time.Hour
 )
 
+type SessionKind string
+
+const (
+	SessionPage    SessionKind = "page"
+	SessionRefresh SessionKind = "refresh"
+)
+
 type Session struct {
 	IDHash     []byte
 	UserID     int64

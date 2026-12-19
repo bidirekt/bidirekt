@@ -10,6 +10,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/components/respond"
 	"github.com/bidirekt/bidirekt/internal/components/tokens"
+	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
 	"github.com/gofiber/fiber/v3"
 )
@@ -110,7 +111,7 @@ func (this *Keeper) admitSession(ctx fiber.Ctx) (access.Principal, access.Sessio
 	}
 
 	if session.IsExpiredAt(time.Now()) {
-		this.sessions.Delete(ctx.Context(), idHash)
+		this.sessions.Delete(ctx.Context(), idHash, model.SessionPage)
 		return access.Principal{}, access.Session{}, false
 	}
 
