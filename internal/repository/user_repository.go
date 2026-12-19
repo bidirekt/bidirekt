@@ -15,7 +15,7 @@ const (
 			(email, permission)
 		VALUES
 			($1, $2)
-		RETURNING id, active, created_at, updated_at
+		RETURNING id, uuid, active, created_at, updated_at
 	`
 
 	insertAdminQuery = `
@@ -23,21 +23,30 @@ const (
 			(email, permission, password_hash)
 		VALUES
 			($1, 'admin', $2)
-		RETURNING id, permission, active, created_at, updated_at
+		RETURNING id, uuid, permission, active, created_at, updated_at
 	`
 
 	findUserByIDQuery = `
 		SELECT
-			id, email, permission, password_hash, active, created_at, updated_at
+			id, uuid, email, permission, password_hash, active, created_at, updated_at
 		FROM
 			users
 		WHERE
 			id = $1
 	`
 
+	findUserByUUIDQuery = `
+		SELECT
+			id, uuid, email, permission, password_hash, active, created_at, updated_at
+		FROM
+			users
+		WHERE
+			uuid = $1
+	`
+
 	findUserByEmailQuery = `
 		SELECT
-			id, email, permission, password_hash, active, created_at, updated_at
+			id, uuid, email, permission, password_hash, active, created_at, updated_at
 		FROM
 			users
 		WHERE
@@ -57,7 +66,7 @@ const (
 
 	listUsersQuery = `
 		SELECT
-			id, email, permission, password_hash, active, created_at, updated_at
+			id, uuid, email, permission, password_hash, active, created_at, updated_at
 		FROM
 			users
 		ORDER BY
@@ -70,6 +79,16 @@ const (
 			count(*)
 		FROM
 			users
+	`
+
+	lockUserToEditQuery = `
+		SELECT
+			uuid, email
+		FROM
+			users
+		WHERE
+			id = $1
+		FOR UPDATE
 	`
 
 	updateUserEmailAndPermissionQuery = `
@@ -89,6 +108,7 @@ const (
 			updated_at = now()
 		WHERE
 			id = $1 AND active
+		RETURNING uuid, email
 	`
 
 	reactivateUserQuery = `
@@ -98,6 +118,7 @@ const (
 			updated_at = now()
 		WHERE
 			id = $1 AND NOT active
+		RETURNING uuid, email
 	`
 
 	lockUserByLinkQuery = `
@@ -175,7 +196,7 @@ func NewUserRepository(databases Databases) *UserRepository {
 func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User, link *model.OneTimeLink) (created bool) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		err := tx.QueryRow(ctx, insertInvitedUserQuery, user.Email, user.Permission).
-			Scan(&user.ID, &user.Active, &user.CreatedAt, &user.UpdatedAt)
+			Scan(&user.ID, &user.UUID, &user.Active, &user.CreatedAt, &user.UpdatedAt)
 		if isUniqueViolation(err) {
 			return false
 		}
@@ -185,9 +206,16 @@ func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User,
 		}
 
 		link.UserID = user.ID
-		if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ExpiresAt); err != nil {
+		if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ID, &link.ExpiresAt); err != nil {
 			panic(fmt.Errorf("error inserting invite link: %w", err))
 		}
+
+		insertOutboxEvent(ctx, tx, userInvitedEvent, userInvitedEventPayload{
+			UserUUID:   user.UUID,
+			Email:      user.Email,
+			Permission: user.Permission,
+			LinkID:     link.ID,
+		})
 
 		created = true
 
@@ -198,21 +226,37 @@ func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User,
 }
 
 func (this *UserRepository) CreateAdmin(ctx context.Context, admin *model.User, passwordHash string) (created bool) {
-	err := PoolOf(ctx, this.databases).QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
-		Scan(&admin.ID, &admin.Permission, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
-	if isUniqueViolation(err) {
-		return false
-	}
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		err := tx.QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
+			Scan(&admin.ID, &admin.UUID, &admin.Permission, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
+		if isUniqueViolation(err) {
+			return false
+		}
 
-	if err != nil {
-		panic(fmt.Errorf("error inserting the admin: %w", err))
-	}
+		if err != nil {
+			panic(fmt.Errorf("error inserting the admin: %w", err))
+		}
 
-	return true
+		insertOutboxEvent(ctx, tx, userCreatedEvent, userCreatedEventPayload{
+			UserUUID:   admin.UUID,
+			Email:      admin.Email,
+			Permission: admin.Permission,
+		})
+
+		created = true
+
+		return true
+	})
+
+	return created
 }
 
 func (this *UserRepository) FindByID(ctx context.Context, id int64) (*model.User, bool) {
 	return this.findOne(ctx, findUserByIDQuery, id)
+}
+
+func (this *UserRepository) FindByUUID(ctx context.Context, uuid string) (*model.User, bool) {
+	return this.findOne(ctx, findUserByUUIDQuery, uuid)
 }
 
 func (this *UserRepository) FindByEmail(ctx context.Context, email string) (*model.User, bool) {
@@ -274,27 +318,53 @@ func (this *UserRepository) UpdateEmailAndPermission(
 	email string,
 	permission model.Permission,
 ) (updated, conflict bool) {
-	tag, err := PoolOf(ctx, this.databases).Exec(ctx, updateUserEmailAndPermissionQuery, id, email, permission)
-	if isUniqueViolation(err) {
-		return false, true
-	}
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		var userUUID, previousEmail string
+		err := tx.QueryRow(ctx, lockUserToEditQuery, id).Scan(&userUUID, &previousEmail)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false
+		}
 
-	if err != nil {
-		panic(fmt.Errorf("error updating user: %w", err))
-	}
+		if err != nil {
+			panic(fmt.Errorf("error locking user: %w", err))
+		}
 
-	return tag.RowsAffected() == 1, false
+		_, err = tx.Exec(ctx, updateUserEmailAndPermissionQuery, id, email, permission)
+		if isUniqueViolation(err) {
+			conflict = true
+			return false
+		}
+
+		if err != nil {
+			panic(fmt.Errorf("error updating user: %w", err))
+		}
+
+		if email != previousEmail {
+			insertOutboxEvent(ctx, tx, userEmailChangedEvent, userEmailChangedEventPayload{
+				UserUUID:      userUUID,
+				Email:         email,
+				PreviousEmail: previousEmail,
+			})
+		}
+
+		updated = true
+
+		return true
+	})
+
+	return updated, conflict
 }
 
 func (this *UserRepository) Deactivate(ctx context.Context, id int64) (changed bool) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
-		tag, err := tx.Exec(ctx, deactivateUserQuery, id)
-		if err != nil {
-			panic(fmt.Errorf("error deactivating user: %w", err))
+		var event userEventPayload
+		err := tx.QueryRow(ctx, deactivateUserQuery, id).Scan(&event.UserUUID, &event.Email)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false
 		}
 
-		if tag.RowsAffected() == 0 {
-			return false
+		if err != nil {
+			panic(fmt.Errorf("error deactivating user: %w", err))
 		}
 
 		if _, err := tx.Exec(ctx, deleteUserSessionsQuery, id); err != nil {
@@ -309,6 +379,8 @@ func (this *UserRepository) Deactivate(ctx context.Context, id int64) (changed b
 			panic(fmt.Errorf("error deleting user open link: %w", err))
 		}
 
+		insertOutboxEvent(ctx, tx, userDeactivatedEvent, event)
+
 		changed = true
 
 		return true
@@ -318,12 +390,25 @@ func (this *UserRepository) Deactivate(ctx context.Context, id int64) (changed b
 }
 
 func (this *UserRepository) Reactivate(ctx context.Context, id int64) (changed bool) {
-	tag, err := PoolOf(ctx, this.databases).Exec(ctx, reactivateUserQuery, id)
-	if err != nil {
-		panic(fmt.Errorf("error reactivating user: %w", err))
-	}
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		var event userEventPayload
+		err := tx.QueryRow(ctx, reactivateUserQuery, id).Scan(&event.UserUUID, &event.Email)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false
+		}
 
-	return tag.RowsAffected() == 1
+		if err != nil {
+			panic(fmt.Errorf("error reactivating user: %w", err))
+		}
+
+		insertOutboxEvent(ctx, tx, userReactivatedEvent, event)
+
+		changed = true
+
+		return true
+	})
+
+	return changed
 }
 
 func (this *UserRepository) SetPasswordWithLink(ctx context.Context, tokenHash []byte, passwordHash string) (set bool) {
@@ -406,6 +491,7 @@ func scanUser(row pgx.CollectableRow) (*model.User, error) {
 func userScanTargets(user *model.User) []any {
 	return []any{
 		&user.ID,
+		&user.UUID,
 		&user.Email,
 		&user.Permission,
 		&user.PasswordHash,

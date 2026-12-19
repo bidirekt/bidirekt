@@ -53,7 +53,8 @@ func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_InvalidatesT
 		&model.OneTimeLink{TokenHash: []byte("first-link"), Purpose: model.LinkPurposeInvite, ExpiresAt: time.Now().Add(24 * time.Hour)},
 	))
 
-	result := repo.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("second-link"), UserID: user.ID, ExpiresAt: time.Now().Add(24 * time.Hour)})
+	second := &model.OneTimeLink{TokenHash: []byte("second-link"), UserID: user.ID, ExpiresAt: time.Now().Add(24 * time.Hour)}
+	result := repo.ReplaceOpen(ctx, second)
 	this.Equal(repository.OpenLinkReplaced, result.Outcome)
 	this.True(result.ReplacedUsable)
 	this.Equal(oneTimeLinkRepositoryEmail, result.Email)
@@ -63,6 +64,8 @@ func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_InvalidatesT
 
 	link, found, ok := repo.FindUsable(ctx, []byte("second-link"))
 	this.Require().True(ok)
+	this.NotZero(second.ID)
+	this.Equal(second.ID, link.ID)
 	this.Equal(user.ID, link.UserID)
 	this.Equal(model.LinkPurposeInvite, link.Purpose)
 	this.False(link.UsedAt.Valid)

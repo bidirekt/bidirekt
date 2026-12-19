@@ -38,13 +38,13 @@ const (
 			(token_hash, user_id, purpose, expires_at)
 		VALUES
 			($1, $2, $3, $4)
-		RETURNING expires_at
+		RETURNING id, expires_at
 	`
 
 	findUsableLinkQuery = `
 		SELECT
-			l.token_hash, l.user_id, l.purpose, l.expires_at, l.used_at,
-			u.id, u.email, u.permission, u.password_hash, u.active, u.created_at, u.updated_at
+			l.id, l.token_hash, l.user_id, l.purpose, l.expires_at, l.used_at,
+			u.id, u.uuid, u.email, u.permission, u.password_hash, u.active, u.created_at, u.updated_at
 		FROM
 			one_time_links l
 		JOIN
@@ -71,7 +71,7 @@ func NewOneTimeLinkRepository(databases Databases) *OneTimeLinkRepository {
 	return &OneTimeLinkRepository{databases: databases}
 }
 
-// ReplaceOpen sets link.Purpose (invite for a user without a password, reset otherwise) and link.ExpiresAt to the stored value.
+// ReplaceOpen sets link.Purpose (invite for a user without a password, reset otherwise) and link.ID and link.ExpiresAt to the stored values.
 func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.OneTimeLink) ReplaceOpenLinkResult {
 	result := ReplaceOpenLinkResult{Outcome: LinkUserNotFound}
 
@@ -103,7 +103,7 @@ func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.
 			panic(fmt.Errorf("error deleting open link: %w", err))
 		}
 
-		if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ExpiresAt); err != nil {
+		if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ID, &link.ExpiresAt); err != nil {
 			panic(fmt.Errorf("error inserting link: %w", err))
 		}
 
@@ -120,6 +120,7 @@ func (this *OneTimeLinkRepository) FindUsable(ctx context.Context, tokenHash []b
 	user := &model.User{}
 
 	targets := []any{
+		&link.ID,
 		&link.TokenHash,
 		&link.UserID,
 		&link.Purpose,

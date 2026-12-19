@@ -14,6 +14,7 @@ const (
 )
 
 type OneTimeLink struct {
+	ID        int64
 	TokenHash []byte
 	UserID    int64
 	Purpose   LinkPurpose

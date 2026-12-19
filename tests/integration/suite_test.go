@@ -121,7 +121,8 @@ func (this *IntegrationSuite) SetupTest() {
 			sessions,
 			one_time_links,
 			api_keys,
-			users
+			users,
+			outbox_events
 			RESTART IDENTITY CASCADE`,
 	)
 
