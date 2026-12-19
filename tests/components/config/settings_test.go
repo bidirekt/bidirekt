@@ -207,3 +207,89 @@ func TestRead_ReturnsTheDatabaseSettings(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, config.Database{URL: databaseURL, ConnectAttempts: 10}, settings.Database)
 }
+
+func setValidMultiTenantSettings(t *testing.T) {
+	t.Setenv("BIDIREKT_TENANCY", "multi")
+	t.Setenv("BIDIREKT_PUBLIC_URL", "https://broker.example.com")
+	t.Setenv("BIDIREKT_TOKEN_SIGNING_KEY", base64.StdEncoding.EncodeToString([]byte(tokenSigningKey)))
+	t.Setenv("BIDIREKT_DATABASE_URL", "")
+	t.Setenv("BIDIREKT_TRUSTED_PROXIES", "10.0.0.5")
+	t.Setenv("BIDIREKT_OPENBAO_ADDR", "http://openbao:8200")
+	t.Setenv("BIDIREKT_OPENBAO_ROLE_ID", "broker-role")
+	t.Setenv("BIDIREKT_OPENBAO_SECRET_ID", "broker-secret")
+}
+
+func TestRead_DefaultsToSingleTenant(t *testing.T) {
+	for _, tenancy := range []string{"", "single"} {
+		t.Run(tenancy, func(t *testing.T) {
+			setValidAuthSettings(t)
+			t.Setenv("BIDIREKT_TENANCY", tenancy)
+
+			settings, err := config.Read()
+
+			require.NoError(t, err)
+			assert.Equal(t, config.TenancySingle, settings.Tenancy)
+			assert.Equal(t, config.OpenBao{}, settings.OpenBao)
+		})
+	}
+}
+
+func TestRead_RefusesATenancyThatIsNeitherSingleNorMulti(t *testing.T) {
+	for _, tenancy := range []string{"Multi", "multiple", "none"} {
+		t.Run(tenancy, func(t *testing.T) {
+			setValidAuthSettings(t)
+			t.Setenv("BIDIREKT_TENANCY", tenancy)
+
+			_, err := config.Read()
+
+			assert.EqualError(t, err, "BIDIREKT_TENANCY must be single or multi")
+		})
+	}
+}
+
+func TestRead_ReturnsTheMultiTenantSettings(t *testing.T) {
+	setValidMultiTenantSettings(t)
+
+	settings, err := config.Read()
+
+	require.NoError(t, err)
+	assert.Equal(t, config.TenancyMulti, settings.Tenancy)
+	assert.Equal(t, config.OpenBao{Addr: "http://openbao:8200", RoleID: "broker-role", SecretID: "broker-secret"}, settings.OpenBao)
+	assert.Equal(t, []string{"10.0.0.5"}, settings.TrustedProxies)
+	assert.Equal(t, config.Database{}, settings.Database)
+}
+
+func TestRead_RefusesMultiTenantWithoutARequiredVariable(t *testing.T) {
+	for _, variable := range []string{"BIDIREKT_OPENBAO_ADDR", "BIDIREKT_OPENBAO_ROLE_ID", "BIDIREKT_OPENBAO_SECRET_ID", "BIDIREKT_TRUSTED_PROXIES"} {
+		t.Run(variable, func(t *testing.T) {
+			setValidMultiTenantSettings(t)
+			t.Setenv(variable, "")
+
+			_, err := config.Read()
+
+			assert.EqualError(t, err, variable+" is required in multi-tenant mode")
+		})
+	}
+}
+
+func TestRead_RefusesMultiTenantWithADatabaseURL(t *testing.T) {
+	setValidMultiTenantSettings(t)
+	t.Setenv("BIDIREKT_DATABASE_URL", databaseURL)
+
+	_, err := config.Read()
+
+	assert.EqualError(t, err, "BIDIREKT_DATABASE_URL is not used in multi-tenant mode")
+}
+
+func TestRead_RefusesAnOpenBaoAddressThatIsNotAnHTTPURL(t *testing.T) {
+	for _, address := range []string{"openbao:8200", "ftp://openbao", "http://"} {
+		t.Run(address, func(t *testing.T) {
+			setValidMultiTenantSettings(t)
+			t.Setenv("BIDIREKT_OPENBAO_ADDR", address)
+
+			_, err := config.Read()
+
+			assert.EqualError(t, err, "BIDIREKT_OPENBAO_ADDR must be an http or https URL")
+		})
+	}
+}

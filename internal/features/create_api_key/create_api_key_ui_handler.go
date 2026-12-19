@@ -6,6 +6,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/components/access"
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/components/respond"
+	"github.com/bidirekt/bidirekt/internal/components/tenant"
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/gofiber/fiber/v3"
 )
@@ -43,6 +44,7 @@ func (this *CreateAPIKeyUiHandler) CreateAPIKey(ctx fiber.Ctx) error {
 	}
 
 	output, err := this.useCase.Execute(ctx.Context(), CreateAPIKeyInput{
+		Tenant:          tenant.From(ctx.Context()),
 		UserID:          principal.UserID,
 		OwnerPermission: principal.Permission,
 		Name:            page.Name,

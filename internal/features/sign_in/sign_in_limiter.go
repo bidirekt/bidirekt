@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components/respond"
+	"github.com/bidirekt/bidirekt/internal/components/tenant"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/limiter"
 )
@@ -24,11 +25,11 @@ type SignInLimiter struct {
 func NewSignInLimiter() *SignInLimiter {
 	return &SignInLimiter{
 		perIP: newSignInFailureLimiter(signInFailuresPerIP, func(ctx fiber.Ctx) string {
-			return ctx.IP()
+			return tenant.From(ctx.Context()) + " " + ctx.IP()
 		}),
 		perAccount: newSignInFailureLimiter(signInFailuresPerAccount, func(ctx fiber.Ctx) string {
 			email, _ := ctx.Locals(signInEmailLocalsName).(string)
-			return ctx.IP() + " " + email
+			return tenant.From(ctx.Context()) + " " + ctx.IP() + " " + email
 		}),
 	}
 }

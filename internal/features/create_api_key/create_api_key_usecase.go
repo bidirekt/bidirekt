@@ -37,6 +37,7 @@ const (
 )
 
 type CreateAPIKeyInput struct {
+	Tenant          string
 	UserID          int64
 	OwnerPermission model.Permission
 	Name            string
@@ -84,7 +85,7 @@ func (this *CreateAPIKeyUseCase) Execute(ctx context.Context, input CreateAPIKey
 		return CreateAPIKeyOutput{}, err
 	}
 
-	key, displayPrefix := model.FormatAPIKey(random)
+	key, displayPrefix := model.FormatAPIKey(input.Tenant, random)
 	apiKey := &model.APIKey{
 		UserID:        input.UserID,
 		KeyHash:       tokens.Hash(key),

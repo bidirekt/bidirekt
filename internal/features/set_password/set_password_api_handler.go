@@ -26,10 +26,14 @@ func (this *SetPasswordApiHandler) Handle(ctx fiber.Ctx) error {
 
 	switch output.Status {
 	case LinkInvalid:
-		return respond.Problem(ctx, fiber.StatusGone, LinkInvalidMessage)
+		return RespondLinkInvalid(ctx)
 	case PasswordInvalid:
 		return respond.Problem(ctx, fiber.StatusBadRequest, PasswordInvalidMessage)
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(PasswordSetResponseBody{Message: PasswordSetMessage, Email: output.Email})
+}
+
+func RespondLinkInvalid(ctx fiber.Ctx) error {
+	return respond.Problem(ctx, fiber.StatusGone, LinkInvalidMessage)
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/components/access"
 	"github.com/bidirekt/bidirekt/internal/components/respond"
+	"github.com/bidirekt/bidirekt/internal/components/tenant"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/limiter"
 )
@@ -22,7 +23,7 @@ func NewUpdateProfileLimiter(renderProfile func(ctx fiber.Ctx, status int, field
 		SkipSuccessfulRequests: true,
 		KeyGenerator: func(ctx fiber.Ctx) string {
 			principal, _ := access.PrincipalFrom(ctx)
-			return principal.UserUUID
+			return tenant.From(ctx.Context()) + " " + principal.UserUUID
 		},
 		LimitReached: func(ctx fiber.Ctx) error {
 			if respond.PageRequested(ctx) {

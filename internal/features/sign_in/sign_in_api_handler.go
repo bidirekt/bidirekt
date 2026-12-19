@@ -6,6 +6,7 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/components/bearer"
 	"github.com/bidirekt/bidirekt/internal/components/config"
+	"github.com/bidirekt/bidirekt/internal/components/tenant"
 	"github.com/gofiber/fiber/v3"
 )
 
@@ -35,7 +36,7 @@ func (this *SignInApiHandler) Handle(ctx fiber.Ctx) error {
 	})
 
 	if output.Status == InvalidCredentials {
-		return this.respondInvalidCredentials(ctx)
+		return RespondInvalidCredentials(ctx)
 	}
 
 	refreshToken, sessionIDHash, started, err := this.bearerKeeper.StartRefreshSession(ctx.Context(), output.UserID, output.VerifiedPasswordHash)
@@ -44,10 +45,10 @@ func (this *SignInApiHandler) Handle(ctx fiber.Ctx) error {
 	}
 
 	if !started {
-		return this.respondInvalidCredentials(ctx)
+		return RespondInvalidCredentials(ctx)
 	}
 
-	token, expiresAt, err := bearer.Issue(this.settings, output.UserID, sessionIDHash, time.Now())
+	token, expiresAt, err := bearer.Issue(this.settings, tenant.From(ctx.Context()), output.UserID, sessionIDHash, time.Now())
 	if err != nil {
 		return err
 	}
@@ -75,7 +76,7 @@ func (this *SignInApiHandler) respondInvalidInput(ctx fiber.Ctx) error {
 	})
 }
 
-func (this *SignInApiHandler) respondInvalidCredentials(ctx fiber.Ctx) error {
+func RespondInvalidCredentials(ctx fiber.Ctx) error {
 	return ctx.Status(fiber.StatusUnauthorized).JSON(SignInResponseBody{
 		Message: ApiInvalidCredentialsMessage,
 	})

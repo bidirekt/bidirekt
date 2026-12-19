@@ -23,5 +23,9 @@ func (this *RequestPasswordResetApiHandler) Handle(ctx fiber.Ctx) error {
 		return err
 	}
 
+	return RespondResetRequested(ctx)
+}
+
+func RespondResetRequested(ctx fiber.Ctx) error {
 	return ctx.Status(fiber.StatusAccepted).JSON(RequestPasswordResetResponseBody{Message: PasswordResetRequestedMessage})
 }

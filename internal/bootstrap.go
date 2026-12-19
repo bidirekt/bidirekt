@@ -1,6 +1,8 @@
 package internal
 
 import (
+	"slices"
+
 	"github.com/bidirekt/bidirekt/internal/components"
 	"github.com/bidirekt/bidirekt/internal/components/bearer"
 	"github.com/bidirekt/bidirekt/internal/components/breakreport"
@@ -39,6 +41,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/features/record_deployment"
 	"github.com/bidirekt/bidirekt/internal/features/refresh_token"
 	"github.com/bidirekt/bidirekt/internal/features/rename_environment"
+	"github.com/bidirekt/bidirekt/internal/features/request_password_reset"
 	"github.com/bidirekt/bidirekt/internal/features/revoke_api_key"
 	"github.com/bidirekt/bidirekt/internal/features/revoke_user_api_key"
 	"github.com/bidirekt/bidirekt/internal/features/set_password"
@@ -59,6 +62,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 	graphqlrepository "github.com/bidirekt/bidirekt/internal/repository/protocols/graphql"
 	restrepository "github.com/bidirekt/bidirekt/internal/repository/protocols/rest"
+	"github.com/gofiber/fiber/v3"
 )
 
 // Module is one protocol: the pieces every protocol has, and its optional ports, nil when it has none.
@@ -109,13 +113,15 @@ func GraphQLModule() Module {
 	}
 }
 
-var apiPathsOutsideBearerDoor = []bearer.Exemption{
-	{Path: "/api/sign-in", InvalidInput: sign_in.SignInInvalidInputMessage},
-	{Path: "/api/refresh-token", InvalidInput: refresh_token.RefreshTokenInvalidInputMessage},
-	{Path: "/api/sign-out", InvalidInput: sign_out.SignOutInvalidInputMessage},
-	{Path: "/api/set-password", InvalidInput: set_password.SetPasswordInvalidInputMessage},
-	{Path: "/api/setup", InvalidInput: setup_admin.SetupAdminInvalidInputMessage},
+var multiTenantAPIPathsOutsideBearerDoor = []bearer.Exemption{
+	{Path: "/api/sign-in", InvalidInput: sign_in.SignInInvalidInputMessage, NoTenant: sign_in.RespondInvalidCredentials},
+	{Path: "/api/refresh-token", InvalidInput: refresh_token.RefreshTokenInvalidInputMessage, NoTenant: refresh_token.RespondRefreshTokenInvalid},
+	{Path: "/api/sign-out", InvalidInput: sign_out.SignOutInvalidInputMessage, NoTenant: sign_out.RespondSignedOut},
+	{Path: "/api/set-password", InvalidInput: set_password.SetPasswordInvalidInputMessage, NoTenant: set_password.RespondLinkInvalid},
+	{Path: "/api/request-password-reset", InvalidInput: request_password_reset.RequestPasswordResetInvalidInputMessage, NoTenant: request_password_reset.RespondResetRequested},
 }
+
+var singleTenantAPIPathsOutsideBearerDoor = append(slices.Clone(multiTenantAPIPathsOutsideBearerDoor), bearer.Exemption{Path: "/api/setup", InvalidInput: setup_admin.SetupAdminInvalidInputMessage})
 
 func Run() (*components.Components, error) {
 	return RunWith([]Module{RESTModule(), GraphQLModule()})
@@ -155,7 +161,18 @@ func RunWith(modules []Module) (*components.Components, error) {
 		}
 	}
 
-	kernel, err := components.New(sections, apiPathsOutsideBearerDoor)
+	settings, err := config.Read()
+	if err != nil {
+		return nil, err
+	}
+
+	multiTenant := settings.Tenancy == config.TenancyMulti
+	apiPathsOutsideBearerDoor := singleTenantAPIPathsOutsideBearerDoor
+	if multiTenant {
+		apiPathsOutsideBearerDoor = multiTenantAPIPathsOutsideBearerDoor
+	}
+
+	kernel, err := components.New(settings, sections, apiPathsOutsideBearerDoor)
 	if err != nil {
 		return nil, err
 	}
@@ -173,97 +190,123 @@ func RunWith(modules []Module) (*components.Components, error) {
 		}
 	}
 
+	signInLimiter := sign_in.NewSignInLimiter()
+	var profileLimiter fiber.Handler
+	if multiTenant {
+		// the API-only broker draws no page, so the limiter never renders the profile
+		profileLimiter = update_profile.NewUpdateProfileLimiter(nil)
+		health.RegisterMultiTenant(kernel)
+	} else {
+		profileLimiter = registerPages(kernel, modules, contracts, reserved, reportReader, links, signInLimiter)
+		health.Register(kernel)
+		generate_link.RegisterAPI(kernel)
+		setup_admin.RegisterAPI(kernel)
+	}
+
 	create_participant.RegisterAPI(kernel, reserved)
-	// registers /participants/new-participant, which must precede show_participant_overview's /participants/:name
-	create_participant.RegisterPages(kernel, reserved)
 	create_environment.RegisterAPI(kernel)
-	// registers /environments/new-environment, which must precede show_environment's /environments/:id
-	create_environment.RegisterPages(kernel)
 	publish_contract.Register(kernel, interpreter, protocols)
 	validate_contract.Register(kernel, interpreter, protocols, hooks)
 	can_i_deploy.Register(kernel, protocols, hooks)
 	record_deployment.Register(kernel)
 	rename_environment.RegisterAPI(kernel)
-	rename_environment.RegisterPages(kernel)
 	move_environment.RegisterAPI(kernel)
-	move_environment.RegisterPages(kernel)
-	health.Register(kernel)
 	list_participants.Register(kernel)
 	list_environments.Register(kernel)
-	signInLimiter := sign_in.NewSignInLimiter()
 	sign_in.RegisterAPI(kernel, signInLimiter)
-	sign_in.RegisterPages(kernel, signInLimiter)
 	refresh_token.RegisterAPI(kernel)
 	sign_out.RegisterAPI(kernel)
-	sign_out.RegisterPages(kernel)
 	show_profile.RegisterAPI(kernel)
-	renderProfile := show_profile.RegisterPages(kernel)
-	profileLimiter := update_profile.NewUpdateProfileLimiter(renderProfile)
 	update_profile.RegisterAPI(kernel, profileLimiter)
-	update_profile.RegisterPages(kernel, profileLimiter, renderProfile)
 	create_api_key.RegisterAPI(kernel)
-	create_api_key.RegisterPages(kernel)
 	revoke_api_key.RegisterAPI(kernel)
-	revoke_api_key.RegisterPages(kernel)
 	list_users.RegisterAPI(kernel)
-	list_users.RegisterPages(kernel)
-	invite_user.RegisterAPI(kernel, true)
-	invite_user.RegisterPages(kernel)
+	invite_user.RegisterAPI(kernel, !multiTenant)
 	edit_user.RegisterAPI(kernel)
-	edit_user.RegisterPages(kernel)
-	generate_link.RegisterAPI(kernel)
-	generate_link.RegisterPages(kernel)
 	list_user_api_keys.RegisterAPI(kernel)
-	list_user_api_keys.RegisterPages(kernel)
 	revoke_user_api_key.RegisterAPI(kernel)
-	revoke_user_api_key.RegisterPages(kernel)
 	deactivate_user.RegisterAPI(kernel)
-	deactivate_user.RegisterPages(kernel)
 	reactivate_user.RegisterAPI(kernel)
-	reactivate_user.RegisterPages(kernel)
 	set_password.RegisterAPI(kernel)
-	set_password.RegisterPages(kernel)
-	setup_admin.RegisterAPI(kernel)
-	setup_admin.RegisterPages(kernel)
+	request_password_reset.RegisterAPI(kernel)
 	show_check.RegisterAPI(kernel, reportReader, links)
-	show_check.RegisterPages(kernel, reportReader, links)
 	list_participant_pages.RegisterAPI(kernel, links)
-	list_participant_pages.RegisterPages(kernel, links)
 	show_participant_overview.RegisterAPI(kernel, links)
-	show_participant_overview.RegisterPages(kernel, links)
 	show_participant_versions.RegisterAPI(kernel, links)
-	show_participant_versions.RegisterPages(kernel, links)
 	list_participant_deployments.RegisterAPI(kernel, links)
-	list_participant_deployments.RegisterPages(kernel, links)
 	list_participant_checks.RegisterAPI(kernel, links)
-	list_participant_checks.RegisterPages(kernel, links)
 	show_contract_version.RegisterAPI(kernel)
-	show_contract_version.RegisterPages(kernel)
 	list_environment_pages.RegisterAPI(kernel)
-	list_environment_pages.RegisterPages(kernel)
 	show_environment.RegisterAPI(kernel)
-	show_environment.RegisterPages(kernel)
 	list_environment_deployments.RegisterAPI(kernel)
-	list_environment_deployments.RegisterPages(kernel)
 	list_environment_checks.RegisterAPI(kernel)
-	list_environment_checks.RegisterPages(kernel)
 	show_compatibility.RegisterAPI(kernel, reportReader)
-	show_compatibility.RegisterPages(kernel, reportReader)
 	show_overview.RegisterAPI(kernel)
-	show_overview.RegisterPages(kernel)
 	list_activity.RegisterAPI(kernel)
-	list_activity.RegisterPages(kernel)
 
 	for _, module := range modules {
 		if module.RegisterAPI != nil {
 			module.RegisterAPI(kernel, contracts)
 		}
+	}
+
+	return kernel, nil
+}
+
+func registerPages(
+	kernel *components.Components,
+	modules []Module,
+	contracts *repository.ContractRepository,
+	reserved []repository.ReservedNames,
+	reportReader *breakreport.Reader,
+	links []repository.Links,
+	signInLimiter *sign_in.SignInLimiter,
+) (profileLimiter fiber.Handler) {
+	// registers /participants/new-participant, which must precede show_participant_overview's /participants/:name
+	create_participant.RegisterPages(kernel, reserved)
+	// registers /environments/new-environment, which must precede show_environment's /environments/:id
+	create_environment.RegisterPages(kernel)
+	rename_environment.RegisterPages(kernel)
+	move_environment.RegisterPages(kernel)
+	sign_in.RegisterPages(kernel, signInLimiter)
+	sign_out.RegisterPages(kernel)
+	renderProfile := show_profile.RegisterPages(kernel)
+	profileLimiter = update_profile.NewUpdateProfileLimiter(renderProfile)
+	update_profile.RegisterPages(kernel, profileLimiter, renderProfile)
+	create_api_key.RegisterPages(kernel)
+	revoke_api_key.RegisterPages(kernel)
+	list_users.RegisterPages(kernel)
+	invite_user.RegisterPages(kernel)
+	edit_user.RegisterPages(kernel)
+	generate_link.RegisterPages(kernel)
+	list_user_api_keys.RegisterPages(kernel)
+	revoke_user_api_key.RegisterPages(kernel)
+	deactivate_user.RegisterPages(kernel)
+	reactivate_user.RegisterPages(kernel)
+	set_password.RegisterPages(kernel)
+	setup_admin.RegisterPages(kernel)
+	show_check.RegisterPages(kernel, reportReader, links)
+	list_participant_pages.RegisterPages(kernel, links)
+	show_participant_overview.RegisterPages(kernel, links)
+	show_participant_versions.RegisterPages(kernel, links)
+	list_participant_deployments.RegisterPages(kernel, links)
+	list_participant_checks.RegisterPages(kernel, links)
+	show_contract_version.RegisterPages(kernel)
+	list_environment_pages.RegisterPages(kernel)
+	show_environment.RegisterPages(kernel)
+	list_environment_deployments.RegisterPages(kernel)
+	list_environment_checks.RegisterPages(kernel)
+	show_compatibility.RegisterPages(kernel, reportReader)
+	show_overview.RegisterPages(kernel)
+	list_activity.RegisterPages(kernel)
+
+	for _, module := range modules {
 		if module.RegisterPages != nil {
 			module.RegisterPages(kernel, contracts)
 		}
 	}
 
-	return kernel, nil
+	return profileLimiter
 }
 
 func Healthcheck() error {

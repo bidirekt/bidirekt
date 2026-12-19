@@ -53,10 +53,10 @@ func signJWT(t *testing.T, method jwt.SigningMethod, header map[string]any, clai
 func TestIssueTokenThenUserIDFromTokenReturnsTheUser(t *testing.T) {
 	issuedAt := time.Now()
 
-	token, expiresAt, err := bearer.Issue(jwtSettings, jwtUserID, jwtSessionIDHash, issuedAt)
+	token, expiresAt, err := bearer.Issue(jwtSettings, "", jwtUserID, jwtSessionIDHash, issuedAt)
 	require.NoError(t, err)
 
-	userID, sessionIDHash, valid := bearer.UserIDFrom(jwtSettings, token)
+	_, userID, sessionIDHash, valid := bearer.UserIDFrom(jwtSettings, token)
 	assert.True(t, valid)
 	assert.Equal(t, jwtUserID, userID)
 	assert.Equal(t, jwtSessionIDHash, sessionIDHash)
@@ -66,7 +66,7 @@ func TestIssueTokenThenUserIDFromTokenReturnsTheUser(t *testing.T) {
 func TestIssueTokenWritesTheExpectedHeaderAndClaims(t *testing.T) {
 	issuedAt := time.Now()
 
-	token, _, err := bearer.Issue(jwtSettings, jwtUserID, jwtSessionIDHash, issuedAt)
+	token, _, err := bearer.Issue(jwtSettings, "", jwtUserID, jwtSessionIDHash, issuedAt)
 	require.NoError(t, err)
 
 	claims := jwt.MapClaims{}
@@ -84,19 +84,19 @@ func TestIssueTokenWritesTheExpectedHeaderAndClaims(t *testing.T) {
 }
 
 func TestUserIDFromTokenRefusesAnExpiredToken(t *testing.T) {
-	token, _, err := bearer.Issue(jwtSettings, jwtUserID, jwtSessionIDHash, time.Now().Add(-16*time.Minute))
+	token, _, err := bearer.Issue(jwtSettings, "", jwtUserID, jwtSessionIDHash, time.Now().Add(-16*time.Minute))
 	require.NoError(t, err)
 
-	_, _, valid := bearer.UserIDFrom(jwtSettings, token)
+	_, _, _, valid := bearer.UserIDFrom(jwtSettings, token)
 	assert.False(t, valid)
 }
 
 func TestUserIDFromTokenRefusesATokenIssuedWithAnotherKey(t *testing.T) {
 	anotherKeySettings := config.Settings{PublicURL: jwtPublicURL, TokenSigningKey: []byte("another-signing-key-of-32-bytes!")}
-	token, _, err := bearer.Issue(anotherKeySettings, jwtUserID, jwtSessionIDHash, time.Now())
+	token, _, err := bearer.Issue(anotherKeySettings, "", jwtUserID, jwtSessionIDHash, time.Now())
 	require.NoError(t, err)
 
-	_, _, valid := bearer.UserIDFrom(jwtSettings, token)
+	_, _, _, valid := bearer.UserIDFrom(jwtSettings, token)
 	assert.False(t, valid)
 }
 
@@ -132,7 +132,7 @@ func TestUserIDFromTokenRefusesDefectiveTokens(t *testing.T) {
 
 	for name, token := range defective {
 		t.Run(name, func(t *testing.T) {
-			_, _, valid := bearer.UserIDFrom(jwtSettings, token)
+			_, _, _, valid := bearer.UserIDFrom(jwtSettings, token)
 			assert.False(t, valid)
 		})
 	}
@@ -141,8 +141,70 @@ func TestUserIDFromTokenRefusesDefectiveTokens(t *testing.T) {
 func TestUserIDFromTokenAcceptsAHandBuiltValidToken(t *testing.T) {
 	token := signJWT(t, jwt.SigningMethodHS256, map[string]any{"typ": "at+jwt"}, validJWTClaims(), jwtSettings.TokenSigningKey)
 
-	userID, sessionIDHash, valid := bearer.UserIDFrom(jwtSettings, token)
+	_, userID, sessionIDHash, valid := bearer.UserIDFrom(jwtSettings, token)
 	assert.True(t, valid)
 	assert.Equal(t, jwtUserID, userID)
 	assert.Equal(t, jwtSessionIDHash, sessionIDHash)
+}
+
+const jwtTenant = "0b6f1e9c-6d2a-4c8e-9f3b-7a1d2e3f4a5b"
+
+var multiTenantJWTSettings = config.Settings{Tenancy: config.TenancyMulti, PublicURL: jwtPublicURL, TokenSigningKey: []byte("test-token-signing-key-32-bytes!")}
+
+func TestIssueTokenThenUserIDFromTokenReturnsTheTenantInMultiTenantMode(t *testing.T) {
+	token, _, err := bearer.Issue(multiTenantJWTSettings, jwtTenant, jwtUserID, jwtSessionIDHash, time.Now())
+	require.NoError(t, err)
+
+	tenantID, userID, sessionIDHash, valid := bearer.UserIDFrom(multiTenantJWTSettings, token)
+	assert.True(t, valid)
+	assert.Equal(t, jwtTenant, tenantID)
+	assert.Equal(t, jwtUserID, userID)
+	assert.Equal(t, jwtSessionIDHash, sessionIDHash)
+}
+
+func TestUserIDFromTokenRefusesAMultiTenantTokenWithoutAUUIDTenant(t *testing.T) {
+	withTenant := func(value any) jwt.MapClaims {
+		claims := validJWTClaims()
+		claims["tenant"] = value
+		return claims
+	}
+
+	defective := map[string]string{
+		"missing tenant":   signJWT(t, jwt.SigningMethodHS256, map[string]any{"typ": "at+jwt"}, validJWTClaims(), multiTenantJWTSettings.TokenSigningKey),
+		"empty tenant":     signJWT(t, jwt.SigningMethodHS256, map[string]any{"typ": "at+jwt"}, withTenant(""), multiTenantJWTSettings.TokenSigningKey),
+		"non-UUID tenant":  signJWT(t, jwt.SigningMethodHS256, map[string]any{"typ": "at+jwt"}, withTenant("acme"), multiTenantJWTSettings.TokenSigningKey),
+		"uppercase tenant": signJWT(t, jwt.SigningMethodHS256, map[string]any{"typ": "at+jwt"}, withTenant("0B6F1E9C-6D2A-4C8E-9F3B-7A1D2E3F4A5B"), multiTenantJWTSettings.TokenSigningKey),
+		"hex tenant":       signJWT(t, jwt.SigningMethodHS256, map[string]any{"typ": "at+jwt"}, withTenant("0b6f1e9c6d2a4c8e9f3b7a1d2e3f4a5b"), multiTenantJWTSettings.TokenSigningKey),
+		"numeric tenant":   signJWT(t, jwt.SigningMethodHS256, map[string]any{"typ": "at+jwt"}, withTenant(42), multiTenantJWTSettings.TokenSigningKey),
+	}
+
+	for name, token := range defective {
+		t.Run(name, func(t *testing.T) {
+			_, _, _, valid := bearer.UserIDFrom(multiTenantJWTSettings, token)
+			assert.False(t, valid)
+		})
+	}
+}
+
+func TestUserIDFromTokenRefusesASingleTenantTokenCarryingATenant(t *testing.T) {
+	multiTenantToken, _, err := bearer.Issue(multiTenantJWTSettings, jwtTenant, jwtUserID, jwtSessionIDHash, time.Now())
+	require.NoError(t, err)
+	claims := validJWTClaims()
+	claims["tenant"] = ""
+	emptyTenantToken := signJWT(t, jwt.SigningMethodHS256, map[string]any{"typ": "at+jwt"}, claims, jwtSettings.TokenSigningKey)
+
+	for name, token := range map[string]string{"multi-tenant token": multiTenantToken, "empty tenant": emptyTenantToken} {
+		t.Run(name, func(t *testing.T) {
+			_, _, _, valid := bearer.UserIDFrom(jwtSettings, token)
+			assert.False(t, valid)
+		})
+	}
+}
+
+func TestUserIDFromTokenRefusesASingleTenantTokenInMultiTenantMode(t *testing.T) {
+	token, _, err := bearer.Issue(jwtSettings, "", jwtUserID, jwtSessionIDHash, time.Now())
+	require.NoError(t, err)
+
+	_, _, _, valid := bearer.UserIDFrom(multiTenantJWTSettings, token)
+	assert.False(t, valid)
 }
