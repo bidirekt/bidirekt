@@ -54,6 +54,7 @@ components:
   components_config:        { in: internal/components/config }
   components_passwords:     { in: internal/components/passwords }
   components_tokens:        { in: internal/components/tokens }
+  components_onetimelinks:  { in: internal/components/onetimelinks }
   components_input:         { in: internal/components/input }
   components_access:        { in: internal/components/access }
   components_breakreport:   { in: internal/components/breakreport }
@@ -187,13 +188,13 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_generate_link:
-    mayDependOn: [components, components_access, components_pages, components_respond, components_tokens, repository, model]
+    mayDependOn: [components, components_access, components_onetimelinks, components_pages, components_respond, repository, model]
     canUse: [fiber]
   feature_health:
     mayDependOn: [components, components_respond, components_versions, repository]
     canUse: [fiber]
   feature_invite_user:
-    mayDependOn: [components, components_access, components_pages, components_respond, components_tokens, repository, model, validations]
+    mayDependOn: [components, components_access, components_onetimelinks, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_list_environments:
     mayDependOn: [components, components_access, repository, model]
@@ -320,6 +321,8 @@ deps:
   components_pages:
     mayDependOn: [components_access, model]
     canUse: [fiber, guregu_null]
+  components_onetimelinks:
+    mayDependOn: [components_tokens, model]
   components_passwords:
     canUse: [x_crypto]
   components_respond:
@@ -372,6 +375,7 @@ deps:
       - components_breakreport_protocols_graphql
       - components_config
       - components_database
+      - components_onetimelinks
       - components_pages
       - components_passwords
       - components_tokens

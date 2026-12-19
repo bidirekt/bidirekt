@@ -10,8 +10,6 @@ const (
 	emailFormField      = "email"
 	permissionFormField = "permission"
 
-	setPasswordPath = "/set-password?token="
-
 	inviteUserTemplate = "invite_user.html"
 )
 

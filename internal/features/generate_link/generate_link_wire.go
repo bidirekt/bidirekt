@@ -12,8 +12,6 @@ const (
 
 	userIDParam = "id"
 
-	setPasswordPath = "/set-password?token="
-
 	generateLinkTemplate = "generate_link.html"
 )
 

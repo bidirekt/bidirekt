@@ -4,13 +4,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/bidirekt/bidirekt/internal/components/tokens"
+	"github.com/bidirekt/bidirekt/internal/components/onetimelinks"
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
 	"github.com/bidirekt/bidirekt/internal/validations"
 )
-
-const inviteLinkLifetime = 24 * time.Hour
 
 type InviteUserStatus int
 
@@ -51,19 +49,15 @@ func (this *InviteUserUseCase) Execute(ctx context.Context, input InviteUserInpu
 		return InviteUserOutput{Status: PermissionInvalid}, nil
 	}
 
-	token, err := tokens.Random()
+	link, url, err := onetimelinks.New(this.publicURL, time.Now())
 	if err != nil {
 		return InviteUserOutput{}, err
 	}
 
-	link := &model.OneTimeLink{
-		TokenHash: tokens.Hash(token),
-		Purpose:   model.LinkPurposeInvite,
-		ExpiresAt: time.Now().Add(inviteLinkLifetime),
-	}
+	link.Purpose = model.LinkPurposeInvite
 	if !this.userRepository.CreateInvited(ctx, &model.User{Email: input.Email, Permission: permission}, link) {
 		return InviteUserOutput{Status: EmailAlreadyInUse}, nil
 	}
 
-	return InviteUserOutput{Status: UserInvited, Link: this.publicURL + setPasswordPath + token, ExpiresAt: link.ExpiresAt}, nil
+	return InviteUserOutput{Status: UserInvited, Link: url, ExpiresAt: link.ExpiresAt}, nil
 }

@@ -4,12 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/bidirekt/bidirekt/internal/components/tokens"
+	"github.com/bidirekt/bidirekt/internal/components/onetimelinks"
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
-
-const linkLifetime = 24 * time.Hour
 
 type GenerateLinkStatus int
 
@@ -48,16 +46,12 @@ func (this *GenerateLinkUseCase) Execute(ctx context.Context, input GenerateLink
 		return GenerateLinkOutput{Status: TargetIsTheAdmin}, nil
 	}
 
-	token, err := tokens.Random()
+	link, url, err := onetimelinks.New(this.publicURL, time.Now())
 	if err != nil {
 		return GenerateLinkOutput{}, err
 	}
 
-	link := &model.OneTimeLink{
-		TokenHash: tokens.Hash(token),
-		UserID:    input.UserID,
-		ExpiresAt: time.Now().Add(linkLifetime),
-	}
+	link.UserID = input.UserID
 	result := this.linkRepository.ReplaceOpen(ctx, link)
 	switch result.Outcome {
 	case repository.LinkUserNotFound:
@@ -70,7 +64,7 @@ func (this *GenerateLinkUseCase) Execute(ctx context.Context, input GenerateLink
 		Status:           LinkGenerated,
 		Email:            result.Email,
 		Purpose:          link.Purpose,
-		Link:             this.publicURL + setPasswordPath + token,
+		Link:             url,
 		ExpiresAt:        link.ExpiresAt,
 		ReplacedOpenLink: result.ReplacedUsable,
 	}, nil
