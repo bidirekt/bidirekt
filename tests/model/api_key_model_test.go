@@ -34,3 +34,16 @@ func TestAPIKey_IsExpiredAt_AfterItsExpiry(t *testing.T) {
 
 	assert.True(t, key.IsExpiredAt(keyExpiry.Add(time.Second)))
 }
+
+func TestFormatAPIKey_PrefixesTheSecretAndShowsItsFirstEightCharacters(t *testing.T) {
+	key, displayPrefix := model.FormatAPIKey("Zm9vYmFyLWJhei1xdXV4LXNlY3JldC1rZXktMzI")
+
+	assert.Equal(t, "bdk_Zm9vYmFyLWJhei1xdXV4LXNlY3JldC1rZXktMzI", key)
+	assert.Equal(t, "bdk_Zm9vYmFy", displayPrefix)
+}
+
+func TestIsAPIKey_OnlyWithTheKeyPrefix(t *testing.T) {
+	assert.True(t, model.IsAPIKey("bdk_Zm9vYmFy"))
+	assert.False(t, model.IsAPIKey("eyJhbGciOiJIUzI1NiJ9.e30.c2ln"))
+	assert.False(t, model.IsAPIKey("BDK_Zm9vYmFy"))
+}

@@ -74,7 +74,7 @@ func (this *Keeper) toPrincipal(ctx fiber.Ctx) (principal access.Principal, sess
 		return access.Principal{}, nil, false
 	}
 
-	if strings.HasPrefix(credential, model.APIKeyPrefix) {
+	if model.IsAPIKey(credential) {
 		principal, ok = this.apiKeyToPrincipal(ctx, credential)
 		return principal, nil, ok
 	}
