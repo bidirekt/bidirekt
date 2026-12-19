@@ -57,36 +57,35 @@ func NewParticipantOverviewRepository(pool *pgxpool.Pool, links []Links) *Partic
 	return &ParticipantOverviewRepository{pool: pool, links: links}
 }
 
-func (this *ParticipantOverviewRepository) FindHeader(ctx context.Context, name string) (*model.ParticipantHeader, bool) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+func (this *ParticipantOverviewRepository) FindHeader(ctx context.Context, name string) (header *model.ParticipantHeader, found bool) {
+	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+		header = &model.ParticipantHeader{}
+		err := tx.QueryRow(ctx, findParticipantOverviewHeaderQuery, name).Scan(
+			&header.Participant.ID,
+			&header.Participant.Name,
+			&header.LatestVersion,
+			&header.PublishedAt,
+			&header.Calls,
+			&header.Environments,
+			&header.Versions,
+			&header.Deployments,
+			&header.Checks,
+		)
+		if errors.Is(err, pgx.ErrNoRows) {
+			header = nil
+			return true
+		}
+		if err != nil {
+			panic(fmt.Errorf("error finding participant overview header: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
+		found = true
 
-	header := &model.ParticipantHeader{}
-	err = tx.QueryRow(ctx, findParticipantOverviewHeaderQuery, name).Scan(
-		&header.Participant.ID,
-		&header.Participant.Name,
-		&header.LatestVersion,
-		&header.PublishedAt,
-		&header.Calls,
-		&header.Environments,
-		&header.Versions,
-		&header.Deployments,
-		&header.Checks,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, false
-	}
-	if err != nil {
-		panic(fmt.Errorf("error finding participant overview header: %w", err))
-	}
+		return true
+	})
 
-	header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
-
-	return header, true
+	return header, found
 }
 
 func (this *ParticipantOverviewRepository) ListCalls(ctx context.Context, participantID int64, limit, offset int) []model.DeclaredProvider {
@@ -108,13 +107,12 @@ func (this *ParticipantOverviewRepository) ListCalls(ctx context.Context, partic
 	return providers
 }
 
-func (this *ParticipantOverviewRepository) ListCalledBy(ctx context.Context, participantID int64, limit, offset int) []string {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+func (this *ParticipantOverviewRepository) ListCalledBy(ctx context.Context, participantID int64, limit, offset int) (names []string) {
+	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+		names = listCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{participantID}), limit, offset)
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		return true
+	})
 
-	return listCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{participantID}), limit, offset)
+	return names
 }

@@ -68,55 +68,51 @@ func NewOverviewRepository(pool *pgxpool.Pool) *OverviewRepository {
 	return &OverviewRepository{pool: pool}
 }
 
-func (this *OverviewRepository) Read(ctx context.Context, since time.Time) model.Overview {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+func (this *OverviewRepository) Read(ctx context.Context, since time.Time) (overview model.Overview) {
+	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+		err := tx.QueryRow(ctx, countOverviewNumbersQuery).Scan(
+			&overview.Numbers.Participants,
+			&overview.Numbers.NeverPublished,
+			&overview.Numbers.Environments,
+			&overview.Numbers.VersionsPublished,
+			&overview.Numbers.ChecksThisMonth,
+		)
+		if err != nil {
+			panic(fmt.Errorf("error counting overview numbers: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		rows, err := tx.Query(ctx, listOverviewEnvironmentsQuery)
+		if err != nil {
+			panic(fmt.Errorf("error listing overview environments: %w", err))
+		}
 
-	var overview model.Overview
-	err = tx.QueryRow(ctx, countOverviewNumbersQuery).Scan(
-		&overview.Numbers.Participants,
-		&overview.Numbers.NeverPublished,
-		&overview.Numbers.Environments,
-		&overview.Numbers.VersionsPublished,
-		&overview.Numbers.ChecksThisMonth,
-	)
-	if err != nil {
-		panic(fmt.Errorf("error counting overview numbers: %w", err))
-	}
+		overview.Environments, err = pgx.AppendRows(make([]model.OverviewEnvironment, 0), rows, func(row pgx.CollectableRow) (model.OverviewEnvironment, error) {
+			var environment model.OverviewEnvironment
+			err := row.Scan(&environment.Environment.ID, &environment.Environment.Name, &environment.Running)
 
-	rows, err := tx.Query(ctx, listOverviewEnvironmentsQuery)
-	if err != nil {
-		panic(fmt.Errorf("error listing overview environments: %w", err))
-	}
+			return environment, err
+		})
+		if err != nil {
+			panic(fmt.Errorf("error scanning overview environments: %w", err))
+		}
 
-	overview.Environments, err = pgx.AppendRows(make([]model.OverviewEnvironment, 0), rows, func(row pgx.CollectableRow) (model.OverviewEnvironment, error) {
-		var environment model.OverviewEnvironment
-		err := row.Scan(&environment.Environment.ID, &environment.Environment.Name, &environment.Running)
+		rows, err = tx.Query(ctx, listOverviewDaysQuery, since)
+		if err != nil {
+			panic(fmt.Errorf("error listing overview days: %w", err))
+		}
 
-		return environment, err
+		overview.Days, err = pgx.AppendRows(make([]model.OverviewDay, 0), rows, func(row pgx.CollectableRow) (model.OverviewDay, error) {
+			var day model.OverviewDay
+			err := row.Scan(&day.Day, &day.Deployable, &day.Blocked, &day.Deployments)
+
+			return day, err
+		})
+		if err != nil {
+			panic(fmt.Errorf("error scanning overview days: %w", err))
+		}
+
+		return true
 	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning overview environments: %w", err))
-	}
-
-	rows, err = tx.Query(ctx, listOverviewDaysQuery, since)
-	if err != nil {
-		panic(fmt.Errorf("error listing overview days: %w", err))
-	}
-
-	overview.Days, err = pgx.AppendRows(make([]model.OverviewDay, 0), rows, func(row pgx.CollectableRow) (model.OverviewDay, error) {
-		var day model.OverviewDay
-		err := row.Scan(&day.Day, &day.Deployable, &day.Blocked, &day.Deployments)
-
-		return day, err
-	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning overview days: %w", err))
-	}
 
 	return overview
 }

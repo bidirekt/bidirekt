@@ -65,36 +65,33 @@ func (this *ParticipantRepository) FindByName(ctx context.Context, name string) 
 
 // Create holds the name's lock while it asks each reserving protocol, so a name is never taken by a participant
 // and reserved at once.
-func (this *ParticipantRepository) Create(ctx context.Context, p *model.Participant, reserved []ReservedNames) CreateParticipantResult {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+func (this *ParticipantRepository) Create(ctx context.Context, p *model.Participant, reserved []ReservedNames) (result CreateParticipantResult) {
+	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		LockParticipantName(ctx, tx, p.Name)
 
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	LockParticipantName(ctx, tx, p.Name)
-
-	for _, names := range reserved {
-		if message, isReserved := names.ReservedParticipantName(ctx, tx, p.Name); isReserved {
-			return CreateParticipantResult{Outcome: ParticipantNameReserved, Message: message}
+		for _, names := range reserved {
+			if message, isReserved := names.ReservedParticipantName(ctx, tx, p.Name); isReserved {
+				result = CreateParticipantResult{Outcome: ParticipantNameReserved, Message: message}
+				return false
+			}
 		}
-	}
 
-	err = tx.QueryRow(ctx, insertParticipantQuery, p.Name).Scan(&p.ID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return CreateParticipantResult{Outcome: ParticipantExists}
-	}
+		err := tx.QueryRow(ctx, insertParticipantQuery, p.Name).Scan(&p.ID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			result = CreateParticipantResult{Outcome: ParticipantExists}
+			return false
+		}
 
-	if err != nil {
-		panic(fmt.Errorf("error inserting participant: %w", err))
-	}
+		if err != nil {
+			panic(fmt.Errorf("error inserting participant: %w", err))
+		}
 
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
+		result = CreateParticipantResult{Outcome: ParticipantCreated}
 
-	return CreateParticipantResult{Outcome: ParticipantCreated}
+		return true
+	})
+
+	return result
 }
 
 func (this *ParticipantRepository) ListNames(ctx context.Context) []string {

@@ -55,40 +55,37 @@ func (this *ParticipantListingRepository) List(
 	neverPublished bool,
 	limit, offset int,
 ) (participants []*model.ParticipantListing, all, neverPublishedTotal int) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+		if err := tx.QueryRow(ctx, countParticipantListingsQuery, name).Scan(&all, &neverPublishedTotal); err != nil {
+			panic(fmt.Errorf("error counting participants: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		rows, err := tx.Query(ctx, listParticipantListingsQuery, name, neverPublished, limit, offset)
+		if err != nil {
+			panic(fmt.Errorf("error listing participants: %w", err))
+		}
 
-	if err := tx.QueryRow(ctx, countParticipantListingsQuery, name).Scan(&all, &neverPublishedTotal); err != nil {
-		panic(fmt.Errorf("error counting participants: %w", err))
-	}
+		participants, err = pgx.AppendRows(make([]*model.ParticipantListing, 0), rows, func(row pgx.CollectableRow) (*model.ParticipantListing, error) {
+			participant := &model.ParticipantListing{}
+			err := row.Scan(&participant.ID, &participant.Name, &participant.LatestVersion, &participant.PublishedAt, &participant.Calls)
+			return participant, err
+		})
+		if err != nil {
+			panic(fmt.Errorf("error listing participants: %w", err))
+		}
 
-	rows, err := tx.Query(ctx, listParticipantListingsQuery, name, neverPublished, limit, offset)
-	if err != nil {
-		panic(fmt.Errorf("error listing participants: %w", err))
-	}
+		ids := make([]int64, 0, len(participants))
+		for _, participant := range participants {
+			ids = append(ids, participant.ID)
+		}
 
-	participants, err = pgx.AppendRows(make([]*model.ParticipantListing, 0), rows, func(row pgx.CollectableRow) (*model.ParticipantListing, error) {
-		participant := &model.ParticipantListing{}
-		err := row.Scan(&participant.ID, &participant.Name, &participant.LatestVersion, &participant.PublishedAt, &participant.Calls)
-		return participant, err
+		calledBy := countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, ids))
+		for _, participant := range participants {
+			participant.CalledBy = calledBy[participant.ID]
+		}
+
+		return true
 	})
-	if err != nil {
-		panic(fmt.Errorf("error listing participants: %w", err))
-	}
-
-	ids := make([]int64, 0, len(participants))
-	for _, participant := range participants {
-		ids = append(ids, participant.ID)
-	}
-
-	calledBy := countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, ids))
-	for _, participant := range participants {
-		participant.CalledBy = calledBy[participant.ID]
-	}
 
 	return participants, all, neverPublishedTotal
 }

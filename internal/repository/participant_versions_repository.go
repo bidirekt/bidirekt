@@ -69,36 +69,35 @@ func NewParticipantVersionsRepository(pool *pgxpool.Pool, links []Links) *Partic
 	return &ParticipantVersionsRepository{pool: pool, links: links}
 }
 
-func (this *ParticipantVersionsRepository) FindHeader(ctx context.Context, name string) (*model.ParticipantHeader, bool) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+func (this *ParticipantVersionsRepository) FindHeader(ctx context.Context, name string) (header *model.ParticipantHeader, found bool) {
+	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+		header = &model.ParticipantHeader{}
+		err := tx.QueryRow(ctx, findParticipantVersionsHeaderQuery, name).Scan(
+			&header.Participant.ID,
+			&header.Participant.Name,
+			&header.LatestVersion,
+			&header.PublishedAt,
+			&header.Calls,
+			&header.Environments,
+			&header.Versions,
+			&header.Deployments,
+			&header.Checks,
+		)
+		if errors.Is(err, pgx.ErrNoRows) {
+			header = nil
+			return true
+		}
+		if err != nil {
+			panic(fmt.Errorf("error finding participant versions header: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
+		found = true
 
-	header := &model.ParticipantHeader{}
-	err = tx.QueryRow(ctx, findParticipantVersionsHeaderQuery, name).Scan(
-		&header.Participant.ID,
-		&header.Participant.Name,
-		&header.LatestVersion,
-		&header.PublishedAt,
-		&header.Calls,
-		&header.Environments,
-		&header.Versions,
-		&header.Deployments,
-		&header.Checks,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, false
-	}
-	if err != nil {
-		panic(fmt.Errorf("error finding participant versions header: %w", err))
-	}
+		return true
+	})
 
-	header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
-
-	return header, true
+	return header, found
 }
 
 func (this *ParticipantVersionsRepository) ListPublishedVersions(
@@ -106,42 +105,39 @@ func (this *ParticipantVersionsRepository) ListPublishedVersions(
 	participantID int64,
 	limit, offset int,
 ) (versions []model.PublishedVersion, total int) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
-
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if err := tx.QueryRow(ctx, countParticipantPublishedVersionsQuery, participantID).Scan(&total); err != nil {
-		panic(fmt.Errorf("error counting participant published versions: %w", err))
-	}
-
-	rows, err := tx.Query(ctx, listParticipantPublishedVersionsQuery, participantID, limit, offset)
-	if err != nil {
-		panic(fmt.Errorf("error listing participant published versions: %w", err))
-	}
-
-	versions, err = pgx.AppendRows(make([]model.PublishedVersion, 0), rows, func(row pgx.CollectableRow) (model.PublishedVersion, error) {
-		var (
-			version          model.PublishedVersion
-			environmentIDs   []int64
-			environmentNames []string
-		)
-		if err := row.Scan(&version.Version, &version.PublishedAt, &environmentIDs, &environmentNames); err != nil {
-			return version, err
+	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+		if err := tx.QueryRow(ctx, countParticipantPublishedVersionsQuery, participantID).Scan(&total); err != nil {
+			panic(fmt.Errorf("error counting participant published versions: %w", err))
 		}
 
-		version.DeployedIn = make([]model.Environment, len(environmentIDs))
-		for i := range environmentIDs {
-			version.DeployedIn[i] = model.Environment{ID: environmentIDs[i], Name: environmentNames[i]}
+		rows, err := tx.Query(ctx, listParticipantPublishedVersionsQuery, participantID, limit, offset)
+		if err != nil {
+			panic(fmt.Errorf("error listing participant published versions: %w", err))
 		}
 
-		return version, nil
+		versions, err = pgx.AppendRows(make([]model.PublishedVersion, 0), rows, func(row pgx.CollectableRow) (model.PublishedVersion, error) {
+			var (
+				version          model.PublishedVersion
+				environmentIDs   []int64
+				environmentNames []string
+			)
+			if err := row.Scan(&version.Version, &version.PublishedAt, &environmentIDs, &environmentNames); err != nil {
+				return version, err
+			}
+
+			version.DeployedIn = make([]model.Environment, len(environmentIDs))
+			for i := range environmentIDs {
+				version.DeployedIn[i] = model.Environment{ID: environmentIDs[i], Name: environmentNames[i]}
+			}
+
+			return version, nil
+		})
+		if err != nil {
+			panic(fmt.Errorf("error scanning participant published versions: %w", err))
+		}
+
+		return true
 	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning participant published versions: %w", err))
-	}
 
 	return versions, total
 }

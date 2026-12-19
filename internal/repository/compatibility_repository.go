@@ -85,27 +85,20 @@ func (this *CompatibilityRepository) RecordCheck(
 	results []model.CompatibilityCheckResult,
 	newVerdicts []model.CompatibilityVerdict,
 ) {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		this.insertCheck(ctx, tx, check)
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		for i := range newVerdicts {
+			this.insertVerdict(ctx, tx, &newVerdicts[i])
+		}
 
-	this.insertCheck(ctx, tx, check)
+		for i := range results {
+			results[i].CheckID = check.ID
+			this.insertCheckResult(ctx, tx, &results[i])
+		}
 
-	for i := range newVerdicts {
-		this.insertVerdict(ctx, tx, &newVerdicts[i])
-	}
-
-	for i := range results {
-		results[i].CheckID = check.ID
-		this.insertCheckResult(ctx, tx, &results[i])
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
+		return true
+	})
 }
 
 func (this *CompatibilityRepository) FindCheck(ctx context.Context, checkID int64) (*model.CompatibilityCheck, bool) {

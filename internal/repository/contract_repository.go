@@ -141,43 +141,41 @@ func (this *ContractRepository) Publish(
 	contract *model.UploadedContract,
 	diff func(*model.PersistedContract) model.ContractDiff,
 	sameContent func(stored []model.ContractFile) bool,
-) PublishResult {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
-
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if _, err := tx.Exec(ctx, lockContractParticipantQuery, contract.ParticipantID); err != nil {
-		panic(fmt.Errorf("error locking contract participant: %w", err))
-	}
-
-	if refusal, refused := this.refuseExtensions(ctx, tx, contract.Extensions); refused {
-		return PublishResult{Outcome: PublishRefused, Refusal: refusal}
-	}
-
-	if stored, exists := this.loadFilesForVersion(ctx, tx, contract.ParticipantID, contract.Version); exists {
-		if !sameContent(stored) {
-			return PublishResult{Outcome: PublishConflicted}
+) (result PublishResult) {
+	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		if _, err := tx.Exec(ctx, lockContractParticipantQuery, contract.ParticipantID); err != nil {
+			panic(fmt.Errorf("error locking contract participant: %w", err))
 		}
 
-		return PublishResult{Outcome: Published}
-	}
-
-	if !this.aliasVersionToSnapshot(ctx, tx, contract) {
-		if current, exists := this.latestSnapshot(ctx, tx, contract.ParticipantID); exists {
-			this.insertSnapshot(ctx, tx, contract, diff(current), current.Resources)
-		} else {
-			this.insertSnapshot(ctx, tx, contract, firstSnapshotDiff(contract), nil)
+		if refusal, refused := this.refuseExtensions(ctx, tx, contract.Extensions); refused {
+			result = PublishResult{Outcome: PublishRefused, Refusal: refusal}
+			return false
 		}
-	}
 
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
+		if stored, exists := this.loadFilesForVersion(ctx, tx, contract.ParticipantID, contract.Version); exists {
+			if !sameContent(stored) {
+				result = PublishResult{Outcome: PublishConflicted}
+				return false
+			}
 
-	return PublishResult{Outcome: Published}
+			result = PublishResult{Outcome: Published}
+			return false
+		}
+
+		if !this.aliasVersionToSnapshot(ctx, tx, contract) {
+			if current, exists := this.latestSnapshot(ctx, tx, contract.ParticipantID); exists {
+				this.insertSnapshot(ctx, tx, contract, diff(current), current.Resources)
+			} else {
+				this.insertSnapshot(ctx, tx, contract, firstSnapshotDiff(contract), nil)
+			}
+		}
+
+		result = PublishResult{Outcome: Published}
+
+		return true
+	})
+
+	return result
 }
 
 func (this *ContractRepository) insertSnapshot(

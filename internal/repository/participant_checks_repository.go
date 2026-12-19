@@ -65,36 +65,35 @@ func NewParticipantChecksRepository(pool *pgxpool.Pool, links []Links) *Particip
 	return &ParticipantChecksRepository{pool: pool, links: links}
 }
 
-func (this *ParticipantChecksRepository) FindHeader(ctx context.Context, name string) (*model.ParticipantHeader, bool) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+func (this *ParticipantChecksRepository) FindHeader(ctx context.Context, name string) (header *model.ParticipantHeader, found bool) {
+	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+		header = &model.ParticipantHeader{}
+		err := tx.QueryRow(ctx, findParticipantChecksHeaderQuery, name).Scan(
+			&header.Participant.ID,
+			&header.Participant.Name,
+			&header.LatestVersion,
+			&header.PublishedAt,
+			&header.Calls,
+			&header.Environments,
+			&header.Versions,
+			&header.Deployments,
+			&header.Checks,
+		)
+		if errors.Is(err, pgx.ErrNoRows) {
+			header = nil
+			return true
+		}
+		if err != nil {
+			panic(fmt.Errorf("error finding participant checks header: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
+		found = true
 
-	header := &model.ParticipantHeader{}
-	err = tx.QueryRow(ctx, findParticipantChecksHeaderQuery, name).Scan(
-		&header.Participant.ID,
-		&header.Participant.Name,
-		&header.LatestVersion,
-		&header.PublishedAt,
-		&header.Calls,
-		&header.Environments,
-		&header.Versions,
-		&header.Deployments,
-		&header.Checks,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, false
-	}
-	if err != nil {
-		panic(fmt.Errorf("error finding participant checks header: %w", err))
-	}
+		return true
+	})
 
-	header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
-
-	return header, true
+	return header, found
 }
 
 func (this *ParticipantChecksRepository) ListChecks(
@@ -103,41 +102,38 @@ func (this *ParticipantChecksRepository) ListChecks(
 	blocked bool,
 	limit, offset int,
 ) (checks []model.CompatibilityCheck, total int) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+		if err := tx.QueryRow(ctx, countParticipantChecksQuery, participantID, blocked).Scan(&total); err != nil {
+			panic(fmt.Errorf("error counting participant checks: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		rows, err := tx.Query(ctx, listParticipantChecksQuery, participantID, blocked, limit, offset)
+		if err != nil {
+			panic(fmt.Errorf("error listing participant checks: %w", err))
+		}
 
-	if err := tx.QueryRow(ctx, countParticipantChecksQuery, participantID, blocked).Scan(&total); err != nil {
-		panic(fmt.Errorf("error counting participant checks: %w", err))
-	}
+		checks, err = pgx.AppendRows(make([]model.CompatibilityCheck, 0), rows, func(row pgx.CollectableRow) (model.CompatibilityCheck, error) {
+			var check model.CompatibilityCheck
+			err := row.Scan(
+				&check.ID,
+				&check.ParticipantID,
+				&check.ParticipantName,
+				&check.ContractID,
+				&check.Version,
+				&check.EnvironmentID,
+				&check.EnvironmentName,
+				&check.Deployable,
+				&check.Report,
+				&check.CreatedAt,
+			)
+			return check, err
+		})
+		if err != nil {
+			panic(fmt.Errorf("error scanning participant checks: %w", err))
+		}
 
-	rows, err := tx.Query(ctx, listParticipantChecksQuery, participantID, blocked, limit, offset)
-	if err != nil {
-		panic(fmt.Errorf("error listing participant checks: %w", err))
-	}
-
-	checks, err = pgx.AppendRows(make([]model.CompatibilityCheck, 0), rows, func(row pgx.CollectableRow) (model.CompatibilityCheck, error) {
-		var check model.CompatibilityCheck
-		err := row.Scan(
-			&check.ID,
-			&check.ParticipantID,
-			&check.ParticipantName,
-			&check.ContractID,
-			&check.Version,
-			&check.EnvironmentID,
-			&check.EnvironmentName,
-			&check.Deployable,
-			&check.Report,
-			&check.CreatedAt,
-		)
-		return check, err
+		return true
 	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning participant checks: %w", err))
-	}
 
 	return checks, total
 }

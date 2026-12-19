@@ -53,39 +53,36 @@ func (this *EnvironmentChecksRepository) ListChecks(
 	name string,
 	limit, offset int,
 ) (checks []model.CompatibilityCheck, total int) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+		if err := tx.QueryRow(ctx, countEnvironmentChecksQuery, environmentID, blocked, name).Scan(&total); err != nil {
+			panic(fmt.Errorf("error counting environment checks: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		rows, err := tx.Query(ctx, listEnvironmentChecksQuery, environmentID, blocked, name, limit, offset)
+		if err != nil {
+			panic(fmt.Errorf("error listing environment checks: %w", err))
+		}
 
-	if err := tx.QueryRow(ctx, countEnvironmentChecksQuery, environmentID, blocked, name).Scan(&total); err != nil {
-		panic(fmt.Errorf("error counting environment checks: %w", err))
-	}
+		checks, err = pgx.AppendRows(make([]model.CompatibilityCheck, 0), rows, func(row pgx.CollectableRow) (model.CompatibilityCheck, error) {
+			var check model.CompatibilityCheck
+			err := row.Scan(
+				&check.ID,
+				&check.ParticipantID,
+				&check.ParticipantName,
+				&check.Version,
+				&check.EnvironmentID,
+				&check.Deployable,
+				&check.CreatedAt,
+			)
 
-	rows, err := tx.Query(ctx, listEnvironmentChecksQuery, environmentID, blocked, name, limit, offset)
-	if err != nil {
-		panic(fmt.Errorf("error listing environment checks: %w", err))
-	}
+			return check, err
+		})
+		if err != nil {
+			panic(fmt.Errorf("error scanning environment checks: %w", err))
+		}
 
-	checks, err = pgx.AppendRows(make([]model.CompatibilityCheck, 0), rows, func(row pgx.CollectableRow) (model.CompatibilityCheck, error) {
-		var check model.CompatibilityCheck
-		err := row.Scan(
-			&check.ID,
-			&check.ParticipantID,
-			&check.ParticipantName,
-			&check.Version,
-			&check.EnvironmentID,
-			&check.Deployable,
-			&check.CreatedAt,
-		)
-
-		return check, err
+		return true
 	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning environment checks: %w", err))
-	}
 
 	return checks, total
 }

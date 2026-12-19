@@ -50,31 +50,28 @@ func (this *EnvironmentPageRepository) ListRunning(
 	name string,
 	limit, offset int,
 ) (deployments []model.Deployment, total int) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+		if err := tx.QueryRow(ctx, countEnvironmentRunningQuery, environmentID, name).Scan(&total); err != nil {
+			panic(fmt.Errorf("error counting environment running participants: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		rows, err := tx.Query(ctx, listEnvironmentRunningQuery, environmentID, name, limit, offset)
+		if err != nil {
+			panic(fmt.Errorf("error listing environment running participants: %w", err))
+		}
 
-	if err := tx.QueryRow(ctx, countEnvironmentRunningQuery, environmentID, name).Scan(&total); err != nil {
-		panic(fmt.Errorf("error counting environment running participants: %w", err))
-	}
+		deployments, err = pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
+			deployment := model.Deployment{Participant: &model.Participant{}}
+			err := row.Scan(&deployment.Participant.ID, &deployment.Participant.Name, &deployment.Version, &deployment.DeployedAt)
 
-	rows, err := tx.Query(ctx, listEnvironmentRunningQuery, environmentID, name, limit, offset)
-	if err != nil {
-		panic(fmt.Errorf("error listing environment running participants: %w", err))
-	}
+			return deployment, err
+		})
+		if err != nil {
+			panic(fmt.Errorf("error scanning environment running participants: %w", err))
+		}
 
-	deployments, err = pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-		deployment := model.Deployment{Participant: &model.Participant{}}
-		err := row.Scan(&deployment.Participant.ID, &deployment.Participant.Name, &deployment.Version, &deployment.DeployedAt)
-
-		return deployment, err
+		return true
 	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning environment running participants: %w", err))
-	}
 
 	return deployments, total
 }

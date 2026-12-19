@@ -103,79 +103,71 @@ func NewAPIKeyRepository(pool *pgxpool.Pool) *APIKeyRepository {
 }
 
 func (this *APIKeyRepository) Create(ctx context.Context, key *model.APIKey) (created bool) {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		rows, err := tx.Query(ctx, lockAPIKeyOwnerQuery, key.UserID)
+		if err != nil {
+			panic(fmt.Errorf("error locking API key owner: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		owner, err := pgx.CollectExactlyOneRow(rows, scanUser)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false
+		}
 
-	rows, err := tx.Query(ctx, lockAPIKeyOwnerQuery, key.UserID)
-	if err != nil {
-		panic(fmt.Errorf("error locking API key owner: %w", err))
-	}
+		if err != nil {
+			panic(fmt.Errorf("error locking API key owner: %w", err))
+		}
 
-	owner, err := pgx.CollectExactlyOneRow(rows, scanUser)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false
-	}
+		if owner.State() != model.UserActive || !owner.Permission.Includes(key.Permission) {
+			return false
+		}
 
-	if err != nil {
-		panic(fmt.Errorf("error locking API key owner: %w", err))
-	}
+		err = tx.QueryRow(ctx, insertAPIKeyQuery, key.UserID, key.KeyHash, key.DisplayPrefix, key.Name, key.Permission, key.ExpiresAt).
+			Scan(&key.ID, &key.CreatedAt)
+		if err != nil {
+			panic(fmt.Errorf("error inserting API key: %w", err))
+		}
 
-	if owner.State() != model.UserActive || !owner.Permission.Includes(key.Permission) {
-		return false
-	}
+		created = true
 
-	err = tx.QueryRow(ctx, insertAPIKeyQuery, key.UserID, key.KeyHash, key.DisplayPrefix, key.Name, key.Permission, key.ExpiresAt).
-		Scan(&key.ID, &key.CreatedAt)
-	if err != nil {
-		panic(fmt.Errorf("error inserting API key: %w", err))
-	}
+		return true
+	})
 
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
-
-	return true
+	return created
 }
 
 func (this *APIKeyRepository) ListByUser(ctx context.Context, userID int64, limit, offset int) (keys []*model.APIKey, total int) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+		if err := tx.QueryRow(ctx, countUserAPIKeysQuery, userID).Scan(&total); err != nil {
+			panic(fmt.Errorf("error counting user API keys: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		rows, err := tx.Query(ctx, listUserAPIKeysQuery, userID, limit, offset)
+		if err != nil {
+			panic(fmt.Errorf("error listing user API keys: %w", err))
+		}
 
-	if err := tx.QueryRow(ctx, countUserAPIKeysQuery, userID).Scan(&total); err != nil {
-		panic(fmt.Errorf("error counting user API keys: %w", err))
-	}
+		keys, err = pgx.AppendRows(make([]*model.APIKey, 0), rows, func(row pgx.CollectableRow) (*model.APIKey, error) {
+			key := &model.APIKey{}
+			err := row.Scan(
+				&key.ID,
+				&key.UserID,
+				&key.KeyHash,
+				&key.DisplayPrefix,
+				&key.Name,
+				&key.Permission,
+				&key.CreatedAt,
+				&key.LastUsedAt,
+				&key.ExpiresAt,
+			)
+			return key, err
+		})
+		if err != nil {
+			panic(fmt.Errorf("error listing user API keys: %w", err))
+		}
 
-	rows, err := tx.Query(ctx, listUserAPIKeysQuery, userID, limit, offset)
-	if err != nil {
-		panic(fmt.Errorf("error listing user API keys: %w", err))
-	}
-
-	keys, err = pgx.AppendRows(make([]*model.APIKey, 0), rows, func(row pgx.CollectableRow) (*model.APIKey, error) {
-		key := &model.APIKey{}
-		err := row.Scan(
-			&key.ID,
-			&key.UserID,
-			&key.KeyHash,
-			&key.DisplayPrefix,
-			&key.Name,
-			&key.Permission,
-			&key.CreatedAt,
-			&key.LastUsedAt,
-			&key.ExpiresAt,
-		)
-		return key, err
+		return true
 	})
-	if err != nil {
-		panic(fmt.Errorf("error listing user API keys: %w", err))
-	}
 
 	return keys, total
 }

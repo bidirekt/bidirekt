@@ -66,48 +66,43 @@ func NewDeploymentRepository(pool *pgxpool.Pool) *DeploymentRepository {
 }
 
 func (this *DeploymentRepository) Insert(ctx context.Context, d *model.Deployment) (recorded bool) {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		if _, err := tx.Exec(ctx, lockParticipantForDeploymentQuery, d.Participant.ID); err != nil {
+			panic(fmt.Errorf("error locking participant for deployment: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		err := tx.QueryRow(
+			ctx,
+			insertDeploymentQuery,
+			d.Participant.ID,
+			d.Version,
+			d.Environment.ID,
+		).Scan(&d.ID, &d.Rollback, &d.DeployedAt)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false
+		}
 
-	if _, err := tx.Exec(ctx, lockParticipantForDeploymentQuery, d.Participant.ID); err != nil {
-		panic(fmt.Errorf("error locking participant for deployment: %w", err))
-	}
+		if err != nil {
+			panic(fmt.Errorf("error inserting deployment: %w", err))
+		}
 
-	err = tx.QueryRow(
-		ctx,
-		insertDeploymentQuery,
-		d.Participant.ID,
-		d.Version,
-		d.Environment.ID,
-	).Scan(&d.ID, &d.Rollback, &d.DeployedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false
-	}
+		if _, err := tx.Exec(
+			ctx,
+			upsertCurrentDeploymentQuery,
+			d.Participant.ID,
+			d.Environment.ID,
+			d.Version,
+			d.DeployedAt,
+		); err != nil {
+			panic(fmt.Errorf("error upserting current deployment: %w", err))
+		}
 
-	if err != nil {
-		panic(fmt.Errorf("error inserting deployment: %w", err))
-	}
+		recorded = true
 
-	if _, err := tx.Exec(
-		ctx,
-		upsertCurrentDeploymentQuery,
-		d.Participant.ID,
-		d.Environment.ID,
-		d.Version,
-		d.DeployedAt,
-	); err != nil {
-		panic(fmt.Errorf("error upserting current deployment: %w", err))
-	}
+		return true
+	})
 
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
-
-	return true
+	return recorded
 }
 
 func (this *DeploymentRepository) CurrentDeploymentInEnv(

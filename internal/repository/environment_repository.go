@@ -170,48 +170,46 @@ func (this *EnvironmentRepository) FindByID(ctx context.Context, id int64) (*mod
 	return e, true
 }
 
-func (this *EnvironmentRepository) Create(ctx context.Context, e *model.Environment, after string) CreateEnvironmentOutcome {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+func (this *EnvironmentRepository) Create(ctx context.Context, e *model.Environment, after string) (outcome CreateEnvironmentOutcome) {
+	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		lockEnvironments(ctx, tx)
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		var exists bool
+		if err := tx.QueryRow(ctx, environmentNameExistsQuery, e.Name).Scan(&exists); err != nil {
+			panic(fmt.Errorf("error checking environment name: %w", err))
+		}
 
-	lockEnvironments(ctx, tx)
+		if exists {
+			outcome = EnvironmentExists
+			return false
+		}
 
-	var exists bool
-	if err := tx.QueryRow(ctx, environmentNameExistsQuery, e.Name).Scan(&exists); err != nil {
-		panic(fmt.Errorf("error checking environment name: %w", err))
-	}
+		position, found := positionAfter(ctx, tx, after)
+		if !found {
+			outcome = EnvironmentAfterNotFound
+			return false
+		}
 
-	if exists {
-		return EnvironmentExists
-	}
+		if _, err := tx.Exec(ctx, shiftEnvironmentsBehindQuery, position-1); err != nil {
+			panic(fmt.Errorf("error shifting environments: %w", err))
+		}
 
-	position, found := positionAfter(ctx, tx, after)
-	if !found {
-		return EnvironmentAfterNotFound
-	}
+		err := tx.QueryRow(ctx, insertEnvironmentQuery, e.Name, position).Scan(&e.ID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			outcome = EnvironmentExists
+			return false
+		}
 
-	if _, err := tx.Exec(ctx, shiftEnvironmentsBehindQuery, position-1); err != nil {
-		panic(fmt.Errorf("error shifting environments: %w", err))
-	}
+		if err != nil {
+			panic(fmt.Errorf("error inserting environment: %w", err))
+		}
 
-	err = tx.QueryRow(ctx, insertEnvironmentQuery, e.Name, position).Scan(&e.ID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return EnvironmentExists
-	}
+		outcome = EnvironmentCreated
 
-	if err != nil {
-		panic(fmt.Errorf("error inserting environment: %w", err))
-	}
+		return true
+	})
 
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
-
-	return EnvironmentCreated
+	return outcome
 }
 
 func (this *EnvironmentRepository) MoveUp(ctx context.Context, id int64) (found bool) {
@@ -223,43 +221,39 @@ func (this *EnvironmentRepository) MoveDown(ctx context.Context, id int64) (foun
 }
 
 func (this *EnvironmentRepository) swapWithNeighbour(ctx context.Context, id int64, findNeighbourQuery string) (found bool) {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		lockEnvironments(ctx, tx)
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		var exists bool
+		if err := tx.QueryRow(ctx, environmentIDExistsQuery, id).Scan(&exists); err != nil {
+			panic(fmt.Errorf("error finding environment: %w", err))
+		}
 
-	lockEnvironments(ctx, tx)
+		if !exists {
+			return false
+		}
 
-	var exists bool
-	if err := tx.QueryRow(ctx, environmentIDExistsQuery, id).Scan(&exists); err != nil {
-		panic(fmt.Errorf("error finding environment: %w", err))
-	}
+		var neighbourID int64
+		err := tx.QueryRow(ctx, findNeighbourQuery, id).Scan(&neighbourID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			found = true
+			return false
+		}
 
-	if !exists {
-		return false
-	}
+		if err != nil {
+			panic(fmt.Errorf("error finding neighbouring environment: %w", err))
+		}
 
-	var neighbourID int64
-	err = tx.QueryRow(ctx, findNeighbourQuery, id).Scan(&neighbourID)
-	if errors.Is(err, pgx.ErrNoRows) {
+		if _, err := tx.Exec(ctx, swapEnvironmentPositionsQuery, id, neighbourID); err != nil {
+			panic(fmt.Errorf("error swapping environment positions: %w", err))
+		}
+
+		found = true
+
 		return true
-	}
+	})
 
-	if err != nil {
-		panic(fmt.Errorf("error finding neighbouring environment: %w", err))
-	}
-
-	if _, err := tx.Exec(ctx, swapEnvironmentPositionsQuery, id, neighbourID); err != nil {
-		panic(fmt.Errorf("error swapping environment positions: %w", err))
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
-
-	return true
+	return found
 }
 
 // lockEnvironments serializes the writes to the order even on an empty table, where no row exists to lock; the statements after it see what the previous holder committed.

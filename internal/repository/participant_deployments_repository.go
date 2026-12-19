@@ -55,36 +55,35 @@ func NewParticipantDeploymentsRepository(pool *pgxpool.Pool, links []Links) *Par
 	return &ParticipantDeploymentsRepository{pool: pool, links: links}
 }
 
-func (this *ParticipantDeploymentsRepository) FindHeader(ctx context.Context, name string) (*model.ParticipantHeader, bool) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+func (this *ParticipantDeploymentsRepository) FindHeader(ctx context.Context, name string) (header *model.ParticipantHeader, found bool) {
+	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+		header = &model.ParticipantHeader{}
+		err := tx.QueryRow(ctx, findParticipantDeploymentsHeaderQuery, name).Scan(
+			&header.Participant.ID,
+			&header.Participant.Name,
+			&header.LatestVersion,
+			&header.PublishedAt,
+			&header.Calls,
+			&header.Environments,
+			&header.Versions,
+			&header.Deployments,
+			&header.Checks,
+		)
+		if errors.Is(err, pgx.ErrNoRows) {
+			header = nil
+			return true
+		}
+		if err != nil {
+			panic(fmt.Errorf("error finding participant deployments header: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
+		found = true
 
-	header := &model.ParticipantHeader{}
-	err = tx.QueryRow(ctx, findParticipantDeploymentsHeaderQuery, name).Scan(
-		&header.Participant.ID,
-		&header.Participant.Name,
-		&header.LatestVersion,
-		&header.PublishedAt,
-		&header.Calls,
-		&header.Environments,
-		&header.Versions,
-		&header.Deployments,
-		&header.Checks,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, false
-	}
-	if err != nil {
-		panic(fmt.Errorf("error finding participant deployments header: %w", err))
-	}
+		return true
+	})
 
-	header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
-
-	return header, true
+	return header, found
 }
 
 func (this *ParticipantDeploymentsRepository) List(
@@ -93,38 +92,35 @@ func (this *ParticipantDeploymentsRepository) List(
 	environmentID null.Int,
 	limit, offset int,
 ) (deployments []model.Deployment, total int) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+		if err := tx.QueryRow(ctx, countParticipantDeploymentsQuery, participantID, environmentID).Scan(&total); err != nil {
+			panic(fmt.Errorf("error counting participant deployments: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		rows, err := tx.Query(ctx, listParticipantDeploymentsQuery, participantID, environmentID, limit, offset)
+		if err != nil {
+			panic(fmt.Errorf("error listing participant deployments: %w", err))
+		}
 
-	if err := tx.QueryRow(ctx, countParticipantDeploymentsQuery, participantID, environmentID).Scan(&total); err != nil {
-		panic(fmt.Errorf("error counting participant deployments: %w", err))
-	}
+		deployments, err = pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
+			deployment := model.Deployment{Environment: &model.Environment{}}
+			err := row.Scan(
+				&deployment.ID,
+				&deployment.Version,
+				&deployment.Environment.ID,
+				&deployment.Environment.Name,
+				&deployment.Rollback,
+				&deployment.DeployedAt,
+			)
 
-	rows, err := tx.Query(ctx, listParticipantDeploymentsQuery, participantID, environmentID, limit, offset)
-	if err != nil {
-		panic(fmt.Errorf("error listing participant deployments: %w", err))
-	}
+			return deployment, err
+		})
+		if err != nil {
+			panic(fmt.Errorf("error listing participant deployments: %w", err))
+		}
 
-	deployments, err = pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-		deployment := model.Deployment{Environment: &model.Environment{}}
-		err := row.Scan(
-			&deployment.ID,
-			&deployment.Version,
-			&deployment.Environment.ID,
-			&deployment.Environment.Name,
-			&deployment.Rollback,
-			&deployment.DeployedAt,
-		)
-
-		return deployment, err
+		return true
 	})
-	if err != nil {
-		panic(fmt.Errorf("error listing participant deployments: %w", err))
-	}
 
 	return deployments, total
 }
