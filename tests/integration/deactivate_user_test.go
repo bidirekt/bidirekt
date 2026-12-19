@@ -91,7 +91,7 @@ func (this *IntegrationSuite) deactivateUserCountRows(table string, userID int64
 
 func (this *IntegrationSuite) deactivateUserSeedLink(userID int64) {
 	tokenHash := sha256.Sum256([]byte(deactivateUserLinkToken))
-	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Pool).ReplaceOpen(context.Background(), &model.OneTimeLink{
+	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(context.Background(), &model.OneTimeLink{
 		TokenHash: tokenHash[:],
 		UserID:    userID,
 		ExpiresAt: time.Now().Add(time.Hour),
@@ -141,7 +141,7 @@ func (this *IntegrationSuite) TestDeactivateUser_EndsTheSessionsTheSignInAndTheP
 	this.Require().Equal(http.StatusSeeOther, status)
 	this.Equal("/users", header.Get("Location"))
 
-	user, found := repository.NewUserRepository(this.Pool).FindByID(context.Background(), userID)
+	user, found := repository.NewUserRepository(this.Components.Databases).FindByID(context.Background(), userID)
 	this.Require().True(found)
 	this.Equal(model.UserDeactivated, user.State())
 
@@ -202,7 +202,7 @@ func (this *IntegrationSuite) TestDeactivateUser_AnswersUserNotFoundForAnUnknown
 		this.Contains(body, deactivateUserErrorStatus, id)
 	}
 
-	user, found := repository.NewUserRepository(this.Pool).FindByID(context.Background(), userID)
+	user, found := repository.NewUserRepository(this.Components.Databases).FindByID(context.Background(), userID)
 	this.Require().True(found)
 	this.Equal(model.UserActive, user.State())
 }
@@ -282,7 +282,7 @@ func (this *IntegrationSuite) TestDeactivateUser_AnswersNotFoundForANonCanonical
 		this.Equal(http.StatusNotFound, status, page)
 	}
 
-	user, found := repository.NewUserRepository(this.Pool).FindByID(context.Background(), userID)
+	user, found := repository.NewUserRepository(this.Components.Databases).FindByID(context.Background(), userID)
 	this.Require().True(found)
 	this.Equal(model.UserActive, user.State())
 }
@@ -293,7 +293,7 @@ func (this *IntegrationSuite) TestDeactivateUser_AnswersNotFoundForAPageWhoseOff
 	status, _ := this.deactivateUserPostAs(this.signInAsAdmin(), userID, url.Values{"page": {"400000000000000000"}})
 
 	this.Equal(http.StatusNotFound, status)
-	user, found := repository.NewUserRepository(this.Pool).FindByID(context.Background(), userID)
+	user, found := repository.NewUserRepository(this.Components.Databases).FindByID(context.Background(), userID)
 	this.Require().True(found)
 	this.Equal(model.UserActive, user.State())
 }
@@ -311,7 +311,7 @@ func (this *IntegrationSuite) TestDeactivateUser_ConfirmationNamesTheUserTheEffe
 	this.Contains(body, `<input type="hidden" name="page" value="3">`)
 	this.Contains(body, `<button type="submit" class="btn danger">Deactivate user</button><a class="btn" href="/users?page=3">Cancel</a>`)
 
-	user, found := repository.NewUserRepository(this.Pool).FindByID(context.Background(), userID)
+	user, found := repository.NewUserRepository(this.Components.Databases).FindByID(context.Background(), userID)
 	this.Require().True(found)
 	this.Equal(model.UserActive, user.State())
 }

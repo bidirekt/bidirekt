@@ -21,7 +21,7 @@ const (
 
 func (this *IntegrationSuite) sessionMessageAdd(sessionCookie, text string) {
 	idHash := sha256.Sum256([]byte(sessionCookie))
-	repository.NewSessionRepository(this.Pool).AddMessage(context.Background(), idHash[:], model.NewSessionMessage(model.MessageSuccess, text))
+	repository.NewSessionRepository(this.Components.Databases).AddMessage(context.Background(), idHash[:], model.NewSessionMessage(model.MessageSuccess, text))
 }
 
 func (this *IntegrationSuite) sessionMessageStored(sessionCookie string) (messages *string) {

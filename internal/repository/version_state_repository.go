@@ -7,7 +7,6 @@ import (
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func versionStatesQuery(versions, environments string) string {
@@ -47,11 +46,11 @@ var (
 )
 
 type VersionStateRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewVersionStateRepository(pool *pgxpool.Pool) *VersionStateRepository {
-	return &VersionStateRepository{pool: pool}
+func NewVersionStateRepository(databases Databases) *VersionStateRepository {
+	return &VersionStateRepository{databases: databases}
 }
 
 func (this *VersionStateRepository) ListNewestVersionStates(ctx context.Context) []model.VersionState {
@@ -67,7 +66,7 @@ func (this *VersionStateRepository) ListVersionStates(ctx context.Context, parti
 }
 
 func (this *VersionStateRepository) listVersionStates(ctx context.Context, query string, arguments ...any) []model.VersionState {
-	rows, err := this.pool.Query(ctx, query, arguments...)
+	rows, err := poolOf(ctx, this.databases).Query(ctx, query, arguments...)
 	if err != nil {
 		panic(fmt.Errorf("error listing version states: %w", err))
 	}

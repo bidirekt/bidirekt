@@ -49,7 +49,7 @@ func sessionRepositoryUserSession(idHash string, userID int64) *model.Session {
 
 func (this *IntegrationSuite) TestSessionRepository_Create_StoresTheSessionOfAnActiveUserWithTheVerifiedPassword() {
 	ctx := context.Background()
-	repo := repository.NewSessionRepository(this.Pool)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
 
 	session := sessionRepositoryUserSession("ana-session", userID)
@@ -64,8 +64,8 @@ func (this *IntegrationSuite) TestSessionRepository_Create_StoresTheSessionOfAnA
 
 func (this *IntegrationSuite) TestSessionRepository_CreateAfterTheUserWasDeactivated_StoresNothingEvenAfterReactivation() {
 	ctx := context.Background()
-	users := repository.NewUserRepository(this.Pool)
-	repo := repository.NewSessionRepository(this.Pool)
+	users := repository.NewUserRepository(this.Components.Databases)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
 
 	signInRead, found := users.FindByID(ctx, userID)
@@ -79,8 +79,8 @@ func (this *IntegrationSuite) TestSessionRepository_CreateAfterTheUserWasDeactiv
 
 func (this *IntegrationSuite) TestSessionRepository_CreateAfterTheProfilePasswordChanged_StoresNothing() {
 	ctx := context.Background()
-	users := repository.NewUserRepository(this.Pool)
-	repo := repository.NewSessionRepository(this.Pool)
+	users := repository.NewUserRepository(this.Components.Databases)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
 	this.Require().True(repo.Create(ctx, sessionRepositoryUserSession("ana-laptop", userID), sessionRepositoryPasswordHash))
 
@@ -96,10 +96,10 @@ func (this *IntegrationSuite) TestSessionRepository_CreateAfterTheProfilePasswor
 
 func (this *IntegrationSuite) TestSessionRepository_CreateAfterAResetLinkSetAnotherPassword_StoresNothing() {
 	ctx := context.Background()
-	users := repository.NewUserRepository(this.Pool)
-	repo := repository.NewSessionRepository(this.Pool)
+	users := repository.NewUserRepository(this.Components.Databases)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
-	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Pool).ReplaceOpen(ctx,
+	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(ctx,
 		&model.OneTimeLink{TokenHash: []byte("ana-reset"), UserID: userID, ExpiresAt: time.Now().Add(24 * time.Hour)},
 	)
 	this.Require().True(found)
@@ -115,7 +115,7 @@ func (this *IntegrationSuite) TestSessionRepository_CreateAfterAResetLinkSetAnot
 
 func (this *IntegrationSuite) TestSessionRepository_CreateWhileADeactivationIsOpen_WaitsForItAndStoresNothing() {
 	ctx := context.Background()
-	repo := repository.NewSessionRepository(this.Pool)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
 
 	deactivation, err := this.Pool.Begin(ctx)
@@ -138,8 +138,8 @@ func (this *IntegrationSuite) TestSessionRepository_CreateWhileADeactivationIsOp
 
 func (this *IntegrationSuite) TestSessionRepository_CreateCommittedFirst_IsDeletedByTheDeactivationThatWaitedForIt() {
 	ctx := context.Background()
-	users := repository.NewUserRepository(this.Pool)
-	repo := repository.NewSessionRepository(this.Pool)
+	users := repository.NewUserRepository(this.Components.Databases)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
 
 	sameIDHash, err := this.Pool.Begin(ctx)
@@ -170,7 +170,7 @@ func (this *IntegrationSuite) TestSessionRepository_CreateCommittedFirst_IsDelet
 
 func (this *IntegrationSuite) TestSessionRepository_MarkSeen_BumpsLastSeenAt() {
 	ctx := context.Background()
-	repo := repository.NewSessionRepository(this.Pool)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
 
 	this.Require().True(repo.Create(ctx, sessionRepositoryUserSession("ana-session", userID), sessionRepositoryPasswordHash))
@@ -186,7 +186,7 @@ func (this *IntegrationSuite) TestSessionRepository_MarkSeen_BumpsLastSeenAt() {
 
 func (this *IntegrationSuite) TestSessionRepository_Delete_RemovesOnlyThatSession() {
 	ctx := context.Background()
-	repo := repository.NewSessionRepository(this.Pool)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
 
 	this.Require().True(repo.Create(ctx, sessionRepositoryUserSession("first-session", userID), sessionRepositoryPasswordHash))
@@ -202,7 +202,7 @@ func (this *IntegrationSuite) TestSessionRepository_Delete_RemovesOnlyThatSessio
 
 func (this *IntegrationSuite) TestSessionRepository_DeleteExpired_RemovesIdleAndOldSessions() {
 	ctx := context.Background()
-	repo := repository.NewSessionRepository(this.Pool)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
 
 	for _, idHash := range []string{"idle-session", "old-session", "fresh-session"} {
@@ -222,7 +222,7 @@ func (this *IntegrationSuite) TestSessionRepository_DeleteExpired_RemovesIdleAnd
 
 func (this *IntegrationSuite) TestSessionRepository_MarkSeenTakingMessages_ReturnsTheMessagesOnceInOrderAndBumpsLastSeenAt() {
 	ctx := context.Background()
-	repo := repository.NewSessionRepository(this.Pool)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
 
 	this.Require().True(repo.Create(ctx, sessionRepositoryUserSession("ana-session", userID), sessionRepositoryPasswordHash))
@@ -245,7 +245,7 @@ func (this *IntegrationSuite) TestSessionRepository_MarkSeenTakingMessages_Retur
 
 func (this *IntegrationSuite) TestSessionRepository_AddMessage_StoresAJSONArrayOfKindAndText() {
 	ctx := context.Background()
-	repo := repository.NewSessionRepository(this.Pool)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
 
 	this.Require().True(repo.Create(ctx, sessionRepositoryUserSession("ana-session", userID), sessionRepositoryPasswordHash))
@@ -259,7 +259,7 @@ func (this *IntegrationSuite) TestSessionRepository_AddMessage_StoresAJSONArrayO
 
 func (this *IntegrationSuite) TestSessionRepository_MessagesThatAreNotAnArray_AreRejected() {
 	ctx := context.Background()
-	repo := repository.NewSessionRepository(this.Pool)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
 
 	this.Require().True(repo.Create(ctx, sessionRepositoryUserSession("ana-session", userID), sessionRepositoryPasswordHash))
@@ -271,7 +271,7 @@ func (this *IntegrationSuite) TestSessionRepository_MessagesThatAreNotAnArray_Ar
 
 func (this *IntegrationSuite) TestSessionRepository_MarkSeenTakingMessages_TakesOnlyThatSessionsMessages() {
 	ctx := context.Background()
-	repo := repository.NewSessionRepository(this.Pool)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
 
 	this.Require().True(repo.Create(ctx, sessionRepositoryUserSession("ana-laptop", userID), sessionRepositoryPasswordHash))
@@ -284,14 +284,14 @@ func (this *IntegrationSuite) TestSessionRepository_MarkSeenTakingMessages_Takes
 }
 
 func (this *IntegrationSuite) TestSessionRepository_MarkSeenTakingMessagesOfAnUnknownSession_ReturnsNone() {
-	repo := repository.NewSessionRepository(this.Pool)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 
 	this.Empty(repo.MarkSeenTakingMessages(context.Background(), []byte("no-such-session")))
 }
 
 func (this *IntegrationSuite) TestSessionRepository_MarkSeen_KeepsTheMessages() {
 	ctx := context.Background()
-	repo := repository.NewSessionRepository(this.Pool)
+	repo := repository.NewSessionRepository(this.Components.Databases)
 	userID := this.sessionRepositoryCreateActiveUser()
 
 	this.Require().True(repo.Create(ctx, sessionRepositoryUserSession("ana-session", userID), sessionRepositoryPasswordHash))

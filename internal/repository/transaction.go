@@ -5,13 +5,12 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var readOnlySnapshot = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 
-func inTransaction(ctx context.Context, pool *pgxpool.Pool, options pgx.TxOptions, run func(tx pgx.Tx) (commit bool)) {
-	tx, err := pool.BeginTx(ctx, options)
+func inTransaction(ctx context.Context, databases Databases, options pgx.TxOptions, run func(tx pgx.Tx) (commit bool)) {
+	tx, err := poolOf(ctx, databases).BeginTx(ctx, options)
 	if err != nil {
 		panic(fmt.Errorf("error starting transaction: %w", err))
 	}

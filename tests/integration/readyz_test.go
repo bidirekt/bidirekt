@@ -32,7 +32,7 @@ func (this *IntegrationSuite) TestHappyPath_ReadyzAnswersOkWhileTheDatabaseIsUp(
 func (this *IntegrationSuite) TestUnhappyPath_ReadyzAnswersUnavailableWhenTheDatabaseIsUnreachable() {
 	app, err := internal.Run()
 	this.Require().NoError(err)
-	app.Pool.Close()
+	app.Databases.Close()
 
 	status, body := this.readyz(app.Server, "GET")
 	this.Equal(http.StatusServiceUnavailable, status)

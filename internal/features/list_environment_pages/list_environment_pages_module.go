@@ -6,7 +6,7 @@ import (
 )
 
 func Register(kernel *components.Components) {
-	environmentListingRepository := repository.NewEnvironmentListingRepository(kernel.Pool)
+	environmentListingRepository := repository.NewEnvironmentListingRepository(kernel.Databases)
 	useCase := NewListEnvironmentPagesUseCase(environmentListingRepository)
 	uiHandler := NewListEnvironmentPagesUiHandler(useCase)
 	kernel.Server.Get("/environments", uiHandler.Handle)

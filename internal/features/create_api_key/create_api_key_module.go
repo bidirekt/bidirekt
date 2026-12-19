@@ -6,7 +6,7 @@ import (
 )
 
 func Register(kernel *components.Components) {
-	apiKeyRepository := repository.NewAPIKeyRepository(kernel.Pool)
+	apiKeyRepository := repository.NewAPIKeyRepository(kernel.Databases)
 	useCase := NewCreateAPIKeyUseCase(apiKeyRepository)
 	uiHandler := NewCreateAPIKeyUiHandler(useCase)
 	kernel.Server.Get(newAPIKeyPath, uiHandler.ShowForm)

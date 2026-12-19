@@ -7,7 +7,6 @@ import (
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -58,11 +57,11 @@ const (
 )
 
 type ActivityRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewActivityRepository(pool *pgxpool.Pool) *ActivityRepository {
-	return &ActivityRepository{pool: pool}
+func NewActivityRepository(databases Databases) *ActivityRepository {
+	return &ActivityRepository{databases: databases}
 }
 
 func (this *ActivityRepository) List(
@@ -72,7 +71,7 @@ func (this *ActivityRepository) List(
 	name string,
 	limit, offset int,
 ) (events []model.ActivityEvent, total int) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		filters := []any{deployments, checks, blockedOnly, environmentID, name}
 		if err := tx.QueryRow(ctx, countActivityQuery, filters...).Scan(&total); err != nil {
 			panic(fmt.Errorf("error counting activity: %w", err))

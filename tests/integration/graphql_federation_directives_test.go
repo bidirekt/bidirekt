@@ -199,7 +199,7 @@ func (this *IntegrationSuite) TestGraphQLFederationDirectives_ALoadedContract_Ca
 		contractFragment{"schema.graphqls", directivesLinkSDL + directivesTypesSDL},
 	)
 
-	repo := repository.NewContractRepository(this.Pool, repository.Protocols{
+	repo := repository.NewContractRepository(this.Components.Databases, repository.Protocols{
 		Tables:     []repository.ProtocolTable{restrepository.New(), graphqlrepository.New()},
 		Extensions: []repository.ContractExtensionStore{graphqlrepository.New()},
 	})
@@ -445,7 +445,7 @@ func (this *IntegrationSuite) TestGraphQLFederationDirectives_AProvides_IsStored
 	this.createDirectivesParticipant()
 	this.publishDirectivesSubgraph("1", contractFragment{"graph.yaml", directivesGraphYAML}, contractFragment{"schema.graphqls", directivesProvidesSDL})
 
-	repo := repository.NewContractRepository(this.Pool, repository.Protocols{
+	repo := repository.NewContractRepository(this.Components.Databases, repository.Protocols{
 		Tables:     []repository.ProtocolTable{graphqlrepository.New()},
 		Extensions: []repository.ContractExtensionStore{graphqlrepository.New()},
 	})
@@ -472,7 +472,7 @@ func (this *IntegrationSuite) TestGraphQLFederationDirectives_ALoadedContract_Ca
 	this.createDirectivesParticipant()
 	this.publishDirectivesSubgraph("1", contractFragment{"schema.graphqls", "schema {\n  query: RootQuery\n}\n\ntype RootQuery {\n  pet: Int\n}\n"})
 
-	repo := repository.NewContractRepository(this.Pool, repository.Protocols{
+	repo := repository.NewContractRepository(this.Components.Databases, repository.Protocols{
 		Tables:     []repository.ProtocolTable{graphqlrepository.New()},
 		Extensions: []repository.ContractExtensionStore{graphqlrepository.New()},
 	})

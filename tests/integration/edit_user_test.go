@@ -38,7 +38,7 @@ func editUserFieldError(field string) string {
 }
 
 func (this *IntegrationSuite) editUserFind(userID int64) *model.User {
-	user, found := repository.NewUserRepository(this.Pool).FindByID(context.Background(), userID)
+	user, found := repository.NewUserRepository(this.Components.Databases).FindByID(context.Background(), userID)
 	this.Require().True(found)
 
 	return user

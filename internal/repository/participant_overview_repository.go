@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -49,16 +48,16 @@ const (
 )
 
 type ParticipantOverviewRepository struct {
-	pool  *pgxpool.Pool
-	links []Links
+	databases Databases
+	links     []Links
 }
 
-func NewParticipantOverviewRepository(pool *pgxpool.Pool, links []Links) *ParticipantOverviewRepository {
-	return &ParticipantOverviewRepository{pool: pool, links: links}
+func NewParticipantOverviewRepository(databases Databases, links []Links) *ParticipantOverviewRepository {
+	return &ParticipantOverviewRepository{databases: databases, links: links}
 }
 
 func (this *ParticipantOverviewRepository) FindHeader(ctx context.Context, name string) (header *model.ParticipantHeader, found bool) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		header = &model.ParticipantHeader{}
 		err := tx.QueryRow(ctx, findParticipantOverviewHeaderQuery, name).Scan(
 			&header.Participant.ID,
@@ -89,7 +88,7 @@ func (this *ParticipantOverviewRepository) FindHeader(ctx context.Context, name 
 }
 
 func (this *ParticipantOverviewRepository) ListCalls(ctx context.Context, participantID int64, limit, offset int) []model.DeclaredProvider {
-	rows, err := this.pool.Query(ctx, listParticipantCallsQuery, participantID, limit, offset)
+	rows, err := poolOf(ctx, this.databases).Query(ctx, listParticipantCallsQuery, participantID, limit, offset)
 	if err != nil {
 		panic(fmt.Errorf("error listing participant calls: %w", err))
 	}
@@ -108,7 +107,7 @@ func (this *ParticipantOverviewRepository) ListCalls(ctx context.Context, partic
 }
 
 func (this *ParticipantOverviewRepository) ListCalledBy(ctx context.Context, participantID int64, limit, offset int) (names []string) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		names = listCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{participantID}), limit, offset)
 
 		return true

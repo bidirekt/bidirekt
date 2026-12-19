@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -61,15 +60,15 @@ const (
 )
 
 type OverviewRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewOverviewRepository(pool *pgxpool.Pool) *OverviewRepository {
-	return &OverviewRepository{pool: pool}
+func NewOverviewRepository(databases Databases) *OverviewRepository {
+	return &OverviewRepository{databases: databases}
 }
 
 func (this *OverviewRepository) Read(ctx context.Context, since time.Time) (overview model.Overview) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		err := tx.QueryRow(ctx, countOverviewNumbersQuery).Scan(
 			&overview.Numbers.Participants,
 			&overview.Numbers.NeverPublished,

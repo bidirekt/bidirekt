@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const findEnvironmentHeaderQuery = `
@@ -25,16 +24,16 @@ const findEnvironmentHeaderQuery = `
 `
 
 type EnvironmentHeaderRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewEnvironmentHeaderRepository(pool *pgxpool.Pool) *EnvironmentHeaderRepository {
-	return &EnvironmentHeaderRepository{pool: pool}
+func NewEnvironmentHeaderRepository(databases Databases) *EnvironmentHeaderRepository {
+	return &EnvironmentHeaderRepository{databases: databases}
 }
 
 func (this *EnvironmentHeaderRepository) Find(ctx context.Context, environmentID int64) (*model.EnvironmentHeader, bool) {
 	header := &model.EnvironmentHeader{}
-	err := this.pool.QueryRow(ctx, findEnvironmentHeaderQuery, environmentID).Scan(
+	err := poolOf(ctx, this.databases).QueryRow(ctx, findEnvironmentHeaderQuery, environmentID).Scan(
 		&header.Environment.ID,
 		&header.Environment.Name,
 		&header.Running,

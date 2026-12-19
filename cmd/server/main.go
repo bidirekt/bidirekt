@@ -42,5 +42,5 @@ func main() {
 	if err := components.Server.ShutdownWithTimeout(shutdownTimeout); err != nil {
 		log.Printf("shutdown: %v", err)
 	}
-	components.Pool.Close()
+	components.Databases.Close()
 }

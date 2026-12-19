@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -44,16 +43,16 @@ const (
 )
 
 type ParticipantRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewParticipantRepository(pool *pgxpool.Pool) *ParticipantRepository {
-	return &ParticipantRepository{pool: pool}
+func NewParticipantRepository(databases Databases) *ParticipantRepository {
+	return &ParticipantRepository{databases: databases}
 }
 
 func (this *ParticipantRepository) FindByName(ctx context.Context, name string) (*model.Participant, bool) {
 	p := &model.Participant{}
-	err := this.pool.QueryRow(ctx, findParticipantByNameQuery, name).Scan(&p.ID, &p.Name)
+	err := poolOf(ctx, this.databases).QueryRow(ctx, findParticipantByNameQuery, name).Scan(&p.ID, &p.Name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false
 	}
@@ -66,7 +65,7 @@ func (this *ParticipantRepository) FindByName(ctx context.Context, name string) 
 // Create holds the name's lock while it asks each reserving protocol, so a name is never taken by a participant
 // and reserved at once.
 func (this *ParticipantRepository) Create(ctx context.Context, p *model.Participant, reserved []ReservedNames) (result CreateParticipantResult) {
-	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		LockParticipantName(ctx, tx, p.Name)
 
 		for _, names := range reserved {
@@ -95,7 +94,7 @@ func (this *ParticipantRepository) Create(ctx context.Context, p *model.Particip
 }
 
 func (this *ParticipantRepository) ListNames(ctx context.Context) []string {
-	rows, err := this.pool.Query(ctx, listParticipantNamesQuery)
+	rows, err := poolOf(ctx, this.databases).Query(ctx, listParticipantNamesQuery)
 	if err != nil {
 		panic(fmt.Errorf("error listing participant names: %w", err))
 	}
@@ -111,7 +110,7 @@ func (this *ParticipantRepository) ListNames(ctx context.Context) []string {
 func (this *ParticipantRepository) HasContractForVersion(ctx context.Context, participantID int64, version string) bool {
 	var exists bool
 
-	if err := this.pool.QueryRow(ctx, hasContractForVersionQuery, participantID, version).Scan(&exists); err != nil {
+	if err := poolOf(ctx, this.databases).QueryRow(ctx, hasContractForVersionQuery, participantID, version).Scan(&exists); err != nil {
 		panic(fmt.Errorf("error checking contract version: %w", err))
 	}
 

@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -58,15 +57,15 @@ const (
 )
 
 type DeploymentRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewDeploymentRepository(pool *pgxpool.Pool) *DeploymentRepository {
-	return &DeploymentRepository{pool: pool}
+func NewDeploymentRepository(databases Databases) *DeploymentRepository {
+	return &DeploymentRepository{databases: databases}
 }
 
 func (this *DeploymentRepository) Insert(ctx context.Context, d *model.Deployment) (recorded bool) {
-	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		if _, err := tx.Exec(ctx, lockParticipantForDeploymentQuery, d.Participant.ID); err != nil {
 			panic(fmt.Errorf("error locking participant for deployment: %w", err))
 		}
@@ -110,7 +109,7 @@ func (this *DeploymentRepository) CurrentDeploymentInEnv(
 	participantID int64,
 	environmentID int64,
 ) (version string, contractID int64, deployed bool) {
-	err := this.pool.QueryRow(ctx, currentDeploymentInEnvQuery, participantID, environmentID).Scan(&version, &contractID)
+	err := poolOf(ctx, this.databases).QueryRow(ctx, currentDeploymentInEnvQuery, participantID, environmentID).Scan(&version, &contractID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", 0, false
 	}

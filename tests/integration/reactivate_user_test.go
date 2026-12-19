@@ -34,7 +34,7 @@ func (this *IntegrationSuite) reactivateUserPost(userID int64, action string) (s
 }
 
 func (this *IntegrationSuite) reactivateUserState(userID int64) model.UserState {
-	user, found := repository.NewUserRepository(this.Pool).FindByID(context.Background(), userID)
+	user, found := repository.NewUserRepository(this.Components.Databases).FindByID(context.Background(), userID)
 	this.Require().True(found)
 
 	return user.State()
@@ -100,7 +100,7 @@ func (this *IntegrationSuite) reactivateUserCountRows(table string, userID int64
 func (this *IntegrationSuite) reactivateUserDeactivateRacing(userID int64, race func(adminCookie, csrfToken string) (status int)) (raceStatus int) {
 	ctx := context.Background()
 	tokenHash := sha256.Sum256([]byte(reactivateUserLinkToken))
-	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Pool).ReplaceOpen(ctx, &model.OneTimeLink{
+	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(ctx, &model.OneTimeLink{
 		TokenHash: tokenHash[:],
 		UserID:    userID,
 		ExpiresAt: time.Now().Add(time.Hour),
@@ -151,7 +151,7 @@ func (this *IntegrationSuite) TestReactivateUser_AnInvitedUserComesBackInvitedWi
 	userID := this.createActiveUser(reactivateUserEmail, model.PermissionRead, reactivateUserPassword)
 	this.setUserState(userID, model.UserInvited)
 	tokenHash := sha256.Sum256([]byte(reactivateUserLinkToken))
-	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Pool).ReplaceOpen(context.Background(), &model.OneTimeLink{
+	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(context.Background(), &model.OneTimeLink{
 		TokenHash: tokenHash[:],
 		UserID:    userID,
 		ExpiresAt: time.Now().Add(time.Hour),
@@ -167,7 +167,7 @@ func (this *IntegrationSuite) TestReactivateUser_AnInvitedUserComesBackInvitedWi
 	this.Equal("/users", header.Get("Location"))
 	this.Equal(model.UserInvited, this.reactivateUserState(userID))
 	this.Equal(0, this.countRows("one_time_links"))
-	_, _, usable := repository.NewOneTimeLinkRepository(this.Pool).FindUsable(context.Background(), tokenHash[:])
+	_, _, usable := repository.NewOneTimeLinkRepository(this.Components.Databases).FindUsable(context.Background(), tokenHash[:])
 	this.False(usable, "the link from before the deactivation works again")
 }
 
@@ -311,7 +311,7 @@ func (this *IntegrationSuite) TestReactivateUser_AnswersNotFoundForANonCanonical
 		this.Equal(http.StatusNotFound, status, page)
 	}
 
-	user, found := repository.NewUserRepository(this.Pool).FindByID(context.Background(), userID)
+	user, found := repository.NewUserRepository(this.Components.Databases).FindByID(context.Background(), userID)
 	this.Require().True(found)
 	this.Equal(model.UserDeactivated, user.State())
 }

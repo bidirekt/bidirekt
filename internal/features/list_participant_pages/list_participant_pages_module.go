@@ -6,7 +6,7 @@ import (
 )
 
 func Register(kernel *components.Components, links []repository.Links) {
-	participantListingRepository := repository.NewParticipantListingRepository(kernel.Pool, links)
+	participantListingRepository := repository.NewParticipantListingRepository(kernel.Databases, links)
 	useCase := NewListParticipantPagesUseCase(participantListingRepository)
 	uiHandler := NewListParticipantPagesUiHandler(useCase)
 	kernel.Server.Get("/participants", uiHandler.Handle)

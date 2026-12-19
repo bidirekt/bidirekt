@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -139,16 +138,16 @@ const (
 )
 
 type EnvironmentRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewEnvironmentRepository(pool *pgxpool.Pool) *EnvironmentRepository {
-	return &EnvironmentRepository{pool: pool}
+func NewEnvironmentRepository(databases Databases) *EnvironmentRepository {
+	return &EnvironmentRepository{databases: databases}
 }
 
 func (this *EnvironmentRepository) FindByName(ctx context.Context, name string) (*model.Environment, bool) {
 	e := &model.Environment{}
-	err := this.pool.QueryRow(ctx, findEnvironmentByNameQuery, name).Scan(&e.ID, &e.Name)
+	err := poolOf(ctx, this.databases).QueryRow(ctx, findEnvironmentByNameQuery, name).Scan(&e.ID, &e.Name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false
 	}
@@ -160,7 +159,7 @@ func (this *EnvironmentRepository) FindByName(ctx context.Context, name string) 
 
 func (this *EnvironmentRepository) FindByID(ctx context.Context, id int64) (*model.Environment, bool) {
 	e := &model.Environment{}
-	err := this.pool.QueryRow(ctx, findEnvironmentByIDQuery, id).Scan(&e.ID, &e.Name)
+	err := poolOf(ctx, this.databases).QueryRow(ctx, findEnvironmentByIDQuery, id).Scan(&e.ID, &e.Name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false
 	}
@@ -171,7 +170,7 @@ func (this *EnvironmentRepository) FindByID(ctx context.Context, id int64) (*mod
 }
 
 func (this *EnvironmentRepository) Create(ctx context.Context, e *model.Environment, after string) (outcome CreateEnvironmentOutcome) {
-	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		lockEnvironments(ctx, tx)
 
 		var exists bool
@@ -221,7 +220,7 @@ func (this *EnvironmentRepository) MoveDown(ctx context.Context, id int64) (foun
 }
 
 func (this *EnvironmentRepository) swapWithNeighbour(ctx context.Context, id int64, findNeighbourQuery string) (found bool) {
-	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		lockEnvironments(ctx, tx)
 
 		var exists bool
@@ -287,7 +286,7 @@ func positionAfter(ctx context.Context, tx pgx.Tx, after string) (position int, 
 }
 
 func (this *EnvironmentRepository) List(ctx context.Context) []model.Environment {
-	rows, err := this.pool.Query(ctx, listEnvironmentsQuery)
+	rows, err := poolOf(ctx, this.databases).Query(ctx, listEnvironmentsQuery)
 	if err != nil {
 		panic(fmt.Errorf("error listing environments: %w", err))
 	}
@@ -301,7 +300,7 @@ func (this *EnvironmentRepository) List(ctx context.Context) []model.Environment
 }
 
 func (this *EnvironmentRepository) ListNames(ctx context.Context) []string {
-	rows, err := this.pool.Query(ctx, listEnvironmentNamesQuery)
+	rows, err := poolOf(ctx, this.databases).Query(ctx, listEnvironmentNamesQuery)
 	if err != nil {
 		panic(fmt.Errorf("error listing environment names: %w", err))
 	}
@@ -324,7 +323,7 @@ func (this *EnvironmentRepository) RenameByID(ctx context.Context, id int64, new
 
 func (this *EnvironmentRepository) rename(ctx context.Context, query string, key any, newName string) (found, conflict bool) {
 	var id int64
-	err := this.pool.QueryRow(ctx, query, key, newName).Scan(&id)
+	err := poolOf(ctx, this.databases).QueryRow(ctx, query, key, newName).Scan(&id)
 	if isUniqueViolation(err) {
 		return true, true
 	}

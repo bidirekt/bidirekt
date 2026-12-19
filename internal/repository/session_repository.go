@@ -8,7 +8,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -77,17 +76,17 @@ const (
 )
 
 type SessionRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewSessionRepository(pool *pgxpool.Pool) *SessionRepository {
-	return &SessionRepository{pool: pool}
+func NewSessionRepository(databases Databases) *SessionRepository {
+	return &SessionRepository{databases: databases}
 }
 
 func (this *SessionRepository) Create(ctx context.Context, session *model.Session, verifiedPasswordHash string) (created bool) {
 	// the user is read again under a share lock, so a deactivation or password change since the
 	// sign-in read it either makes this insert nothing or waits for it and then deletes the session
-	err := this.pool.QueryRow(ctx, insertSessionQuery, session.IDHash, session.UserID, session.CSRFToken, verifiedPasswordHash).Scan(
+	err := poolOf(ctx, this.databases).QueryRow(ctx, insertSessionQuery, session.IDHash, session.UserID, session.CSRFToken, verifiedPasswordHash).Scan(
 		&session.CreatedAt,
 		&session.LastSeenAt,
 	)
@@ -104,7 +103,7 @@ func (this *SessionRepository) Create(ctx context.Context, session *model.Sessio
 
 func (this *SessionRepository) FindByIDHash(ctx context.Context, idHash []byte) (*model.Session, bool) {
 	session := &model.Session{}
-	err := this.pool.QueryRow(ctx, findSessionByIDHashQuery, idHash).Scan(
+	err := poolOf(ctx, this.databases).QueryRow(ctx, findSessionByIDHashQuery, idHash).Scan(
 		&session.IDHash,
 		&session.UserID,
 		&session.CSRFToken,
@@ -123,14 +122,14 @@ func (this *SessionRepository) FindByIDHash(ctx context.Context, idHash []byte) 
 }
 
 func (this *SessionRepository) MarkSeen(ctx context.Context, idHash []byte) {
-	if _, err := this.pool.Exec(ctx, markSessionSeenQuery, idHash); err != nil {
+	if _, err := poolOf(ctx, this.databases).Exec(ctx, markSessionSeenQuery, idHash); err != nil {
 		panic(fmt.Errorf("error marking session seen: %w", err))
 	}
 }
 
 func (this *SessionRepository) MarkSeenTakingMessages(ctx context.Context, idHash []byte) []model.SessionMessage {
 	taken := []model.SessionMessage{}
-	err := this.pool.QueryRow(ctx, markSessionSeenTakingMessagesQuery, idHash).Scan(&taken)
+	err := poolOf(ctx, this.databases).QueryRow(ctx, markSessionSeenTakingMessagesQuery, idHash).Scan(&taken)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return []model.SessionMessage{}
 	}
@@ -143,19 +142,19 @@ func (this *SessionRepository) MarkSeenTakingMessages(ctx context.Context, idHas
 }
 
 func (this *SessionRepository) AddMessage(ctx context.Context, idHash []byte, message model.SessionMessage) {
-	if _, err := this.pool.Exec(ctx, addSessionMessageQuery, idHash, message.Kind, message.Text); err != nil {
+	if _, err := poolOf(ctx, this.databases).Exec(ctx, addSessionMessageQuery, idHash, message.Kind, message.Text); err != nil {
 		panic(fmt.Errorf("error adding session message: %w", err))
 	}
 }
 
 func (this *SessionRepository) Delete(ctx context.Context, idHash []byte) {
-	if _, err := this.pool.Exec(ctx, deleteSessionQuery, idHash); err != nil {
+	if _, err := poolOf(ctx, this.databases).Exec(ctx, deleteSessionQuery, idHash); err != nil {
 		panic(fmt.Errorf("error deleting session: %w", err))
 	}
 }
 
 func (this *SessionRepository) DeleteExpired(ctx context.Context, idleLimit, absoluteLimit time.Duration) {
-	if _, err := this.pool.Exec(ctx, deleteExpiredSessionsQuery, idleLimit.Seconds(), absoluteLimit.Seconds()); err != nil {
+	if _, err := poolOf(ctx, this.databases).Exec(ctx, deleteExpiredSessionsQuery, idleLimit.Seconds(), absoluteLimit.Seconds()); err != nil {
 		panic(fmt.Errorf("error deleting expired sessions: %w", err))
 	}
 }

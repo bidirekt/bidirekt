@@ -45,8 +45,8 @@ func (this *IntegrationSuite) oneTimeLinkRepositoryCreateActiveUser() (userID in
 
 func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_InvalidatesThePreviousLinkAndLeavesOneOpen() {
 	ctx := context.Background()
-	users := repository.NewUserRepository(this.Pool)
-	repo := repository.NewOneTimeLinkRepository(this.Pool)
+	users := repository.NewUserRepository(this.Components.Databases)
+	repo := repository.NewOneTimeLinkRepository(this.Components.Databases)
 
 	user := &model.User{Email: oneTimeLinkRepositoryEmail, Permission: model.PermissionWrite}
 	this.Require().True(users.CreateInvited(ctx, user,
@@ -78,7 +78,7 @@ func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_InvalidatesT
 
 func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_ReportsNoUsableLinkReplacedWhenThereWasNoneOrItHadExpired() {
 	ctx := context.Background()
-	repo := repository.NewOneTimeLinkRepository(this.Pool)
+	repo := repository.NewOneTimeLinkRepository(this.Components.Databases)
 	userID := this.oneTimeLinkRepositoryCreateActiveUser()
 
 	_, _, _, replacedUsable := repo.ReplaceOpen(ctx, &model.OneTimeLink{TokenHash: []byte("first-link"), UserID: userID, ExpiresAt: time.Now().Add(-time.Minute)})
@@ -91,8 +91,8 @@ func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_ReportsNoUsa
 
 func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_RefusesAUserDeactivatedWhileWaitingForTheLock() {
 	ctx := context.Background()
-	users := repository.NewUserRepository(this.Pool)
-	repo := repository.NewOneTimeLinkRepository(this.Pool)
+	users := repository.NewUserRepository(this.Components.Databases)
+	repo := repository.NewOneTimeLinkRepository(this.Components.Databases)
 	userID := this.oneTimeLinkRepositoryCreateActiveUser()
 
 	deactivation, err := this.Pool.Begin(ctx)
@@ -124,7 +124,7 @@ func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_RefusesAUser
 func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_ReportsAnUnknownUserAndStoresNothing() {
 	this.deleteSuiteWriter()
 
-	repo := repository.NewOneTimeLinkRepository(this.Pool)
+	repo := repository.NewOneTimeLinkRepository(this.Components.Databases)
 
 	email, found, deactivated, replacedUsable := repo.ReplaceOpen(context.Background(),
 		&model.OneTimeLink{TokenHash: []byte("nobody-link"), UserID: 1, ExpiresAt: time.Now().Add(24 * time.Hour)},
@@ -139,8 +139,8 @@ func (this *IntegrationSuite) TestOneTimeLinkRepository_ReplaceOpen_ReportsAnUnk
 
 func (this *IntegrationSuite) TestOneTimeLinkRepository_FindUsable_SkipsExpiredUsedAndDeactivatedLinks() {
 	ctx := context.Background()
-	users := repository.NewUserRepository(this.Pool)
-	repo := repository.NewOneTimeLinkRepository(this.Pool)
+	users := repository.NewUserRepository(this.Components.Databases)
+	repo := repository.NewOneTimeLinkRepository(this.Components.Databases)
 
 	expired := &model.User{Email: "expired@x.com", Permission: model.PermissionRead}
 	this.Require().True(users.CreateInvited(ctx, expired,
@@ -172,8 +172,8 @@ func (this *IntegrationSuite) TestOneTimeLinkRepository_FindUsable_SkipsExpiredU
 
 func (this *IntegrationSuite) TestOneTimeLinkRepository_DeleteUsedAndExpired_KeepsOnlyUsableLinks() {
 	ctx := context.Background()
-	users := repository.NewUserRepository(this.Pool)
-	repo := repository.NewOneTimeLinkRepository(this.Pool)
+	users := repository.NewUserRepository(this.Components.Databases)
+	repo := repository.NewOneTimeLinkRepository(this.Components.Databases)
 
 	for _, email := range []string{"expired@x.com", "used@x.com", "open@x.com"} {
 		expiresAt := time.Now().Add(24 * time.Hour)

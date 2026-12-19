@@ -6,7 +6,7 @@ import (
 )
 
 func Register(kernel *components.Components) {
-	userRepository := repository.NewUserRepository(kernel.Pool)
+	userRepository := repository.NewUserRepository(kernel.Databases)
 	useCase := NewDeactivateUserUseCase(userRepository)
 	uiHandler := NewDeactivateUserUiHandler(useCase, kernel.SessionKeeper)
 	kernel.Server.Get("/users/:id/deactivate", uiHandler.ShowConfirmation)

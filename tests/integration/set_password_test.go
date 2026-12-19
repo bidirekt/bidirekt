@@ -34,7 +34,7 @@ func (this *IntegrationSuite) createInvitedUserWithLink(email string) (token str
 	token, err := tokens.Random()
 	this.Require().NoError(err)
 
-	this.Require().True(repository.NewUserRepository(this.Pool).CreateInvited(context.Background(),
+	this.Require().True(repository.NewUserRepository(this.Components.Databases).CreateInvited(context.Background(),
 		&model.User{Email: email, Permission: model.PermissionWrite},
 		&model.OneTimeLink{TokenHash: tokens.Hash(token), Purpose: model.LinkPurposeInvite, ExpiresAt: time.Now().Add(24 * time.Hour)},
 	))
@@ -46,7 +46,7 @@ func (this *IntegrationSuite) createResetLink(userID int64) (token string) {
 	token, err := tokens.Random()
 	this.Require().NoError(err)
 
-	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Pool).ReplaceOpen(context.Background(),
+	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(context.Background(),
 		&model.OneTimeLink{TokenHash: tokens.Hash(token), UserID: userID, ExpiresAt: time.Now().Add(24 * time.Hour)},
 	)
 	this.Require().True(found)

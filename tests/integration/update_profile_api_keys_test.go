@@ -40,7 +40,7 @@ func (this *IntegrationSuite) updateProfileAPIKeysCreate(userID int64, name, dis
 		Permission:    permission,
 		ExpiresAt:     expiresAt,
 	}
-	this.Require().True(repository.NewAPIKeyRepository(this.Pool).Create(context.Background(), key))
+	this.Require().True(repository.NewAPIKeyRepository(this.Components.Databases).Create(context.Background(), key))
 
 	return key.ID
 }
@@ -91,7 +91,7 @@ func (this *IntegrationSuite) TestUpdateProfileAPIKeys_RowShowsPrefixPermissionC
 	anaID := this.createActiveUser(updateProfileAPIKeysAnaEmail, model.PermissionWrite, updateProfileAPIKeysPassword)
 	this.updateProfileAPIKeysCreate(anaID, "fresh", "bdk_Jx3kq9ab", model.PermissionWrite, null.Time{})
 	usedID := this.updateProfileAPIKeysCreate(anaID, "used", "bdk_Used0001", model.PermissionRead, null.TimeFrom(updateProfileAPIKeysFixedExpiryAt))
-	repository.NewAPIKeyRepository(this.Pool).MarkUsed(context.Background(), usedID)
+	repository.NewAPIKeyRepository(this.Components.Databases).MarkUsed(context.Background(), usedID)
 	this.updateProfileAPIKeysCreate(anaID, "old", "bdk_Old00001", model.PermissionRead, null.TimeFrom(time.Now().Add(-time.Minute)))
 	cookie := this.signInAsUser(updateProfileAPIKeysAnaEmail, updateProfileAPIKeysPassword)
 

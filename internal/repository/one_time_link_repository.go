@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -65,16 +64,16 @@ const (
 )
 
 type OneTimeLinkRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewOneTimeLinkRepository(pool *pgxpool.Pool) *OneTimeLinkRepository {
-	return &OneTimeLinkRepository{pool: pool}
+func NewOneTimeLinkRepository(databases Databases) *OneTimeLinkRepository {
+	return &OneTimeLinkRepository{databases: databases}
 }
 
 // ReplaceOpen sets link.Purpose (invite for a user without a password, reset otherwise) and link.ExpiresAt to the stored value.
 func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.OneTimeLink) (email string, found, deactivated, replacedUsable bool) {
-	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		// Locking the user serializes two concurrent replacements, which would otherwise both delete
 		// the same open link and then clash on the one-open-link-per-user index, and keeps the state
 		// read here, which decides the purpose, unchanged until the new link is committed.
@@ -118,7 +117,7 @@ func (this *OneTimeLinkRepository) FindUsable(ctx context.Context, tokenHash []b
 	link := &model.OneTimeLink{}
 	user := &model.User{}
 
-	err := this.pool.QueryRow(ctx, findUsableLinkQuery, tokenHash).Scan(
+	err := poolOf(ctx, this.databases).QueryRow(ctx, findUsableLinkQuery, tokenHash).Scan(
 		&link.TokenHash,
 		&link.UserID,
 		&link.Purpose,
@@ -144,7 +143,7 @@ func (this *OneTimeLinkRepository) FindUsable(ctx context.Context, tokenHash []b
 }
 
 func (this *OneTimeLinkRepository) DeleteUsedAndExpired(ctx context.Context) {
-	if _, err := this.pool.Exec(ctx, deleteUsedAndExpiredLinksQuery); err != nil {
+	if _, err := poolOf(ctx, this.databases).Exec(ctx, deleteUsedAndExpiredLinksQuery); err != nil {
 		panic(fmt.Errorf("error deleting used and expired links: %w", err))
 	}
 }

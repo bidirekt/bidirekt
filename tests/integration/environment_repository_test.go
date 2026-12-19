@@ -3,6 +3,7 @@ package integration_test
 import (
 	"context"
 	"fmt"
+	"github.com/bidirekt/bidirekt/internal/components/database"
 	"strings"
 	"sync"
 	"time"
@@ -31,7 +32,7 @@ func (this *IntegrationSuite) TestEnvironmentRepository_CreateWithAnExistingName
 	this.Require().NoError(err)
 	defer pool.Close()
 
-	repo := repository.NewEnvironmentRepository(pool)
+	repo := repository.NewEnvironmentRepository(database.NewSingle(pool))
 
 	outcome := repo.Create(ctx, model.NewEnvironment(duplicatedEnvironmentName), "")
 	this.Require().Equal(repository.EnvironmentCreated, outcome)
@@ -87,7 +88,7 @@ func (this *IntegrationSuite) TestEnvironmentRepository_ConcurrentCreatesOnAnEmp
 	this.Require().NoError(err)
 	defer pool.Close()
 
-	repo := repository.NewEnvironmentRepository(pool)
+	repo := repository.NewEnvironmentRepository(database.NewSingle(pool))
 
 	names := []string{"dev", "staging"}
 	outcomes := make([]any, len(names))

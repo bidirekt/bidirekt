@@ -55,7 +55,7 @@ func (this *IntegrationSuite) TestUserRepository_CreateInvitedWithTheSameEmailIn
 	this.deleteSuiteWriter()
 
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
 
 	created := repo.CreateInvited(ctx,
 		&model.User{Email: "Ana@x.com", Permission: model.PermissionWrite},
@@ -75,7 +75,7 @@ func (this *IntegrationSuite) TestUserRepository_CreateInvitedWithTheSameEmailIn
 
 func (this *IntegrationSuite) TestUserRepository_CreateInvited_StoresAnInvitedUserFoundByEmailInAnyCase() {
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
 
 	user := &model.User{Email: "Ana@x.com", Permission: model.PermissionRead}
 	link := &model.OneTimeLink{TokenHash: []byte("ana-invite"), Purpose: model.LinkPurposeInvite, ExpiresAt: time.Now().Add(24 * time.Hour)}
@@ -100,7 +100,7 @@ func (this *IntegrationSuite) TestUserRepository_List_PagesByEmailByteWiseWithTh
 	this.deleteSuiteWriter()
 
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
 
 	for _, email := range []string{"bob@x.com", "ana@x.com", "Zed@x.com"} {
 		this.Require().True(repo.CreateInvited(ctx,
@@ -132,7 +132,7 @@ func (this *IntegrationSuite) TestUserRepository_List_PagesByEmailByteWiseWithTh
 
 func (this *IntegrationSuite) TestUserRepository_UpdateEmailAndPermission_ReportsTheClashAndKeepsSessions() {
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
 
 	ana := &model.User{Email: "ana@x.com", Permission: model.PermissionRead}
 	this.Require().True(repo.CreateInvited(ctx, ana,
@@ -165,9 +165,9 @@ func (this *IntegrationSuite) TestUserRepository_UpdateEmailAndPermission_Report
 
 func (this *IntegrationSuite) TestUserRepository_Deactivate_WipesSessionsAndOpenLinkOnce() {
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
-	sessions := repository.NewSessionRepository(this.Pool)
-	links := repository.NewOneTimeLinkRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
+	sessions := repository.NewSessionRepository(this.Components.Databases)
+	links := repository.NewOneTimeLinkRepository(this.Components.Databases)
 
 	user := &model.User{Email: "ana@x.com", Permission: model.PermissionWrite}
 	this.Require().True(repo.CreateInvited(ctx, user,
@@ -200,8 +200,8 @@ func (this *IntegrationSuite) TestUserRepository_Deactivate_WipesSessionsAndOpen
 
 func (this *IntegrationSuite) TestUserRepository_DeactivateThenReactivate_LeavesTheUserWithoutAPIKeys() {
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
-	keys := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
+	keys := repository.NewAPIKeyRepository(this.Components.Databases)
 	userID := this.createActiveUser("ana@x.com", model.PermissionWrite, "ana-password")
 	this.Require().True(keys.Create(ctx, userRepositoryAPIKey("ana-ci", userID)))
 	this.Require().True(keys.Create(ctx, userRepositoryAPIKey("ana-laptop", userID)))
@@ -219,8 +219,8 @@ func (this *IntegrationSuite) TestUserRepository_DeactivateThenReactivate_Leaves
 
 func (this *IntegrationSuite) TestUserRepository_APIKeyCreateCommittedFirst_IsDeletedByTheDeactivationThatWaitedForIt() {
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
-	keys := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
+	keys := repository.NewAPIKeyRepository(this.Components.Databases)
 	userID := this.createActiveUser("ana@x.com", model.PermissionWrite, "ana-password")
 
 	sameKeyHash, err := this.Pool.Begin(ctx)
@@ -254,7 +254,7 @@ func (this *IntegrationSuite) TestUserRepository_APIKeyCreateCommittedFirst_IsDe
 
 func (this *IntegrationSuite) TestUserRepository_SetPasswordWithLinkTwice_SetsThePasswordOnceAndWipesSessions() {
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
 
 	user := &model.User{Email: "ana@x.com", Permission: model.PermissionWrite}
 	this.Require().True(repo.CreateInvited(ctx, user,
@@ -274,7 +274,7 @@ func (this *IntegrationSuite) TestUserRepository_SetPasswordWithLinkTwice_SetsTh
 
 func (this *IntegrationSuite) TestUserRepository_SetPasswordWithLinkOfADeactivatedUserOrExpired_SetsNothing() {
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
 
 	expired := &model.User{Email: "ana@x.com", Permission: model.PermissionWrite}
 	this.Require().True(repo.CreateInvited(ctx, expired,
@@ -303,8 +303,8 @@ func (this *IntegrationSuite) TestUserRepository_SetPasswordWithLinkOfADeactivat
 
 func (this *IntegrationSuite) TestUserRepository_SetPasswordWithLinkWhileReplaceOpenRuns_BothFinishWithoutADeadlock() {
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
-	links := repository.NewOneTimeLinkRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
+	links := repository.NewOneTimeLinkRepository(this.Components.Databases)
 
 	user := &model.User{Email: "ana@x.com", Permission: model.PermissionWrite}
 	this.Require().True(repo.CreateInvited(ctx, user,
@@ -347,8 +347,8 @@ func (this *IntegrationSuite) TestUserRepository_SetPasswordWithLinkWhileReplace
 
 func (this *IntegrationSuite) TestUserRepository_SetPasswordWithLinkWhileDeactivateRuns_BothFinishWithoutADeadlock() {
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
-	links := repository.NewOneTimeLinkRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
+	links := repository.NewOneTimeLinkRepository(this.Components.Databases)
 
 	user := &model.User{Email: "ana@x.com", Permission: model.PermissionWrite}
 	this.Require().True(repo.CreateInvited(ctx, user,
@@ -389,8 +389,8 @@ func (this *IntegrationSuite) TestUserRepository_SetPasswordWithLinkWhileDeactiv
 
 func (this *IntegrationSuite) TestUserRepository_ChangePasswordKeepingSession_KeepsOnlyTheGivenSession() {
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
-	sessions := repository.NewSessionRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
+	sessions := repository.NewSessionRepository(this.Components.Databases)
 
 	user := &model.User{Email: "ana@x.com", Permission: model.PermissionWrite}
 	this.Require().True(repo.CreateInvited(ctx, user,
@@ -416,8 +416,8 @@ func (this *IntegrationSuite) TestUserRepository_ChangePasswordKeepingSession_Ke
 
 func (this *IntegrationSuite) TestUserRepository_ChangePasswordKeepingSession_EndsTheOpenLink() {
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
-	links := repository.NewOneTimeLinkRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
+	links := repository.NewOneTimeLinkRepository(this.Components.Databases)
 
 	user := &model.User{Email: "ana@x.com", Permission: model.PermissionWrite}
 	this.Require().True(repo.CreateInvited(ctx, user,
@@ -439,9 +439,9 @@ func (this *IntegrationSuite) TestUserRepository_ChangePasswordKeepingSession_En
 
 func (this *IntegrationSuite) TestUserRepository_ChangePasswordKeepingSessionAfterAResetSetAnotherPassword_ChangesNothing() {
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
-	links := repository.NewOneTimeLinkRepository(this.Pool)
-	sessions := repository.NewSessionRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
+	links := repository.NewOneTimeLinkRepository(this.Components.Databases)
+	sessions := repository.NewSessionRepository(this.Components.Databases)
 
 	user := &model.User{Email: "ana@x.com", Permission: model.PermissionWrite}
 	this.Require().True(repo.CreateInvited(ctx, user,
@@ -468,7 +468,7 @@ func (this *IntegrationSuite) TestUserRepository_ChangePasswordKeepingSessionAft
 
 func (this *IntegrationSuite) TestUserRepository_ChangePasswordKeepingSessionOfADeactivatedUser_ChangesNothing() {
 	ctx := context.Background()
-	repo := repository.NewUserRepository(this.Pool)
+	repo := repository.NewUserRepository(this.Components.Databases)
 
 	user := &model.User{Email: "ana@x.com", Permission: model.PermissionWrite}
 	this.Require().True(repo.CreateInvited(ctx, user,

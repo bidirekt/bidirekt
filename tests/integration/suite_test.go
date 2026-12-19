@@ -86,7 +86,8 @@ func (this *IntegrationSuite) SetupSuite() {
 
 	this.Components, err = internal.Run()
 	this.Require().NoError(err)
-	this.Pool = this.Components.Pool
+	this.Pool, err = this.Components.Databases.Pool(ctx)
+	this.Require().NoError(err)
 }
 
 func (this *IntegrationSuite) TearDownSuite() {

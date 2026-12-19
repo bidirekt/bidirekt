@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -61,16 +60,16 @@ const (
 )
 
 type ParticipantVersionsRepository struct {
-	pool  *pgxpool.Pool
-	links []Links
+	databases Databases
+	links     []Links
 }
 
-func NewParticipantVersionsRepository(pool *pgxpool.Pool, links []Links) *ParticipantVersionsRepository {
-	return &ParticipantVersionsRepository{pool: pool, links: links}
+func NewParticipantVersionsRepository(databases Databases, links []Links) *ParticipantVersionsRepository {
+	return &ParticipantVersionsRepository{databases: databases, links: links}
 }
 
 func (this *ParticipantVersionsRepository) FindHeader(ctx context.Context, name string) (header *model.ParticipantHeader, found bool) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		header = &model.ParticipantHeader{}
 		err := tx.QueryRow(ctx, findParticipantVersionsHeaderQuery, name).Scan(
 			&header.Participant.ID,
@@ -105,7 +104,7 @@ func (this *ParticipantVersionsRepository) ListPublishedVersions(
 	participantID int64,
 	limit, offset int,
 ) (versions []model.PublishedVersion, total int) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		if err := tx.QueryRow(ctx, countParticipantPublishedVersionsQuery, participantID).Scan(&total); err != nil {
 			panic(fmt.Errorf("error counting participant published versions: %w", err))
 		}

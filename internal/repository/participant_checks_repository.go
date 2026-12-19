@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -57,16 +56,16 @@ const (
 )
 
 type ParticipantChecksRepository struct {
-	pool  *pgxpool.Pool
-	links []Links
+	databases Databases
+	links     []Links
 }
 
-func NewParticipantChecksRepository(pool *pgxpool.Pool, links []Links) *ParticipantChecksRepository {
-	return &ParticipantChecksRepository{pool: pool, links: links}
+func NewParticipantChecksRepository(databases Databases, links []Links) *ParticipantChecksRepository {
+	return &ParticipantChecksRepository{databases: databases, links: links}
 }
 
 func (this *ParticipantChecksRepository) FindHeader(ctx context.Context, name string) (header *model.ParticipantHeader, found bool) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		header = &model.ParticipantHeader{}
 		err := tx.QueryRow(ctx, findParticipantChecksHeaderQuery, name).Scan(
 			&header.Participant.ID,
@@ -102,7 +101,7 @@ func (this *ParticipantChecksRepository) ListChecks(
 	blocked bool,
 	limit, offset int,
 ) (checks []model.CompatibilityCheck, total int) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		if err := tx.QueryRow(ctx, countParticipantChecksQuery, participantID, blocked).Scan(&total); err != nil {
 			panic(fmt.Errorf("error counting participant checks: %w", err))
 		}

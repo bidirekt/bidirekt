@@ -7,9 +7,9 @@ import (
 
 func Register(kernel *components.Components) {
 	useCase := NewListEnvironmentDeploymentsUseCase(
-		repository.NewEnvironmentHeaderRepository(kernel.Pool),
-		repository.NewVersionStateRepository(kernel.Pool),
-		repository.NewEnvironmentDeploymentsRepository(kernel.Pool),
+		repository.NewEnvironmentHeaderRepository(kernel.Databases),
+		repository.NewVersionStateRepository(kernel.Databases),
+		repository.NewEnvironmentDeploymentsRepository(kernel.Databases),
 	)
 	uiHandler := NewListEnvironmentDeploymentsUiHandler(useCase)
 	kernel.Server.Get("/environments/:id/deployments", uiHandler.Handle)

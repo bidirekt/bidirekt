@@ -37,7 +37,7 @@ func (this *IntegrationSuite) listUserAPIKeysCreate(userID int64, name, displayP
 		Permission:    permission,
 		ExpiresAt:     null.Time{},
 	}
-	this.Require().True(repository.NewAPIKeyRepository(this.Pool).Create(context.Background(), key))
+	this.Require().True(repository.NewAPIKeyRepository(this.Components.Databases).Create(context.Background(), key))
 
 	return key.ID
 }

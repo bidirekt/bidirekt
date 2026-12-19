@@ -8,7 +8,6 @@ import (
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -47,16 +46,16 @@ const (
 )
 
 type ParticipantDeploymentsRepository struct {
-	pool  *pgxpool.Pool
-	links []Links
+	databases Databases
+	links     []Links
 }
 
-func NewParticipantDeploymentsRepository(pool *pgxpool.Pool, links []Links) *ParticipantDeploymentsRepository {
-	return &ParticipantDeploymentsRepository{pool: pool, links: links}
+func NewParticipantDeploymentsRepository(databases Databases, links []Links) *ParticipantDeploymentsRepository {
+	return &ParticipantDeploymentsRepository{databases: databases, links: links}
 }
 
 func (this *ParticipantDeploymentsRepository) FindHeader(ctx context.Context, name string) (header *model.ParticipantHeader, found bool) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		header = &model.ParticipantHeader{}
 		err := tx.QueryRow(ctx, findParticipantDeploymentsHeaderQuery, name).Scan(
 			&header.Participant.ID,
@@ -92,7 +91,7 @@ func (this *ParticipantDeploymentsRepository) List(
 	environmentID null.Int,
 	limit, offset int,
 ) (deployments []model.Deployment, total int) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		if err := tx.QueryRow(ctx, countParticipantDeploymentsQuery, participantID, environmentID).Scan(&total); err != nil {
 			panic(fmt.Errorf("error counting participant deployments: %w", err))
 		}

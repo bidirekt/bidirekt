@@ -98,7 +98,7 @@ func GraphQLModule() Module {
 		ReservedNames:      store,
 		Links:              store,
 		BindHooks: func(kernel *components.Components, contracts *repository.ContractRepository) compatibility_checker.ProtocolHooks {
-			return graphqlcontracts.NewCheckerHooks(graphqlrepository.NewGraphLoader(kernel.Pool), contracts)
+			return graphqlcontracts.NewCheckerHooks(graphqlrepository.NewGraphLoader(kernel.Databases), contracts)
 		},
 		RegisterRoutes: show_graph.Register,
 	}
@@ -150,7 +150,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 	interpreter := contractfiles.NewInterpreter(protocol.NewRegistry(plugins), formats)
 	reportReader := breakreport.NewReader(sections)
 	protocols := repository.Protocols{Tables: tables, Extensions: stores}
-	contracts := repository.NewContractRepository(kernel.Pool, protocols)
+	contracts := repository.NewContractRepository(kernel.Databases, protocols)
 
 	for _, module := range modules {
 		if module.BindHooks != nil {

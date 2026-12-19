@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -166,15 +165,15 @@ const (
 )
 
 type UserRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewUserRepository(pool *pgxpool.Pool) *UserRepository {
-	return &UserRepository{pool: pool}
+func NewUserRepository(databases Databases) *UserRepository {
+	return &UserRepository{databases: databases}
 }
 
 func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User, link *model.OneTimeLink) (created bool) {
-	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		err := tx.QueryRow(ctx, insertInvitedUserQuery, user.Email, user.Permission).
 			Scan(&user.ID, &user.Active, &user.CreatedAt, &user.UpdatedAt)
 		if isUniqueViolation(err) {
@@ -199,7 +198,7 @@ func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User,
 }
 
 func (this *UserRepository) CreateAdmin(ctx context.Context, admin *model.User, passwordHash string) (created bool) {
-	err := this.pool.QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
+	err := poolOf(ctx, this.databases).QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
 		Scan(&admin.ID, &admin.Permission, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
 	if isUniqueViolation(err) {
 		return false
@@ -221,7 +220,7 @@ func (this *UserRepository) FindByEmail(ctx context.Context, email string) (*mod
 }
 
 func (this *UserRepository) findOne(ctx context.Context, query string, arg any) (*model.User, bool) {
-	rows, err := this.pool.Query(ctx, query, arg)
+	rows, err := poolOf(ctx, this.databases).Query(ctx, query, arg)
 	if err != nil {
 		panic(fmt.Errorf("error finding user: %w", err))
 	}
@@ -240,7 +239,7 @@ func (this *UserRepository) findOne(ctx context.Context, query string, arg any) 
 
 func (this *UserRepository) AdminExists(ctx context.Context) bool {
 	var exists bool
-	if err := this.pool.QueryRow(ctx, adminExistsQuery).Scan(&exists); err != nil {
+	if err := poolOf(ctx, this.databases).QueryRow(ctx, adminExistsQuery).Scan(&exists); err != nil {
 		panic(fmt.Errorf("error checking whether the admin exists: %w", err))
 	}
 
@@ -248,7 +247,7 @@ func (this *UserRepository) AdminExists(ctx context.Context) bool {
 }
 
 func (this *UserRepository) List(ctx context.Context, limit, offset int) (users []*model.User, total int) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		if err := tx.QueryRow(ctx, countUsersQuery).Scan(&total); err != nil {
 			panic(fmt.Errorf("error counting users: %w", err))
 		}
@@ -275,7 +274,7 @@ func (this *UserRepository) UpdateEmailAndPermission(
 	email string,
 	permission model.Permission,
 ) (updated, conflict bool) {
-	tag, err := this.pool.Exec(ctx, updateUserEmailAndPermissionQuery, id, email, permission)
+	tag, err := poolOf(ctx, this.databases).Exec(ctx, updateUserEmailAndPermissionQuery, id, email, permission)
 	if isUniqueViolation(err) {
 		return false, true
 	}
@@ -288,7 +287,7 @@ func (this *UserRepository) UpdateEmailAndPermission(
 }
 
 func (this *UserRepository) Deactivate(ctx context.Context, id int64) (changed bool) {
-	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		tag, err := tx.Exec(ctx, deactivateUserQuery, id)
 		if err != nil {
 			panic(fmt.Errorf("error deactivating user: %w", err))
@@ -319,7 +318,7 @@ func (this *UserRepository) Deactivate(ctx context.Context, id int64) (changed b
 }
 
 func (this *UserRepository) Reactivate(ctx context.Context, id int64) (changed bool) {
-	tag, err := this.pool.Exec(ctx, reactivateUserQuery, id)
+	tag, err := poolOf(ctx, this.databases).Exec(ctx, reactivateUserQuery, id)
 	if err != nil {
 		panic(fmt.Errorf("error reactivating user: %w", err))
 	}
@@ -328,7 +327,7 @@ func (this *UserRepository) Reactivate(ctx context.Context, id int64) (changed b
 }
 
 func (this *UserRepository) SetPasswordWithLink(ctx context.Context, tokenHash []byte, passwordHash string) (set bool) {
-	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		// the user row is locked before the link, as every writer of users, sessions and links does, so they never deadlock
 		var userID int64
 		err := tx.QueryRow(ctx, lockUserByLinkQuery, tokenHash).Scan(&userID)
@@ -372,7 +371,7 @@ func (this *UserRepository) ChangePasswordKeepingSession(
 	newPasswordHash string,
 	keptSessionIDHash []byte,
 ) (changed bool) {
-	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		tag, err := tx.Exec(ctx, changeVerifiedPasswordHashQuery, userID, verifiedPasswordHash, newPasswordHash)
 		if err != nil {
 			panic(fmt.Errorf("error changing user password: %w", err))

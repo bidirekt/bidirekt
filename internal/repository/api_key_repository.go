@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -95,15 +94,15 @@ const (
 )
 
 type APIKeyRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewAPIKeyRepository(pool *pgxpool.Pool) *APIKeyRepository {
-	return &APIKeyRepository{pool: pool}
+func NewAPIKeyRepository(databases Databases) *APIKeyRepository {
+	return &APIKeyRepository{databases: databases}
 }
 
 func (this *APIKeyRepository) Create(ctx context.Context, key *model.APIKey) (created bool) {
-	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		rows, err := tx.Query(ctx, lockAPIKeyOwnerQuery, key.UserID)
 		if err != nil {
 			panic(fmt.Errorf("error locking API key owner: %w", err))
@@ -137,7 +136,7 @@ func (this *APIKeyRepository) Create(ctx context.Context, key *model.APIKey) (cr
 }
 
 func (this *APIKeyRepository) ListByUser(ctx context.Context, userID int64, limit, offset int) (keys []*model.APIKey, total int) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		if err := tx.QueryRow(ctx, countUserAPIKeysQuery, userID).Scan(&total); err != nil {
 			panic(fmt.Errorf("error counting user API keys: %w", err))
 		}
@@ -176,7 +175,7 @@ func (this *APIKeyRepository) FindByHash(ctx context.Context, keyHash []byte) (*
 	key := &model.APIKey{}
 	owner := &model.User{}
 
-	err := this.pool.QueryRow(ctx, findAPIKeyByHashQuery, keyHash).Scan(
+	err := poolOf(ctx, this.databases).QueryRow(ctx, findAPIKeyByHashQuery, keyHash).Scan(
 		&key.ID,
 		&key.UserID,
 		&key.KeyHash,
@@ -207,7 +206,7 @@ func (this *APIKeyRepository) FindByHash(ctx context.Context, keyHash []byte) (*
 
 func (this *APIKeyRepository) FindByIDAndUser(ctx context.Context, id, userID int64) (*model.APIKey, bool) {
 	key := &model.APIKey{}
-	err := this.pool.QueryRow(ctx, findAPIKeyByIDAndUserQuery, id, userID).Scan(
+	err := poolOf(ctx, this.databases).QueryRow(ctx, findAPIKeyByIDAndUserQuery, id, userID).Scan(
 		&key.ID,
 		&key.UserID,
 		&key.KeyHash,
@@ -230,7 +229,7 @@ func (this *APIKeyRepository) FindByIDAndUser(ctx context.Context, id, userID in
 }
 
 func (this *APIKeyRepository) DeleteByIDAndUser(ctx context.Context, id, userID int64) (name string, deleted bool) {
-	err := this.pool.QueryRow(ctx, deleteAPIKeyByIDAndUserQuery, id, userID).Scan(&name)
+	err := poolOf(ctx, this.databases).QueryRow(ctx, deleteAPIKeyByIDAndUserQuery, id, userID).Scan(&name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false
 	}
@@ -243,13 +242,13 @@ func (this *APIKeyRepository) DeleteByIDAndUser(ctx context.Context, id, userID 
 }
 
 func (this *APIKeyRepository) MarkUsed(ctx context.Context, id int64) {
-	if _, err := this.pool.Exec(ctx, markAPIKeyUsedQuery, id); err != nil {
+	if _, err := poolOf(ctx, this.databases).Exec(ctx, markAPIKeyUsedQuery, id); err != nil {
 		panic(fmt.Errorf("error marking API key used: %w", err))
 	}
 }
 
 func (this *APIKeyRepository) DeleteExpired(ctx context.Context) {
-	if _, err := this.pool.Exec(ctx, deleteExpiredAPIKeysQuery); err != nil {
+	if _, err := poolOf(ctx, this.databases).Exec(ctx, deleteExpiredAPIKeysQuery); err != nil {
 		panic(fmt.Errorf("error deleting expired API keys: %w", err))
 	}
 }

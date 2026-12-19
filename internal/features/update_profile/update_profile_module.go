@@ -6,8 +6,8 @@ import (
 )
 
 func Register(kernel *components.Components) {
-	userRepository := repository.NewUserRepository(kernel.Pool)
-	apiKeyRepository := repository.NewAPIKeyRepository(kernel.Pool)
+	userRepository := repository.NewUserRepository(kernel.Databases)
+	apiKeyRepository := repository.NewAPIKeyRepository(kernel.Databases)
 	useCase := NewUpdateProfileUseCase(userRepository, apiKeyRepository)
 	uiHandler := NewUpdateProfileUiHandler(useCase, kernel.SessionKeeper)
 	kernel.Server.Get(profilePath, uiHandler.ShowForm)

@@ -59,5 +59,5 @@ func (this *ContractRepository) loadExtensions(ctx context.Context, q Querier, c
 
 // RefuseContractExtensions answers, outside any transaction, whether a publish of the contract would be refused.
 func (this *ContractRepository) RefuseContractExtensions(ctx context.Context, contract *model.PersistedContract) (model.Refusal, bool) {
-	return this.refuseExtensions(ctx, this.pool, contract.Extensions)
+	return this.refuseExtensions(ctx, poolOf(ctx, this.databases), contract.Extensions)
 }

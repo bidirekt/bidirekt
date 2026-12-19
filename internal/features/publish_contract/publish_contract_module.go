@@ -7,8 +7,8 @@ import (
 )
 
 func Register(kernel *components.Components, interpreter *contractfiles.Interpreter, protocols repository.Protocols) {
-	contractRepository := repository.NewContractRepository(kernel.Pool, protocols)
-	participantRepository := repository.NewParticipantRepository(kernel.Pool)
+	contractRepository := repository.NewContractRepository(kernel.Databases, protocols)
+	participantRepository := repository.NewParticipantRepository(kernel.Databases)
 	useCase := NewPublishContractUseCase(interpreter, contractRepository, participantRepository)
 	apiHandler := NewPublishContractApiHandler(useCase)
 	kernel.Server.Post("/api/contracts", apiHandler.Handle)

@@ -7,7 +7,6 @@ import (
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -46,15 +45,15 @@ const (
 )
 
 type EnvironmentListingRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewEnvironmentListingRepository(pool *pgxpool.Pool) *EnvironmentListingRepository {
-	return &EnvironmentListingRepository{pool: pool}
+func NewEnvironmentListingRepository(databases Databases) *EnvironmentListingRepository {
+	return &EnvironmentListingRepository{databases: databases}
 }
 
 func (this *EnvironmentListingRepository) List(ctx context.Context, limit, offset int) (environments []*model.EnvironmentListing, total int) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		if err := tx.QueryRow(ctx, countEnvironmentListingsQuery).Scan(&total); err != nil {
 			panic(fmt.Errorf("error counting environments: %w", err))
 		}

@@ -7,11 +7,11 @@ import (
 )
 
 func Register(kernel *components.Components, protocols repository.Protocols, hooks []compatibility_checker.ProtocolHooks) {
-	contractRepository := repository.NewContractRepository(kernel.Pool, protocols)
-	participantRepository := repository.NewParticipantRepository(kernel.Pool)
-	compatibilityRepository := repository.NewCompatibilityRepository(kernel.Pool)
+	contractRepository := repository.NewContractRepository(kernel.Databases, protocols)
+	participantRepository := repository.NewParticipantRepository(kernel.Databases)
+	compatibilityRepository := repository.NewCompatibilityRepository(kernel.Databases)
 	compatibilityChecker := compatibility_checker.NewCompatibilityChecker(compatibilityRepository, hooks)
-	environmentRepository := repository.NewEnvironmentRepository(kernel.Pool)
+	environmentRepository := repository.NewEnvironmentRepository(kernel.Databases)
 
 	useCase := NewCanIDeployUseCase(
 		contractRepository,

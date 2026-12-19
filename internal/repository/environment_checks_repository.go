@@ -6,7 +6,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -39,11 +38,11 @@ const (
 )
 
 type EnvironmentChecksRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewEnvironmentChecksRepository(pool *pgxpool.Pool) *EnvironmentChecksRepository {
-	return &EnvironmentChecksRepository{pool: pool}
+func NewEnvironmentChecksRepository(databases Databases) *EnvironmentChecksRepository {
+	return &EnvironmentChecksRepository{databases: databases}
 }
 
 func (this *EnvironmentChecksRepository) ListChecks(
@@ -53,7 +52,7 @@ func (this *EnvironmentChecksRepository) ListChecks(
 	name string,
 	limit, offset int,
 ) (checks []model.CompatibilityCheck, total int) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		if err := tx.QueryRow(ctx, countEnvironmentChecksQuery, environmentID, blocked, name).Scan(&total); err != nil {
 			panic(fmt.Errorf("error counting environment checks: %w", err))
 		}

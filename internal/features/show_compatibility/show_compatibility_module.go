@@ -8,9 +8,9 @@ import (
 
 func Register(kernel *components.Components, reportReader *breakreport.Reader) {
 	useCase := NewShowCompatibilityUseCase(
-		repository.NewVersionStateRepository(kernel.Pool),
-		repository.NewEnvironmentRepository(kernel.Pool),
-		repository.NewCompatibilityRepository(kernel.Pool),
+		repository.NewVersionStateRepository(kernel.Databases),
+		repository.NewEnvironmentRepository(kernel.Databases),
+		repository.NewCompatibilityRepository(kernel.Databases),
 		reportReader,
 	)
 	uiHandler := NewShowCompatibilityUiHandler(useCase)

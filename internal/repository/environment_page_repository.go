@@ -6,7 +6,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -37,11 +36,11 @@ const (
 )
 
 type EnvironmentPageRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewEnvironmentPageRepository(pool *pgxpool.Pool) *EnvironmentPageRepository {
-	return &EnvironmentPageRepository{pool: pool}
+func NewEnvironmentPageRepository(databases Databases) *EnvironmentPageRepository {
+	return &EnvironmentPageRepository{databases: databases}
 }
 
 func (this *EnvironmentPageRepository) ListRunning(
@@ -50,7 +49,7 @@ func (this *EnvironmentPageRepository) ListRunning(
 	name string,
 	limit, offset int,
 ) (deployments []model.Deployment, total int) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		if err := tx.QueryRow(ctx, countEnvironmentRunningQuery, environmentID, name).Scan(&total); err != nil {
 			panic(fmt.Errorf("error counting environment running participants: %w", err))
 		}

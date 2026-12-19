@@ -11,7 +11,6 @@ import (
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -114,13 +113,13 @@ var (
 )
 
 type ContractRepository struct {
-	pool       *pgxpool.Pool
+	databases  Databases
 	tables     map[model.Protocol]ProtocolTable
 	extensions []ContractExtensionStore
 }
 
-func NewContractRepository(pool *pgxpool.Pool, protocols Protocols) *ContractRepository {
-	return &ContractRepository{pool: pool, tables: toProtocolTables(protocols.Tables), extensions: protocols.Extensions}
+func NewContractRepository(databases Databases, protocols Protocols) *ContractRepository {
+	return &ContractRepository{databases: databases, tables: toProtocolTables(protocols.Tables), extensions: protocols.Extensions}
 }
 
 func (this *ContractRepository) loadFilesForVersion(ctx context.Context, tx pgx.Tx, participantID int64, version string) ([]model.ContractFile, bool) {
@@ -142,7 +141,7 @@ func (this *ContractRepository) Publish(
 	diff func(*model.PersistedContract) model.ContractDiff,
 	sameContent func(stored []model.ContractFile) bool,
 ) (result PublishResult) {
-	inTransaction(ctx, this.pool, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		if _, err := tx.Exec(ctx, lockContractParticipantQuery, contract.ParticipantID); err != nil {
 			panic(fmt.Errorf("error locking contract participant: %w", err))
 		}
@@ -445,7 +444,7 @@ func (this *ContractRepository) GetLatestSnapshotByParticipantID(
 	ctx context.Context,
 	participantID int64,
 ) (*model.PersistedContract, bool) {
-	return this.latestSnapshot(ctx, this.pool, participantID)
+	return this.latestSnapshot(ctx, poolOf(ctx, this.databases), participantID)
 }
 
 func (this *ContractRepository) latestSnapshot(
@@ -466,12 +465,13 @@ func (this *ContractRepository) GetContractByNameAndVersion(
 	participantName string,
 	version string,
 ) (*model.PersistedContract, bool) {
-	rows, err := this.pool.Query(ctx, getContractByNameAndVersion, participantName, version)
+	pool := poolOf(ctx, this.databases)
+	rows, err := pool.Query(ctx, getContractByNameAndVersion, participantName, version)
 	if err != nil {
 		panic(fmt.Errorf("error loading contract tree by name and version: %w", err))
 	}
 
-	return this.withSchemasAndExtensions(ctx, this.pool, this.toPersistedContractTree(ctx, this.pool, rows))
+	return this.withSchemasAndExtensions(ctx, pool, this.toPersistedContractTree(ctx, pool, rows))
 }
 
 func (this *ContractRepository) GetContractByIDAndVersion(
@@ -479,12 +479,13 @@ func (this *ContractRepository) GetContractByIDAndVersion(
 	contractID int64,
 	version string,
 ) *model.PersistedContract {
-	rows, err := this.pool.Query(ctx, getContractByIDAndVersion, contractID, version)
+	pool := poolOf(ctx, this.databases)
+	rows, err := pool.Query(ctx, getContractByIDAndVersion, contractID, version)
 	if err != nil {
 		panic(fmt.Errorf("error loading contract tree by id and version: %w", err))
 	}
 
-	contract, found := this.withSchemasAndExtensions(ctx, this.pool, this.toPersistedContractTree(ctx, this.pool, rows))
+	contract, found := this.withSchemasAndExtensions(ctx, pool, this.toPersistedContractTree(ctx, pool, rows))
 	if !found {
 		panic(fmt.Errorf("contract %d has no version %q", contractID, version))
 	}

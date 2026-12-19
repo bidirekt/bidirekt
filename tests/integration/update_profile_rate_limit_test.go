@@ -34,13 +34,13 @@ const (
 func (this *IntegrationSuite) startProfileLimitedApp() *components.Components {
 	app, err := internal.Run()
 	this.Require().NoError(err)
-	this.T().Cleanup(app.Pool.Close)
+	this.T().Cleanup(app.Databases.Close)
 
 	return app
 }
 
 func (this *IntegrationSuite) profileLimitCreateAPIKey(userID int64, name string) {
-	this.Require().True(repository.NewAPIKeyRepository(this.Pool).Create(context.Background(), &model.APIKey{
+	this.Require().True(repository.NewAPIKeyRepository(this.Components.Databases).Create(context.Background(), &model.APIKey{
 		UserID:        userID,
 		KeyHash:       tokens.Hash(name),
 		DisplayPrefix: "bdk_" + name,

@@ -6,7 +6,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -37,11 +36,11 @@ const (
 )
 
 type EnvironmentDeploymentsRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewEnvironmentDeploymentsRepository(pool *pgxpool.Pool) *EnvironmentDeploymentsRepository {
-	return &EnvironmentDeploymentsRepository{pool: pool}
+func NewEnvironmentDeploymentsRepository(databases Databases) *EnvironmentDeploymentsRepository {
+	return &EnvironmentDeploymentsRepository{databases: databases}
 }
 
 func (this *EnvironmentDeploymentsRepository) List(
@@ -50,7 +49,7 @@ func (this *EnvironmentDeploymentsRepository) List(
 	name string,
 	limit, offset int,
 ) (deployments []model.Deployment, total int) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		if err := tx.QueryRow(ctx, countEnvironmentDeploymentsQuery, environmentID, name).Scan(&total); err != nil {
 			panic(fmt.Errorf("error counting environment deployments: %w", err))
 		}

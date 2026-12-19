@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const findContractVersionQuery = `
@@ -23,18 +22,18 @@ const findContractVersionQuery = `
 `
 
 type ContractVersionPageRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewContractVersionPageRepository(pool *pgxpool.Pool) *ContractVersionPageRepository {
-	return &ContractVersionPageRepository{pool: pool}
+func NewContractVersionPageRepository(databases Databases) *ContractVersionPageRepository {
+	return &ContractVersionPageRepository{databases: databases}
 }
 
 func (this *ContractVersionPageRepository) FindContractVersion(ctx context.Context, participantName, version string) (*model.ContractVersion, bool) {
 	contractVersion := &model.ContractVersion{}
 	var contractContent string
 
-	err := this.pool.QueryRow(ctx, findContractVersionQuery, participantName, version).Scan(
+	err := poolOf(ctx, this.databases).QueryRow(ctx, findContractVersionQuery, participantName, version).Scan(
 		&contractVersion.ID,
 		&contractVersion.ParticipantID,
 		&contractVersion.ParticipantName,

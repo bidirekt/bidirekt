@@ -6,7 +6,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -41,12 +40,12 @@ const (
 )
 
 type ParticipantListingRepository struct {
-	pool  *pgxpool.Pool
-	links []Links
+	databases Databases
+	links     []Links
 }
 
-func NewParticipantListingRepository(pool *pgxpool.Pool, links []Links) *ParticipantListingRepository {
-	return &ParticipantListingRepository{pool: pool, links: links}
+func NewParticipantListingRepository(databases Databases, links []Links) *ParticipantListingRepository {
+	return &ParticipantListingRepository{databases: databases, links: links}
 }
 
 func (this *ParticipantListingRepository) List(
@@ -55,7 +54,7 @@ func (this *ParticipantListingRepository) List(
 	neverPublished bool,
 	limit, offset int,
 ) (participants []*model.ParticipantListing, all, neverPublishedTotal int) {
-	inTransaction(ctx, this.pool, readOnlySnapshot, func(tx pgx.Tx) bool {
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		if err := tx.QueryRow(ctx, countParticipantListingsQuery, name).Scan(&all, &neverPublishedTotal); err != nil {
 			panic(fmt.Errorf("error counting participants: %w", err))
 		}

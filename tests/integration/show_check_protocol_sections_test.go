@@ -152,7 +152,7 @@ func (this *IntegrationSuite) getFromProbeCheckPage(path string) string {
 		return ctx.Next()
 	})
 	show_check.Register(
-		&components.Components{Server: server, Pool: this.Pool},
+		&components.Components{Server: server, Databases: this.Components.Databases},
 		breakreport.NewReader([]breakreport.ProtocolSection{checkSectionsProbe{}, restbreakreport.New()}),
 		nil,
 	)

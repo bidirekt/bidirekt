@@ -6,7 +6,7 @@ import (
 )
 
 func Register(kernel *components.Components) {
-	userRepository := repository.NewUserRepository(kernel.Pool)
+	userRepository := repository.NewUserRepository(kernel.Databases)
 	useCase := NewInviteUserUseCase(userRepository, kernel.Settings.PublicURL)
 	uiHandler := NewInviteUserUiHandler(useCase)
 	kernel.Server.Get("/users/invite", uiHandler.ShowForm)

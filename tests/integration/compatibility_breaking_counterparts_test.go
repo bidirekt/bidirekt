@@ -32,7 +32,7 @@ func (this *IntegrationSuite) recordCheckForBreakingCounterparts(deployable bool
 	).Scan(&check.ParticipantID, &check.ContractID, &check.Version, &check.EnvironmentID, &check.EnvironmentName))
 	check.Deployable = deployable
 
-	repository.NewCompatibilityRepository(this.Pool).RecordCheck(context.Background(), &check, results, nil)
+	repository.NewCompatibilityRepository(this.Components.Databases).RecordCheck(context.Background(), &check, results, nil)
 
 	return check.ID
 }
@@ -51,12 +51,12 @@ func (this *IntegrationSuite) TestListBreakingCounterparts_SplitsTheBrokenCounte
 		{CounterpartName: "petstore_web", CounterpartVersion: null.StringFrom("2.0.0"), Deployable: true, Role: model.CounterpartConsumer},
 	})
 
-	breaking := repository.NewCompatibilityRepository(this.Pool).ListBreakingCounterparts(context.Background(), []int64{blocked, deployable})
+	breaking := repository.NewCompatibilityRepository(this.Components.Databases).ListBreakingCounterparts(context.Background(), []int64{blocked, deployable})
 
 	this.Equal(model.BlockingCounterparts{Breaks: []string{"petstore_admin", "petstore_web"}, NeedsDeployed: []string{"petstore_stock"}}, breaking[blocked])
 	this.False(breaking[deployable].Any())
 }
 
 func (this *IntegrationSuite) TestListBreakingCounterparts_AreNoneWithoutChecks() {
-	this.Empty(repository.NewCompatibilityRepository(this.Pool).ListBreakingCounterparts(context.Background(), nil))
+	this.Empty(repository.NewCompatibilityRepository(this.Components.Databases).ListBreakingCounterparts(context.Background(), nil))
 }
