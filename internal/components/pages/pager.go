@@ -47,8 +47,12 @@ func Offset(page int64) int {
 	return int(page-1) * PageSize
 }
 
+func PageCount(total int) int64 {
+	return max(1, int64((total+PageSize-1)/PageSize))
+}
+
 func NewPager(ctx fiber.Ctx, param string, page int64, total int) (pager Pager, ok bool) {
-	pageCount := max(1, int64((total+PageSize-1)/PageSize))
+	pageCount := PageCount(total)
 	if page > pageCount {
 		return Pager{}, false
 	}

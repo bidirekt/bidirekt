@@ -5,13 +5,21 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-func Register(kernel *components.Components, links []repository.Links) {
-	useCase := NewShowParticipantOverviewUseCase(
+func RegisterAPI(kernel *components.Components, links []repository.Links) {
+	apiHandler := NewShowParticipantOverviewApiHandler(newShowParticipantOverviewUseCase(kernel, links))
+	kernel.Server.Get("/api/show-participant-overview", apiHandler.Handle)
+}
+
+func RegisterPages(kernel *components.Components, links []repository.Links) {
+	uiHandler := NewShowParticipantOverviewUiHandler(newShowParticipantOverviewUseCase(kernel, links))
+	kernel.Server.Get("/participants/:name", uiHandler.Handle)
+}
+
+func newShowParticipantOverviewUseCase(kernel *components.Components, links []repository.Links) *ShowParticipantOverviewUseCase {
+	return NewShowParticipantOverviewUseCase(
 		repository.NewParticipantOverviewRepository(kernel.Databases, links),
 		repository.NewVersionStateRepository(kernel.Databases),
 		repository.NewCompatibilityRepository(kernel.Databases),
 		repository.NewProtocolLinks(kernel.Databases, links),
 	)
-	uiHandler := NewShowParticipantOverviewUiHandler(useCase)
-	kernel.Server.Get("/participants/:name", uiHandler.Handle)
 }

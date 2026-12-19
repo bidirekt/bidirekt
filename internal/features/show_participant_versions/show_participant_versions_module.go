@@ -5,9 +5,16 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-func Register(kernel *components.Components, links []repository.Links) {
-	participantVersionsRepository := repository.NewParticipantVersionsRepository(kernel.Databases, links)
-	useCase := NewShowParticipantVersionsUseCase(participantVersionsRepository)
-	uiHandler := NewShowParticipantVersionsUiHandler(useCase)
+func RegisterAPI(kernel *components.Components, links []repository.Links) {
+	apiHandler := NewShowParticipantVersionsApiHandler(newShowParticipantVersionsUseCase(kernel, links))
+	kernel.Server.Get("/api/show-participant-versions", apiHandler.Handle)
+}
+
+func RegisterPages(kernel *components.Components, links []repository.Links) {
+	uiHandler := NewShowParticipantVersionsUiHandler(newShowParticipantVersionsUseCase(kernel, links))
 	kernel.Server.Get("/participants/:name/versions", uiHandler.Handle)
+}
+
+func newShowParticipantVersionsUseCase(kernel *components.Components, links []repository.Links) *ShowParticipantVersionsUseCase {
+	return NewShowParticipantVersionsUseCase(repository.NewParticipantVersionsRepository(kernel.Databases, links))
 }

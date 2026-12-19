@@ -7,6 +7,7 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 )
 
 const (
@@ -75,4 +76,75 @@ func versionURL(participantName, version string) string {
 	}
 
 	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
+}
+
+const (
+	EnvironmentDeploymentsListedMessage = "environment deployments listed"
+	InvalidIDMessage                    = "invalid id"
+	InvalidPageMessage                  = "invalid page"
+	EnvironmentNotFoundMessage          = "environment not found"
+	PageNotFoundMessage                 = "page not found"
+)
+
+type ListEnvironmentDeploymentsResponseBody struct {
+	Message     string           `json:"message"`
+	Environment EnvironmentBody  `json:"environment"`
+	Blocked     int              `json:"blocked"`
+	Name        string           `json:"name"`
+	Deployments []DeploymentBody `json:"deployments"`
+	Page        int64            `json:"page"`
+	PageCount   int64            `json:"pageCount"`
+	Total       int              `json:"total"`
+}
+
+type EnvironmentBody struct {
+	ID             int64     `json:"id"`
+	Name           string    `json:"name"`
+	Running        int       `json:"running"`
+	LastDeployedAt null.Time `json:"lastDeployedAt"`
+	Deployments    int       `json:"deployments"`
+	Checks         int       `json:"checks"`
+}
+
+type DeploymentBody struct {
+	ID          int64     `json:"id"`
+	Participant string    `json:"participant"`
+	Version     string    `json:"version"`
+	Rollback    bool      `json:"rollback"`
+	DeployedAt  time.Time `json:"deployedAt"`
+}
+
+func toListEnvironmentDeploymentsResponseBody(input ListEnvironmentDeploymentsInput, pageCount int64, output ListEnvironmentDeploymentsOutput) ListEnvironmentDeploymentsResponseBody {
+	body := ListEnvironmentDeploymentsResponseBody{
+		Message:     EnvironmentDeploymentsListedMessage,
+		Environment: toEnvironmentBody(output.Header),
+		Blocked:     output.Blocked,
+		Name:        input.Name,
+		Deployments: make([]DeploymentBody, 0, len(output.Deployments)),
+		Page:        input.Page,
+		PageCount:   pageCount,
+		Total:       output.Total,
+	}
+	for _, deployment := range output.Deployments {
+		body.Deployments = append(body.Deployments, DeploymentBody{
+			ID:          deployment.ID,
+			Participant: deployment.Participant.Name,
+			Version:     deployment.Version,
+			Rollback:    deployment.Rollback,
+			DeployedAt:  deployment.DeployedAt,
+		})
+	}
+
+	return body
+}
+
+func toEnvironmentBody(header *model.EnvironmentHeader) EnvironmentBody {
+	return EnvironmentBody{
+		ID:             header.Environment.ID,
+		Name:           header.Environment.Name,
+		Running:        header.Running,
+		LastDeployedAt: header.LastDeployedAt,
+		Deployments:    header.Deployments,
+		Checks:         header.Checks,
+	}
 }

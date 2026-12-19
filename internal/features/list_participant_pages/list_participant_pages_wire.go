@@ -5,6 +5,7 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 )
 
 const (
@@ -83,4 +84,57 @@ func participantsURL(tab Tab, name string) string {
 
 func participantURL(participantName string) string {
 	return "/participants/" + url.PathEscape(participantName)
+}
+
+const (
+	ParticipantsListedMessage = "participants listed"
+	InvalidTabMessage         = "invalid tab"
+	InvalidPageMessage        = "invalid page"
+	PageNotFoundMessage       = "page not found"
+)
+
+type ListParticipantPagesResponseBody struct {
+	Message      string            `json:"message"`
+	Tab          Tab               `json:"tab"`
+	Counts       CountsBody        `json:"counts"`
+	Participants []ParticipantBody `json:"participants"`
+	Page         int64             `json:"page"`
+	PageCount    int64             `json:"pageCount"`
+	Total        int               `json:"total"`
+}
+
+type CountsBody struct {
+	All            int `json:"all"`
+	NeverPublished int `json:"neverPublished"`
+}
+
+type ParticipantBody struct {
+	Name          string      `json:"name"`
+	LatestVersion null.String `json:"latestVersion"`
+	PublishedAt   null.Time   `json:"publishedAt"`
+	Calls         int         `json:"calls"`
+	CalledBy      int         `json:"calledBy"`
+}
+
+func toListParticipantPagesResponseBody(tab Tab, page, pageCount int64, output ListParticipantPagesOutput) ListParticipantPagesResponseBody {
+	body := ListParticipantPagesResponseBody{
+		Message:      ParticipantsListedMessage,
+		Tab:          tab,
+		Counts:       CountsBody{All: output.Counts[TabAll], NeverPublished: output.Counts[TabNeverPublished]},
+		Participants: make([]ParticipantBody, 0, len(output.Participants)),
+		Page:         page,
+		PageCount:    pageCount,
+		Total:        output.Total,
+	}
+	for _, participant := range output.Participants {
+		body.Participants = append(body.Participants, ParticipantBody{
+			Name:          participant.Name,
+			LatestVersion: participant.LatestVersion,
+			PublishedAt:   participant.PublishedAt,
+			Calls:         participant.Calls,
+			CalledBy:      participant.CalledBy,
+		})
+	}
+
+	return body
 }

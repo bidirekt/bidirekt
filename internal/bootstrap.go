@@ -69,8 +69,9 @@ type Module struct {
 	ReservedNames      repository.ReservedNames
 	Links              repository.Links
 	// BindHooks stands in for Hooks when the protocol's hooks read the database, once it is open.
-	BindHooks      func(kernel *components.Components, contracts *repository.ContractRepository) compatibility_checker.ProtocolHooks
-	RegisterRoutes func(kernel *components.Components, contracts *repository.ContractRepository)
+	BindHooks     func(kernel *components.Components, contracts *repository.ContractRepository) compatibility_checker.ProtocolHooks
+	RegisterAPI   func(kernel *components.Components, contracts *repository.ContractRepository)
+	RegisterPages func(kernel *components.Components, contracts *repository.ContractRepository)
 }
 
 func RESTModule() Module {
@@ -100,7 +101,8 @@ func GraphQLModule() Module {
 		BindHooks: func(kernel *components.Components, contracts *repository.ContractRepository) compatibility_checker.ProtocolHooks {
 			return graphqlcontracts.NewCheckerHooks(graphqlrepository.NewGraphLoader(kernel.Databases), contracts)
 		},
-		RegisterRoutes: show_graph.Register,
+		RegisterAPI:   show_graph.RegisterAPI,
+		RegisterPages: show_graph.RegisterPages,
 	}
 }
 
@@ -172,7 +174,8 @@ func RunWith(modules []Module) (*components.Components, error) {
 	record_deployment.Register(kernel)
 	rename_environment.RegisterAPI(kernel)
 	rename_environment.RegisterPages(kernel)
-	move_environment.Register(kernel)
+	move_environment.RegisterAPI(kernel)
+	move_environment.RegisterPages(kernel)
 	health.Register(kernel)
 	list_participants.Register(kernel)
 	list_environments.Register(kernel)
@@ -193,24 +196,41 @@ func RunWith(modules []Module) (*components.Components, error) {
 	reactivate_user.Register(kernel)
 	set_password.Register(kernel)
 	setup_admin.Register(kernel)
-	show_check.Register(kernel, reportReader, links)
-	list_participant_pages.Register(kernel, links)
-	show_participant_overview.Register(kernel, links)
-	show_participant_versions.Register(kernel, links)
-	list_participant_deployments.Register(kernel, links)
-	list_participant_checks.Register(kernel, links)
-	show_contract_version.Register(kernel)
-	list_environment_pages.Register(kernel)
-	show_environment.Register(kernel)
-	list_environment_deployments.Register(kernel)
-	list_environment_checks.Register(kernel)
-	show_compatibility.Register(kernel, reportReader)
-	show_overview.Register(kernel)
-	list_activity.Register(kernel)
+	show_check.RegisterAPI(kernel, reportReader, links)
+	show_check.RegisterPages(kernel, reportReader, links)
+	list_participant_pages.RegisterAPI(kernel, links)
+	list_participant_pages.RegisterPages(kernel, links)
+	show_participant_overview.RegisterAPI(kernel, links)
+	show_participant_overview.RegisterPages(kernel, links)
+	show_participant_versions.RegisterAPI(kernel, links)
+	show_participant_versions.RegisterPages(kernel, links)
+	list_participant_deployments.RegisterAPI(kernel, links)
+	list_participant_deployments.RegisterPages(kernel, links)
+	list_participant_checks.RegisterAPI(kernel, links)
+	list_participant_checks.RegisterPages(kernel, links)
+	show_contract_version.RegisterAPI(kernel)
+	show_contract_version.RegisterPages(kernel)
+	list_environment_pages.RegisterAPI(kernel)
+	list_environment_pages.RegisterPages(kernel)
+	show_environment.RegisterAPI(kernel)
+	show_environment.RegisterPages(kernel)
+	list_environment_deployments.RegisterAPI(kernel)
+	list_environment_deployments.RegisterPages(kernel)
+	list_environment_checks.RegisterAPI(kernel)
+	list_environment_checks.RegisterPages(kernel)
+	show_compatibility.RegisterAPI(kernel, reportReader)
+	show_compatibility.RegisterPages(kernel, reportReader)
+	show_overview.RegisterAPI(kernel)
+	show_overview.RegisterPages(kernel)
+	list_activity.RegisterAPI(kernel)
+	list_activity.RegisterPages(kernel)
 
 	for _, module := range modules {
-		if module.RegisterRoutes != nil {
-			module.RegisterRoutes(kernel, contracts)
+		if module.RegisterAPI != nil {
+			module.RegisterAPI(kernel, contracts)
+		}
+		if module.RegisterPages != nil {
+			module.RegisterPages(kernel, contracts)
 		}
 	}
 

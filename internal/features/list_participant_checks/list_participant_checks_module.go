@@ -5,9 +5,19 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-func Register(kernel *components.Components, links []repository.Links) {
-	participantChecksRepository := repository.NewParticipantChecksRepository(kernel.Databases, links)
-	useCase := NewListParticipantChecksUseCase(participantChecksRepository, repository.NewCompatibilityRepository(kernel.Databases))
-	uiHandler := NewListParticipantChecksUiHandler(useCase)
+func RegisterAPI(kernel *components.Components, links []repository.Links) {
+	apiHandler := NewListParticipantChecksApiHandler(newListParticipantChecksUseCase(kernel, links))
+	kernel.Server.Get("/api/list-participant-checks", apiHandler.Handle)
+}
+
+func RegisterPages(kernel *components.Components, links []repository.Links) {
+	uiHandler := NewListParticipantChecksUiHandler(newListParticipantChecksUseCase(kernel, links))
 	kernel.Server.Get("/participants/:name/checks", uiHandler.Handle)
+}
+
+func newListParticipantChecksUseCase(kernel *components.Components, links []repository.Links) *ListParticipantChecksUseCase {
+	return NewListParticipantChecksUseCase(
+		repository.NewParticipantChecksRepository(kernel.Databases, links),
+		repository.NewCompatibilityRepository(kernel.Databases),
+	)
 }

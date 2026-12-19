@@ -2,9 +2,11 @@ package list_participant_checks
 
 import (
 	"net/url"
+	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 )
 
 const (
@@ -68,4 +70,92 @@ func versionURL(participantName, version string) string {
 	}
 
 	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
+}
+
+const (
+	ParticipantChecksListedMessage = "participant checks listed"
+	InvalidNameMessage             = "invalid name"
+	InvalidTabMessage              = "invalid tab"
+	InvalidPageMessage             = "invalid page"
+	ParticipantNotFoundMessage     = "participant not found"
+	PageNotFoundMessage            = "page not found"
+)
+
+type ListParticipantChecksResponseBody struct {
+	Message     string          `json:"message"`
+	Tab         Tab             `json:"tab"`
+	Participant ParticipantBody `json:"participant"`
+	Checks      []CheckBody     `json:"checks"`
+	Page        int64           `json:"page"`
+	PageCount   int64           `json:"pageCount"`
+	Total       int             `json:"total"`
+}
+
+type ParticipantBody struct {
+	Name          string      `json:"name"`
+	LatestVersion null.String `json:"latestVersion"`
+	PublishedAt   null.Time   `json:"publishedAt"`
+	Calls         int         `json:"calls"`
+	CalledBy      int         `json:"calledBy"`
+	Environments  int         `json:"environments"`
+	Versions      int         `json:"versions"`
+	Deployments   int         `json:"deployments"`
+	Checks        int         `json:"checks"`
+}
+
+type CheckBody struct {
+	ID          int64           `json:"id"`
+	Version     string          `json:"version"`
+	Environment EnvironmentBody `json:"environment"`
+	Deployable  bool            `json:"deployable"`
+	CreatedAt   time.Time       `json:"createdAt"`
+	Breaking    BreakingBody    `json:"breaking"`
+}
+
+type EnvironmentBody struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type BreakingBody struct {
+	Breaks        []string `json:"breaks"`
+	NeedsDeployed []string `json:"needsDeployed"`
+}
+
+func toListParticipantChecksResponseBody(tab Tab, page, pageCount int64, output ListParticipantChecksOutput) ListParticipantChecksResponseBody {
+	header := output.Header
+	body := ListParticipantChecksResponseBody{
+		Message: ParticipantChecksListedMessage,
+		Tab:     tab,
+		Participant: ParticipantBody{
+			Name:          header.Participant.Name,
+			LatestVersion: header.LatestVersion,
+			PublishedAt:   header.PublishedAt,
+			Calls:         header.Calls,
+			CalledBy:      header.CalledBy,
+			Environments:  header.Environments,
+			Versions:      header.Versions,
+			Deployments:   header.Deployments,
+			Checks:        header.Checks,
+		},
+		Checks:    make([]CheckBody, 0, len(output.Checks)),
+		Page:      page,
+		PageCount: pageCount,
+		Total:     output.Total,
+	}
+	for _, listed := range output.Checks {
+		body.Checks = append(body.Checks, CheckBody{
+			ID:          listed.Check.ID,
+			Version:     listed.Check.Version,
+			Environment: EnvironmentBody{ID: listed.Check.EnvironmentID, Name: listed.Check.EnvironmentName},
+			Deployable:  listed.Check.Deployable,
+			CreatedAt:   listed.Check.CreatedAt,
+			Breaking: BreakingBody{
+				Breaks:        append([]string{}, listed.Breaking.Breaks...),
+				NeedsDeployed: append([]string{}, listed.Breaking.NeedsDeployed...),
+			},
+		})
+	}
+
+	return body
 }
