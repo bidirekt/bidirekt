@@ -3,13 +3,11 @@ package update_profile
 import (
 	"github.com/bidirekt/bidirekt/internal/components"
 	"github.com/bidirekt/bidirekt/internal/repository"
+	"github.com/gofiber/fiber/v3"
 )
 
-func Register(kernel *components.Components) {
-	userRepository := repository.NewUserRepository(kernel.Databases)
-	apiKeyRepository := repository.NewAPIKeyRepository(kernel.Databases)
-	useCase := NewUpdateProfileUseCase(userRepository, apiKeyRepository)
-	uiHandler := NewUpdateProfileUiHandler(useCase, kernel.SessionKeeper)
-	kernel.Server.Get(profilePath, uiHandler.ShowForm)
+func Register(kernel *components.Components, renderProfile func(ctx fiber.Ctx, status int, field, message string) error) {
+	useCase := NewUpdateProfileUseCase(repository.NewUserRepository(kernel.Databases))
+	uiHandler := NewUpdateProfileUiHandler(useCase, kernel.SessionKeeper, renderProfile)
 	kernel.Server.Post(profilePath, newUpdateProfileLimiter(uiHandler.RespondTooManyAttempts), uiHandler.UpdateProfile)
 }

@@ -49,6 +49,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/features/show_overview"
 	"github.com/bidirekt/bidirekt/internal/features/show_participant_overview"
 	"github.com/bidirekt/bidirekt/internal/features/show_participant_versions"
+	"github.com/bidirekt/bidirekt/internal/features/show_profile"
 	"github.com/bidirekt/bidirekt/internal/features/sign_in"
 	"github.com/bidirekt/bidirekt/internal/features/sign_out"
 	"github.com/bidirekt/bidirekt/internal/features/update_profile"
@@ -183,7 +184,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 	sign_in.RegisterAPI(kernel, signInLimiter)
 	sign_in.RegisterPages(kernel, signInLimiter)
 	sign_out.Register(kernel)
-	update_profile.Register(kernel)
+	update_profile.Register(kernel, show_profile.RegisterPages(kernel))
 	create_api_key.Register(kernel)
 	revoke_api_key.Register(kernel)
 	list_users.Register(kernel)

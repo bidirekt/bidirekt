@@ -3,9 +3,7 @@ package update_profile
 import (
 	"context"
 
-	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/components/passwords"
-	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
 	"github.com/bidirekt/bidirekt/internal/validations"
 )
@@ -16,7 +14,6 @@ const (
 	PasswordChanged UpdateProfileStatus = iota
 	CurrentPasswordWrong
 	PasswordInvalid
-	APIKeysListed
 )
 
 type UpdateProfileInput struct {
@@ -30,33 +27,12 @@ type UpdateProfileOutput struct {
 	Status UpdateProfileStatus
 }
 
-type ListAPIKeysInput struct {
-	UserID int64
-	Page   int64
-}
-
-type ListAPIKeysOutput struct {
-	Status UpdateProfileStatus
-	Keys   []*model.APIKey
-	Total  int
-}
-
 type UpdateProfileUseCase struct {
-	userRepository   *repository.UserRepository
-	apiKeyRepository *repository.APIKeyRepository
+	userRepository *repository.UserRepository
 }
 
-func NewUpdateProfileUseCase(
-	userRepository *repository.UserRepository,
-	apiKeyRepository *repository.APIKeyRepository,
-) *UpdateProfileUseCase {
-	return &UpdateProfileUseCase{userRepository: userRepository, apiKeyRepository: apiKeyRepository}
-}
-
-func (this *UpdateProfileUseCase) ListAPIKeys(ctx context.Context, input ListAPIKeysInput) ListAPIKeysOutput {
-	keys, total := this.apiKeyRepository.ListByUser(ctx, input.UserID, pages.PageSize, pages.Offset(input.Page))
-
-	return ListAPIKeysOutput{Status: APIKeysListed, Keys: keys, Total: total}
+func NewUpdateProfileUseCase(userRepository *repository.UserRepository) *UpdateProfileUseCase {
+	return &UpdateProfileUseCase{userRepository: userRepository}
 }
 
 func (this *UpdateProfileUseCase) Execute(ctx context.Context, input UpdateProfileInput) (UpdateProfileOutput, error) {
