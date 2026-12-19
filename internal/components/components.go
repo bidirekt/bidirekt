@@ -49,7 +49,7 @@ func New(sections []breakreport.ProtocolSection, apiPathsOutsideBearerDoor []bea
 		return nil, err
 	}
 
-	if err := deleteExpiredCredentials(databases); err != nil {
+	if err := database.DeleteExpiredCredentials(databases); err != nil {
 		pool.Close()
 		return nil, err
 	}
