@@ -21,7 +21,26 @@ func ListenAddr() string {
 	return defaultListenAddr
 }
 
-func DatabaseURL() (string, error) {
+type Database struct {
+	URL             string
+	ConnectAttempts int
+}
+
+func ReadDatabase() (Database, error) {
+	url, err := databaseURL()
+	if err != nil {
+		return Database{}, err
+	}
+
+	attempts, err := databaseConnectAttempts()
+	if err != nil {
+		return Database{}, err
+	}
+
+	return Database{URL: url, ConnectAttempts: attempts}, nil
+}
+
+func databaseURL() (string, error) {
 	value := os.Getenv("BIDIREKT_DATABASE_URL")
 	if value == "" {
 		return "", errors.New("BIDIREKT_DATABASE_URL is required")
@@ -32,7 +51,7 @@ func DatabaseURL() (string, error) {
 
 const defaultDatabaseConnectAttempts = 10
 
-func DatabaseConnectAttempts() (int, error) {
+func databaseConnectAttempts() (int, error) {
 	value := os.Getenv("BIDIREKT_DATABASE_CONNECT_RETRIES")
 	if value == "" {
 		return defaultDatabaseConnectAttempts, nil
@@ -50,6 +69,7 @@ type Settings struct {
 	PublicURL       string
 	TrustedProxies  []string
 	TokenSigningKey []byte
+	Database        Database
 }
 
 func Read() (Settings, error) {
@@ -68,10 +88,16 @@ func Read() (Settings, error) {
 		return Settings{}, err
 	}
 
+	database, err := ReadDatabase()
+	if err != nil {
+		return Settings{}, err
+	}
+
 	return Settings{
 		PublicURL:       publicURL,
 		TrustedProxies:  trustedProxies,
 		TokenSigningKey: tokenSigningKey,
+		Database:        database,
 	}, nil
 }
 

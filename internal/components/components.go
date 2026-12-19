@@ -26,7 +26,7 @@ func New(sections []breakreport.ProtocolSection) (*Components, error) {
 		return nil, err
 	}
 
-	pool, err := database.Open()
+	pool, err := database.Open(settings.Database.URL, settings.Database.ConnectAttempts)
 	if err != nil {
 		return nil, err
 	}

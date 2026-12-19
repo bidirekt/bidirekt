@@ -29,41 +29,17 @@ func databaseURL(address string) string {
 	return "postgres://broker:" + databasePassword + "@" + address + "/broker?sslmode=disable"
 }
 
-func TestOpen_WithoutDatabaseURLFailsAsRequired(t *testing.T) {
-	t.Setenv("BIDIREKT_DATABASE_URL", "")
-
-	_, err := database.Open()
-
-	assert.EqualError(t, err, "BIDIREKT_DATABASE_URL is required")
-}
-
 func TestOpen_MalformedDatabaseURLFailsWithoutConnecting(t *testing.T) {
-	t.Setenv("BIDIREKT_DATABASE_URL", "postgres://broker:"+databasePassword+"@localhost:notaport/broker")
-
-	_, err := database.Open()
+	_, err := database.Open("postgres://broker:"+databasePassword+"@localhost:notaport/broker", 1)
 
 	require.ErrorContains(t, err, "invalid BIDIREKT_DATABASE_URL")
 	assert.NotContains(t, err.Error(), databasePassword)
 }
 
-func TestOpen_ConnectRetriesThatAreNotAPositiveIntegerAreRejected(t *testing.T) {
-	for _, retries := range []string{"0", "-1", "abc", "1.5"} {
-		t.Run(retries, func(t *testing.T) {
-			t.Setenv("BIDIREKT_DATABASE_URL", databaseURL(closedPortAddress(t)))
-			t.Setenv("BIDIREKT_DATABASE_CONNECT_RETRIES", retries)
-
-			_, err := database.Open()
-
-			assert.EqualError(t, err, "BIDIREKT_DATABASE_CONNECT_RETRIES must be a positive integer")
-		})
-	}
-}
-
 func TestOpen_ClosedPortWithOneAttemptReturnsError(t *testing.T) {
-	t.Setenv("BIDIREKT_DATABASE_URL", databaseURL(closedPortAddress(t)))
-	t.Setenv("BIDIREKT_DATABASE_CONNECT_RETRIES", "1")
+	url := databaseURL(closedPortAddress(t))
 
-	_, err := database.Open()
+	_, err := database.Open(url, 1)
 
 	assert.ErrorContains(t, err, "database not ready")
 }
@@ -74,11 +50,10 @@ func TestOpen_LogsEveryAttemptAndPausesBetweenThem(t *testing.T) {
 	log.SetOutput(&logged)
 	t.Cleanup(func() { log.SetOutput(previousOutput) })
 
-	t.Setenv("BIDIREKT_DATABASE_URL", databaseURL(closedPortAddress(t)))
-	t.Setenv("BIDIREKT_DATABASE_CONNECT_RETRIES", "2")
+	url := databaseURL(closedPortAddress(t))
 
 	started := time.Now()
-	_, err := database.Open()
+	_, err := database.Open(url, 2)
 
 	require.Error(t, err)
 	assert.GreaterOrEqual(t, time.Since(started), 2*time.Second)
@@ -87,22 +62,20 @@ func TestOpen_LogsEveryAttemptAndPausesBetweenThem(t *testing.T) {
 }
 
 func TestOpen_PacketDroppingHostGivesUpWithinTheAttemptTimeout(t *testing.T) {
-	t.Setenv("BIDIREKT_DATABASE_URL", databaseURL(packetDroppingAddress))
-	t.Setenv("BIDIREKT_DATABASE_CONNECT_RETRIES", "1")
+	url := databaseURL(packetDroppingAddress)
 
 	started := time.Now()
-	_, err := database.Open()
+	_, err := database.Open(url, 1)
 
 	require.Error(t, err)
 	assert.Less(t, time.Since(started), 7*time.Second)
 }
 
 func TestOpen_ConnectTimeoutInTheURLBoundsTheAttempt(t *testing.T) {
-	t.Setenv("BIDIREKT_DATABASE_URL", databaseURL(packetDroppingAddress)+"&connect_timeout=1")
-	t.Setenv("BIDIREKT_DATABASE_CONNECT_RETRIES", "1")
+	url := databaseURL(packetDroppingAddress) + "&connect_timeout=1"
 
 	started := time.Now()
-	_, err := database.Open()
+	_, err := database.Open(url, 1)
 
 	require.Error(t, err)
 	assert.Less(t, time.Since(started), 3*time.Second)

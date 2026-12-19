@@ -6,7 +6,6 @@ import (
 	"log"
 	"time"
 
-	"github.com/bidirekt/bidirekt/internal/components/config"
 	"github.com/bidirekt/bidirekt/migrations"
 	"github.com/bidirekt/bidirekt/pkg/migrator"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,20 +16,10 @@ const (
 	databaseConnectRetryPause     = 2 * time.Second
 )
 
-func Open() (*pgxpool.Pool, error) {
-	url, err := config.DatabaseURL()
-	if err != nil {
-		return nil, err
-	}
-
+func Open(url string, attempts int) (*pgxpool.Pool, error) {
 	poolConfig, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, fmt.Errorf("invalid BIDIREKT_DATABASE_URL: %w", err)
-	}
-
-	attempts, err := config.DatabaseConnectAttempts()
-	if err != nil {
-		return nil, err
 	}
 
 	// a ping that gives up does not stop the dial: pgxpool keeps it going in the

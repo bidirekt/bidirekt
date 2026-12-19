@@ -11,9 +11,12 @@ import (
 
 const tokenSigningKey = "test-token-signing-key-32-bytes!"
 
+const databaseURL = "postgres://broker:s3cr3t@localhost:5432/broker?sslmode=disable"
+
 func setValidAuthSettings(t *testing.T) {
 	t.Setenv("BIDIREKT_PUBLIC_URL", "https://broker.example.com")
 	t.Setenv("BIDIREKT_TOKEN_SIGNING_KEY", base64.StdEncoding.EncodeToString([]byte(tokenSigningKey)))
+	t.Setenv("BIDIREKT_DATABASE_URL", databaseURL)
 }
 
 func TestRead_RefusesAPublicURLThatIsNotAnAllowedOrigin(t *testing.T) {
@@ -141,4 +144,66 @@ func TestRead_RefusesATokenSigningKeyThatIsMissingOrNotBase64OfAtLeast32Bytes(t 
 			assert.EqualError(t, err, refusal.message)
 		})
 	}
+}
+
+func TestReadDatabase_WithoutDatabaseURLFailsAsRequired(t *testing.T) {
+	t.Setenv("BIDIREKT_DATABASE_URL", "")
+
+	_, err := config.ReadDatabase()
+
+	assert.EqualError(t, err, "BIDIREKT_DATABASE_URL is required")
+}
+
+func TestReadDatabase_ConnectRetriesThatAreNotAPositiveIntegerAreRejected(t *testing.T) {
+	for _, retries := range []string{"0", "-1", "abc", "1.5"} {
+		t.Run(retries, func(t *testing.T) {
+			t.Setenv("BIDIREKT_DATABASE_URL", databaseURL)
+			t.Setenv("BIDIREKT_DATABASE_CONNECT_RETRIES", retries)
+
+			_, err := config.ReadDatabase()
+
+			assert.EqualError(t, err, "BIDIREKT_DATABASE_CONNECT_RETRIES must be a positive integer")
+		})
+	}
+}
+
+func TestReadDatabase_DefaultsToTenConnectAttempts(t *testing.T) {
+	t.Setenv("BIDIREKT_DATABASE_URL", databaseURL)
+	t.Setenv("BIDIREKT_DATABASE_CONNECT_RETRIES", "")
+
+	database, err := config.ReadDatabase()
+
+	require.NoError(t, err)
+	assert.Equal(t, config.Database{URL: databaseURL, ConnectAttempts: 10}, database)
+}
+
+func TestReadDatabase_NeedsNoOtherSetting(t *testing.T) {
+	t.Setenv("BIDIREKT_PUBLIC_URL", "")
+	t.Setenv("BIDIREKT_TOKEN_SIGNING_KEY", "")
+	t.Setenv("BIDIREKT_DATABASE_URL", databaseURL)
+	t.Setenv("BIDIREKT_DATABASE_CONNECT_RETRIES", "3")
+
+	database, err := config.ReadDatabase()
+
+	require.NoError(t, err)
+	assert.Equal(t, config.Database{URL: databaseURL, ConnectAttempts: 3}, database)
+}
+
+func TestRead_RefusesAMissingDatabaseURL(t *testing.T) {
+	setValidAuthSettings(t)
+	t.Setenv("BIDIREKT_DATABASE_URL", "")
+
+	_, err := config.Read()
+
+	assert.EqualError(t, err, "BIDIREKT_DATABASE_URL is required")
+}
+
+func TestRead_ReturnsTheDatabaseSettings(t *testing.T) {
+	setValidAuthSettings(t)
+	t.Setenv("BIDIREKT_DATABASE_CONNECT_RETRIES", "")
+
+	settings, err := config.Read()
+
+	require.NoError(t, err)
+	assert.Equal(t, config.Database{URL: databaseURL, ConnectAttempts: 10}, settings.Database)
 }
