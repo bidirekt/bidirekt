@@ -297,7 +297,7 @@ deps:
     canUse: [fiber]
 
   components:
-    mayDependOn: [components_bearer, components_breakreport, components_config, components_database, components_server, components_sessions, repository]
+    mayDependOn: [components_bearer, components_breakreport, components_config, components_database, components_server, components_sessions, repository, model]
     canUse: [fiber, pgx]
   components_access:
     mayDependOn: [model]

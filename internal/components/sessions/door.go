@@ -15,9 +15,6 @@ import (
 )
 
 const (
-	IdleLimit     = 8 * time.Hour
-	AbsoluteLimit = 7 * 24 * time.Hour
-
 	signInPath = "/sign-in"
 	setupPath  = "/setup"
 )
@@ -112,8 +109,7 @@ func (this *Keeper) admitSession(ctx fiber.Ctx) (access.Principal, access.Sessio
 		return access.Principal{}, access.Session{}, false
 	}
 
-	now := time.Now()
-	if now.Sub(session.LastSeenAt) >= IdleLimit || now.Sub(session.CreatedAt) >= AbsoluteLimit {
+	if session.IsExpiredAt(time.Now()) {
 		this.sessions.Delete(ctx.Context(), idHash)
 		return access.Principal{}, access.Session{}, false
 	}

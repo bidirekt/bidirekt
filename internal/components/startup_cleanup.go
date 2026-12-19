@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/bidirekt/bidirekt/internal/components/sessions"
+	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
@@ -21,7 +21,7 @@ func deleteExpiredCredentials(databases repository.Databases) (err error) {
 		}
 	}()
 
-	repository.NewSessionRepository(databases).DeleteExpired(ctx, sessions.IdleLimit, sessions.AbsoluteLimit)
+	repository.NewSessionRepository(databases).DeleteExpired(ctx, model.SessionIdleLimit, model.SessionAbsoluteLimit)
 	repository.NewOneTimeLinkRepository(databases).DeleteUsedAndExpired(ctx)
 	repository.NewAPIKeyRepository(databases).DeleteExpired(ctx)
 
