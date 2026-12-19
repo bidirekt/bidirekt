@@ -24,7 +24,7 @@ type Components struct {
 	SessionKeeper *sessions.Keeper
 }
 
-func New(sections []breakreport.ProtocolSection) (*Components, error) {
+func New(sections []breakreport.ProtocolSection, apiPathsOutsideBearerDoor []string) (*Components, error) {
 	settings, err := config.Read()
 	if err != nil {
 		return nil, err
@@ -37,7 +37,7 @@ func New(sections []breakreport.ProtocolSection) (*Components, error) {
 	databases := database.NewSingle(pool)
 	users := repository.NewUserRepository(databases)
 	sessionKeeper := sessions.NewKeeper(settings, repository.NewSessionRepository(databases), users)
-	bearerKeeper := bearer.NewKeeper(settings, users, repository.NewAPIKeyRepository(databases))
+	bearerKeeper := bearer.NewKeeper(settings, users, repository.NewAPIKeyRepository(databases), apiPathsOutsideBearerDoor)
 	httpServer := server.New(settings, sessionKeeper, bearerKeeper, sections)
 
 	if err := database.Migrate(pool); err != nil {

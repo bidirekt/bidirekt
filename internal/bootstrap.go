@@ -107,6 +107,8 @@ func GraphQLModule() Module {
 	}
 }
 
+var apiPathsOutsideBearerDoor = []string{"/api/sign-in"}
+
 func Run() (*components.Components, error) {
 	return RunWith([]Module{RESTModule(), GraphQLModule()})
 }
@@ -145,7 +147,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 		}
 	}
 
-	kernel, err := components.New(sections)
+	kernel, err := components.New(sections, apiPathsOutsideBearerDoor)
 	if err != nil {
 		return nil, err
 	}

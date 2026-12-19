@@ -1,6 +1,7 @@
 package bearer
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -15,24 +16,24 @@ import (
 )
 
 const (
-	apiSignInPath          = "/api/sign-in"
 	bearerPrefix           = "Bearer "
 	lastUsedResolution     = time.Minute
 	unauthenticatedMessage = "unauthenticated"
 )
 
 type Keeper struct {
-	settings config.Settings
-	users    *repository.UserRepository
-	apiKeys  *repository.APIKeyRepository
+	settings    config.Settings
+	users       *repository.UserRepository
+	apiKeys     *repository.APIKeyRepository
+	exemptPaths []string
 }
 
-func NewKeeper(settings config.Settings, users *repository.UserRepository, apiKeys *repository.APIKeyRepository) *Keeper {
-	return &Keeper{settings: settings, users: users, apiKeys: apiKeys}
+func NewKeeper(settings config.Settings, users *repository.UserRepository, apiKeys *repository.APIKeyRepository, exemptPaths []string) *Keeper {
+	return &Keeper{settings: settings, users: users, apiKeys: apiKeys, exemptPaths: exemptPaths}
 }
 
 func (this *Keeper) Door(ctx fiber.Ctx) error {
-	if !pages.IsAPIPath(ctx.Path()) || ctx.Path() == apiSignInPath {
+	if !pages.IsAPIPath(ctx.Path()) || slices.Contains(this.exemptPaths, ctx.Path()) {
 		return ctx.Next()
 	}
 
