@@ -1,6 +1,8 @@
 package components
 
 import (
+	"context"
+
 	"github.com/bidirekt/bidirekt/internal/components/bearer"
 	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/components/config"
@@ -42,7 +44,7 @@ func New(sections []breakreport.ProtocolSection, apiPathsOutsideBearerDoor []bea
 	bearerKeeper := bearer.NewKeeper(settings, users, repository.NewAPIKeyRepository(databases), sessionRepository, apiPathsOutsideBearerDoor)
 	httpServer := server.New(settings, sessionKeeper, bearerKeeper, sections)
 
-	if err := database.Migrate(pool); err != nil {
+	if _, err := database.Migrate(context.Background(), pool); err != nil {
 		pool.Close()
 		return nil, err
 	}

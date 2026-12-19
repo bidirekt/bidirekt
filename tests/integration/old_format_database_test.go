@@ -137,8 +137,9 @@ func (this *IntegrationSuite) TestOldFormatDatabase_AnswersTheSameAfterTheProtoc
 
 	pool := this.openOldFormatDatabase(ctx)
 
-	this.Require().NoError(migrator.New(pool, this.migrationsBeforeProtocolResources(), oldFormatMigrationsTable).Migrate())
-	_, err := pool.Exec(ctx, oldFormatPetstoreData)
+	_, err := migrator.New(pool, this.migrationsBeforeProtocolResources(), oldFormatMigrationsTable).Migrate(ctx)
+	this.Require().NoError(err)
+	_, err = pool.Exec(ctx, oldFormatPetstoreData)
 	this.Require().NoError(err)
 
 	this.serveOldFormatDatabase(pool)

@@ -65,11 +65,13 @@ func (this *IntegrationSuite) TestUserUUID_ExistingUsersGetDistinctUUIDs() {
 		this.Require().NoError(err)
 	}()
 
-	this.Require().NoError(migrator.New(pool, migrationsBeforeUserUUID{FS: migrations.FS}, userUUIDMigrationsTable).Migrate())
+	_, err = migrator.New(pool, migrationsBeforeUserUUID{FS: migrations.FS}, userUUIDMigrationsTable).Migrate(ctx)
+	this.Require().NoError(err)
 	_, err = pool.Exec(ctx, `INSERT INTO users (email, permission) VALUES ('ana@x.com', 'read'), ('bob@x.com', 'write')`)
 	this.Require().NoError(err)
 
-	this.Require().NoError(migrator.New(pool, migrations.FS, userUUIDMigrationsTable).Migrate())
+	_, err = migrator.New(pool, migrations.FS, userUUIDMigrationsTable).Migrate(ctx)
+	this.Require().NoError(err)
 
 	var users, distinct int
 	this.Require().NoError(pool.QueryRow(ctx, `SELECT count(*), count(DISTINCT uuid) FROM users`).Scan(&users, &distinct))

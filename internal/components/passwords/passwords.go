@@ -39,6 +39,11 @@ func Verify(password, encodedHash string) bool {
 	return subtle.ConstantTimeCompare(candidate, key) == 1
 }
 
+func IsHash(encodedHash string) bool {
+	_, _, _, _, _, ok := fromPHCString(encodedHash)
+	return ok
+}
+
 func toPHCString(memory, time uint32, threads uint8, salt, key []byte) string {
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, memory, time, threads,

@@ -41,7 +41,7 @@ func TestHashPasswordUsesTheArgon2idParameters(t *testing.T) {
 	assert.True(t, strings.HasPrefix(hash, "$argon2id$v=19$m=19456,t=2,p=1$"), hash)
 }
 
-func TestVerifyPasswordRejectsMalformedHashes(t *testing.T) {
+func TestVerifyPasswordAndIsHashRejectMalformedHashes(t *testing.T) {
 	hash, err := passwords.Hash(passwordUnderTest)
 	require.NoError(t, err)
 	parts := strings.Split(hash, "$")
@@ -69,8 +69,18 @@ func TestVerifyPasswordRejectsMalformedHashes(t *testing.T) {
 	for name, encodedHash := range malformed {
 		t.Run(name, func(t *testing.T) {
 			assert.False(t, passwords.Verify(passwordUnderTest, encodedHash))
+			assert.False(t, passwords.IsHash(encodedHash))
 		})
 	}
+}
+
+func TestIsHashAcceptsAHashFromAnyArgon2idParameters(t *testing.T) {
+	hash, err := passwords.Hash(passwordUnderTest)
+	require.NoError(t, err)
+	parts := strings.Split(hash, "$")
+
+	assert.True(t, passwords.IsHash(hash))
+	assert.True(t, passwords.IsHash("$argon2id$v=19$m=65536,t=3,p=4$"+parts[4]+"$"+parts[5]))
 }
 
 func TestDummyPasswordHashIsAValidHashThatRejectsPasswords(t *testing.T) {

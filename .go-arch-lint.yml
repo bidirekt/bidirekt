@@ -9,6 +9,7 @@ components:
   cmd:                        { in: cmd/** }
   bootstrap:                  { in: internal }
   feature_can_i_deploy:       { in: internal/features/can_i_deploy }
+  feature_create_admin:       { in: internal/features/create_admin }
   feature_create_api_key:     { in: internal/features/create_api_key }
   feature_create_environment: { in: internal/features/create_environment }
   feature_create_participant: { in: internal/features/create_participant }
@@ -17,6 +18,7 @@ components:
   feature_generate_link:      { in: internal/features/generate_link }
   feature_health:             { in: internal/features/health }
   feature_invite_user:        { in: internal/features/invite_user }
+  feature_issue_link:         { in: internal/features/issue_link }
   feature_list_environments:  { in: internal/features/list_environments }
   feature_list_participants:  { in: internal/features/list_participants }
   feature_list_participant_pages: { in: internal/features/list_participant_pages }
@@ -129,6 +131,7 @@ deps:
       - repository_protocols_graphql
       - model_protocols_graphql
       - feature_can_i_deploy
+      - feature_create_admin
       - feature_create_api_key
       - feature_create_environment
       - feature_create_participant
@@ -137,6 +140,7 @@ deps:
       - feature_generate_link
       - feature_health
       - feature_invite_user
+      - feature_issue_link
       - feature_list_environments
       - feature_list_participants
       - feature_list_participant_pages
@@ -177,6 +181,8 @@ deps:
   feature_can_i_deploy:
     mayDependOn: [contracts, components, components_access, repository, model, validations]
     canUse: [fiber, guregu_null]
+  feature_create_admin:
+    mayDependOn: [components_passwords, repository, model, validations]
   feature_create_api_key:
     mayDependOn: [components, components_access, components_pages, components_respond, components_tokens, repository, model]
     canUse: [fiber, guregu_null]
@@ -201,6 +207,8 @@ deps:
   feature_invite_user:
     mayDependOn: [components, components_access, components_onetimelinks, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
+  feature_issue_link:
+    mayDependOn: [components_onetimelinks, repository]
   feature_list_environments:
     mayDependOn: [components, components_access, repository, model]
     canUse: [fiber]

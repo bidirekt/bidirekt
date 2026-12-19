@@ -13,10 +13,19 @@ const (
 )
 
 func New(publicURL string, now time.Time) (link *model.OneTimeLink, url string, err error) {
-	token, err := tokens.Random()
+	token, tokenHash, err := NewToken()
 	if err != nil {
 		return nil, "", err
 	}
 
-	return &model.OneTimeLink{TokenHash: tokens.Hash(token), ExpiresAt: now.Add(lifetime)}, publicURL + setPasswordPath + token, nil
+	return &model.OneTimeLink{TokenHash: tokenHash, ExpiresAt: now.Add(lifetime)}, publicURL + setPasswordPath + token, nil
+}
+
+func NewToken() (token string, tokenHash []byte, err error) {
+	token, err = tokens.Random()
+	if err != nil {
+		return "", nil, err
+	}
+
+	return token, tokens.Hash(token), nil
 }

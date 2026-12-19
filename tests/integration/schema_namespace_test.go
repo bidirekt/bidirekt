@@ -80,14 +80,16 @@ func (this *IntegrationSuite) TestSchemaNamespaceMigration_KeepsTheSchemasAlread
 	ctx := context.Background()
 
 	pool := this.openSchemaNamespaceDatabase(ctx)
-	this.Require().NoError(migrator.New(pool, this.migrationsBeforeSchemaNamespace(), schemaNamespaceMigrationsTable).Migrate())
-	_, err := pool.Exec(ctx, `
+	_, err := migrator.New(pool, this.migrationsBeforeSchemaNamespace(), schemaNamespaceMigrationsTable).Migrate(ctx)
+	this.Require().NoError(err)
+	_, err = pool.Exec(ctx, `
 		INSERT INTO participants (id, name) VALUES (1, 'petstore_api');
 		INSERT INTO schemas (participant_id, name) VALUES (1, 'Pet'), (1, 'NewPet');
 	`)
 	this.Require().NoError(err)
 
-	this.Require().NoError(migrator.New(pool, migrations.FS, schemaNamespaceMigrationsTable).Migrate())
+	_, err = migrator.New(pool, migrations.FS, schemaNamespaceMigrationsTable).Migrate(ctx)
+	this.Require().NoError(err)
 
 	var namespaces []string
 	rows, err := pool.Query(ctx, `SELECT namespace || ' ' || name FROM schemas ORDER BY name`)

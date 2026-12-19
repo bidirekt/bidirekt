@@ -40,3 +40,20 @@ func TestNew_EveryLinkGetsItsOwnToken(t *testing.T) {
 
 	assert.NotEqual(t, first, second)
 }
+
+func TestNewToken_ReturnsTheTokenAndItsHash(t *testing.T) {
+	token, tokenHash, err := onetimelinks.NewToken()
+	require.NoError(t, err)
+
+	assert.NotEmpty(t, token)
+	assert.Equal(t, tokens.Hash(token), tokenHash)
+}
+
+func TestNewToken_EveryCallGetsItsOwnToken(t *testing.T) {
+	first, _, err := onetimelinks.NewToken()
+	require.NoError(t, err)
+	second, _, err := onetimelinks.NewToken()
+	require.NoError(t, err)
+
+	assert.NotEqual(t, first, second)
+}

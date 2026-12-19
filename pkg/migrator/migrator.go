@@ -53,53 +53,53 @@ func New(
 	}
 }
 
-func (this *Migrator) Migrate() error {
+func (this *Migrator) Migrate(ctx context.Context) (applied int, err error) {
 	migrationFiles, err := this.getMigrationFiles()
 	if err != nil {
-		return fmt.Errorf("error reading migrations directory: %w", err)
+		return 0, fmt.Errorf("error reading migrations directory: %w", err)
 	}
 
-	ctx := context.Background()
 	tx, err := this.pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("error starting migrations transaction: %w", err)
+		return 0, fmt.Errorf("error starting migrations transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	if _, err := tx.Exec(ctx, lockMigrationsSQL, this.migrationsTable); err != nil {
-		return fmt.Errorf("error locking migrations: %w", err)
+		return 0, fmt.Errorf("error locking migrations: %w", err)
 	}
 
 	if err := this.ensureMigrationsTable(ctx, tx); err != nil {
-		return fmt.Errorf("error ensuring migrations table: %w", err)
+		return 0, fmt.Errorf("error ensuring migrations table: %w", err)
 	}
 
 	for _, migrationFile := range migrationFiles {
-		applied, err := this.isMigrationApplied(ctx, tx, migrationFile)
+		alreadyApplied, err := this.isMigrationApplied(ctx, tx, migrationFile)
 		if err != nil {
-			return fmt.Errorf(
+			return 0, fmt.Errorf(
 				"error checking if migration %s is applied: %w",
 				migrationFile,
 				err,
 			)
 		}
 
-		if applied {
+		if alreadyApplied {
 			continue
 		}
 
 		if err := this.applyMigration(ctx, tx, migrationFile); err != nil {
-			return err
+			return 0, err
 		}
 
 		log.Printf("migrated %s", migrationFile)
+		applied++
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("error committing migrations: %w", err)
+		return 0, fmt.Errorf("error committing migrations: %w", err)
 	}
 
-	return nil
+	return applied, nil
 }
 
 func (this *Migrator) ensureMigrationsTable(ctx context.Context, tx pgx.Tx) error {

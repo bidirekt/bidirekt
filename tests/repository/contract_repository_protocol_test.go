@@ -55,7 +55,8 @@ func (this *ContractRepositoryProtocolSuite) SetupSuite() {
 	this.Require().NoError(err)
 	this.pool = pool
 
-	this.Require().NoError(migrator.New(pool, migrations.FS, "public.schema_migrations").Migrate())
+	_, err = migrator.New(pool, migrations.FS, "public.schema_migrations").Migrate(ctx)
+	this.Require().NoError(err)
 }
 
 func (this *ContractRepositoryProtocolSuite) TearDownSuite() {

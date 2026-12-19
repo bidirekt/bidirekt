@@ -56,6 +56,16 @@ const (
 			AND u.active
 	`
 
+	reissueLinkTokenQuery = `
+		UPDATE one_time_links
+		SET
+			token_hash = $2
+		WHERE
+			id = $1
+			AND used_at IS NULL
+			AND expires_at > now()
+	`
+
 	deleteUsedAndExpiredLinksQuery = `
 		DELETE FROM one_time_links
 		WHERE
@@ -157,6 +167,15 @@ func (this *OneTimeLinkRepository) FindUsable(ctx context.Context, tokenHash []b
 	}
 
 	return link, user, true
+}
+
+func (this *OneTimeLinkRepository) ReissueToken(ctx context.Context, id int64, tokenHash []byte) (reissued bool) {
+	tag, err := PoolOf(ctx, this.databases).Exec(ctx, reissueLinkTokenQuery, id, tokenHash)
+	if err != nil {
+		panic(fmt.Errorf("error reissuing link token: %w", err))
+	}
+
+	return tag.RowsAffected() == 1
 }
 
 func (this *OneTimeLinkRepository) DeleteUsedAndExpired(ctx context.Context) {
