@@ -181,7 +181,7 @@ const (
 	deleteUserOtherSessionsQuery = `
 		DELETE FROM sessions
 		WHERE
-			user_id = $1 AND id_hash <> $2
+			user_id = $1 AND id_hash IS DISTINCT FROM $2
 	`
 )
 
@@ -449,6 +449,7 @@ func (this *UserRepository) SetPasswordWithLink(ctx context.Context, tokenHash [
 	return set
 }
 
+// ChangePasswordKeepingSession ends every session of the user but keptSessionIDHash; a nil one keeps none.
 func (this *UserRepository) ChangePasswordKeepingSession(
 	ctx context.Context,
 	userID int64,

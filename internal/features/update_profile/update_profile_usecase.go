@@ -17,10 +17,10 @@ const (
 )
 
 type UpdateProfileInput struct {
-	UserID          int64
-	SessionIDHash   []byte
-	CurrentPassword string
-	NewPassword     string
+	UserID            int64
+	KeptSessionIDHash []byte
+	CurrentPassword   string
+	NewPassword       string
 }
 
 type UpdateProfileOutput struct {
@@ -50,7 +50,7 @@ func (this *UpdateProfileUseCase) Execute(ctx context.Context, input UpdateProfi
 		return UpdateProfileOutput{}, err
 	}
 
-	if !this.userRepository.ChangePasswordKeepingSession(ctx, user.ID, user.PasswordHash.String, passwordHash, input.SessionIDHash) {
+	if !this.userRepository.ChangePasswordKeepingSession(ctx, user.ID, user.PasswordHash.String, passwordHash, input.KeptSessionIDHash) {
 		return UpdateProfileOutput{Status: CurrentPasswordWrong}, nil
 	}
 

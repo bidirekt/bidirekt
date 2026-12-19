@@ -413,6 +413,30 @@ func (this *IntegrationSuite) TestUserRepository_ChangePasswordKeepingSession_Ke
 	this.True(ok)
 }
 
+func (this *IntegrationSuite) TestUserRepository_ChangePasswordKeepingNoSession_EndsEverySessionOfTheUser() {
+	ctx := context.Background()
+	repo := repository.NewUserRepository(this.Components.Databases)
+	sessions := repository.NewSessionRepository(this.Components.Databases)
+
+	user := &model.User{Email: "ana@x.com", Permission: model.PermissionWrite}
+	this.Require().True(repo.CreateInvited(ctx, user,
+		&model.OneTimeLink{TokenHash: []byte("ana-invite"), Purpose: model.LinkPurposeInvite, ExpiresAt: time.Now().Add(24 * time.Hour)},
+	))
+	this.Require().True(repo.SetPasswordWithLink(ctx, []byte("ana-invite"), userRepositoryPasswordHash))
+	this.Require().True(sessions.Create(ctx, &model.Session{IDHash: []byte("ana-laptop"), UserID: user.ID, CSRFToken: "laptop-csrf"}, userRepositoryPasswordHash))
+	this.Require().True(sessions.Create(ctx, &model.Session{IDHash: []byte("ana-phone"), UserID: user.ID, CSRFToken: "phone-csrf"}, userRepositoryPasswordHash))
+	this.userRepositoryInsertSession("admin-session", this.adminID)
+
+	this.Require().True(repo.ChangePasswordKeepingSession(ctx, user.ID, userRepositoryPasswordHash, userRepositoryNewPasswordHash, nil))
+
+	_, ok := sessions.FindByIDHash(ctx, []byte("ana-laptop"))
+	this.False(ok)
+	_, ok = sessions.FindByIDHash(ctx, []byte("ana-phone"))
+	this.False(ok)
+	_, ok = sessions.FindByIDHash(ctx, []byte("admin-session"))
+	this.True(ok)
+}
+
 func (this *IntegrationSuite) TestUserRepository_ChangePasswordKeepingSession_EndsTheOpenLink() {
 	ctx := context.Background()
 	repo := repository.NewUserRepository(this.Components.Databases)

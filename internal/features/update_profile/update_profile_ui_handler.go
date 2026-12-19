@@ -26,10 +26,10 @@ func (this *UpdateProfileUiHandler) UpdateProfile(ctx fiber.Ctx) error {
 	principal, _ := access.PrincipalFrom(ctx)
 	session, _ := access.SessionFrom(ctx)
 	output, err := this.useCase.Execute(ctx.Context(), UpdateProfileInput{
-		UserID:          principal.UserID,
-		SessionIDHash:   session.IDHash,
-		CurrentPassword: ctx.FormValue(currentPasswordFormField),
-		NewPassword:     ctx.FormValue(newPasswordFormField),
+		UserID:            principal.UserID,
+		KeptSessionIDHash: session.IDHash,
+		CurrentPassword:   ctx.FormValue(currentPasswordFormField),
+		NewPassword:       ctx.FormValue(newPasswordFormField),
 	})
 	if err != nil {
 		return err
