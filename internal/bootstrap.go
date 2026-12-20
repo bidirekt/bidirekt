@@ -113,15 +113,20 @@ func GraphQLModule() Module {
 	}
 }
 
-var multiTenantAPIPathsOutsideBearerDoor = []bearer.Exemption{
+var identityAPIPathsOutsideBearerDoor = []bearer.Exemption{
 	{Path: "/api/sign-in", InvalidInput: sign_in.SignInInvalidInputMessage, NoTenant: sign_in.RespondInvalidCredentials},
 	{Path: "/api/refresh-token", InvalidInput: refresh_token.RefreshTokenInvalidInputMessage, NoTenant: refresh_token.RespondRefreshTokenInvalid},
 	{Path: "/api/sign-out", InvalidInput: sign_out.SignOutInvalidInputMessage, NoTenant: sign_out.RespondSignedOut},
 	{Path: "/api/set-password", InvalidInput: set_password.SetPasswordInvalidInputMessage, NoTenant: set_password.RespondLinkInvalid},
-	{Path: "/api/request-password-reset", InvalidInput: request_password_reset.RequestPasswordResetInvalidInputMessage, NoTenant: request_password_reset.RespondResetRequested},
 }
 
-var singleTenantAPIPathsOutsideBearerDoor = append(slices.Clone(multiTenantAPIPathsOutsideBearerDoor), bearer.Exemption{Path: "/api/setup", InvalidInput: setup_admin.SetupAdminInvalidInputMessage})
+var multiTenantAPIPathsOutsideBearerDoor = append(slices.Clone(identityAPIPathsOutsideBearerDoor), bearer.Exemption{
+	Path: "/api/request-password-reset", InvalidInput: request_password_reset.RequestPasswordResetInvalidInputMessage, NoTenant: request_password_reset.RespondResetRequested,
+})
+
+var singleTenantAPIPathsOutsideBearerDoor = append(slices.Clone(identityAPIPathsOutsideBearerDoor), bearer.Exemption{
+	Path: "/api/setup", InvalidInput: setup_admin.SetupAdminInvalidInputMessage,
+})
 
 func Run() (*components.Components, error) {
 	return RunWith([]Module{RESTModule(), GraphQLModule()})
@@ -196,6 +201,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 		// the API-only broker draws no page, so the limiter never renders the profile
 		profileLimiter = update_profile.NewUpdateProfileLimiter(nil)
 		health.RegisterMultiTenant(kernel)
+		request_password_reset.RegisterAPI(kernel)
 	} else {
 		profileLimiter = registerPages(kernel, modules, contracts, reserved, reportReader, links, signInLimiter)
 		health.Register(kernel)
@@ -228,7 +234,6 @@ func RunWith(modules []Module) (*components.Components, error) {
 	deactivate_user.RegisterAPI(kernel)
 	reactivate_user.RegisterAPI(kernel)
 	set_password.RegisterAPI(kernel)
-	request_password_reset.RegisterAPI(kernel)
 	show_check.RegisterAPI(kernel, reportReader, links)
 	list_participant_pages.RegisterAPI(kernel, links)
 	show_participant_overview.RegisterAPI(kernel, links)

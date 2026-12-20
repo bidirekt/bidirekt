@@ -27,6 +27,7 @@ type cachedConnection struct {
 }
 
 type secretStore struct {
+	clock    Clock
 	client   *api.Client
 	roleID   string
 	secretID string
@@ -41,8 +42,8 @@ type secretStore struct {
 	cache      map[string]cachedConnection
 }
 
-func newSecretStore(settings config.OpenBao) (*secretStore, error) {
-	clientConfig := api.DefaultConfig()
+func newSecretStore(settings config.OpenBao, clock Clock) (*secretStore, error) {
+	clientConfig := api.NewConfig()
 	if clientConfig.Error != nil {
 		return nil, fmt.Errorf("failed to configure the OpenBao client: %w", clientConfig.Error)
 	}
@@ -56,14 +57,14 @@ func newSecretStore(settings config.OpenBao) (*secretStore, error) {
 	}
 	client.ClearToken()
 
-	return &secretStore{client: client, roleID: settings.RoleID, secretID: settings.SecretID, cache: map[string]cachedConnection{}}, nil
+	return &secretStore{clock: clock, client: client, roleID: settings.RoleID, secretID: settings.SecretID, cache: map[string]cachedConnection{}}, nil
 }
 
 func (this *secretStore) connection(ctx context.Context, tenantID string) (connection, error) {
 	this.cacheMutex.Lock()
 	cached, found := this.cache[tenantID]
 	this.cacheMutex.Unlock()
-	if found && time.Since(cached.readAt) < secretCacheLifetime {
+	if found && this.clock.Now().Sub(cached.readAt) < secretCacheLifetime {
 		return cached.connection, nil
 	}
 
@@ -73,7 +74,7 @@ func (this *secretStore) connection(ctx context.Context, tenantID string) (conne
 	}
 
 	this.cacheMutex.Lock()
-	this.cache[tenantID] = cachedConnection{connection: read, readAt: time.Now()}
+	this.cache[tenantID] = cachedConnection{connection: read, readAt: this.clock.Now()}
 	this.cacheMutex.Unlock()
 
 	return read, nil
@@ -112,7 +113,7 @@ func (this *secretStore) logIn(ctx context.Context) error {
 	this.loginMutex.Lock()
 	defer this.loginMutex.Unlock()
 
-	if this.loggedIn && (this.renewAt.IsZero() || time.Now().Before(this.renewAt)) {
+	if this.loggedIn && (this.renewAt.IsZero() || this.clock.Now().Before(this.renewAt)) {
 		return nil
 	}
 
@@ -156,7 +157,7 @@ func (this *secretStore) schedule(auth *api.SecretAuth) {
 	this.renewable = auth.Renewable
 	this.renewAt = time.Time{}
 	if lease := time.Duration(auth.LeaseDuration) * time.Second; lease > 0 {
-		this.renewAt = time.Now().Add(lease / 2)
+		this.renewAt = this.clock.Now().Add(lease / 2)
 	}
 }
 

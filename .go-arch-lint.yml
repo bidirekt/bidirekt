@@ -339,6 +339,7 @@ deps:
     mayDependOn: [components_access, model]
     canUse: [fiber, guregu_null]
   components_tenant:
+    mayDependOn: [validations]
     canUse: [pgx]
   components_tenancy:
     mayDependOn: [components_config, components_tenant]

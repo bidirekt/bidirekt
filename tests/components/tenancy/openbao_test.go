@@ -2,6 +2,7 @@ package tenancy_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"sync"
@@ -29,7 +30,47 @@ const (
 	globexTenant     = "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b"
 	initechTenant    = "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a"
 	unknownTenant    = "11111111-2222-4333-8444-555555555555"
+	cachedTenant     = "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
+	rotatingTenant   = "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918"
+	rotatingUser     = "rotating"
+	rotatingFirst    = "rotating-first-s3cr3t"
+	rotatingSecond   = "rotating-second-s3cr3t"
+	loginUses        = 10
 )
+
+type fakeClock struct {
+	mutex sync.Mutex
+	now   time.Time
+	ticks chan time.Time
+}
+
+func newFakeClock() *fakeClock {
+	return &fakeClock{now: time.Now(), ticks: make(chan time.Time)}
+}
+
+func (this *fakeClock) Now() time.Time {
+	this.mutex.Lock()
+	defer this.mutex.Unlock()
+
+	return this.now
+}
+
+func (this *fakeClock) Every(time.Duration) (<-chan time.Time, func()) {
+	return this.ticks, func() {}
+}
+
+func (this *fakeClock) advance(by time.Duration) {
+	this.mutex.Lock()
+	defer this.mutex.Unlock()
+
+	this.now = this.now.Add(by)
+}
+
+// sweep returns once the registry has swept at the current time: the second tick is only taken after the first sweep.
+func (this *fakeClock) sweep() {
+	this.ticks <- this.Now()
+	this.ticks <- this.Now()
+}
 
 func TestOpenBaoSuite(t *testing.T) {
 	suite.Run(t, new(OpenBaoSuite))
@@ -42,6 +83,7 @@ type OpenBaoSuite struct {
 	openBao      *testcontainers.DockerContainer
 	postgresHost string
 	postgresPort string
+	adminURL     string
 	settings     config.OpenBao
 	root         *api.Client
 }
@@ -67,14 +109,15 @@ func (this *OpenBaoSuite) SetupSuite() {
 	this.Require().NoError(err)
 	this.postgresPort = mappedPort.Port()
 
-	adminURL, err := postgresContainer.ConnectionString(ctx, "sslmode=disable")
+	this.adminURL, err = postgresContainer.ConnectionString(ctx, "sslmode=disable")
 	this.Require().NoError(err)
-	admin, err := pgxpool.New(ctx, adminURL)
-	this.Require().NoError(err)
-	defer admin.Close()
-	for _, database := range []string{"globex", "initech"} {
-		_, err = admin.Exec(ctx, "CREATE DATABASE "+database)
-		this.Require().NoError(err)
+	for _, statement := range []string{
+		"CREATE DATABASE globex",
+		"CREATE DATABASE initech",
+		"CREATE ROLE " + rotatingUser + " LOGIN PASSWORD '" + rotatingFirst + "'",
+		"CREATE DATABASE rotating OWNER " + rotatingUser,
+	} {
+		this.adminExec(statement)
 	}
 
 	openBaoContainer, err := testcontainers.Run(ctx,
@@ -110,6 +153,14 @@ func (this *OpenBaoSuite) SetupSuite() {
 	this.Require().NoError(err)
 
 	this.settings = config.OpenBao{Addr: address, RoleID: role.Data["role_id"].(string), SecretID: secret.Data["secret_id"].(string)}
+
+	for name, options := range map[string]map[string]any{
+		"renewing": {"token_policies": "broker-read", "token_ttl": "1h"},
+		"batch":    {"token_policies": "broker-read", "token_ttl": "1h", "token_type": "batch"},
+	} {
+		_, err = this.root.Logical().Write("auth/approle/role/"+name, options)
+		this.Require().NoError(err)
+	}
 
 	this.storeConnection(acmeTenant, "acme", this.postgresPort, postgresPassword)
 	this.storeConnection(globexTenant, "globex", this.numericPort(), postgresPassword)
@@ -288,8 +339,180 @@ func (this *OpenBaoSuite) TestReady_FailsWhenOpenBaoIsUnreachable() {
 	this.Error(databases.Ready(context.Background()))
 }
 
+func (this *OpenBaoSuite) TestPool_ReadsNoOpenBaoEnvironmentVariable() {
+	this.T().Setenv("BAO_AGENT_ADDR", "http://127.0.0.1:1")
+	this.T().Setenv("VAULT_NAMESPACE", "elsewhere")
+	databases := this.newOpenBao(noMigration)
+
+	pool, err := databases.Pool(tenant.With(context.Background(), acmeTenant))
+
+	this.Require().NoError(err)
+	this.Equal("acme", this.currentDatabase(pool))
+}
+
+func (this *OpenBaoSuite) TestPool_OpensANewPoolWhenTheDatabaseChangedTheWarmPoolsPassword() {
+	this.adminExec("ALTER ROLE " + rotatingUser + " PASSWORD '" + rotatingFirst + "'")
+	this.storeConnectionAs(rotatingTenant, "rotating", this.postgresPort, rotatingUser, rotatingFirst)
+	databases := this.newOpenBao(noMigration)
+	warm, err := databases.Pool(tenant.With(context.Background(), rotatingTenant))
+	this.Require().NoError(err)
+
+	this.adminExec("ALTER ROLE " + rotatingUser + " PASSWORD '" + rotatingSecond + "'")
+	warm.Reset()
+	this.storeConnectionAs(rotatingTenant, "rotating", this.postgresPort, rotatingUser, rotatingSecond)
+	pool, err := databases.Pool(tenant.With(context.Background(), rotatingTenant))
+
+	this.Require().NoError(err)
+	this.NotSame(warm, pool)
+	this.Equal("rotating", this.currentDatabase(pool))
+}
+
+func (this *OpenBaoSuite) TestPool_ClosesAPoolIdleForThirtyMinutes() {
+	clock := newFakeClock()
+	databases := this.newOpenBaoOn(clock, this.settings)
+	pool, err := databases.Pool(tenant.With(context.Background(), acmeTenant))
+	this.Require().NoError(err)
+
+	clock.advance(29 * time.Minute)
+	clock.sweep()
+	this.NoError(pool.Ping(context.Background()))
+
+	clock.advance(time.Minute)
+	clock.sweep()
+	this.Error(pool.Ping(context.Background()))
+
+	reopened, err := databases.Pool(tenant.With(context.Background(), acmeTenant))
+	this.Require().NoError(err)
+	this.NotSame(pool, reopened)
+}
+
+func (this *OpenBaoSuite) TestPool_KeepsAnIdlePoolThatHoldsAnAcquiredConnection() {
+	clock := newFakeClock()
+	databases := this.newOpenBaoOn(clock, this.settings)
+	pool, err := databases.Pool(tenant.With(context.Background(), acmeTenant))
+	this.Require().NoError(err)
+	held, err := pool.Acquire(context.Background())
+	this.Require().NoError(err)
+	defer held.Release()
+
+	clock.advance(31 * time.Minute)
+	clock.sweep()
+
+	this.NoError(held.Ping(context.Background()))
+	this.NoError(pool.Ping(context.Background()))
+	again, err := databases.Pool(tenant.With(context.Background(), acmeTenant))
+	this.Require().NoError(err)
+	this.Same(pool, again)
+}
+
+func (this *OpenBaoSuite) TestPool_ServesTheSecretFromCacheForFiveMinutes() {
+	this.storeConnection(cachedTenant, "acme", this.postgresPort, postgresPassword)
+	clock := newFakeClock()
+	databases := this.newOpenBaoOn(clock, this.settings)
+	first, err := databases.Pool(tenant.With(context.Background(), cachedTenant))
+	this.Require().NoError(err)
+
+	this.storeConnection(cachedTenant, "globex", this.postgresPort, postgresPassword)
+	clock.advance(5*time.Minute - time.Second)
+	cached, err := databases.Pool(tenant.With(context.Background(), cachedTenant))
+	this.Require().NoError(err)
+	this.Same(first, cached)
+	this.Equal("acme", this.currentDatabase(cached))
+
+	clock.advance(time.Second)
+	read, err := databases.Pool(tenant.With(context.Background(), cachedTenant))
+	this.Require().NoError(err)
+	this.NotSame(first, read)
+	this.Equal("globex", this.currentDatabase(read))
+}
+
+func (this *OpenBaoSuite) TestSecrets_RenewsTheAppRoleTokenHalfwayThroughItsLease() {
+	settings := this.limitedLoginSettings("renewing")
+	clock := newFakeClock()
+	databases := this.newOpenBaoOn(clock, settings)
+	_, err := databases.Pool(tenant.With(context.Background(), acmeTenant))
+	this.Require().NoError(err)
+	this.Equal(loginUses-1, this.loginUsesLeft("renewing", settings.SecretID))
+
+	clock.advance(31 * time.Minute)
+	_, err = databases.Pool(tenant.With(context.Background(), acmeTenant))
+	this.Require().NoError(err)
+
+	this.Equal(loginUses-1, this.loginUsesLeft("renewing", settings.SecretID))
+	renewed := this.tokensOfRole("renewing")
+	this.Require().Len(renewed, 1)
+	this.NotNil(renewed[0]["last_renewal_time"])
+}
+
+func (this *OpenBaoSuite) TestSecrets_LogsInAgainHalfwayThroughTheLeaseOfATokenThatCannotBeRenewed() {
+	settings := this.limitedLoginSettings("batch")
+	clock := newFakeClock()
+	databases := this.newOpenBaoOn(clock, settings)
+	_, err := databases.Pool(tenant.With(context.Background(), acmeTenant))
+	this.Require().NoError(err)
+
+	clock.advance(6 * time.Minute)
+	_, err = databases.Pool(tenant.With(context.Background(), acmeTenant))
+	this.Require().NoError(err)
+	this.Equal(loginUses-1, this.loginUsesLeft("batch", settings.SecretID))
+
+	clock.advance(25 * time.Minute)
+	_, err = databases.Pool(tenant.With(context.Background(), acmeTenant))
+	this.Require().NoError(err)
+	this.Equal(loginUses-2, this.loginUsesLeft("batch", settings.SecretID))
+}
+
+func (this *OpenBaoSuite) adminExec(statement string) {
+	admin, err := pgxpool.New(context.Background(), this.adminURL)
+	this.Require().NoError(err)
+	defer admin.Close()
+
+	_, err = admin.Exec(context.Background(), statement)
+	this.Require().NoError(err)
+}
+
+func (this *OpenBaoSuite) limitedLoginSettings(role string) config.OpenBao {
+	roleID, err := this.root.Logical().Read("auth/approle/role/" + role + "/role-id")
+	this.Require().NoError(err)
+	secretID, err := this.root.Logical().Write("auth/approle/role/"+role+"/secret-id", map[string]any{"num_uses": loginUses})
+	this.Require().NoError(err)
+
+	return config.OpenBao{Addr: this.settings.Addr, RoleID: roleID.Data["role_id"].(string), SecretID: secretID.Data["secret_id"].(string)}
+}
+
+func (this *OpenBaoSuite) loginUsesLeft(role, secretID string) int {
+	lookup, err := this.root.Logical().Write("auth/approle/role/"+role+"/secret-id/lookup", map[string]any{"secret_id": secretID})
+	this.Require().NoError(err)
+	left, err := lookup.Data["secret_id_num_uses"].(json.Number).Int64()
+	this.Require().NoError(err)
+
+	return int(left)
+}
+
+func (this *OpenBaoSuite) tokensOfRole(role string) (tokens []map[string]any) {
+	accessors, err := this.root.Logical().List("auth/token/accessors")
+	this.Require().NoError(err)
+	for _, accessor := range accessors.Data["keys"].([]any) {
+		lookup, err := this.root.Logical().Write("auth/token/lookup-accessor", map[string]any{"accessor": accessor})
+		this.Require().NoError(err)
+		if meta, _ := lookup.Data["meta"].(map[string]any); meta["role_name"] == role {
+			tokens = append(tokens, lookup.Data)
+		}
+	}
+
+	return tokens
+}
+
 func noMigration(context.Context, *pgxpool.Pool) (int, error) {
 	return 0, nil
+}
+
+func (this *OpenBaoSuite) newOpenBaoOn(clock tenancy.Clock, settings config.OpenBao) *tenancy.OpenBao {
+	databases, err := tenancy.NewOpenBaoWithClock(settings, noMigration, clock)
+	this.Require().NoError(err)
+	this.T().Cleanup(databases.Close)
+
+	return databases
 }
 
 func (this *OpenBaoSuite) newOpenBao(firstOpen tenancy.FirstOpen) *tenancy.OpenBao {
@@ -308,11 +531,15 @@ func (this *OpenBaoSuite) numericPort() any {
 }
 
 func (this *OpenBaoSuite) storeConnection(tenantID, database string, port any, password string) {
+	this.storeConnectionAs(tenantID, database, port, postgresUser, password)
+}
+
+func (this *OpenBaoSuite) storeConnectionAs(tenantID, database string, port any, user, password string) {
 	_, err := this.root.KVv2("secret").Put(context.Background(), "tenants/"+tenantID, map[string]any{
 		"host":     this.postgresHost,
 		"port":     port,
 		"database": database,
-		"user":     postgresUser,
+		"user":     user,
 		"password": password,
 		"sslmode":  "disable",
 	})

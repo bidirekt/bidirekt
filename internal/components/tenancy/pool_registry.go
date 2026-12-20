@@ -30,6 +30,7 @@ type tenantPool struct {
 }
 
 type poolRegistry struct {
+	clock     Clock
 	firstOpen FirstOpen
 
 	mutex   sync.Mutex
@@ -40,8 +41,9 @@ type poolRegistry struct {
 	stopped chan struct{}
 }
 
-func newPoolRegistry(firstOpen FirstOpen) *poolRegistry {
+func newPoolRegistry(firstOpen FirstOpen, clock Clock) *poolRegistry {
 	registry := &poolRegistry{
+		clock:     clock,
 		firstOpen: firstOpen,
 		current:   map[string]*tenantPool{},
 		stop:      make(chan struct{}),
@@ -63,7 +65,7 @@ func (this *poolRegistry) poolFor(ctx context.Context, tenantID string, connecti
 		entry = &tenantPool{connection: connection, opened: make(chan struct{})}
 		this.current[tenantID] = entry
 	}
-	entry.lastUsed = time.Now()
+	entry.lastUsed = this.clock.Now()
 	this.mutex.Unlock()
 
 	if !found {
@@ -145,13 +147,13 @@ func (this *poolRegistry) retireLocked(tenantID string) {
 func (this *poolRegistry) sweepEvery(interval time.Duration) {
 	defer close(this.stopped)
 
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
+	ticks, stop := this.clock.Every(interval)
+	defer stop()
 
 	for {
 		select {
-		case <-ticker.C:
-			for _, pool := range this.takeIdle(time.Now()) {
+		case <-ticks:
+			for _, pool := range this.takeIdle(this.clock.Now()) {
 				pool.Close()
 			}
 		case <-this.stop:

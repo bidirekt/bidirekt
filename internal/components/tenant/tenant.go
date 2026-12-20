@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/bidirekt/bidirekt/internal/validations"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -14,24 +15,7 @@ type idKey struct{}
 type poolKey struct{}
 
 func IsID(value string) bool {
-	if len(value) != 36 {
-		return false
-	}
-
-	for index, character := range value {
-		switch index {
-		case 8, 13, 18, 23:
-			if character != '-' {
-				return false
-			}
-		default:
-			if (character < '0' || character > '9') && (character < 'a' || character > 'f') {
-				return false
-			}
-		}
-	}
-
-	return true
+	return validations.UUID(value) == nil
 }
 
 func With(ctx context.Context, id string) context.Context {

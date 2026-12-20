@@ -195,4 +195,5 @@ func (this *MultiTenantSuite) TestMultiTenant_InviteUserAnswersWithoutTheLink() 
 	this.Contains(answer, "user")
 	this.NotContains(answer, "link")
 	this.Equal(1, this.countTenantRows(multiTenantAcme, `SELECT count(*) FROM outbox_events WHERE type = 'user_invited'`))
+	this.Equal(1, this.countTenantRows(multiTenantAcme, `SELECT count(*) FROM outbox_events WHERE type = 'invite_email_requested'`))
 }
