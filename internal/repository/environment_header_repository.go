@@ -33,7 +33,7 @@ func NewEnvironmentHeaderRepository(databases Databases) *EnvironmentHeaderRepos
 
 func (this *EnvironmentHeaderRepository) Find(ctx context.Context, environmentID int64) (*model.EnvironmentHeader, bool) {
 	header := &model.EnvironmentHeader{}
-	err := poolOf(ctx, this.databases).QueryRow(ctx, findEnvironmentHeaderQuery, environmentID).Scan(
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findEnvironmentHeaderQuery, environmentID).Scan(
 		&header.Environment.ID,
 		&header.Environment.Name,
 		&header.Running,

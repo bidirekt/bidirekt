@@ -109,7 +109,7 @@ func (this *DeploymentRepository) CurrentDeploymentInEnv(
 	participantID int64,
 	environmentID int64,
 ) (version string, contractID int64, deployed bool) {
-	err := poolOf(ctx, this.databases).QueryRow(ctx, currentDeploymentInEnvQuery, participantID, environmentID).Scan(&version, &contractID)
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, currentDeploymentInEnvQuery, participantID, environmentID).Scan(&version, &contractID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", 0, false
 	}

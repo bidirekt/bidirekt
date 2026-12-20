@@ -10,7 +10,7 @@ import (
 var readOnlySnapshot = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 
 func inTransaction(ctx context.Context, databases Databases, options pgx.TxOptions, run func(tx pgx.Tx) (commit bool)) {
-	tx, err := poolOf(ctx, databases).BeginTx(ctx, options)
+	tx, err := PoolOf(ctx, databases).BeginTx(ctx, options)
 	if err != nil {
 		panic(fmt.Errorf("error starting transaction: %w", err))
 	}

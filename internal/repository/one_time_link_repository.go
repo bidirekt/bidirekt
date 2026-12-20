@@ -117,7 +117,7 @@ func (this *OneTimeLinkRepository) FindUsable(ctx context.Context, tokenHash []b
 	link := &model.OneTimeLink{}
 	user := &model.User{}
 
-	err := poolOf(ctx, this.databases).QueryRow(ctx, findUsableLinkQuery, tokenHash).Scan(
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findUsableLinkQuery, tokenHash).Scan(
 		&link.TokenHash,
 		&link.UserID,
 		&link.Purpose,
@@ -143,7 +143,7 @@ func (this *OneTimeLinkRepository) FindUsable(ctx context.Context, tokenHash []b
 }
 
 func (this *OneTimeLinkRepository) DeleteUsedAndExpired(ctx context.Context) {
-	if _, err := poolOf(ctx, this.databases).Exec(ctx, deleteUsedAndExpiredLinksQuery); err != nil {
+	if _, err := PoolOf(ctx, this.databases).Exec(ctx, deleteUsedAndExpiredLinksQuery); err != nil {
 		panic(fmt.Errorf("error deleting used and expired links: %w", err))
 	}
 }

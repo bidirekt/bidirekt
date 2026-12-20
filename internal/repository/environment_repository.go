@@ -147,7 +147,7 @@ func NewEnvironmentRepository(databases Databases) *EnvironmentRepository {
 
 func (this *EnvironmentRepository) FindByName(ctx context.Context, name string) (*model.Environment, bool) {
 	e := &model.Environment{}
-	err := poolOf(ctx, this.databases).QueryRow(ctx, findEnvironmentByNameQuery, name).Scan(&e.ID, &e.Name)
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findEnvironmentByNameQuery, name).Scan(&e.ID, &e.Name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false
 	}
@@ -159,7 +159,7 @@ func (this *EnvironmentRepository) FindByName(ctx context.Context, name string) 
 
 func (this *EnvironmentRepository) FindByID(ctx context.Context, id int64) (*model.Environment, bool) {
 	e := &model.Environment{}
-	err := poolOf(ctx, this.databases).QueryRow(ctx, findEnvironmentByIDQuery, id).Scan(&e.ID, &e.Name)
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findEnvironmentByIDQuery, id).Scan(&e.ID, &e.Name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false
 	}
@@ -286,7 +286,7 @@ func positionAfter(ctx context.Context, tx pgx.Tx, after string) (position int, 
 }
 
 func (this *EnvironmentRepository) List(ctx context.Context) []model.Environment {
-	rows, err := poolOf(ctx, this.databases).Query(ctx, listEnvironmentsQuery)
+	rows, err := PoolOf(ctx, this.databases).Query(ctx, listEnvironmentsQuery)
 	if err != nil {
 		panic(fmt.Errorf("error listing environments: %w", err))
 	}
@@ -300,7 +300,7 @@ func (this *EnvironmentRepository) List(ctx context.Context) []model.Environment
 }
 
 func (this *EnvironmentRepository) ListNames(ctx context.Context) []string {
-	rows, err := poolOf(ctx, this.databases).Query(ctx, listEnvironmentNamesQuery)
+	rows, err := PoolOf(ctx, this.databases).Query(ctx, listEnvironmentNamesQuery)
 	if err != nil {
 		panic(fmt.Errorf("error listing environment names: %w", err))
 	}
@@ -323,7 +323,7 @@ func (this *EnvironmentRepository) RenameByID(ctx context.Context, id int64, new
 
 func (this *EnvironmentRepository) rename(ctx context.Context, query string, key any, newName string) (found, conflict bool) {
 	var id int64
-	err := poolOf(ctx, this.databases).QueryRow(ctx, query, key, newName).Scan(&id)
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, query, key, newName).Scan(&id)
 	if isUniqueViolation(err) {
 		return true, true
 	}

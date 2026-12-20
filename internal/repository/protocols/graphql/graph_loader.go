@@ -51,7 +51,7 @@ func NewGraphLoader(databases repository.Databases) GraphLoader {
 
 func (this GraphLoader) GraphNamed(ctx context.Context, name string) bool {
 	var named bool
-	if err := this.querier(ctx).QueryRow(ctx, graphNamedQuery, name).Scan(&named); err != nil {
+	if err := repository.PoolOf(ctx, this.databases).QueryRow(ctx, graphNamedQuery, name).Scan(&named); err != nil {
 		panic(fmt.Errorf("error checking graph name: %w", err))
 	}
 
@@ -70,7 +70,7 @@ func (this GraphLoader) DeployedConsumers(ctx context.Context, environmentID int
 func (this GraphLoader) DeployedGraph(ctx context.Context, environmentID, participantID int64) string {
 	var graph string
 
-	if err := this.querier(ctx).QueryRow(ctx, deployedGraphQuery, environmentID, participantID).Scan(&graph); err != nil {
+	if err := repository.PoolOf(ctx, this.databases).QueryRow(ctx, deployedGraphQuery, environmentID, participantID).Scan(&graph); err != nil {
 		panic(fmt.Errorf("error loading deployed graph: %w", err))
 	}
 
@@ -78,7 +78,7 @@ func (this GraphLoader) DeployedGraph(ctx context.Context, environmentID, partic
 }
 
 func (this GraphLoader) deployedContracts(ctx context.Context, query string, environmentID int64, of any) []graphqlmodel.DeployedContract {
-	rows, err := this.querier(ctx).Query(ctx, query, environmentID, of)
+	rows, err := repository.PoolOf(ctx, this.databases).Query(ctx, query, environmentID, of)
 	if err != nil {
 		panic(fmt.Errorf("error loading deployed contracts of %v: %w", of, err))
 	}
@@ -100,13 +100,4 @@ func (this GraphLoader) deployedContracts(ctx context.Context, query string, env
 	}
 
 	return deployed
-}
-
-func (this GraphLoader) querier(ctx context.Context) repository.Querier {
-	pool, err := this.databases.Pool(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error resolving database: %w", err))
-	}
-
-	return pool
 }

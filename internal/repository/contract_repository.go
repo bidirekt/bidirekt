@@ -444,7 +444,7 @@ func (this *ContractRepository) GetLatestSnapshotByParticipantID(
 	ctx context.Context,
 	participantID int64,
 ) (*model.PersistedContract, bool) {
-	return this.latestSnapshot(ctx, poolOf(ctx, this.databases), participantID)
+	return this.latestSnapshot(ctx, PoolOf(ctx, this.databases), participantID)
 }
 
 func (this *ContractRepository) latestSnapshot(
@@ -465,7 +465,7 @@ func (this *ContractRepository) GetContractByNameAndVersion(
 	participantName string,
 	version string,
 ) (*model.PersistedContract, bool) {
-	pool := poolOf(ctx, this.databases)
+	pool := PoolOf(ctx, this.databases)
 	rows, err := pool.Query(ctx, getContractByNameAndVersion, participantName, version)
 	if err != nil {
 		panic(fmt.Errorf("error loading contract tree by name and version: %w", err))
@@ -479,7 +479,7 @@ func (this *ContractRepository) GetContractByIDAndVersion(
 	contractID int64,
 	version string,
 ) *model.PersistedContract {
-	pool := poolOf(ctx, this.databases)
+	pool := PoolOf(ctx, this.databases)
 	rows, err := pool.Query(ctx, getContractByIDAndVersion, contractID, version)
 	if err != nil {
 		panic(fmt.Errorf("error loading contract tree by id and version: %w", err))

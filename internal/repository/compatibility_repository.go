@@ -110,7 +110,7 @@ func (this *CompatibilityRepository) FindCheck(ctx context.Context, checkID int6
 }
 
 func (this *CompatibilityRepository) ListChecks(ctx context.Context, checkIDs []int64) []model.CompatibilityCheck {
-	rows, err := poolOf(ctx, this.databases).Query(ctx, listCompatibilityChecksQuery, checkIDs)
+	rows, err := PoolOf(ctx, this.databases).Query(ctx, listCompatibilityChecksQuery, checkIDs)
 	if err != nil {
 		panic(fmt.Errorf("error listing compatibility checks: %w", err))
 	}
@@ -143,7 +143,7 @@ func collectCompatibilityChecks(rows pgx.Rows) []model.CompatibilityCheck {
 }
 
 func (this *CompatibilityRepository) ListResultsOfChecks(ctx context.Context, checkIDs []int64) map[int64][]model.CompatibilityCheckResult {
-	rows, err := poolOf(ctx, this.databases).Query(ctx, listResultsOfChecksQuery, checkIDs)
+	rows, err := PoolOf(ctx, this.databases).Query(ctx, listResultsOfChecksQuery, checkIDs)
 	if err != nil {
 		panic(fmt.Errorf("error listing results of checks: %w", err))
 	}
@@ -197,7 +197,7 @@ func (this *CompatibilityRepository) GetVerdict(
 	verdict := &model.CompatibilityVerdict{}
 	var breaks []byte
 
-	err := poolOf(ctx, this.databases).QueryRow(ctx, findCompatibilityVerdictQuery, contractIDOne, contractIDTwo).Scan(
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findCompatibilityVerdictQuery, contractIDOne, contractIDTwo).Scan(
 		&verdict.ContractIDOne,
 		&verdict.ContractIDTwo,
 		&breaks,

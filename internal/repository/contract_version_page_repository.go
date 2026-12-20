@@ -33,7 +33,7 @@ func (this *ContractVersionPageRepository) FindContractVersion(ctx context.Conte
 	contractVersion := &model.ContractVersion{}
 	var contractContent string
 
-	err := poolOf(ctx, this.databases).QueryRow(ctx, findContractVersionQuery, participantName, version).Scan(
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findContractVersionQuery, participantName, version).Scan(
 		&contractVersion.ID,
 		&contractVersion.ParticipantID,
 		&contractVersion.ParticipantName,

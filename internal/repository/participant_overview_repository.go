@@ -88,7 +88,7 @@ func (this *ParticipantOverviewRepository) FindHeader(ctx context.Context, name 
 }
 
 func (this *ParticipantOverviewRepository) ListCalls(ctx context.Context, participantID int64, limit, offset int) []model.DeclaredProvider {
-	rows, err := poolOf(ctx, this.databases).Query(ctx, listParticipantCallsQuery, participantID, limit, offset)
+	rows, err := PoolOf(ctx, this.databases).Query(ctx, listParticipantCallsQuery, participantID, limit, offset)
 	if err != nil {
 		panic(fmt.Errorf("error listing participant calls: %w", err))
 	}

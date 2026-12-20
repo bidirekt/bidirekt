@@ -198,7 +198,7 @@ func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User,
 }
 
 func (this *UserRepository) CreateAdmin(ctx context.Context, admin *model.User, passwordHash string) (created bool) {
-	err := poolOf(ctx, this.databases).QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
 		Scan(&admin.ID, &admin.Permission, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
 	if isUniqueViolation(err) {
 		return false
@@ -220,7 +220,7 @@ func (this *UserRepository) FindByEmail(ctx context.Context, email string) (*mod
 }
 
 func (this *UserRepository) findOne(ctx context.Context, query string, arg any) (*model.User, bool) {
-	rows, err := poolOf(ctx, this.databases).Query(ctx, query, arg)
+	rows, err := PoolOf(ctx, this.databases).Query(ctx, query, arg)
 	if err != nil {
 		panic(fmt.Errorf("error finding user: %w", err))
 	}
@@ -239,7 +239,7 @@ func (this *UserRepository) findOne(ctx context.Context, query string, arg any) 
 
 func (this *UserRepository) AdminExists(ctx context.Context) bool {
 	var exists bool
-	if err := poolOf(ctx, this.databases).QueryRow(ctx, adminExistsQuery).Scan(&exists); err != nil {
+	if err := PoolOf(ctx, this.databases).QueryRow(ctx, adminExistsQuery).Scan(&exists); err != nil {
 		panic(fmt.Errorf("error checking whether the admin exists: %w", err))
 	}
 
@@ -274,7 +274,7 @@ func (this *UserRepository) UpdateEmailAndPermission(
 	email string,
 	permission model.Permission,
 ) (updated, conflict bool) {
-	tag, err := poolOf(ctx, this.databases).Exec(ctx, updateUserEmailAndPermissionQuery, id, email, permission)
+	tag, err := PoolOf(ctx, this.databases).Exec(ctx, updateUserEmailAndPermissionQuery, id, email, permission)
 	if isUniqueViolation(err) {
 		return false, true
 	}
@@ -318,7 +318,7 @@ func (this *UserRepository) Deactivate(ctx context.Context, id int64) (changed b
 }
 
 func (this *UserRepository) Reactivate(ctx context.Context, id int64) (changed bool) {
-	tag, err := poolOf(ctx, this.databases).Exec(ctx, reactivateUserQuery, id)
+	tag, err := PoolOf(ctx, this.databases).Exec(ctx, reactivateUserQuery, id)
 	if err != nil {
 		panic(fmt.Errorf("error reactivating user: %w", err))
 	}

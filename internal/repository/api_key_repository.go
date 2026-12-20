@@ -175,7 +175,7 @@ func (this *APIKeyRepository) FindByHash(ctx context.Context, keyHash []byte) (*
 	key := &model.APIKey{}
 	owner := &model.User{}
 
-	err := poolOf(ctx, this.databases).QueryRow(ctx, findAPIKeyByHashQuery, keyHash).Scan(
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findAPIKeyByHashQuery, keyHash).Scan(
 		&key.ID,
 		&key.UserID,
 		&key.KeyHash,
@@ -206,7 +206,7 @@ func (this *APIKeyRepository) FindByHash(ctx context.Context, keyHash []byte) (*
 
 func (this *APIKeyRepository) FindByIDAndUser(ctx context.Context, id, userID int64) (*model.APIKey, bool) {
 	key := &model.APIKey{}
-	err := poolOf(ctx, this.databases).QueryRow(ctx, findAPIKeyByIDAndUserQuery, id, userID).Scan(
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findAPIKeyByIDAndUserQuery, id, userID).Scan(
 		&key.ID,
 		&key.UserID,
 		&key.KeyHash,
@@ -229,7 +229,7 @@ func (this *APIKeyRepository) FindByIDAndUser(ctx context.Context, id, userID in
 }
 
 func (this *APIKeyRepository) DeleteByIDAndUser(ctx context.Context, id, userID int64) (name string, deleted bool) {
-	err := poolOf(ctx, this.databases).QueryRow(ctx, deleteAPIKeyByIDAndUserQuery, id, userID).Scan(&name)
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, deleteAPIKeyByIDAndUserQuery, id, userID).Scan(&name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false
 	}
@@ -242,13 +242,13 @@ func (this *APIKeyRepository) DeleteByIDAndUser(ctx context.Context, id, userID 
 }
 
 func (this *APIKeyRepository) MarkUsed(ctx context.Context, id int64) {
-	if _, err := poolOf(ctx, this.databases).Exec(ctx, markAPIKeyUsedQuery, id); err != nil {
+	if _, err := PoolOf(ctx, this.databases).Exec(ctx, markAPIKeyUsedQuery, id); err != nil {
 		panic(fmt.Errorf("error marking API key used: %w", err))
 	}
 }
 
 func (this *APIKeyRepository) DeleteExpired(ctx context.Context) {
-	if _, err := poolOf(ctx, this.databases).Exec(ctx, deleteExpiredAPIKeysQuery); err != nil {
+	if _, err := PoolOf(ctx, this.databases).Exec(ctx, deleteExpiredAPIKeysQuery); err != nil {
 		panic(fmt.Errorf("error deleting expired API keys: %w", err))
 	}
 }

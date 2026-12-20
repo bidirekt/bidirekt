@@ -66,7 +66,7 @@ func (this *VersionStateRepository) ListVersionStates(ctx context.Context, parti
 }
 
 func (this *VersionStateRepository) listVersionStates(ctx context.Context, query string, arguments ...any) []model.VersionState {
-	rows, err := poolOf(ctx, this.databases).Query(ctx, query, arguments...)
+	rows, err := PoolOf(ctx, this.databases).Query(ctx, query, arguments...)
 	if err != nil {
 		panic(fmt.Errorf("error listing version states: %w", err))
 	}

@@ -52,7 +52,7 @@ func NewParticipantRepository(databases Databases) *ParticipantRepository {
 
 func (this *ParticipantRepository) FindByName(ctx context.Context, name string) (*model.Participant, bool) {
 	p := &model.Participant{}
-	err := poolOf(ctx, this.databases).QueryRow(ctx, findParticipantByNameQuery, name).Scan(&p.ID, &p.Name)
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findParticipantByNameQuery, name).Scan(&p.ID, &p.Name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false
 	}
@@ -94,7 +94,7 @@ func (this *ParticipantRepository) Create(ctx context.Context, p *model.Particip
 }
 
 func (this *ParticipantRepository) ListNames(ctx context.Context) []string {
-	rows, err := poolOf(ctx, this.databases).Query(ctx, listParticipantNamesQuery)
+	rows, err := PoolOf(ctx, this.databases).Query(ctx, listParticipantNamesQuery)
 	if err != nil {
 		panic(fmt.Errorf("error listing participant names: %w", err))
 	}
@@ -110,7 +110,7 @@ func (this *ParticipantRepository) ListNames(ctx context.Context) []string {
 func (this *ParticipantRepository) HasContractForVersion(ctx context.Context, participantID int64, version string) bool {
 	var exists bool
 
-	if err := poolOf(ctx, this.databases).QueryRow(ctx, hasContractForVersionQuery, participantID, version).Scan(&exists); err != nil {
+	if err := PoolOf(ctx, this.databases).QueryRow(ctx, hasContractForVersionQuery, participantID, version).Scan(&exists); err != nil {
 		panic(fmt.Errorf("error checking contract version: %w", err))
 	}
 
