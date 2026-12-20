@@ -167,13 +167,13 @@ type BreakingBody struct {
 type LinkBody struct {
 	EnvironmentID int64  `json:"environmentId"`
 	Label         string `json:"label"`
-	URL           string `json:"url"`
+	Graph         string `json:"graph"`
 }
 
 type ProviderBody struct {
 	Name       string `json:"name"`
 	Registered bool   `json:"registered"`
-	URL        string `json:"url,omitempty"`
+	Graph      string `json:"graph,omitempty"`
 }
 
 func toShowParticipantOverviewResponseBody(output ShowParticipantOverviewOutput) ShowParticipantOverviewResponseBody {
@@ -202,10 +202,19 @@ func toShowParticipantOverviewResponseBody(output ShowParticipantOverviewOutput)
 		body.States = append(body.States, toStateBody(state, output.Breaking))
 	}
 	for _, link := range output.Links {
-		body.Links = append(body.Links, LinkBody{EnvironmentID: link.EnvironmentID, Label: link.Label, URL: link.URL})
+		body.Links = append(body.Links, LinkBody{EnvironmentID: link.EnvironmentID, Label: link.Label, Graph: link.Graph})
 	}
 	for _, provider := range output.Calls {
-		body.Calls = append(body.Calls, ProviderBody{Name: provider.Name, Registered: provider.Registered, URL: provider.URL})
+		body.Calls = append(body.Calls, toProviderBody(provider))
+	}
+
+	return body
+}
+
+func toProviderBody(provider Provider) ProviderBody {
+	body := ProviderBody{Name: provider.Name, Registered: provider.Registered}
+	if provider.URL != "" {
+		body.Graph = provider.Name
 	}
 
 	return body

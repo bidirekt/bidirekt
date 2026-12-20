@@ -120,7 +120,7 @@ type CounterpartBody struct {
 	Registered bool                  `json:"registered"`
 	Deployable bool                  `json:"deployable"`
 	Breaks     int                   `json:"breaks"`
-	URL        string                `json:"url,omitempty"`
+	Graph      string                `json:"graph,omitempty"`
 }
 
 func toShowCheckResponseBody(output ShowCheckOutput) ShowCheckResponseBody {
@@ -150,9 +150,17 @@ func toShowCheckResponseBody(output ShowCheckOutput) ShowCheckResponseBody {
 			Registered: counterpart.Registered,
 			Deployable: counterpart.Deployable,
 			Breaks:     counterpart.Breaks,
-			URL:        output.CounterpartURLs[counterpart.Name],
+			Graph:      graphOf(counterpart.Name, output.CounterpartURLs),
 		})
 	}
 
 	return body
+}
+
+func graphOf(counterpartName string, counterpartURLs map[string]string) string {
+	if _, found := counterpartURLs[counterpartName]; found {
+		return counterpartName
+	}
+
+	return ""
 }

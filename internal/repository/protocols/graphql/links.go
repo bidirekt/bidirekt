@@ -31,7 +31,7 @@ const deployedGraphsQuery = `
 func (this Plugin) ParticipantLinks(ctx context.Context, q repository.Querier, participantID int64) []repository.Link {
 	var links []repository.Link
 	for _, graph := range deployedGraphs(ctx, q, []int64{participantID})[participantID] {
-		links = append(links, repository.Link{EnvironmentID: graph.EnvironmentID, Label: "graph " + graph.Name, URL: graphURL(graph.Name)})
+		links = append(links, repository.Link{EnvironmentID: graph.EnvironmentID, Label: "graph " + graph.Name, URL: graphURL(graph.Name), Graph: graph.Name})
 	}
 
 	return links

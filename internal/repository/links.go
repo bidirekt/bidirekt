@@ -7,6 +7,7 @@ type Link struct {
 	EnvironmentID int64
 	Label         string
 	URL           string
+	Graph         string
 }
 
 // EnvironmentName is a name valid in one environment only.
