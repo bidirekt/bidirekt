@@ -3,6 +3,7 @@ package sign_out
 import (
 	"context"
 
+	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
@@ -14,6 +15,7 @@ const (
 
 type SignOutInput struct {
 	SessionIDHash []byte
+	Kind          model.SessionKind
 }
 
 type SignOutOutput struct {
@@ -29,7 +31,7 @@ func NewSignOutUseCase(sessionRepository *repository.SessionRepository) *SignOut
 }
 
 func (this *SignOutUseCase) Execute(ctx context.Context, input SignOutInput) SignOutOutput {
-	this.sessionRepository.Delete(ctx, input.SessionIDHash)
+	this.sessionRepository.Delete(ctx, input.SessionIDHash, input.Kind)
 
 	return SignOutOutput{Status: SignedOut}
 }

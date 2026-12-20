@@ -23,7 +23,7 @@ const (
 			(email, permission, password_hash)
 		VALUES
 			($1, 'admin', $2)
-		RETURNING id, uuid, permission, active, created_at, updated_at
+		RETURNING id, uuid, permission, password_hash, active, created_at, updated_at
 	`
 
 	findUserByIDQuery = `
@@ -181,7 +181,7 @@ const (
 	deleteUserOtherSessionsQuery = `
 		DELETE FROM sessions
 		WHERE
-			user_id = $1 AND id_hash <> $2
+			user_id = $1 AND id_hash IS DISTINCT FROM $2
 	`
 )
 
@@ -210,11 +210,11 @@ func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User,
 			panic(fmt.Errorf("error inserting invite link: %w", err))
 		}
 
-		insertOutboxEvent(ctx, tx, userInvitedEvent, userInvitedEventPayload{
-			UserUUID:   user.UUID,
-			Email:      user.Email,
-			Permission: user.Permission,
-			LinkID:     link.ID,
+		insertOutboxEvent(ctx, tx, userInvitedEvent, userEventPayload{UserUUID: user.UUID, Email: user.Email})
+		insertOutboxEvent(ctx, tx, inviteEmailRequestedEvent, inviteEmailRequestedEventPayload{
+			UserUUID: user.UUID,
+			Email:    user.Email,
+			LinkID:   link.ID,
 		})
 
 		created = true
@@ -228,7 +228,7 @@ func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User,
 func (this *UserRepository) CreateAdmin(ctx context.Context, admin *model.User, passwordHash string) (created bool) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		err := tx.QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
-			Scan(&admin.ID, &admin.UUID, &admin.Permission, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
+			Scan(&admin.ID, &admin.UUID, &admin.Permission, &admin.PasswordHash, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
 		if isUniqueViolation(err) {
 			return false
 		}
@@ -449,6 +449,7 @@ func (this *UserRepository) SetPasswordWithLink(ctx context.Context, tokenHash [
 	return set
 }
 
+// ChangePasswordKeepingSession ends every session of the user but keptSessionIDHash; a nil one keeps none.
 func (this *UserRepository) ChangePasswordKeepingSession(
 	ctx context.Context,
 	userID int64,

@@ -5,9 +5,12 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-func Register(kernel *components.Components) {
-	userRepository := repository.NewUserRepository(kernel.Databases)
-	useCase := NewReactivateUserUseCase(userRepository)
-	uiHandler := NewReactivateUserUiHandler(useCase, kernel.SessionKeeper)
+func RegisterAPI(kernel *components.Components) {
+	apiHandler := NewReactivateUserApiHandler(NewReactivateUserUseCase(repository.NewUserRepository(kernel.Databases)))
+	kernel.Server.Post("/api/reactivate-user", apiHandler.Handle)
+}
+
+func RegisterPages(kernel *components.Components) {
+	uiHandler := NewReactivateUserUiHandler(NewReactivateUserUseCase(repository.NewUserRepository(kernel.Databases)), kernel.SessionKeeper)
 	kernel.Server.Post("/users/:id/reactivate", uiHandler.Handle)
 }

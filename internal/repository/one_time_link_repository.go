@@ -12,7 +12,7 @@ import (
 const (
 	lockLinkUserQuery = `
 		SELECT
-			email, active, password_hash IS NOT NULL
+			uuid, email, active, password_hash IS NOT NULL
 		FROM
 			users
 		WHERE
@@ -73,14 +73,24 @@ func NewOneTimeLinkRepository(databases Databases) *OneTimeLinkRepository {
 
 // ReplaceOpen sets link.Purpose (invite for a user without a password, reset otherwise) and link.ID and link.ExpiresAt to the stored values.
 func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.OneTimeLink) ReplaceOpenLinkResult {
+	return this.replaceOpen(ctx, link, false)
+}
+
+// ReplaceOpenForPasswordReset does what ReplaceOpen does and records the password_reset_requested event with the new link.
+func (this *OneTimeLinkRepository) ReplaceOpenForPasswordReset(ctx context.Context, link *model.OneTimeLink) ReplaceOpenLinkResult {
+	return this.replaceOpen(ctx, link, true)
+}
+
+func (this *OneTimeLinkRepository) replaceOpen(ctx context.Context, link *model.OneTimeLink, recordsResetRequest bool) ReplaceOpenLinkResult {
 	result := ReplaceOpenLinkResult{Outcome: LinkUserNotFound}
 
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		// Locking the user serializes two concurrent replacements, which would otherwise both delete
 		// the same open link and then clash on the one-open-link-per-user index, and keeps the state
 		// read here, which decides the purpose, unchanged until the new link is committed.
+		var userUUID string
 		var active, hasPassword bool
-		err := tx.QueryRow(ctx, lockLinkUserQuery, link.UserID).Scan(&result.Email, &active, &hasPassword)
+		err := tx.QueryRow(ctx, lockLinkUserQuery, link.UserID).Scan(&userUUID, &result.Email, &active, &hasPassword)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false
 		}
@@ -105,6 +115,15 @@ func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.
 
 		if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ID, &link.ExpiresAt); err != nil {
 			panic(fmt.Errorf("error inserting link: %w", err))
+		}
+
+		if recordsResetRequest {
+			insertOutboxEvent(ctx, tx, passwordResetRequestedEvent, passwordResetRequestedEventPayload{
+				UserUUID: userUUID,
+				Email:    result.Email,
+				LinkID:   link.ID,
+				Purpose:  link.Purpose,
+			})
 		}
 
 		result.Outcome = OpenLinkReplaced

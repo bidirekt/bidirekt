@@ -29,7 +29,7 @@ func (this *Keeper) Start(ctx fiber.Ctx, userID int64, verifiedPasswordHash stri
 		return false, nil
 	}
 
-	ctx.Cookie(this.cookie(cookieValue, int(AbsoluteLimit.Seconds())))
+	ctx.Cookie(this.cookie(cookieValue, int(model.SessionAbsoluteLimit.Seconds())))
 
 	return true, nil
 }

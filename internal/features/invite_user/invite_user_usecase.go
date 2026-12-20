@@ -4,13 +4,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/bidirekt/bidirekt/internal/components/tokens"
+	"github.com/bidirekt/bidirekt/internal/components/onetimelinks"
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
 	"github.com/bidirekt/bidirekt/internal/validations"
 )
-
-const inviteLinkLifetime = 24 * time.Hour
 
 type InviteUserStatus int
 
@@ -22,12 +20,15 @@ const (
 )
 
 type InviteUserInput struct {
-	Email      string
-	Permission string
+	Email            string
+	Permission       string
+	CreateLinkAnswer bool
 }
 
+// InviteUserOutput carries the invited User, or the one already holding the email when EmailAlreadyInUse.
 type InviteUserOutput struct {
 	Status    InviteUserStatus
+	User      *model.User
 	Link      string
 	ExpiresAt time.Time
 }
@@ -51,19 +52,22 @@ func (this *InviteUserUseCase) Execute(ctx context.Context, input InviteUserInpu
 		return InviteUserOutput{Status: PermissionInvalid}, nil
 	}
 
-	token, err := tokens.Random()
+	link, url, err := onetimelinks.New(this.publicURL, time.Now())
 	if err != nil {
 		return InviteUserOutput{}, err
 	}
 
-	link := &model.OneTimeLink{
-		TokenHash: tokens.Hash(token),
-		Purpose:   model.LinkPurposeInvite,
-		ExpiresAt: time.Now().Add(inviteLinkLifetime),
-	}
-	if !this.userRepository.CreateInvited(ctx, &model.User{Email: input.Email, Permission: permission}, link) {
-		return InviteUserOutput{Status: EmailAlreadyInUse}, nil
+	link.Purpose = model.LinkPurposeInvite
+	user := &model.User{Email: input.Email, Permission: permission}
+	if !this.userRepository.CreateInvited(ctx, user, link) {
+		existing, _ := this.userRepository.FindByEmail(ctx, input.Email)
+		return InviteUserOutput{Status: EmailAlreadyInUse, User: existing}, nil
 	}
 
-	return InviteUserOutput{Status: UserInvited, Link: this.publicURL + setPasswordPath + token, ExpiresAt: link.ExpiresAt}, nil
+	output := InviteUserOutput{Status: UserInvited, User: user, ExpiresAt: link.ExpiresAt}
+	if input.CreateLinkAnswer {
+		output.Link = url
+	}
+
+	return output, nil
 }

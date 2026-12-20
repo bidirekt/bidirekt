@@ -1,6 +1,7 @@
 package bearer
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -15,46 +16,67 @@ import (
 )
 
 const (
-	apiSignInPath          = "/api/sign-in"
 	bearerPrefix           = "Bearer "
 	lastUsedResolution     = time.Minute
 	unauthenticatedMessage = "unauthenticated"
 )
 
-type Keeper struct {
-	settings config.Settings
-	users    *repository.UserRepository
-	apiKeys  *repository.APIKeyRepository
+// Exemption is an API path outside the bearer door, with the message its route answers to a body that is not JSON.
+type Exemption struct {
+	Path         string
+	InvalidInput string
 }
 
-func NewKeeper(settings config.Settings, users *repository.UserRepository, apiKeys *repository.APIKeyRepository) *Keeper {
-	return &Keeper{settings: settings, users: users, apiKeys: apiKeys}
+type Keeper struct {
+	settings   config.Settings
+	users      *repository.UserRepository
+	apiKeys    *repository.APIKeyRepository
+	sessions   *repository.SessionRepository
+	exemptions []Exemption
+}
+
+func NewKeeper(
+	settings config.Settings,
+	users *repository.UserRepository,
+	apiKeys *repository.APIKeyRepository,
+	sessions *repository.SessionRepository,
+	exemptions []Exemption,
+) *Keeper {
+	return &Keeper{settings: settings, users: users, apiKeys: apiKeys, sessions: sessions, exemptions: exemptions}
 }
 
 func (this *Keeper) Door(ctx fiber.Ctx) error {
-	if !pages.IsAPIPath(ctx.Path()) || ctx.Path() == apiSignInPath {
+	if !pages.IsAPIPath(ctx.Path()) {
 		return ctx.Next()
 	}
 
-	principal, ok := this.toPrincipal(ctx)
+	if index := slices.IndexFunc(this.exemptions, func(exemption Exemption) bool { return exemption.Path == ctx.Path() }); index >= 0 {
+		return this.requireJSONFromPublicOrigin(ctx, this.exemptions[index].InvalidInput)
+	}
+
+	principal, sessionIDHash, ok := this.toPrincipal(ctx)
 	if !ok {
 		ctx.Set(fiber.HeaderWWWAuthenticate, "Bearer")
 		return respond.Problem(ctx, fiber.StatusUnauthorized, unauthenticatedMessage)
 	}
 
 	access.GrantPrincipal(ctx, principal)
+	if sessionIDHash != nil {
+		access.GrantSession(ctx, access.Session{IDHash: sessionIDHash})
+	}
 
 	return ctx.Next()
 }
 
-func (this *Keeper) toPrincipal(ctx fiber.Ctx) (access.Principal, bool) {
+func (this *Keeper) toPrincipal(ctx fiber.Ctx) (principal access.Principal, sessionIDHash []byte, ok bool) {
 	credential, found := strings.CutPrefix(ctx.Get(fiber.HeaderAuthorization), bearerPrefix)
 	if !found {
-		return access.Principal{}, false
+		return access.Principal{}, nil, false
 	}
 
 	if strings.HasPrefix(credential, model.APIKeyPrefix) {
-		return this.apiKeyToPrincipal(ctx, credential)
+		principal, ok = this.apiKeyToPrincipal(ctx, credential)
+		return principal, nil, ok
 	}
 
 	return this.tokenToPrincipal(ctx, credential)
@@ -78,16 +100,18 @@ func (this *Keeper) apiKeyToPrincipal(ctx fiber.Ctx, key string) (access.Princip
 	return principal, true
 }
 
-func (this *Keeper) tokenToPrincipal(ctx fiber.Ctx, token string) (access.Principal, bool) {
-	userID, valid := UserIDFrom(this.settings, token)
+func (this *Keeper) tokenToPrincipal(ctx fiber.Ctx, token string) (access.Principal, []byte, bool) {
+	userID, sessionIDHash, valid := UserIDFrom(this.settings, token)
 	if !valid {
-		return access.Principal{}, false
+		return access.Principal{}, nil, false
 	}
 
 	user, found := this.users.FindByID(ctx.Context(), userID)
 	if !found {
-		return access.Principal{}, false
+		return access.Principal{}, nil, false
 	}
 
-	return access.PrincipalOf(user)
+	principal, active := access.PrincipalOf(user)
+
+	return principal, sessionIDHash, active
 }

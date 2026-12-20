@@ -15,6 +15,9 @@ const (
 	userEmailChangedEvent = "user_email_changed"
 	userDeactivatedEvent  = "user_deactivated"
 	userReactivatedEvent  = "user_reactivated"
+
+	inviteEmailRequestedEvent   = "invite_email_requested"
+	passwordResetRequestedEvent = "password_reset_requested"
 )
 
 const insertOutboxEventQuery = `
@@ -35,17 +38,23 @@ type userCreatedEventPayload struct {
 	Permission model.Permission `json:"permission"`
 }
 
-type userInvitedEventPayload struct {
-	UserUUID   string           `json:"userUuid"`
-	Email      string           `json:"email"`
-	Permission model.Permission `json:"permission"`
-	LinkID     int64            `json:"linkId"`
+type inviteEmailRequestedEventPayload struct {
+	UserUUID string `json:"userUuid"`
+	Email    string `json:"email"`
+	LinkID   int64  `json:"linkId"`
 }
 
 type userEmailChangedEventPayload struct {
 	UserUUID      string `json:"userUuid"`
 	Email         string `json:"email"`
 	PreviousEmail string `json:"previousEmail"`
+}
+
+type passwordResetRequestedEventPayload struct {
+	UserUUID string            `json:"userUuid"`
+	Email    string            `json:"email"`
+	LinkID   int64             `json:"linkId"`
+	Purpose  model.LinkPurpose `json:"purpose"`
 }
 
 func insertOutboxEvent(ctx context.Context, tx pgx.Tx, eventType string, payload any) {

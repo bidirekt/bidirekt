@@ -191,11 +191,50 @@ func (this *IntegrationSuite) TestSessionRepository_Delete_RemovesOnlyThatSessio
 	this.Require().True(repo.Create(ctx, sessionRepositoryUserSession("first-session", userID), sessionRepositoryPasswordHash))
 	this.Require().True(repo.Create(ctx, sessionRepositoryUserSession("second-session", userID), sessionRepositoryPasswordHash))
 
-	repo.Delete(ctx, []byte("first-session"))
+	repo.Delete(ctx, []byte("first-session"), model.SessionPage)
 
 	_, ok := repo.FindByIDHash(ctx, []byte("first-session"))
 	this.False(ok)
 	_, ok = repo.FindByIDHash(ctx, []byte("second-session"))
+	this.True(ok)
+}
+
+func (this *IntegrationSuite) TestSessionRepository_EachKindIsFoundOnlyByItsOwnLookup() {
+	ctx := context.Background()
+	repo := repository.NewSessionRepository(this.Components.Databases)
+	userID := this.sessionRepositoryCreateActiveUser()
+
+	this.Require().True(repo.Create(ctx, sessionRepositoryUserSession("page-session", userID), sessionRepositoryPasswordHash))
+	this.Require().True(repo.CreateRefresh(ctx, sessionRepositoryUserSession("refresh-session", userID), sessionRepositoryPasswordHash))
+
+	_, ok := repo.FindByIDHash(ctx, []byte("page-session"))
+	this.True(ok)
+	_, ok = repo.FindByIDHash(ctx, []byte("refresh-session"))
+	this.False(ok)
+	_, ok = repo.FindRefreshByIDHash(ctx, []byte("refresh-session"))
+	this.True(ok)
+	_, ok = repo.FindRefreshByIDHash(ctx, []byte("page-session"))
+	this.False(ok)
+}
+
+func (this *IntegrationSuite) TestSessionRepository_Delete_LeavesASessionOfTheOtherKind() {
+	ctx := context.Background()
+	repo := repository.NewSessionRepository(this.Components.Databases)
+	userID := this.sessionRepositoryCreateActiveUser()
+
+	this.Require().True(repo.Create(ctx, sessionRepositoryUserSession("page-session", userID), sessionRepositoryPasswordHash))
+	this.Require().True(repo.CreateRefresh(ctx, sessionRepositoryUserSession("refresh-session", userID), sessionRepositoryPasswordHash))
+
+	repo.Delete(ctx, []byte("page-session"), model.SessionRefresh)
+	repo.Delete(ctx, []byte("refresh-session"), model.SessionPage)
+
+	this.Equal(2, this.countRows("sessions"))
+
+	repo.Delete(ctx, []byte("refresh-session"), model.SessionRefresh)
+
+	_, ok := repo.FindRefreshByIDHash(ctx, []byte("refresh-session"))
+	this.False(ok)
+	_, ok = repo.FindByIDHash(ctx, []byte("page-session"))
 	this.True(ok)
 }
 

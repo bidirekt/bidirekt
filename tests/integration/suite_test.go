@@ -133,7 +133,13 @@ func (this *IntegrationSuite) SetupTest() {
 
 	this.createActiveUser(suiteWriterEmail, model.PermissionWrite, suiteWriterPassword)
 	this.writerToken = this.signInToApi(suiteWriterEmail, suiteWriterPassword)
+	this.endWriterRefreshSession()
 	this.adminID = this.createActiveUser(suiteAdminEmail, model.PermissionAdmin, suiteAdminSecret)
+}
+
+func (this *IntegrationSuite) endWriterRefreshSession() {
+	_, err := this.Pool.Exec(context.Background(), `DELETE FROM sessions`)
+	this.Require().NoError(err)
 }
 
 func (this *IntegrationSuite) deleteSuiteWriter() {

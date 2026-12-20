@@ -5,10 +5,13 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-func Register(kernel *components.Components) {
-	apiKeyRepository := repository.NewAPIKeyRepository(kernel.Databases)
-	useCase := NewCreateAPIKeyUseCase(apiKeyRepository)
-	uiHandler := NewCreateAPIKeyUiHandler(useCase)
+func RegisterAPI(kernel *components.Components) {
+	apiHandler := NewCreateAPIKeyApiHandler(NewCreateAPIKeyUseCase(repository.NewAPIKeyRepository(kernel.Databases)))
+	kernel.Server.Post("/api/create-api-key", apiHandler.Handle)
+}
+
+func RegisterPages(kernel *components.Components) {
+	uiHandler := NewCreateAPIKeyUiHandler(NewCreateAPIKeyUseCase(repository.NewAPIKeyRepository(kernel.Databases)))
 	kernel.Server.Get(newAPIKeyPath, uiHandler.ShowForm)
 	kernel.Server.Post(newAPIKeyPath, uiHandler.CreateAPIKey)
 }

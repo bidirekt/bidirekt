@@ -10,14 +10,14 @@ import (
 )
 
 func activeUserWith(permission model.Permission) *model.User {
-	return &model.User{ID: 7, Email: "ana@x.com", Permission: permission, PasswordHash: null.StringFrom("hash"), Active: true}
+	return &model.User{ID: 7, UUID: "0b7e5c2a-4f1d-4c8e-9a3b-6d2f1e0c9b8a", Email: "ana@x.com", Permission: permission, PasswordHash: null.StringFrom("hash"), Active: true}
 }
 
 func TestPrincipalOfAnActiveUserCarriesTheUserPermission(t *testing.T) {
 	principal, ok := access.PrincipalOf(activeUserWith(model.PermissionAdmin))
 
 	assert.True(t, ok)
-	assert.Equal(t, access.Principal{UserID: 7, Email: "ana@x.com", Permission: model.PermissionAdmin}, principal)
+	assert.Equal(t, access.Principal{UserID: 7, UserUUID: "0b7e5c2a-4f1d-4c8e-9a3b-6d2f1e0c9b8a", Email: "ana@x.com", Permission: model.PermissionAdmin}, principal)
 }
 
 func TestPrincipalCappedByTakesTheLowerOfCeilingAndUserPermission(t *testing.T) {

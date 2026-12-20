@@ -2,6 +2,7 @@ package validations
 
 import (
 	"errors"
+	"net/mail"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -23,6 +24,10 @@ func Email(value string) error {
 		if unicode.IsSpace(character) || unicode.IsControl(character) {
 			return errors.New("must have no space or control character")
 		}
+	}
+
+	if address, err := mail.ParseAddress(value); err != nil || address.Address != value {
+		return errors.New("must be an address mail can be sent to")
 	}
 
 	return nil

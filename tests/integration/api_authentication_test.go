@@ -18,6 +18,8 @@ const (
 	apiAuthenticationUnauthenticated = `{"message":"unauthenticated"}`
 )
 
+var apiAuthenticationSessionIDHash = make([]byte, 32)
+
 type apiAuthenticationRoute struct {
 	method string
 	path   string
@@ -63,14 +65,14 @@ func (this *IntegrationSuite) TestApiAuthentication_RefusesAMalformedToken() {
 
 func (this *IntegrationSuite) TestApiAuthentication_RefusesAnExpiredToken() {
 	userID := this.createActiveUser(apiAuthenticationEmail, model.PermissionWrite, apiAuthenticationPassword)
-	token, _, err := bearer.Issue(this.Components.Settings, userID, time.Now().Add(-16*time.Minute))
+	token, _, err := bearer.Issue(this.Components.Settings, userID, apiAuthenticationSessionIDHash, time.Now().Add(-16*time.Minute))
 	this.Require().NoError(err)
 
 	this.apiAuthenticationAssertRefused(token)
 }
 
 func (this *IntegrationSuite) TestApiAuthentication_RefusesATokenOfAnUnknownUser() {
-	token, _, err := bearer.Issue(this.Components.Settings, 999999, time.Now())
+	token, _, err := bearer.Issue(this.Components.Settings, 999999, apiAuthenticationSessionIDHash, time.Now())
 	this.Require().NoError(err)
 
 	this.apiAuthenticationAssertRefused(token)

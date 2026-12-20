@@ -5,10 +5,20 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-func Register(kernel *components.Components) {
-	userRepository := repository.NewUserRepository(kernel.Databases)
-	linkRepository := repository.NewOneTimeLinkRepository(kernel.Databases)
-	useCase := NewGenerateLinkUseCase(userRepository, linkRepository, kernel.Settings.PublicURL)
-	uiHandler := NewGenerateLinkUiHandler(useCase)
+func RegisterAPI(kernel *components.Components) {
+	apiHandler := NewGenerateLinkApiHandler(newGenerateLinkUseCase(kernel))
+	kernel.Server.Post("/api/generate-link", apiHandler.Handle)
+}
+
+func RegisterPages(kernel *components.Components) {
+	uiHandler := NewGenerateLinkUiHandler(newGenerateLinkUseCase(kernel))
 	kernel.Server.Post("/users/:id/link", uiHandler.Handle)
+}
+
+func newGenerateLinkUseCase(kernel *components.Components) *GenerateLinkUseCase {
+	return NewGenerateLinkUseCase(
+		repository.NewUserRepository(kernel.Databases),
+		repository.NewOneTimeLinkRepository(kernel.Databases),
+		kernel.Settings.PublicURL,
+	)
 }

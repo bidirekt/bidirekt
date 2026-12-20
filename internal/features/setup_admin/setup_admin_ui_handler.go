@@ -55,7 +55,7 @@ func (this *SetupAdminUiHandler) SetUp(ctx fiber.Ctx) error {
 		return pages.Redirect(ctx, signInPath)
 	}
 
-	started, err := this.sessionKeeper.Start(ctx, output.UserID, output.PasswordHash)
+	started, err := this.sessionKeeper.Start(ctx, output.User.ID, output.PasswordHash)
 	if err != nil {
 		return err
 	}

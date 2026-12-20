@@ -48,6 +48,7 @@ type CreateAPIKeyInput struct {
 type CreateAPIKeyOutput struct {
 	Status CreateAPIKeyStatus
 	Key    string
+	APIKey *model.APIKey
 }
 
 type CreateAPIKeyUseCase struct {
@@ -85,18 +86,19 @@ func (this *CreateAPIKeyUseCase) Execute(ctx context.Context, input CreateAPIKey
 	}
 
 	key := model.APIKeyPrefix + random
-	if !this.apiKeyRepository.Create(ctx, &model.APIKey{
+	apiKey := &model.APIKey{
 		UserID:        input.UserID,
 		KeyHash:       tokens.Hash(key),
 		DisplayPrefix: model.APIKeyPrefix + random[:displayedRandomLength],
 		Name:          input.Name,
 		Permission:    permission,
 		ExpiresAt:     expiresAt,
-	}) {
+	}
+	if !this.apiKeyRepository.Create(ctx, apiKey) {
 		return CreateAPIKeyOutput{Status: OwnerRefused}, nil
 	}
 
-	return CreateAPIKeyOutput{Status: APIKeyCreated, Key: key}, nil
+	return CreateAPIKeyOutput{Status: APIKeyCreated, Key: key, APIKey: apiKey}, nil
 }
 
 func expiresAtFrom(expiration string, now time.Time) (expiresAt null.Time, valid bool) {

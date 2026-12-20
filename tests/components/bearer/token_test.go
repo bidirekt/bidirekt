@@ -16,7 +16,13 @@ const (
 	jwtAudience  = "http://localhost:8080/api"
 	jwtUserID    = int64(42)
 	jwtSubject   = "42"
+	jwtSID       = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
 )
+
+var jwtSessionIDHash = []byte{
+	0x9f, 0x86, 0xd0, 0x81, 0x88, 0x4c, 0x7d, 0x65, 0x9a, 0x2f, 0xea, 0xa0, 0xc5, 0x5a, 0xd0, 0x15,
+	0xa3, 0xbf, 0x4f, 0x1b, 0x2b, 0x0b, 0x82, 0x2c, 0xd1, 0x5d, 0x6c, 0x15, 0xb0, 0xf0, 0x0a, 0x08,
+}
 
 var jwtSettings = config.Settings{PublicURL: jwtPublicURL, TokenSigningKey: []byte("test-token-signing-key-32-bytes!")}
 
@@ -26,6 +32,7 @@ func validJWTClaims() jwt.MapClaims {
 		"iss": jwtPublicURL,
 		"aud": jwtAudience,
 		"sub": jwtSubject,
+		"sid": jwtSID,
 		"iat": now.Unix(),
 		"exp": now.Add(15 * time.Minute).Unix(),
 	}
@@ -46,19 +53,20 @@ func signJWT(t *testing.T, method jwt.SigningMethod, header map[string]any, clai
 func TestIssueTokenThenUserIDFromTokenReturnsTheUser(t *testing.T) {
 	issuedAt := time.Now()
 
-	token, expiresAt, err := bearer.Issue(jwtSettings, jwtUserID, issuedAt)
+	token, expiresAt, err := bearer.Issue(jwtSettings, jwtUserID, jwtSessionIDHash, issuedAt)
 	require.NoError(t, err)
 
-	userID, valid := bearer.UserIDFrom(jwtSettings, token)
+	userID, sessionIDHash, valid := bearer.UserIDFrom(jwtSettings, token)
 	assert.True(t, valid)
 	assert.Equal(t, jwtUserID, userID)
+	assert.Equal(t, jwtSessionIDHash, sessionIDHash)
 	assert.Equal(t, issuedAt.Add(15*time.Minute).Unix(), expiresAt.Unix())
 }
 
 func TestIssueTokenWritesTheExpectedHeaderAndClaims(t *testing.T) {
 	issuedAt := time.Now()
 
-	token, _, err := bearer.Issue(jwtSettings, jwtUserID, issuedAt)
+	token, _, err := bearer.Issue(jwtSettings, jwtUserID, jwtSessionIDHash, issuedAt)
 	require.NoError(t, err)
 
 	claims := jwt.MapClaims{}
@@ -69,25 +77,26 @@ func TestIssueTokenWritesTheExpectedHeaderAndClaims(t *testing.T) {
 		"iss": jwtPublicURL,
 		"aud": []any{jwtAudience},
 		"sub": jwtSubject,
+		"sid": jwtSID,
 		"iat": float64(issuedAt.Unix()),
 		"exp": float64(issuedAt.Add(15 * time.Minute).Unix()),
 	}, claims)
 }
 
 func TestUserIDFromTokenRefusesAnExpiredToken(t *testing.T) {
-	token, _, err := bearer.Issue(jwtSettings, jwtUserID, time.Now().Add(-16*time.Minute))
+	token, _, err := bearer.Issue(jwtSettings, jwtUserID, jwtSessionIDHash, time.Now().Add(-16*time.Minute))
 	require.NoError(t, err)
 
-	_, valid := bearer.UserIDFrom(jwtSettings, token)
+	_, _, valid := bearer.UserIDFrom(jwtSettings, token)
 	assert.False(t, valid)
 }
 
 func TestUserIDFromTokenRefusesATokenIssuedWithAnotherKey(t *testing.T) {
 	anotherKeySettings := config.Settings{PublicURL: jwtPublicURL, TokenSigningKey: []byte("another-signing-key-of-32-bytes!")}
-	token, _, err := bearer.Issue(anotherKeySettings, jwtUserID, time.Now())
+	token, _, err := bearer.Issue(anotherKeySettings, jwtUserID, jwtSessionIDHash, time.Now())
 	require.NoError(t, err)
 
-	_, valid := bearer.UserIDFrom(jwtSettings, token)
+	_, _, valid := bearer.UserIDFrom(jwtSettings, token)
 	assert.False(t, valid)
 }
 
@@ -114,12 +123,16 @@ func TestUserIDFromTokenRefusesDefectiveTokens(t *testing.T) {
 		"missing exp":     signJWT(t, jwt.SigningMethodHS256, typHeader(), withoutClaim("exp"), jwtSettings.TokenSigningKey),
 		"non-numeric sub": signJWT(t, jwt.SigningMethodHS256, typHeader(), withClaim("sub", "ana"), jwtSettings.TokenSigningKey),
 		"padded sub":      signJWT(t, jwt.SigningMethodHS256, typHeader(), withClaim("sub", "042"), jwtSettings.TokenSigningKey),
+		"missing sid":     signJWT(t, jwt.SigningMethodHS256, typHeader(), withoutClaim("sid"), jwtSettings.TokenSigningKey),
+		"short sid":       signJWT(t, jwt.SigningMethodHS256, typHeader(), withClaim("sid", jwtSID[:62]), jwtSettings.TokenSigningKey),
+		"non-hex sid":     signJWT(t, jwt.SigningMethodHS256, typHeader(), withClaim("sid", "zz"+jwtSID[2:]), jwtSettings.TokenSigningKey),
+		"uppercase sid":   signJWT(t, jwt.SigningMethodHS256, typHeader(), withClaim("sid", "9F"+jwtSID[2:]), jwtSettings.TokenSigningKey),
 		"another key":     signJWT(t, jwt.SigningMethodHS256, typHeader(), validJWTClaims(), []byte("another-signing-key-of-32-bytes!")),
 	}
 
 	for name, token := range defective {
 		t.Run(name, func(t *testing.T) {
-			_, valid := bearer.UserIDFrom(jwtSettings, token)
+			_, _, valid := bearer.UserIDFrom(jwtSettings, token)
 			assert.False(t, valid)
 		})
 	}
@@ -128,7 +141,8 @@ func TestUserIDFromTokenRefusesDefectiveTokens(t *testing.T) {
 func TestUserIDFromTokenAcceptsAHandBuiltValidToken(t *testing.T) {
 	token := signJWT(t, jwt.SigningMethodHS256, map[string]any{"typ": "at+jwt"}, validJWTClaims(), jwtSettings.TokenSigningKey)
 
-	userID, valid := bearer.UserIDFrom(jwtSettings, token)
+	userID, sessionIDHash, valid := bearer.UserIDFrom(jwtSettings, token)
 	assert.True(t, valid)
 	assert.Equal(t, jwtUserID, userID)
+	assert.Equal(t, jwtSessionIDHash, sessionIDHash)
 }

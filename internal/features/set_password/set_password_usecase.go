@@ -73,5 +73,5 @@ func (this *SetPasswordUseCase) Execute(ctx context.Context, input SetPasswordIn
 		return FindLinkOutput{Status: LinkInvalid}, nil
 	}
 
-	return FindLinkOutput{Status: PasswordSet}, nil
+	return FindLinkOutput{Status: PasswordSet, Email: link.Email}, nil
 }

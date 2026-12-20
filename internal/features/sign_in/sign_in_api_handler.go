@@ -2,36 +2,21 @@ package sign_in
 
 import (
 	"encoding/json"
-	"mime"
 	"time"
 
-	"github.com/bidirekt/bidirekt/internal/components/access"
 	"github.com/bidirekt/bidirekt/internal/components/bearer"
 	"github.com/bidirekt/bidirekt/internal/components/config"
 	"github.com/gofiber/fiber/v3"
 )
 
 type SignInApiHandler struct {
-	useCase  *SignInUseCase
-	settings config.Settings
+	useCase      *SignInUseCase
+	settings     config.Settings
+	bearerKeeper *bearer.Keeper
 }
 
-func NewSignInApiHandler(useCase *SignInUseCase, settings config.Settings) *SignInApiHandler {
-	return &SignInApiHandler{useCase: useCase, settings: settings}
-}
-
-func (this *SignInApiHandler) RequireJsonFromPublicOrigin(ctx fiber.Ctx) error {
-	if origin := ctx.Get(fiber.HeaderOrigin); origin != "" && origin != this.settings.PublicURL {
-		return ctx.Status(fiber.StatusForbidden).JSON(SignInResponseBody{
-			Message: access.ForbiddenMessage,
-		})
-	}
-
-	if mediaType, _, err := mime.ParseMediaType(ctx.Get(fiber.HeaderContentType)); err != nil || mediaType != fiber.MIMEApplicationJSON {
-		return this.respondInvalidInput(ctx)
-	}
-
-	return ctx.Next()
+func NewSignInApiHandler(useCase *SignInUseCase, settings config.Settings, bearerKeeper *bearer.Keeper) *SignInApiHandler {
+	return &SignInApiHandler{useCase: useCase, settings: settings, bearerKeeper: bearerKeeper}
 }
 
 func (this *SignInApiHandler) Handle(ctx fiber.Ctx) error {
@@ -53,15 +38,25 @@ func (this *SignInApiHandler) Handle(ctx fiber.Ctx) error {
 		return this.respondInvalidCredentials(ctx)
 	}
 
-	token, expiresAt, err := bearer.Issue(this.settings, output.UserID, time.Now())
+	refreshToken, sessionIDHash, started, err := this.bearerKeeper.StartRefreshSession(ctx.Context(), output.UserID, output.VerifiedPasswordHash)
+	if err != nil {
+		return err
+	}
+
+	if !started {
+		return this.respondInvalidCredentials(ctx)
+	}
+
+	token, expiresAt, err := bearer.Issue(this.settings, output.UserID, sessionIDHash, time.Now())
 	if err != nil {
 		return err
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(SignedInResponseBody{
-		Message:   SignedInMessage,
-		Token:     token,
-		ExpiresAt: expiresAt.UTC().Format(time.RFC3339),
+		Message:      SignedInMessage,
+		Token:        token,
+		ExpiresAt:    expiresAt.UTC().Format(time.RFC3339),
+		RefreshToken: refreshToken,
 	})
 }
 

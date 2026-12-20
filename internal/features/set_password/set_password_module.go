@@ -5,11 +5,17 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-func Register(kernel *components.Components) {
-	userRepository := repository.NewUserRepository(kernel.Databases)
-	oneTimeLinkRepository := repository.NewOneTimeLinkRepository(kernel.Databases)
-	useCase := NewSetPasswordUseCase(userRepository, oneTimeLinkRepository)
-	uiHandler := NewSetPasswordUiHandler(useCase, kernel.SessionKeeper)
+func RegisterAPI(kernel *components.Components) {
+	apiHandler := NewSetPasswordApiHandler(newSetPasswordUseCase(kernel))
+	kernel.Server.Post("/api/set-password", apiHandler.Handle)
+}
+
+func RegisterPages(kernel *components.Components) {
+	uiHandler := NewSetPasswordUiHandler(newSetPasswordUseCase(kernel), kernel.SessionKeeper)
 	kernel.Server.Get("/set-password", uiHandler.ShowForm)
 	kernel.Server.Post("/set-password", uiHandler.SetPassword)
+}
+
+func newSetPasswordUseCase(kernel *components.Components) *SetPasswordUseCase {
+	return NewSetPasswordUseCase(repository.NewUserRepository(kernel.Databases), repository.NewOneTimeLinkRepository(kernel.Databases))
 }

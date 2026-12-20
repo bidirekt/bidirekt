@@ -1,7 +1,6 @@
 package update_profile
 
 import (
-	"strconv"
 	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components/access"
@@ -15,7 +14,7 @@ const (
 	profileFailuresPerUser = 10
 )
 
-func newUpdateProfileLimiter(respondTooManyAttempts fiber.Handler) fiber.Handler {
+func NewUpdateProfileLimiter(renderProfile func(ctx fiber.Ctx, status int, field, message string) error) fiber.Handler {
 	return limiter.New(limiter.Config{
 		Max:                    profileFailuresPerUser,
 		Expiration:             profileFailureWindow,
@@ -23,11 +22,11 @@ func newUpdateProfileLimiter(respondTooManyAttempts fiber.Handler) fiber.Handler
 		SkipSuccessfulRequests: true,
 		KeyGenerator: func(ctx fiber.Ctx) string {
 			principal, _ := access.PrincipalFrom(ctx)
-			return strconv.FormatInt(principal.UserID, 10)
+			return principal.UserUUID
 		},
 		LimitReached: func(ctx fiber.Ctx) error {
 			if respond.PageRequested(ctx) {
-				return respondTooManyAttempts(ctx)
+				return renderProfile(ctx, fiber.StatusTooManyRequests, "", TooManyProfileAttemptsMessage)
 			}
 
 			return respond.Problem(ctx, fiber.StatusTooManyRequests, TooManyProfileAttemptsMessage)

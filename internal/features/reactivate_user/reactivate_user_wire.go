@@ -19,3 +19,17 @@ func usersPathFor(page int64) string {
 
 	return usersPath + "?" + pageParam + "=" + strconv.FormatInt(page, 10)
 }
+
+const (
+	UserReactivatedApiMessage         = "user reactivated"
+	UserAlreadyActiveMessage          = "user already active"
+	ReactivateUserInvalidInputMessage = "reactivate user invalid input"
+)
+
+type ReactivateUserRequestBody struct {
+	UUID string `json:"uuid"`
+}
+
+type ReactivateUserResponseBody struct {
+	Message string `json:"message"`
+}

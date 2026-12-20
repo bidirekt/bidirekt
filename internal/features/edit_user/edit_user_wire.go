@@ -48,3 +48,18 @@ func usersPathFor(page int64) string {
 
 	return usersPath + "?" + pageParam + "=" + strconv.FormatInt(page, 10)
 }
+
+const (
+	UserEditedMessage           = "user edited"
+	EditUserInvalidInputMessage = "edit user invalid input"
+)
+
+type EditUserRequestBody struct {
+	UUID       string `json:"uuid"`
+	Email      string `json:"email"`
+	Permission string `json:"permission"`
+}
+
+type EditUserResponseBody struct {
+	Message string `json:"message"`
+}

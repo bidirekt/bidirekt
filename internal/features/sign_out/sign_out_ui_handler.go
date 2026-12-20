@@ -4,6 +4,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/components/access"
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/components/sessions"
+	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/gofiber/fiber/v3"
 )
 
@@ -18,7 +19,7 @@ func NewSignOutUiHandler(useCase *SignOutUseCase, sessionKeeper *sessions.Keeper
 
 func (this *SignOutUiHandler) SignOut(ctx fiber.Ctx) error {
 	session, _ := access.SessionFrom(ctx)
-	this.useCase.Execute(ctx.Context(), SignOutInput{SessionIDHash: session.IDHash})
+	this.useCase.Execute(ctx.Context(), SignOutInput{SessionIDHash: session.IDHash, Kind: model.SessionPage})
 
 	this.sessionKeeper.ExpireCookie(ctx)
 

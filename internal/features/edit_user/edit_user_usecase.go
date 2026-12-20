@@ -22,6 +22,7 @@ const (
 
 type EditUserInput struct {
 	UserID     int64
+	UserUUID   string
 	Email      string
 	Permission string
 }
@@ -45,7 +46,10 @@ func NewEditUserUseCase(userRepository *repository.UserRepository) *EditUserUseC
 }
 
 func (this *EditUserUseCase) FindUser(ctx context.Context, userID int64) FindUserOutput {
-	user, found := this.userRepository.FindByID(ctx, userID)
+	return targetOf(this.userRepository.FindByID(ctx, userID))
+}
+
+func targetOf(user *model.User, found bool) FindUserOutput {
 	if !found {
 		return FindUserOutput{Status: UserNotFound}
 	}
@@ -58,7 +62,7 @@ func (this *EditUserUseCase) FindUser(ctx context.Context, userID int64) FindUse
 }
 
 func (this *EditUserUseCase) Execute(ctx context.Context, input EditUserInput) EditUserOutput {
-	target := this.FindUser(ctx, input.UserID)
+	target := targetOf(this.findUser(ctx, input))
 	if target.Status != UserFound {
 		return EditUserOutput{Status: target.Status}
 	}
@@ -72,7 +76,7 @@ func (this *EditUserUseCase) Execute(ctx context.Context, input EditUserInput) E
 		return EditUserOutput{Status: PermissionInvalid, User: target.User}
 	}
 
-	updated, conflict := this.userRepository.UpdateEmailAndPermission(ctx, input.UserID, input.Email, permission)
+	updated, conflict := this.userRepository.UpdateEmailAndPermission(ctx, target.User.ID, input.Email, permission)
 	if conflict {
 		return EditUserOutput{Status: EmailAlreadyInUse, User: target.User}
 	}
@@ -82,4 +86,12 @@ func (this *EditUserUseCase) Execute(ctx context.Context, input EditUserInput) E
 	}
 
 	return EditUserOutput{Status: UserEdited, User: target.User}
+}
+
+func (this *EditUserUseCase) findUser(ctx context.Context, input EditUserInput) (*model.User, bool) {
+	if input.UserUUID != "" {
+		return this.userRepository.FindByUUID(ctx, input.UserUUID)
+	}
+
+	return this.userRepository.FindByID(ctx, input.UserID)
 }

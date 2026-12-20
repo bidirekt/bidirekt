@@ -18,7 +18,8 @@ const (
 )
 
 type DeactivateUserInput struct {
-	UserID int64
+	UserID   int64
+	UserUUID string
 }
 
 type DeactivateUserOutput struct {
@@ -35,7 +36,7 @@ func NewDeactivateUserUseCase(userRepository *repository.UserRepository) *Deacti
 }
 
 func (this *DeactivateUserUseCase) FindUser(ctx context.Context, input DeactivateUserInput) DeactivateUserOutput {
-	user, found := this.userRepository.FindByID(ctx, input.UserID)
+	user, found := this.findUser(ctx, input)
 	if !found {
 		return DeactivateUserOutput{Status: UserNotFound}
 	}
@@ -52,7 +53,7 @@ func (this *DeactivateUserUseCase) FindUser(ctx context.Context, input Deactivat
 }
 
 func (this *DeactivateUserUseCase) Execute(ctx context.Context, input DeactivateUserInput) DeactivateUserOutput {
-	user, found := this.userRepository.FindByID(ctx, input.UserID)
+	user, found := this.findUser(ctx, input)
 	if !found {
 		return DeactivateUserOutput{Status: UserNotFound}
 	}
@@ -61,9 +62,17 @@ func (this *DeactivateUserUseCase) Execute(ctx context.Context, input Deactivate
 		return DeactivateUserOutput{Status: TargetIsTheAdmin}
 	}
 
-	if !this.userRepository.Deactivate(ctx, input.UserID) {
+	if !this.userRepository.Deactivate(ctx, user.ID) {
 		return DeactivateUserOutput{Status: UserAlreadyDeactivated, User: user}
 	}
 
 	return DeactivateUserOutput{Status: UserDeactivated, User: user}
+}
+
+func (this *DeactivateUserUseCase) findUser(ctx context.Context, input DeactivateUserInput) (*model.User, bool) {
+	if input.UserUUID != "" {
+		return this.userRepository.FindByUUID(ctx, input.UserUUID)
+	}
+
+	return this.userRepository.FindByID(ctx, input.UserID)
 }

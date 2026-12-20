@@ -40,8 +40,9 @@ func (this *InviteUserUiHandler) Invite(ctx fiber.Ctx) error {
 	}
 
 	output, err := this.useCase.Execute(ctx.Context(), InviteUserInput{
-		Email:      page.Email,
-		Permission: page.Permission,
+		Email:            page.Email,
+		Permission:       page.Permission,
+		CreateLinkAnswer: true,
 	})
 	if err != nil {
 		return err

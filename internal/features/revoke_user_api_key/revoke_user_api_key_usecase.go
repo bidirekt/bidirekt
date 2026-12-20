@@ -20,6 +20,7 @@ const (
 
 type RevokeUserAPIKeyInput struct {
 	UserID   int64
+	UserUUID string
 	APIKeyID int64
 }
 
@@ -42,7 +43,7 @@ func NewRevokeUserAPIKeyUseCase(
 }
 
 func (this *RevokeUserAPIKeyUseCase) FindAPIKey(ctx context.Context, input RevokeUserAPIKeyInput) RevokeUserAPIKeyOutput {
-	user, status := this.findTarget(ctx, input.UserID)
+	user, status := this.findTarget(ctx, input)
 	if status != UserFound {
 		return RevokeUserAPIKeyOutput{Status: status}
 	}
@@ -56,7 +57,7 @@ func (this *RevokeUserAPIKeyUseCase) FindAPIKey(ctx context.Context, input Revok
 }
 
 func (this *RevokeUserAPIKeyUseCase) Execute(ctx context.Context, input RevokeUserAPIKeyInput) RevokeUserAPIKeyOutput {
-	user, status := this.findTarget(ctx, input.UserID)
+	user, status := this.findTarget(ctx, input)
 	if status != UserFound {
 		return RevokeUserAPIKeyOutput{Status: status}
 	}
@@ -69,8 +70,8 @@ func (this *RevokeUserAPIKeyUseCase) Execute(ctx context.Context, input RevokeUs
 	return RevokeUserAPIKeyOutput{Status: APIKeyRevoked, Name: name}
 }
 
-func (this *RevokeUserAPIKeyUseCase) findTarget(ctx context.Context, userID int64) (*model.User, RevokeUserAPIKeyStatus) {
-	user, found := this.userRepository.FindByID(ctx, userID)
+func (this *RevokeUserAPIKeyUseCase) findTarget(ctx context.Context, input RevokeUserAPIKeyInput) (*model.User, RevokeUserAPIKeyStatus) {
+	user, found := this.findUser(ctx, input)
 	if !found {
 		return nil, UserNotFound
 	}
@@ -80,4 +81,12 @@ func (this *RevokeUserAPIKeyUseCase) findTarget(ctx context.Context, userID int6
 	}
 
 	return user, UserFound
+}
+
+func (this *RevokeUserAPIKeyUseCase) findUser(ctx context.Context, input RevokeUserAPIKeyInput) (*model.User, bool) {
+	if input.UserUUID != "" {
+		return this.userRepository.FindByUUID(ctx, input.UserUUID)
+	}
+
+	return this.userRepository.FindByID(ctx, input.UserID)
 }
