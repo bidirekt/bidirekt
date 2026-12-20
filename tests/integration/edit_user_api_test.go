@@ -66,6 +66,9 @@ func (this *IntegrationSuite) TestEditUserApi_RefusesWhatThePageRefuses() {
 		"unknown uuid":     {this.editUserApiBody(editUserApiUnknown, "eva.new@x.com", "write"), http.StatusNotFound, `{"message":"user not found"}`},
 		"the admin":        {this.editUserApiBody(this.editUserApiUUIDOf(suiteAdminEmail), "eva.new@x.com", "write"), http.StatusForbidden, `{"message":"forbidden"}`},
 		"invalid email":    {this.editUserApiBody(userUUID, "eva", "write"), http.StatusBadRequest, `{"message":"invalid email"}`},
+		"ada.@example.com": {this.editUserApiBody(userUUID, "ada.@example.com", "write"), http.StatusBadRequest, `{"message":"invalid email"}`},
+		"a..b@example.com": {this.editUserApiBody(userUUID, "a..b@example.com", "write"), http.StatusBadRequest, `{"message":"invalid email"}`},
+		"a,b@example.com":  {this.editUserApiBody(userUUID, "a,b@example.com", "write"), http.StatusBadRequest, `{"message":"invalid email"}`},
 		"admin permission": {this.editUserApiBody(userUUID, "eva.new@x.com", "admin"), http.StatusBadRequest, `{"message":"invalid permission"}`},
 		"email in use":     {this.editUserApiBody(userUUID, suiteWriterEmail, "write"), http.StatusConflict, `{"message":"email already in use"}`},
 	} {

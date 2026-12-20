@@ -20,7 +20,6 @@ const (
 	apiSignInInvalidCredentials = `{"message":"invalid credentials"}`
 	apiSignInInvalidInput       = `{"message":"sign in invalid input"}`
 	apiSignInForbidden          = `{"message":"forbidden"}`
-	apiSignInNotJson            = `{"message":"invalid input"}`
 	apiSignInForeignOrigin      = "https://evil.example"
 )
 
@@ -143,7 +142,7 @@ func (this *IntegrationSuite) TestApiSignIn_PlainTextBodyIsInvalidInput() {
 
 	status, body := this.apiSignInSend("text/plain", "", this.apiSignInBody(apiSignInEmail, apiSignInPassword))
 	this.Equal(http.StatusBadRequest, status)
-	this.JSONEq(apiSignInNotJson, body)
+	this.JSONEq(apiSignInInvalidInput, body)
 }
 
 func (this *IntegrationSuite) TestApiSignIn_JsonMediaTypeMatchesCaseInsensitively() {

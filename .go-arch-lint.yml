@@ -116,6 +116,7 @@ deps:
   bootstrap:
     mayDependOn:
       - components
+      - components_bearer
       - components_breakreport
       - components_breakreport_protocols_rest
       - components_breakreport_protocols_graphql

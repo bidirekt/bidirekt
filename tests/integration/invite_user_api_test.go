@@ -55,13 +55,24 @@ func (this *IntegrationSuite) TestInviteUserApi_AdminInvitesAndGetsTheLink() {
 	var linkID int64
 	this.Require().NoError(this.Pool.QueryRow(context.Background(), `SELECT id FROM one_time_links WHERE token_hash = $1 AND purpose = 'invite'`, tokens.Hash(token)).Scan(&linkID))
 
-	var eventType string
-	var payload map[string]any
-	var encoded []byte
-	this.Require().NoError(this.Pool.QueryRow(context.Background(), `SELECT type, payload FROM outbox_events`).Scan(&eventType, &encoded))
-	this.Require().NoError(json.Unmarshal(encoded, &payload))
-	this.Equal("user_invited", eventType)
-	this.Equal(map[string]any{"userUuid": response.User.UUID, "email": inviteUserApiEmail, "permission": "read", "linkId": float64(linkID)}, payload)
+	rows, err := this.Pool.Query(context.Background(), `SELECT type, payload FROM outbox_events ORDER BY id`)
+	this.Require().NoError(err)
+	defer rows.Close()
+	events := map[string]map[string]any{}
+	var types []string
+	for rows.Next() {
+		var eventType string
+		var encoded []byte
+		var payload map[string]any
+		this.Require().NoError(rows.Scan(&eventType, &encoded))
+		this.Require().NoError(json.Unmarshal(encoded, &payload))
+		types = append(types, eventType)
+		events[eventType] = payload
+	}
+	this.Require().NoError(rows.Err())
+	this.Equal([]string{"user_invited", "invite_email_requested"}, types)
+	this.Equal(map[string]any{"userUuid": response.User.UUID, "email": inviteUserApiEmail}, events["user_invited"])
+	this.Equal(map[string]any{"userUuid": response.User.UUID, "email": inviteUserApiEmail, "linkId": float64(linkID)}, events["invite_email_requested"])
 }
 
 func (this *IntegrationSuite) TestInviteUserApi_AnExistingEmailIsAConflictCarryingThatUser() {
@@ -93,6 +104,9 @@ func (this *IntegrationSuite) TestInviteUserApi_InvalidInputIsBadRequestAndInvit
 		"null uuid field":    {`{"email":"` + inviteUserApiEmail + `","permission":"read","uuid":null}`, `{"message":"invite user invalid input"}`},
 		"malformed":          {`{"email":`, `{"message":"invite user invalid input"}`},
 		"invalid email":      {`{"email":"ines","permission":"read"}`, `{"message":"invalid email"}`},
+		"ada.@example.com":   {`{"email":"ada.@example.com","permission":"read"}`, `{"message":"invalid email"}`},
+		"a..b@example.com":   {`{"email":"a..b@example.com","permission":"read"}`, `{"message":"invalid email"}`},
+		"a,b@example.com":    {`{"email":"a,b@example.com","permission":"read"}`, `{"message":"invalid email"}`},
 		"admin permission":   {`{"email":"` + inviteUserApiEmail + `","permission":"admin"}`, `{"message":"invalid permission"}`},
 		"missing permission": {`{"email":"` + inviteUserApiEmail + `"}`, `{"message":"invalid permission"}`},
 	} {

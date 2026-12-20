@@ -2,6 +2,7 @@ package internal
 
 import (
 	"github.com/bidirekt/bidirekt/internal/components"
+	"github.com/bidirekt/bidirekt/internal/components/bearer"
 	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	graphqlbreakreport "github.com/bidirekt/bidirekt/internal/components/breakreport/protocols/graphql"
 	restbreakreport "github.com/bidirekt/bidirekt/internal/components/breakreport/protocols/rest"
@@ -109,13 +110,13 @@ func GraphQLModule() Module {
 	}
 }
 
-var apiPathsOutsideBearerDoor = []string{
-	"/api/sign-in",
-	"/api/refresh-token",
-	"/api/sign-out",
-	"/api/set-password",
-	"/api/request-password-reset",
-	"/api/setup",
+var apiPathsOutsideBearerDoor = []bearer.Exemption{
+	{Path: "/api/sign-in", InvalidInput: sign_in.SignInInvalidInputMessage},
+	{Path: "/api/refresh-token", InvalidInput: refresh_token.RefreshTokenInvalidInputMessage},
+	{Path: "/api/sign-out", InvalidInput: sign_out.SignOutInvalidInputMessage},
+	{Path: "/api/set-password", InvalidInput: set_password.SetPasswordInvalidInputMessage},
+	{Path: "/api/request-password-reset", InvalidInput: request_password_reset.RequestPasswordResetInvalidInputMessage},
+	{Path: "/api/setup", InvalidInput: setup_admin.SetupAdminInvalidInputMessage},
 }
 
 func Run() (*components.Components, error) {

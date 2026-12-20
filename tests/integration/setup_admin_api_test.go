@@ -44,10 +44,13 @@ func (this *IntegrationSuite) TestSetupAdminApi_InvalidInputCreatesNobody() {
 	this.deleteSuiteAdmin()
 
 	for name, invalid := range map[string]struct{ body, response string }{
-		"uuid field":     {`{"email":"` + setupAdminApiEmail + `","password":"` + setupAdminApiPassword + `","uuid":"0b7e5c2a-4f1d-4c8e-9a3b-6d2f1e0c9b8a"}`, `{"message":"setup invalid input"}`},
-		"malformed":      {`{"email":`, `{"message":"setup invalid input"}`},
-		"invalid email":  {`{"email":"admin","password":"` + setupAdminApiPassword + `"}`, `{"message":"invalid email"}`},
-		"short password": {`{"email":"` + setupAdminApiEmail + `","password":"short"}`, `{"message":"the password must have 8 to 128 characters"}`},
+		"uuid field":       {`{"email":"` + setupAdminApiEmail + `","password":"` + setupAdminApiPassword + `","uuid":"0b7e5c2a-4f1d-4c8e-9a3b-6d2f1e0c9b8a"}`, `{"message":"setup invalid input"}`},
+		"malformed":        {`{"email":`, `{"message":"setup invalid input"}`},
+		"invalid email":    {`{"email":"admin","password":"` + setupAdminApiPassword + `"}`, `{"message":"invalid email"}`},
+		"ada.@example.com": {`{"email":"ada.@example.com","password":"` + setupAdminApiPassword + `"}`, `{"message":"invalid email"}`},
+		"a..b@example.com": {`{"email":"a..b@example.com","password":"` + setupAdminApiPassword + `"}`, `{"message":"invalid email"}`},
+		"a,b@example.com":  {`{"email":"a,b@example.com","password":"` + setupAdminApiPassword + `"}`, `{"message":"invalid email"}`},
+		"short password":   {`{"email":"` + setupAdminApiEmail + `","password":"short"}`, `{"message":"the password must have 8 to 128 characters"}`},
 	} {
 		this.Run(name, func() {
 			status, _, body := this.postWithToken(setupAdminApiPath, "", invalid.body)

@@ -40,3 +40,11 @@ func TestEmail_RejectsSpacesAndControlCharacters(t *testing.T) {
 		})
 	}
 }
+
+func TestEmail_RejectsAddressesMailCannotBeSentTo(t *testing.T) {
+	for _, value := range []string{"ada.@example.com", "a..b@example.com", "a,b@example.com", ".ada@example.com", "ada@example..com"} {
+		t.Run(value, func(t *testing.T) {
+			assert.EqualError(t, validations.Email(value), "must be an address mail can be sent to")
+		})
+	}
+}

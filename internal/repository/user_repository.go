@@ -210,11 +210,11 @@ func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User,
 			panic(fmt.Errorf("error inserting invite link: %w", err))
 		}
 
-		insertOutboxEvent(ctx, tx, userInvitedEvent, userInvitedEventPayload{
-			UserUUID:   user.UUID,
-			Email:      user.Email,
-			Permission: user.Permission,
-			LinkID:     link.ID,
+		insertOutboxEvent(ctx, tx, userInvitedEvent, userEventPayload{UserUUID: user.UUID, Email: user.Email})
+		insertOutboxEvent(ctx, tx, inviteEmailRequestedEvent, inviteEmailRequestedEventPayload{
+			UserUUID: user.UUID,
+			Email:    user.Email,
+			LinkID:   link.ID,
 		})
 
 		created = true

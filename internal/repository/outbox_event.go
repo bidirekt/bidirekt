@@ -16,6 +16,7 @@ const (
 	userDeactivatedEvent  = "user_deactivated"
 	userReactivatedEvent  = "user_reactivated"
 
+	inviteEmailRequestedEvent   = "invite_email_requested"
 	passwordResetRequestedEvent = "password_reset_requested"
 )
 
@@ -37,11 +38,10 @@ type userCreatedEventPayload struct {
 	Permission model.Permission `json:"permission"`
 }
 
-type userInvitedEventPayload struct {
-	UserUUID   string           `json:"userUuid"`
-	Email      string           `json:"email"`
-	Permission model.Permission `json:"permission"`
-	LinkID     int64            `json:"linkId"`
+type inviteEmailRequestedEventPayload struct {
+	UserUUID string `json:"userUuid"`
+	Email    string `json:"email"`
+	LinkID   int64  `json:"linkId"`
 }
 
 type userEmailChangedEventPayload struct {

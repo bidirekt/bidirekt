@@ -21,12 +21,18 @@ const (
 	unauthenticatedMessage = "unauthenticated"
 )
 
+// Exemption is an API path outside the bearer door, with the message its route answers to a body that is not JSON.
+type Exemption struct {
+	Path         string
+	InvalidInput string
+}
+
 type Keeper struct {
-	settings    config.Settings
-	users       *repository.UserRepository
-	apiKeys     *repository.APIKeyRepository
-	sessions    *repository.SessionRepository
-	exemptPaths []string
+	settings   config.Settings
+	users      *repository.UserRepository
+	apiKeys    *repository.APIKeyRepository
+	sessions   *repository.SessionRepository
+	exemptions []Exemption
 }
 
 func NewKeeper(
@@ -34,9 +40,9 @@ func NewKeeper(
 	users *repository.UserRepository,
 	apiKeys *repository.APIKeyRepository,
 	sessions *repository.SessionRepository,
-	exemptPaths []string,
+	exemptions []Exemption,
 ) *Keeper {
-	return &Keeper{settings: settings, users: users, apiKeys: apiKeys, sessions: sessions, exemptPaths: exemptPaths}
+	return &Keeper{settings: settings, users: users, apiKeys: apiKeys, sessions: sessions, exemptions: exemptions}
 }
 
 func (this *Keeper) Door(ctx fiber.Ctx) error {
@@ -44,8 +50,8 @@ func (this *Keeper) Door(ctx fiber.Ctx) error {
 		return ctx.Next()
 	}
 
-	if slices.Contains(this.exemptPaths, ctx.Path()) {
-		return this.requireJSONFromPublicOrigin(ctx)
+	if index := slices.IndexFunc(this.exemptions, func(exemption Exemption) bool { return exemption.Path == ctx.Path() }); index >= 0 {
+		return this.requireJSONFromPublicOrigin(ctx, this.exemptions[index].InvalidInput)
 	}
 
 	principal, sessionIDHash, ok := this.toPrincipal(ctx)

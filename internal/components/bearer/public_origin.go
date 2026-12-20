@@ -8,9 +8,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-const invalidInputMessage = "invalid input"
-
-func (this *Keeper) requireJSONFromPublicOrigin(ctx fiber.Ctx) error {
+func (this *Keeper) requireJSONFromPublicOrigin(ctx fiber.Ctx, invalidInputMessage string) error {
 	if origin := ctx.Get(fiber.HeaderOrigin); origin != "" && origin != this.settings.PublicURL {
 		return respond.Problem(ctx, fiber.StatusForbidden, access.ForbiddenMessage)
 	}

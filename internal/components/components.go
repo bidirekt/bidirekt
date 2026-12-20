@@ -25,7 +25,7 @@ type Components struct {
 	BearerKeeper  *bearer.Keeper
 }
 
-func New(sections []breakreport.ProtocolSection, apiPathsOutsideBearerDoor []string) (*Components, error) {
+func New(sections []breakreport.ProtocolSection, apiPathsOutsideBearerDoor []bearer.Exemption) (*Components, error) {
 	settings, err := config.Read()
 	if err != nil {
 		return nil, err

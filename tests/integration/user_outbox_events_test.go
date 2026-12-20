@@ -96,21 +96,17 @@ func (this *IntegrationSuite) TestUserOutboxEvents_SetupRecordsUserCreatedWithTh
 	}}, this.userOutboxEvents())
 }
 
-func (this *IntegrationSuite) TestUserOutboxEvents_InviteRecordsUserInvitedWithThePermissionAndTheLinkID() {
+func (this *IntegrationSuite) TestUserOutboxEvents_InviteRecordsUserInvitedThenTheInviteEmailWithTheLinkID() {
 	status := this.userOutboxEventsPostAsAdmin("/users/invite", url.Values{"email": {userOutboxEventsEmail}, "permission": {"read"}})
 	this.Require().Equal(http.StatusOK, status)
 
 	var linkID int64
 	this.Require().NoError(this.Pool.QueryRow(context.Background(), `SELECT id FROM one_time_links`).Scan(&linkID))
-	this.Equal([]userOutboxEvent{{
-		Type: "user_invited",
-		Payload: map[string]any{
-			"userUuid":   this.userOutboxEventsUUIDOf(userOutboxEventsEmail),
-			"email":      userOutboxEventsEmail,
-			"permission": "read",
-			"linkId":     float64(linkID),
-		},
-	}}, this.userOutboxEvents())
+	userUUID := this.userOutboxEventsUUIDOf(userOutboxEventsEmail)
+	this.Equal([]userOutboxEvent{
+		{Type: "user_invited", Payload: map[string]any{"userUuid": userUUID, "email": userOutboxEventsEmail}},
+		{Type: "invite_email_requested", Payload: map[string]any{"userUuid": userUUID, "email": userOutboxEventsEmail, "linkId": float64(linkID)}},
+	}, this.userOutboxEvents())
 }
 
 func (this *IntegrationSuite) TestUserOutboxEvents_DeactivateAndReactivateRecordOneEventEach() {
