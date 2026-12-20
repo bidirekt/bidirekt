@@ -5,9 +5,19 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-func Register(kernel *components.Components, links []repository.Links) {
-	participantDeploymentsRepository := repository.NewParticipantDeploymentsRepository(kernel.Databases, links)
-	useCase := NewListParticipantDeploymentsUseCase(participantDeploymentsRepository, repository.NewEnvironmentRepository(kernel.Databases))
-	uiHandler := NewListParticipantDeploymentsUiHandler(useCase)
+func RegisterAPI(kernel *components.Components, links []repository.Links) {
+	apiHandler := NewListParticipantDeploymentsApiHandler(newListParticipantDeploymentsUseCase(kernel, links))
+	kernel.Server.Get("/api/list-participant-deployments", apiHandler.Handle)
+}
+
+func RegisterPages(kernel *components.Components, links []repository.Links) {
+	uiHandler := NewListParticipantDeploymentsUiHandler(newListParticipantDeploymentsUseCase(kernel, links))
 	kernel.Server.Get("/participants/:name/deployments", uiHandler.Handle)
+}
+
+func newListParticipantDeploymentsUseCase(kernel *components.Components, links []repository.Links) *ListParticipantDeploymentsUseCase {
+	return NewListParticipantDeploymentsUseCase(
+		repository.NewParticipantDeploymentsRepository(kernel.Databases, links),
+		repository.NewEnvironmentRepository(kernel.Databases),
+	)
 }

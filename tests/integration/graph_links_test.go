@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -153,4 +154,68 @@ func (this *IntegrationSuite) TestGraphLinks_ABreakingGraphCounterpartLinksTheGr
 
 	this.Contains(body, `</summary>
       <div class="cp-links"><a href="/graphs/petstore_graph">petstore_graph</a></div>`)
+}
+
+func (this *IntegrationSuite) readApiForGraphLinks(path string, into any) {
+	status, body := this.get(path)
+	this.Require().Equal(http.StatusOK, status, body)
+	this.Require().NotContains(body, `"url"`)
+	this.Require().NoError(json.Unmarshal([]byte(body), into))
+}
+
+func (this *IntegrationSuite) TestGraphLinks_TheSubgraphOverviewApiNamesTheGraphOfEachEnvironmentsDeployedVersion() {
+	this.createForGraphLinks([]string{"production", "staging"}, []string{"petstore_api"})
+	this.mustPostForGraphLinks("/api/contracts", this.publishBody("petstore_api", "1.3.0",
+		graphLinksGraphFile("petstore_legacy_graph"), contractFragment{"api.graphqls", graphLinksAPISDL}))
+	this.mustPostForGraphLinks("/api/contracts", this.publishBody("petstore_api", "1.4.0",
+		graphLinksGraphFile("petstore_graph"), contractFragment{"api.graphqls", graphLinksAPISDL}))
+	this.deployForGraphLinks("petstore_api", "1.4.0", "production")
+	this.deployForGraphLinks("petstore_api", "1.3.0", "staging")
+
+	var overview struct {
+		Links []map[string]any `json:"links"`
+	}
+	this.readApiForGraphLinks("/api/show-participant-overview?name=petstore_api", &overview)
+
+	this.ElementsMatch([]map[string]any{
+		{"environmentId": float64(1), "label": "graph petstore_graph", "graph": "petstore_graph"},
+		{"environmentId": float64(2), "label": "graph petstore_legacy_graph", "graph": "petstore_legacy_graph"},
+	}, overview.Links)
+}
+
+func (this *IntegrationSuite) TestGraphLinks_TheConsumerOverviewApiNamesTheGraphItCalls() {
+	this.createForGraphLinks([]string{"production"}, []string{"petstore_api", "petstore_web"})
+	this.mustPostForGraphLinks("/api/contracts", this.publishBody("petstore_api", "1.4.0",
+		graphLinksGraphFile("petstore_graph"), contractFragment{"api.graphqls", graphLinksAPISDL}))
+	this.mustPostForGraphLinks("/api/contracts", this.publishBody("petstore_web", "3.0.0", contractFragment{"web.yaml", graphLinksWebContract}))
+
+	var overview struct {
+		Calls []map[string]any `json:"calls"`
+	}
+	this.readApiForGraphLinks("/api/show-participant-overview?name=petstore_web", &overview)
+
+	this.Equal([]map[string]any{{"name": "petstore_graph", "registered": false, "graph": "petstore_graph"}}, overview.Calls)
+}
+
+func (this *IntegrationSuite) TestGraphLinks_TheCheckApiNamesTheGraphCounterpart() {
+	this.createForGraphLinks([]string{"production"}, []string{"petstore_api", "petstore_web"})
+	this.mustPostForGraphLinks("/api/contracts", this.publishBody("petstore_api", "1.4.0",
+		graphLinksGraphFile("petstore_graph"), contractFragment{"api.graphqls", graphLinksAPISDL}))
+	this.mustPostForGraphLinks("/api/contracts", this.publishBody("petstore_web", "3.0.0", contractFragment{"web.yaml", graphLinksWebContract}))
+	this.deployForGraphLinks("petstore_api", "1.4.0", "production")
+	this.mustPostForGraphLinks("/api/can-i-deploy", `{"participant":"petstore_web","version":"3.0.0","environment":"production"}`)
+
+	var checkID int64
+	this.Require().NoError(this.Pool.QueryRow(context.Background(), `SELECT max(id) FROM compatibility_checks`).Scan(&checkID))
+
+	var check struct {
+		Report struct {
+			Counterparts []map[string]any `json:"counterparts"`
+		} `json:"report"`
+	}
+	this.readApiForGraphLinks("/api/show-check?id="+strconv.FormatInt(checkID, 10), &check)
+
+	this.Require().Len(check.Report.Counterparts, 1)
+	this.Equal("petstore_graph", check.Report.Counterparts[0]["name"])
+	this.Equal("petstore_graph", check.Report.Counterparts[0]["graph"])
 }

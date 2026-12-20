@@ -257,3 +257,172 @@ func versionURL(participantName, version string) string {
 
 	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
 }
+
+const (
+	CompatibilityShownMessage  = "compatibility shown"
+	InvalidTabMessage          = "invalid tab"
+	InvalidEnvironmentMessage  = "invalid environment"
+	InvalidPageMessage         = "invalid page"
+	EnvironmentNotFoundMessage = "environment not found"
+	PageNotFoundMessage        = "page not found"
+)
+
+var cellStateValues = map[model.CellState]string{
+	model.CellUpToDate: "up-to-date",
+	model.CellBlocked:  "blocked",
+	model.CellReady:    "ready",
+	model.CellNotAsked: "not-asked",
+}
+
+type ShowCompatibilityResponseBody struct {
+	Message      string            `json:"message"`
+	Tab          Tab               `json:"tab"`
+	Environments []EnvironmentBody `json:"environments"`
+	Environment  *EnvironmentBody  `json:"environment"`
+	Columns      []EnvironmentBody `json:"columns"`
+	Counts       CountsBody        `json:"counts"`
+	Rows         []RowBody         `json:"rows"`
+	Page         int64             `json:"page"`
+	PageCount    int64             `json:"pageCount"`
+	Total        int               `json:"total"`
+}
+
+type EnvironmentBody struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type CountsBody struct {
+	Attention int `json:"attention"`
+	Blocked   int `json:"blocked"`
+	Ready     int `json:"ready"`
+	All       int `json:"all"`
+}
+
+type RowBody struct {
+	Participant string     `json:"participant"`
+	Version     string     `json:"version"`
+	Cells       []CellBody `json:"cells"`
+}
+
+type CellBody struct {
+	Environment    EnvironmentBody `json:"environment"`
+	State          string          `json:"state"`
+	RunningVersion string          `json:"runningVersion"`
+	DeployedAt     *time.Time      `json:"deployedAt"`
+	LatestCheck    *CheckBody      `json:"latestCheck"`
+	Breaking       BreakingBody    `json:"breaking"`
+	Report         *ReportBody     `json:"report"`
+}
+
+type CheckBody struct {
+	ID         int64     `json:"id"`
+	Deployable bool      `json:"deployable"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+type BreakingBody struct {
+	Breaks        []string `json:"breaks"`
+	NeedsDeployed []string `json:"needsDeployed"`
+}
+
+type ReportBody struct {
+	Stored       bool              `json:"stored"`
+	Breaks       int               `json:"breaks"`
+	Counterparts []CounterpartBody `json:"counterparts"`
+}
+
+type CounterpartBody struct {
+	Name       string                `json:"name"`
+	Role       model.CounterpartRole `json:"role"`
+	Version    string                `json:"version"`
+	Registered bool                  `json:"registered"`
+	Deployable bool                  `json:"deployable"`
+	Breaks     int                   `json:"breaks"`
+}
+
+func toShowCompatibilityResponseBody(tab Tab, page, pageCount int64, output ShowCompatibilityOutput) ShowCompatibilityResponseBody {
+	body := ShowCompatibilityResponseBody{
+		Message:      CompatibilityShownMessage,
+		Tab:          tab,
+		Environments: toEnvironmentBodies(output.Environments),
+		Columns:      toEnvironmentBodies(output.Columns),
+		Counts: CountsBody{
+			Attention: output.Counts[TabAttention],
+			Blocked:   output.Counts[TabBlocked],
+			Ready:     output.Counts[TabReady],
+			All:       output.Counts[TabAll],
+		},
+		Rows:      make([]RowBody, 0, len(output.Rows)),
+		Page:      page,
+		PageCount: pageCount,
+		Total:     output.Total,
+	}
+	if output.Environment != nil {
+		environment := toEnvironmentBody(*output.Environment)
+		body.Environment = &environment
+	}
+	for _, row := range output.Rows {
+		rowBody := RowBody{Participant: row.Participant.Name, Version: row.Version, Cells: make([]CellBody, 0, len(row.Cells))}
+		for _, cell := range row.Cells {
+			rowBody.Cells = append(rowBody.Cells, toCellBody(cell, output))
+		}
+		body.Rows = append(body.Rows, rowBody)
+	}
+
+	return body
+}
+
+func toCellBody(cell model.VersionState, output ShowCompatibilityOutput) CellBody {
+	body := CellBody{
+		Environment:    toEnvironmentBody(cell.Environment),
+		State:          cellStateValues[cell.ToCellState()],
+		RunningVersion: cell.RunningVersion,
+		Breaking:       BreakingBody{Breaks: []string{}, NeedsDeployed: []string{}},
+	}
+	if !cell.DeployedAt.IsZero() {
+		body.DeployedAt = &cell.DeployedAt
+	}
+	if cell.LatestCheck == nil {
+		return body
+	}
+
+	body.LatestCheck = &CheckBody{ID: cell.LatestCheck.ID, Deployable: cell.LatestCheck.Deployable, CreatedAt: cell.LatestCheck.CreatedAt}
+	breaking := output.Breaking[cell.LatestCheck.ID]
+	body.Breaking.Breaks = append(body.Breaking.Breaks, breaking.Breaks...)
+	body.Breaking.NeedsDeployed = append(body.Breaking.NeedsDeployed, breaking.NeedsDeployed...)
+	if report, opened := output.Reports[cell.LatestCheck.ID]; opened {
+		body.Report = toReportBody(report)
+	}
+
+	return body
+}
+
+func toReportBody(report breakreport.Report) *ReportBody {
+	body := &ReportBody{Stored: report.Stored, Breaks: report.Breaks, Counterparts: make([]CounterpartBody, 0, len(report.Counterparts))}
+	for _, counterpart := range report.Counterparts {
+		body.Counterparts = append(body.Counterparts, CounterpartBody{
+			Name:       counterpart.Name,
+			Role:       counterpart.Role,
+			Version:    counterpart.Version,
+			Registered: counterpart.Registered,
+			Deployable: counterpart.Deployable,
+			Breaks:     counterpart.Breaks,
+		})
+	}
+
+	return body
+}
+
+func toEnvironmentBodies(environments []model.Environment) []EnvironmentBody {
+	bodies := make([]EnvironmentBody, 0, len(environments))
+	for _, environment := range environments {
+		bodies = append(bodies, toEnvironmentBody(environment))
+	}
+
+	return bodies
+}
+
+func toEnvironmentBody(environment model.Environment) EnvironmentBody {
+	return EnvironmentBody{ID: environment.ID, Name: environment.Name}
+}

@@ -5,12 +5,15 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-func Register(kernel *components.Components) {
-	environmentRepository := repository.NewEnvironmentRepository(kernel.Databases)
-	useCase := NewCreateEnvironmentUseCase(environmentRepository)
+func RegisterAPI(kernel *components.Components) {
+	useCase := NewCreateEnvironmentUseCase(repository.NewEnvironmentRepository(kernel.Databases))
 	apiHandler := NewCreateEnvironmentApiHandler(useCase)
-	uiHandler := NewCreateEnvironmentUiHandler(useCase, kernel.SessionKeeper)
 	kernel.Server.Post("/api/environments", apiHandler.Handle)
+}
+
+func RegisterPages(kernel *components.Components) {
+	useCase := NewCreateEnvironmentUseCase(repository.NewEnvironmentRepository(kernel.Databases))
+	uiHandler := NewCreateEnvironmentUiHandler(useCase, kernel.SessionKeeper)
 	kernel.Server.Get("/environments/new-environment", uiHandler.ShowForm)
 	kernel.Server.Post("/environments/new-environment", uiHandler.Create)
 }

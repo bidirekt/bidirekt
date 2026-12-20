@@ -201,7 +201,7 @@ deps:
     canUse: [fiber]
   feature_list_participant_pages:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
-    canUse: [fiber]
+    canUse: [fiber, guregu_null]
   feature_list_user_api_keys:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
     canUse: [fiber, guregu_null]
@@ -240,10 +240,10 @@ deps:
     canUse: [fiber]
   feature_show_participant_overview:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
-    canUse: [fiber]
+    canUse: [fiber, guregu_null]
   feature_show_participant_versions:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
-    canUse: [fiber]
+    canUse: [fiber, guregu_null]
   feature_show_contract_version:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
@@ -264,16 +264,16 @@ deps:
     canUse: [fiber, guregu_null]
   feature_list_participant_checks:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
-    canUse: [fiber]
+    canUse: [fiber, guregu_null]
   feature_show_environment:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
-    canUse: [fiber]
+    canUse: [fiber, guregu_null]
   feature_list_environment_deployments:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
-    canUse: [fiber]
+    canUse: [fiber, guregu_null]
   feature_list_environment_checks:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
-    canUse: [fiber]
+    canUse: [fiber, guregu_null]
 
   feature_list_environment_pages:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]

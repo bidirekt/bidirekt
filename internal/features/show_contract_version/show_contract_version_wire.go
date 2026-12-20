@@ -86,3 +86,85 @@ func toLines(content string) []string {
 
 	return lines
 }
+
+const (
+	ContractVersionShownMessage    = "contract version shown"
+	InvalidNameMessage             = "invalid name"
+	InvalidVersionMessage          = "invalid version"
+	ContractVersionNotFoundMessage = "contract version not found"
+)
+
+var versionStateValues = map[model.VersionPageState]string{
+	model.VersionDeployedNow: "deployed-now",
+	model.VersionBlocked:     "blocked",
+	model.VersionReady:       "ready",
+	model.VersionNotDeployed: "not-deployed",
+	model.VersionNotAsked:    "not-asked",
+}
+
+type ShowContractVersionResponseBody struct {
+	Message     string               `json:"message"`
+	Participant string               `json:"participant"`
+	Version     string               `json:"version"`
+	PublishedAt time.Time            `json:"publishedAt"`
+	Newest      bool                 `json:"newest"`
+	Files       []model.ContractFile `json:"files"`
+	States      []StateBody          `json:"states"`
+}
+
+type StateBody struct {
+	Environment    EnvironmentBody `json:"environment"`
+	State          string          `json:"state"`
+	RunningVersion string          `json:"runningVersion"`
+	DeployedAt     *time.Time      `json:"deployedAt"`
+	LatestCheck    *CheckBody      `json:"latestCheck"`
+	Breaking       BreakingBody    `json:"breaking"`
+}
+
+type EnvironmentBody struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type CheckBody struct {
+	ID         int64     `json:"id"`
+	Deployable bool      `json:"deployable"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+type BreakingBody struct {
+	Breaks        []string `json:"breaks"`
+	NeedsDeployed []string `json:"needsDeployed"`
+}
+
+func toShowContractVersionResponseBody(output ShowContractVersionOutput) ShowContractVersionResponseBody {
+	contractVersion := output.ContractVersion
+	body := ShowContractVersionResponseBody{
+		Message:     ContractVersionShownMessage,
+		Participant: contractVersion.ParticipantName,
+		Version:     contractVersion.Version,
+		PublishedAt: contractVersion.CreatedAt,
+		Newest:      contractVersion.Newest,
+		Files:       append([]model.ContractFile{}, contractVersion.Files...),
+		States:      make([]StateBody, 0, len(output.States)),
+	}
+	for _, state := range output.States {
+		stateBody := StateBody{
+			Environment:    EnvironmentBody{ID: state.Environment.ID, Name: state.Environment.Name},
+			State:          versionStateValues[state.ToVersionPageState()],
+			RunningVersion: state.RunningVersion,
+			Breaking:       BreakingBody{Breaks: []string{}, NeedsDeployed: []string{}},
+		}
+		if !state.DeployedAt.IsZero() {
+			stateBody.DeployedAt = &state.DeployedAt
+		}
+		if state.LatestCheck != nil {
+			stateBody.LatestCheck = &CheckBody{ID: state.LatestCheck.ID, Deployable: state.LatestCheck.Deployable, CreatedAt: state.LatestCheck.CreatedAt}
+			stateBody.Breaking.Breaks = append(stateBody.Breaking.Breaks, output.Breaking[state.LatestCheck.ID].Breaks...)
+			stateBody.Breaking.NeedsDeployed = append(stateBody.Breaking.NeedsDeployed, output.Breaking[state.LatestCheck.ID].NeedsDeployed...)
+		}
+		body.States = append(body.States, stateBody)
+	}
+
+	return body
+}

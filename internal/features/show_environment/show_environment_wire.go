@@ -7,6 +7,7 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 )
 
 const (
@@ -69,4 +70,67 @@ func versionURL(participantName, version string) string {
 	}
 
 	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
+}
+
+const (
+	EnvironmentShownMessage    = "environment shown"
+	InvalidIDMessage           = "invalid id"
+	InvalidPageMessage         = "invalid page"
+	EnvironmentNotFoundMessage = "environment not found"
+	PageNotFoundMessage        = "page not found"
+)
+
+type ShowEnvironmentResponseBody struct {
+	Message     string          `json:"message"`
+	Environment EnvironmentBody `json:"environment"`
+	Blocked     int             `json:"blocked"`
+	Name        string          `json:"name"`
+	Running     []RunningBody   `json:"running"`
+	Page        int64           `json:"page"`
+	PageCount   int64           `json:"pageCount"`
+	Total       int             `json:"total"`
+}
+
+type EnvironmentBody struct {
+	ID             int64     `json:"id"`
+	Name           string    `json:"name"`
+	Running        int       `json:"running"`
+	LastDeployedAt null.Time `json:"lastDeployedAt"`
+	Deployments    int       `json:"deployments"`
+	Checks         int       `json:"checks"`
+}
+
+type RunningBody struct {
+	Participant string    `json:"participant"`
+	Version     string    `json:"version"`
+	DeployedAt  time.Time `json:"deployedAt"`
+}
+
+func toShowEnvironmentResponseBody(input ShowEnvironmentInput, pageCount int64, output ShowEnvironmentOutput) ShowEnvironmentResponseBody {
+	body := ShowEnvironmentResponseBody{
+		Message:     EnvironmentShownMessage,
+		Environment: toEnvironmentBody(output.Header),
+		Blocked:     output.Blocked,
+		Name:        input.Name,
+		Running:     make([]RunningBody, 0, len(output.Running)),
+		Page:        input.Page,
+		PageCount:   pageCount,
+		Total:       output.Total,
+	}
+	for _, deployment := range output.Running {
+		body.Running = append(body.Running, RunningBody{Participant: deployment.Participant.Name, Version: deployment.Version, DeployedAt: deployment.DeployedAt})
+	}
+
+	return body
+}
+
+func toEnvironmentBody(header *model.EnvironmentHeader) EnvironmentBody {
+	return EnvironmentBody{
+		ID:             header.Environment.ID,
+		Name:           header.Environment.Name,
+		Running:        header.Running,
+		LastDeployedAt: header.LastDeployedAt,
+		Deployments:    header.Deployments,
+		Checks:         header.Checks,
+	}
 }

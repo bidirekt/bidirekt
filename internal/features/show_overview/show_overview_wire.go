@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"time"
 
 	"github.com/bidirekt/bidirekt/internal/model"
 )
@@ -238,4 +239,107 @@ func formatCount(count int) string {
 	}
 
 	return digits
+}
+
+const OverviewShownMessage = "overview shown"
+
+type ShowOverviewResponseBody struct {
+	Message       string                `json:"message"`
+	Empty         bool                  `json:"empty"`
+	Numbers       OverviewNumbersBody   `json:"numbers"`
+	Published     bool                  `json:"published"`
+	Stuck         int                   `json:"stuck"`
+	Blocked       []BlockedVersionBody  `json:"blocked"`
+	Flow          []FlowEnvironmentBody `json:"flow"`
+	Days          []OverviewDayBody     `json:"days"`
+	WouldBeBroken int                   `json:"wouldBeBroken"`
+}
+
+type OverviewNumbersBody struct {
+	Participants      int `json:"participants"`
+	NeverPublished    int `json:"neverPublished"`
+	Environments      int `json:"environments"`
+	VersionsPublished int `json:"versionsPublished"`
+	ChecksThisMonth   int `json:"checksThisMonth"`
+}
+
+type BlockedVersionBody struct {
+	Participant string       `json:"participant"`
+	Version     string       `json:"version"`
+	Environment string       `json:"environment"`
+	CheckID     int64        `json:"checkId"`
+	Breaking    BreakingBody `json:"breaking"`
+}
+
+type BreakingBody struct {
+	Breaks        []string `json:"breaks"`
+	NeedsDeployed []string `json:"needsDeployed"`
+}
+
+type FlowEnvironmentBody struct {
+	Environment EnvironmentBody `json:"environment"`
+	Running     int             `json:"running"`
+	Blocked     int             `json:"blocked"`
+	Ready       int             `json:"ready"`
+}
+
+type EnvironmentBody struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type OverviewDayBody struct {
+	Day         time.Time `json:"day"`
+	Deployable  int       `json:"deployable"`
+	Blocked     int       `json:"blocked"`
+	Deployments int       `json:"deployments"`
+}
+
+func toShowOverviewResponseBody(output ShowOverviewOutput) ShowOverviewResponseBody {
+	body := ShowOverviewResponseBody{
+		Message: OverviewShownMessage,
+		Empty:   output.Status == BrokerEmpty,
+		Numbers: OverviewNumbersBody{
+			Participants:      output.Numbers.Participants,
+			NeverPublished:    output.Numbers.NeverPublished,
+			Environments:      output.Numbers.Environments,
+			VersionsPublished: output.Numbers.VersionsPublished,
+			ChecksThisMonth:   output.Numbers.ChecksThisMonth,
+		},
+		Published:     output.Published,
+		Stuck:         output.Stuck,
+		Blocked:       make([]BlockedVersionBody, 0, len(output.Blocked)),
+		Flow:          make([]FlowEnvironmentBody, 0, len(output.Flow)),
+		Days:          make([]OverviewDayBody, 0, len(output.Days)),
+		WouldBeBroken: output.WouldBeBroken,
+	}
+	for _, blocked := range output.Blocked {
+		body.Blocked = append(body.Blocked, BlockedVersionBody{
+			Participant: blocked.Participant,
+			Version:     blocked.Version,
+			Environment: blocked.Environment,
+			CheckID:     blocked.CheckID,
+			Breaking:    toBreakingBody(blocked.Breaking),
+		})
+	}
+	for _, environment := range output.Flow {
+		body.Flow = append(body.Flow, FlowEnvironmentBody{
+			Environment: EnvironmentBody{ID: environment.Environment.ID, Name: environment.Environment.Name},
+			Running:     environment.Running,
+			Blocked:     environment.Blocked,
+			Ready:       environment.Ready,
+		})
+	}
+	for _, day := range output.Days {
+		body.Days = append(body.Days, OverviewDayBody{Day: day.Day, Deployable: day.Deployable, Blocked: day.Blocked, Deployments: day.Deployments})
+	}
+
+	return body
+}
+
+func toBreakingBody(breaking model.BlockingCounterparts) BreakingBody {
+	return BreakingBody{
+		Breaks:        append([]string{}, breaking.Breaks...),
+		NeedsDeployed: append([]string{}, breaking.NeedsDeployed...),
+	}
 }

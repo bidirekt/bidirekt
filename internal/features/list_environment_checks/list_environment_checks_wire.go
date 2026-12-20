@@ -3,9 +3,11 @@ package list_environment_checks
 import (
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 )
 
 const (
@@ -83,4 +85,88 @@ func versionURL(participantName, version string) string {
 	}
 
 	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
+}
+
+const (
+	EnvironmentChecksListedMessage = "environment checks listed"
+	InvalidIDMessage               = "invalid id"
+	InvalidTabMessage              = "invalid tab"
+	InvalidPageMessage             = "invalid page"
+	EnvironmentNotFoundMessage     = "environment not found"
+	PageNotFoundMessage            = "page not found"
+)
+
+type ListEnvironmentChecksResponseBody struct {
+	Message     string          `json:"message"`
+	Environment EnvironmentBody `json:"environment"`
+	Blocked     int             `json:"blocked"`
+	Tab         Tab             `json:"tab"`
+	Name        string          `json:"name"`
+	Checks      []CheckBody     `json:"checks"`
+	Page        int64           `json:"page"`
+	PageCount   int64           `json:"pageCount"`
+	Total       int             `json:"total"`
+}
+
+type EnvironmentBody struct {
+	ID             int64     `json:"id"`
+	Name           string    `json:"name"`
+	Running        int       `json:"running"`
+	LastDeployedAt null.Time `json:"lastDeployedAt"`
+	Deployments    int       `json:"deployments"`
+	Checks         int       `json:"checks"`
+}
+
+type CheckBody struct {
+	ID          int64        `json:"id"`
+	Participant string       `json:"participant"`
+	Version     string       `json:"version"`
+	Deployable  bool         `json:"deployable"`
+	CreatedAt   time.Time    `json:"createdAt"`
+	Breaking    BreakingBody `json:"breaking"`
+}
+
+type BreakingBody struct {
+	Breaks        []string `json:"breaks"`
+	NeedsDeployed []string `json:"needsDeployed"`
+}
+
+func toListEnvironmentChecksResponseBody(input ListEnvironmentChecksInput, pageCount int64, output ListEnvironmentChecksOutput) ListEnvironmentChecksResponseBody {
+	body := ListEnvironmentChecksResponseBody{
+		Message:     EnvironmentChecksListedMessage,
+		Environment: toEnvironmentBody(output.Header),
+		Blocked:     output.Blocked,
+		Tab:         input.Tab,
+		Name:        input.Name,
+		Checks:      make([]CheckBody, 0, len(output.Checks)),
+		Page:        input.Page,
+		PageCount:   pageCount,
+		Total:       output.Total,
+	}
+	for _, listed := range output.Checks {
+		body.Checks = append(body.Checks, CheckBody{
+			ID:          listed.Check.ID,
+			Participant: listed.Check.ParticipantName,
+			Version:     listed.Check.Version,
+			Deployable:  listed.Check.Deployable,
+			CreatedAt:   listed.Check.CreatedAt,
+			Breaking: BreakingBody{
+				Breaks:        append([]string{}, listed.Breaking.Breaks...),
+				NeedsDeployed: append([]string{}, listed.Breaking.NeedsDeployed...),
+			},
+		})
+	}
+
+	return body
+}
+
+func toEnvironmentBody(header *model.EnvironmentHeader) EnvironmentBody {
+	return EnvironmentBody{
+		ID:             header.Environment.ID,
+		Name:           header.Environment.Name,
+		Running:        header.Running,
+		LastDeployedAt: header.LastDeployedAt,
+		Deployments:    header.Deployments,
+		Checks:         header.Checks,
+	}
 }

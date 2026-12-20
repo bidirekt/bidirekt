@@ -7,6 +7,7 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 )
 
 const (
@@ -76,4 +77,90 @@ func versionURL(participantName, version string) string {
 	}
 
 	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
+}
+
+const (
+	ParticipantDeploymentsListedMessage = "participant deployments listed"
+	InvalidNameMessage                  = "invalid name"
+	InvalidEnvironmentMessage           = "invalid environment"
+	InvalidPageMessage                  = "invalid page"
+	ParticipantNotFoundMessage          = "participant not found"
+	EnvironmentNotFoundMessage          = "environment not found"
+	PageNotFoundMessage                 = "page not found"
+)
+
+type ListParticipantDeploymentsResponseBody struct {
+	Message      string            `json:"message"`
+	Participant  ParticipantBody   `json:"participant"`
+	Environments []EnvironmentBody `json:"environments"`
+	Environment  *EnvironmentBody  `json:"environment"`
+	Deployments  []DeploymentBody  `json:"deployments"`
+	Page         int64             `json:"page"`
+	PageCount    int64             `json:"pageCount"`
+	Total        int               `json:"total"`
+}
+
+type ParticipantBody struct {
+	Name          string      `json:"name"`
+	LatestVersion null.String `json:"latestVersion"`
+	PublishedAt   null.Time   `json:"publishedAt"`
+	Calls         int         `json:"calls"`
+	CalledBy      int         `json:"calledBy"`
+	Environments  int         `json:"environments"`
+	Versions      int         `json:"versions"`
+	Deployments   int         `json:"deployments"`
+	Checks        int         `json:"checks"`
+}
+
+type EnvironmentBody struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type DeploymentBody struct {
+	ID          int64           `json:"id"`
+	Version     string          `json:"version"`
+	Environment EnvironmentBody `json:"environment"`
+	Rollback    bool            `json:"rollback"`
+	DeployedAt  time.Time       `json:"deployedAt"`
+}
+
+func toListParticipantDeploymentsResponseBody(page, pageCount int64, output ListParticipantDeploymentsOutput) ListParticipantDeploymentsResponseBody {
+	header := output.Header
+	body := ListParticipantDeploymentsResponseBody{
+		Message: ParticipantDeploymentsListedMessage,
+		Participant: ParticipantBody{
+			Name:          header.Participant.Name,
+			LatestVersion: header.LatestVersion,
+			PublishedAt:   header.PublishedAt,
+			Calls:         header.Calls,
+			CalledBy:      header.CalledBy,
+			Environments:  header.Environments,
+			Versions:      header.Versions,
+			Deployments:   header.Deployments,
+			Checks:        header.Checks,
+		},
+		Environments: make([]EnvironmentBody, 0, len(output.Environments)),
+		Deployments:  make([]DeploymentBody, 0, len(output.Deployments)),
+		Page:         page,
+		PageCount:    pageCount,
+		Total:        output.Total,
+	}
+	for _, environment := range output.Environments {
+		body.Environments = append(body.Environments, EnvironmentBody{ID: environment.ID, Name: environment.Name})
+	}
+	if output.Environment != nil {
+		body.Environment = &EnvironmentBody{ID: output.Environment.ID, Name: output.Environment.Name}
+	}
+	for _, deployment := range output.Deployments {
+		body.Deployments = append(body.Deployments, DeploymentBody{
+			ID:          deployment.ID,
+			Version:     deployment.Version,
+			Environment: EnvironmentBody{ID: deployment.Environment.ID, Name: deployment.Environment.Name},
+			Rollback:    deployment.Rollback,
+			DeployedAt:  deployment.DeployedAt,
+		})
+	}
+
+	return body
 }

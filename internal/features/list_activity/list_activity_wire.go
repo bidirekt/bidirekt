@@ -142,3 +142,86 @@ func versionURL(participantName, version string) string {
 
 	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
 }
+
+const (
+	ActivityListedMessage      = "activity listed"
+	InvalidTypeMessage         = "invalid type"
+	InvalidEnvironmentMessage  = "invalid environment"
+	InvalidPageMessage         = "invalid page"
+	EnvironmentNotFoundMessage = "environment not found"
+	PageNotFoundMessage        = "page not found"
+)
+
+type ListActivityResponseBody struct {
+	Message      string            `json:"message"`
+	Type         Type              `json:"type"`
+	Environments []EnvironmentBody `json:"environments"`
+	Environment  *EnvironmentBody  `json:"environment"`
+	Events       []EventBody       `json:"events"`
+	Page         int64             `json:"page"`
+	PageCount    int64             `json:"pageCount"`
+	Total        int               `json:"total"`
+}
+
+type EnvironmentBody struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type EventBody struct {
+	Kind        model.ActivityKind `json:"kind"`
+	ID          int64              `json:"id"`
+	At          time.Time          `json:"at"`
+	Participant string             `json:"participant"`
+	Version     string             `json:"version"`
+	Environment EnvironmentBody    `json:"environment"`
+	Deployable  bool               `json:"deployable"`
+	RolledBack  bool               `json:"rolledBack"`
+	Breaking    BreakingBody       `json:"breaking"`
+}
+
+type BreakingBody struct {
+	Breaks        []string `json:"breaks"`
+	NeedsDeployed []string `json:"needsDeployed"`
+}
+
+func toListActivityResponseBody(activityType Type, page, pageCount int64, output ListActivityOutput) ListActivityResponseBody {
+	body := ListActivityResponseBody{
+		Message:      ActivityListedMessage,
+		Type:         activityType,
+		Environments: make([]EnvironmentBody, 0, len(output.Environments)),
+		Events:       make([]EventBody, 0, len(output.Events)),
+		Page:         page,
+		PageCount:    pageCount,
+		Total:        output.Total,
+	}
+	for _, environment := range output.Environments {
+		body.Environments = append(body.Environments, toEnvironmentBody(environment))
+	}
+	if output.Environment != nil {
+		environment := toEnvironmentBody(*output.Environment)
+		body.Environment = &environment
+	}
+	for _, listed := range output.Events {
+		body.Events = append(body.Events, EventBody{
+			Kind:        listed.Event.Kind,
+			ID:          listed.Event.ID,
+			At:          listed.Event.At,
+			Participant: listed.Event.Participant.Name,
+			Version:     listed.Event.Version,
+			Environment: toEnvironmentBody(listed.Event.Environment),
+			Deployable:  listed.Event.Deployable,
+			RolledBack:  listed.Event.RolledBack,
+			Breaking: BreakingBody{
+				Breaks:        append([]string{}, listed.Breaking.Breaks...),
+				NeedsDeployed: append([]string{}, listed.Breaking.NeedsDeployed...),
+			},
+		})
+	}
+
+	return body
+}
+
+func toEnvironmentBody(environment model.Environment) EnvironmentBody {
+	return EnvironmentBody{ID: environment.ID, Name: environment.Name}
+}

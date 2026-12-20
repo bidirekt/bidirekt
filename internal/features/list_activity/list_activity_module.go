@@ -5,12 +5,20 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-func Register(kernel *components.Components) {
-	useCase := NewListActivityUseCase(
+func RegisterAPI(kernel *components.Components) {
+	apiHandler := NewListActivityApiHandler(newListActivityUseCase(kernel))
+	kernel.Server.Get("/api/list-activity", apiHandler.Handle)
+}
+
+func RegisterPages(kernel *components.Components) {
+	uiHandler := NewListActivityUiHandler(newListActivityUseCase(kernel))
+	kernel.Server.Get("/activity", uiHandler.Handle)
+}
+
+func newListActivityUseCase(kernel *components.Components) *ListActivityUseCase {
+	return NewListActivityUseCase(
 		repository.NewActivityRepository(kernel.Databases),
 		repository.NewEnvironmentRepository(kernel.Databases),
 		repository.NewCompatibilityRepository(kernel.Databases),
 	)
-	uiHandler := NewListActivityUiHandler(useCase)
-	kernel.Server.Get("/activity", uiHandler.Handle)
 }

@@ -151,7 +151,7 @@ func (this *IntegrationSuite) getFromProbeCheckPage(path string) string {
 		access.GrantPrincipal(ctx, access.Principal{UserID: this.adminID, Email: suiteAdminEmail, Permission: model.PermissionRead})
 		return ctx.Next()
 	})
-	show_check.Register(
+	show_check.RegisterPages(
 		&components.Components{Server: server, Databases: this.Components.Databases},
 		breakreport.NewReader([]breakreport.ProtocolSection{checkSectionsProbe{}, restbreakreport.New()}),
 		nil,

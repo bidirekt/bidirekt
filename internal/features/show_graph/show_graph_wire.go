@@ -73,3 +73,63 @@ func versionURL(participantName, version string) string {
 
 	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
 }
+
+const (
+	GraphShownMessage    = "graph shown"
+	InvalidNameMessage   = "invalid name"
+	GraphNotFoundMessage = "graph not found"
+)
+
+type ShowGraphResponseBody struct {
+	Message      string                    `json:"message"`
+	Name         string                    `json:"name"`
+	Environments []ComposedEnvironmentBody `json:"environments"`
+}
+
+type ComposedEnvironmentBody struct {
+	Environment EnvironmentBody `json:"environment"`
+	Members     []MemberBody    `json:"members"`
+	LeftOut     []LeftOutBody   `json:"leftOut"`
+	Errors      []string        `json:"errors"`
+}
+
+type EnvironmentBody struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type MemberBody struct {
+	Participant string `json:"participant"`
+	Version     string `json:"version"`
+}
+
+type LeftOutBody struct {
+	RootField  string `json:"rootField"`
+	Coordinate string `json:"coordinate"`
+	Cause      string `json:"cause"`
+}
+
+func toShowGraphResponseBody(output ShowGraphOutput) ShowGraphResponseBody {
+	body := ShowGraphResponseBody{
+		Message:      GraphShownMessage,
+		Name:         output.Name,
+		Environments: make([]ComposedEnvironmentBody, 0, len(output.Environments)),
+	}
+	for _, composed := range output.Environments {
+		environment := ComposedEnvironmentBody{
+			Environment: EnvironmentBody{ID: composed.Environment.ID, Name: composed.Environment.Name},
+			Members:     make([]MemberBody, 0, len(composed.Members)),
+			LeftOut:     make([]LeftOutBody, 0, len(composed.LeftOut)),
+			Errors:      append([]string{}, composed.Errors...),
+		}
+		for _, member := range composed.Members {
+			environment.Members = append(environment.Members, MemberBody{Participant: member.ParticipantName, Version: member.Version})
+		}
+		for _, leftOut := range composed.LeftOut {
+			environment.LeftOut = append(environment.LeftOut, LeftOutBody{RootField: leftOut.RootField, Coordinate: leftOut.Coordinate, Cause: leftOut.Cause})
+		}
+		body.Environments = append(body.Environments, environment)
+	}
+
+	return body
+}

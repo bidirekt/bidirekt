@@ -62,3 +62,54 @@ func newListEnvironmentPagesPage(output ListEnvironmentPagesOutput, pager pages.
 func participantURL(participantName string) string {
 	return "/participants/" + url.PathEscape(participantName)
 }
+
+const (
+	EnvironmentsListedMessage = "environments listed"
+	InvalidPageMessage        = "invalid page"
+	PageNotFoundMessage       = "page not found"
+)
+
+type ListEnvironmentPagesResponseBody struct {
+	Message      string            `json:"message"`
+	Environments []EnvironmentBody `json:"environments"`
+	Page         int64             `json:"page"`
+	PageCount    int64             `json:"pageCount"`
+	Total        int               `json:"total"`
+}
+
+type EnvironmentBody struct {
+	ID             int64               `json:"id"`
+	Name           string              `json:"name"`
+	Position       int                 `json:"position"`
+	Running        int                 `json:"running"`
+	LastDeployment *LastDeploymentBody `json:"lastDeployment"`
+}
+
+type LastDeploymentBody struct {
+	Participant string    `json:"participant"`
+	DeployedAt  time.Time `json:"deployedAt"`
+}
+
+func toListEnvironmentPagesResponseBody(page, pageCount int64, output ListEnvironmentPagesOutput) ListEnvironmentPagesResponseBody {
+	body := ListEnvironmentPagesResponseBody{
+		Message:      EnvironmentsListedMessage,
+		Environments: make([]EnvironmentBody, 0, len(output.Environments)),
+		Page:         page,
+		PageCount:    pageCount,
+		Total:        output.Total,
+	}
+	for index, environment := range output.Environments {
+		environmentBody := EnvironmentBody{
+			ID:       environment.ID,
+			Name:     environment.Name,
+			Position: pages.Offset(page) + index + 1,
+			Running:  environment.Running,
+		}
+		if last := environment.LastDeployment; last != nil {
+			environmentBody.LastDeployment = &LastDeploymentBody{Participant: last.Participant.Name, DeployedAt: last.DeployedAt}
+		}
+		body.Environments = append(body.Environments, environmentBody)
+	}
+
+	return body
+}
