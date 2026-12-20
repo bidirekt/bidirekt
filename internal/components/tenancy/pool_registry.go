@@ -32,6 +32,7 @@ type tenantPool struct {
 type poolRegistry struct {
 	clock     Clock
 	firstOpen FirstOpen
+	forget    func(tenantID string)
 
 	mutex   sync.Mutex
 	current map[string]*tenantPool
@@ -41,10 +42,11 @@ type poolRegistry struct {
 	stopped chan struct{}
 }
 
-func newPoolRegistry(firstOpen FirstOpen, clock Clock) *poolRegistry {
+func newPoolRegistry(firstOpen FirstOpen, clock Clock, forget func(tenantID string)) *poolRegistry {
 	registry := &poolRegistry{
 		clock:     clock,
 		firstOpen: firstOpen,
+		forget:    forget,
 		current:   map[string]*tenantPool{},
 		stop:      make(chan struct{}),
 		stopped:   make(chan struct{}),
@@ -84,7 +86,7 @@ func (this *poolRegistry) open(ctx context.Context, tenantID string, entry *tena
 	openCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), firstOpenTimeout)
 	defer cancel()
 
-	pool, err := this.openPool(openCtx, entry.connection)
+	pool, err := this.openPool(openCtx, tenantID, entry)
 	if err != nil {
 		err = fmt.Errorf("failed to open the database of tenant %s: %w", tenantID, err)
 	}
@@ -99,8 +101,8 @@ func (this *poolRegistry) open(ctx context.Context, tenantID string, entry *tena
 	close(entry.opened)
 }
 
-func (this *poolRegistry) openPool(ctx context.Context, connection connection) (*pgxpool.Pool, error) {
-	poolConfig, err := connection.toPoolConfig()
+func (this *poolRegistry) openPool(ctx context.Context, tenantID string, entry *tenantPool) (*pgxpool.Pool, error) {
+	poolConfig, err := entry.connection.toPoolConfig(func() { this.authFailed(tenantID, entry) })
 	if err != nil {
 		return nil, err
 	}
@@ -135,6 +137,19 @@ func (this *poolRegistry) retire(tenantID string) {
 	defer this.mutex.Unlock()
 
 	this.retireLocked(tenantID)
+}
+
+func (this *poolRegistry) authFailed(tenantID string, entry *tenantPool) {
+	this.mutex.Lock()
+	retiring := isOpened(entry) && this.current[tenantID] == entry
+	if retiring {
+		this.retireLocked(tenantID)
+	}
+	this.mutex.Unlock()
+
+	if retiring {
+		this.forget(tenantID)
+	}
 }
 
 func (this *poolRegistry) retireLocked(tenantID string) {

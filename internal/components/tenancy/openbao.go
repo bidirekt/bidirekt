@@ -24,7 +24,7 @@ func NewOpenBaoWithClock(settings config.OpenBao, firstOpen FirstOpen, clock Clo
 		return nil, err
 	}
 
-	return &OpenBao{secrets: secrets, pools: newPoolRegistry(firstOpen, clock)}, nil
+	return &OpenBao{secrets: secrets, pools: newPoolRegistry(firstOpen, clock, secrets.forget)}, nil
 }
 
 func (this *OpenBao) Pool(ctx context.Context) (*pgxpool.Pool, error) {
@@ -38,28 +38,13 @@ func (this *OpenBao) Pool(ctx context.Context) (*pgxpool.Pool, error) {
 	}
 
 	pool, err := this.poolFor(ctx, tenantID)
-	if err == nil && authenticates(ctx, pool) {
-		return pool, nil
-	}
-	if err != nil && !isAuthenticationFailure(err) {
-		return nil, err
+	if err == nil || !isAuthenticationFailure(err) {
+		return pool, err
 	}
 
 	this.secrets.forget(tenantID)
-	this.pools.retire(tenantID)
 
 	return this.poolFor(ctx, tenantID)
-}
-
-// authenticates is false only when the pool cannot open a connection with its password, as after the database changed it.
-func authenticates(ctx context.Context, pool *pgxpool.Pool) bool {
-	connection, err := pool.Acquire(ctx)
-	if err != nil {
-		return !isAuthenticationFailure(err)
-	}
-	connection.Release()
-
-	return true
 }
 
 func (this *OpenBao) poolFor(ctx context.Context, tenantID string) (*pgxpool.Pool, error) {

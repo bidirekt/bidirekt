@@ -164,6 +164,18 @@ func (this *MultiTenantSuite) TestMultiTenant_RegistersNeitherSetupNorGenerateLi
 	}
 }
 
+func (this *MultiTenantSuite) TestMultiTenant_RefusesAnonymousSetupAndGenerateLinkAsUnauthenticated() {
+	for _, path := range []string{"/api/setup", "/api/generate-link"} {
+		this.Run(path, func() {
+			status, header, body := this.post(this.Components, path, "", `{"email":"ana@x.com","password":"ana-correct-horse","uuid":"00000000-0000-0000-0000-000000000000"}`)
+
+			this.Equal(http.StatusUnauthorized, status, body)
+			this.JSONEq(`{"message":"unauthenticated"}`, body)
+			this.Equal("Bearer", header.Get("WWW-Authenticate"))
+		})
+	}
+}
+
 func (this *MultiTenantSuite) TestMultiTenant_KeepsTheLivenessCheck() {
 	status, _, _ := this.get(this.Components, "/livez", "")
 

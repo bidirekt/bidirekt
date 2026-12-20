@@ -13,6 +13,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/components/config"
 	"github.com/bidirekt/bidirekt/internal/components/tenancy"
 	"github.com/bidirekt/bidirekt/internal/components/tenant"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/openbao/openbao/api/v2"
 	"github.com/stretchr/testify/suite"
@@ -32,6 +33,7 @@ const (
 	unknownTenant    = "11111111-2222-4333-8444-555555555555"
 	cachedTenant     = "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
 	rotatingTenant   = "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918"
+	lateTenant       = "3f2e1d0c-9b8a-4766-8554-4433221100ff"
 	rotatingUser     = "rotating"
 	rotatingFirst    = "rotating-first-s3cr3t"
 	rotatingSecond   = "rotating-second-s3cr3t"
@@ -356,10 +358,17 @@ func (this *OpenBaoSuite) TestPool_OpensANewPoolWhenTheDatabaseChangedTheWarmPoo
 	databases := this.newOpenBao(noMigration)
 	warm, err := databases.Pool(tenant.With(context.Background(), rotatingTenant))
 	this.Require().NoError(err)
+	held, err := warm.Acquire(context.Background())
+	this.Require().NoError(err)
+	defer held.Release()
 
 	this.adminExec("ALTER ROLE " + rotatingUser + " PASSWORD '" + rotatingSecond + "'")
-	warm.Reset()
 	this.storeConnectionAs(rotatingTenant, "rotating", this.postgresPort, rotatingUser, rotatingSecond)
+	_, err = warm.Exec(context.Background(), "SELECT 1")
+	var postgresErr *pgconn.PgError
+	this.Require().ErrorAs(err, &postgresErr)
+	this.Equal("28P01", postgresErr.Code)
+
 	pool, err := databases.Pool(tenant.With(context.Background(), rotatingTenant))
 
 	this.Require().NoError(err)
@@ -424,6 +433,23 @@ func (this *OpenBaoSuite) TestPool_ServesTheSecretFromCacheForFiveMinutes() {
 	this.Require().NoError(err)
 	this.NotSame(first, read)
 	this.Equal("globex", this.currentDatabase(read))
+}
+
+func (this *OpenBaoSuite) TestPool_RefusesAnUnknownTenantFromCacheForOneMinute() {
+	clock := newFakeClock()
+	databases := this.newOpenBaoOn(clock, this.settings)
+	_, err := databases.Pool(tenant.With(context.Background(), lateTenant))
+	this.Require().ErrorIs(err, tenant.ErrUnknown)
+
+	this.storeConnection(lateTenant, "acme", this.postgresPort, postgresPassword)
+	clock.advance(time.Minute - time.Second)
+	_, err = databases.Pool(tenant.With(context.Background(), lateTenant))
+	this.Require().ErrorIs(err, tenant.ErrUnknown)
+
+	clock.advance(time.Second)
+	pool, err := databases.Pool(tenant.With(context.Background(), lateTenant))
+	this.Require().NoError(err)
+	this.Equal("acme", this.currentDatabase(pool))
 }
 
 func (this *OpenBaoSuite) TestSecrets_RenewsTheAppRoleTokenHalfwayThroughItsLease() {

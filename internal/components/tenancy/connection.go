@@ -1,6 +1,7 @@
 package tenancy
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -8,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -43,7 +45,7 @@ func connectionFromSecretData(data map[string]any) (connection, error) {
 	return connection, nil
 }
 
-func (this connection) toPoolConfig() (*pgxpool.Config, error) {
+func (this connection) toPoolConfig(onAuthFailure func()) (*pgxpool.Config, error) {
 	connectionURL := url.URL{
 		Scheme:   "postgres",
 		User:     url.UserPassword(this.user, this.password),
@@ -60,9 +62,31 @@ func (this connection) toPoolConfig() (*pgxpool.Config, error) {
 	poolConfig.MinConns = 0
 	poolConfig.MaxConns = tenantPoolMaxConns
 	poolConfig.MaxConnIdleTime = tenantPoolMaxConnIdleTime
+	poolConfig.ConnConfig.Tracer = authFailureTracer{onAuthFailure: onAuthFailure}
 
 	return poolConfig, nil
 }
+
+// authFailureTracer sees every new connection of a pool, including those a query opens, which no pool hook does.
+type authFailureTracer struct {
+	onAuthFailure func()
+}
+
+func (this authFailureTracer) TraceConnectStart(ctx context.Context, _ pgx.TraceConnectStartData) context.Context {
+	return ctx
+}
+
+func (this authFailureTracer) TraceConnectEnd(_ context.Context, data pgx.TraceConnectEndData) {
+	if isAuthenticationFailure(data.Err) {
+		this.onAuthFailure()
+	}
+}
+
+func (this authFailureTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	return ctx
+}
+
+func (this authFailureTracer) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 type secretFields struct {
 	data map[string]any

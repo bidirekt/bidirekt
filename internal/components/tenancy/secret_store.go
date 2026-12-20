@@ -13,17 +13,28 @@ import (
 )
 
 const (
-	kvMount             = "secret"
-	tenantSecretPrefix  = "tenants/"
-	appRoleLoginPath    = "auth/approle/login"
-	openBaoTimeout      = 5 * time.Second
-	openBaoMaxRetries   = 1
-	secretCacheLifetime = 5 * time.Minute
+	kvMount              = "secret"
+	tenantSecretPrefix   = "tenants/"
+	appRoleLoginPath     = "auth/approle/login"
+	openBaoTimeout       = 5 * time.Second
+	openBaoMaxRetries    = 1
+	secretCacheLifetime  = 5 * time.Minute
+	unknownCacheLifetime = time.Minute
 )
 
 type cachedConnection struct {
 	connection connection
+	unknown    bool
 	readAt     time.Time
+}
+
+func (this cachedConnection) isFreshAt(now time.Time) bool {
+	lifetime := secretCacheLifetime
+	if this.unknown {
+		lifetime = unknownCacheLifetime
+	}
+
+	return now.Sub(this.readAt) < lifetime
 }
 
 type secretStore struct {
@@ -64,20 +75,24 @@ func (this *secretStore) connection(ctx context.Context, tenantID string) (conne
 	this.cacheMutex.Lock()
 	cached, found := this.cache[tenantID]
 	this.cacheMutex.Unlock()
-	if found && this.clock.Now().Sub(cached.readAt) < secretCacheLifetime {
+	if found && cached.isFreshAt(this.clock.Now()) {
+		if cached.unknown {
+			return connection{}, tenant.ErrUnknown
+		}
 		return cached.connection, nil
 	}
 
 	read, err := this.read(ctx, tenantID)
-	if err != nil {
+	unknown := errors.Is(err, tenant.ErrUnknown)
+	if err != nil && !unknown {
 		return connection{}, err
 	}
 
 	this.cacheMutex.Lock()
-	this.cache[tenantID] = cachedConnection{connection: read, readAt: this.clock.Now()}
+	this.cache[tenantID] = cachedConnection{connection: read, unknown: unknown, readAt: this.clock.Now()}
 	this.cacheMutex.Unlock()
 
-	return read, nil
+	return read, err
 }
 
 func (this *secretStore) forget(tenantID string) {
