@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -166,45 +165,40 @@ const (
 )
 
 type UserRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewUserRepository(pool *pgxpool.Pool) *UserRepository {
-	return &UserRepository{pool: pool}
+func NewUserRepository(databases Databases) *UserRepository {
+	return &UserRepository{databases: databases}
 }
 
 func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User, link *model.OneTimeLink) (created bool) {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		err := tx.QueryRow(ctx, insertInvitedUserQuery, user.Email, user.Permission).
+			Scan(&user.ID, &user.Active, &user.CreatedAt, &user.UpdatedAt)
+		if isUniqueViolation(err) {
+			return false
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		if err != nil {
+			panic(fmt.Errorf("error inserting invited user: %w", err))
+		}
 
-	err = tx.QueryRow(ctx, insertInvitedUserQuery, user.Email, user.Permission).
-		Scan(&user.ID, &user.Active, &user.CreatedAt, &user.UpdatedAt)
-	if isUniqueViolation(err) {
-		return false
-	}
+		link.UserID = user.ID
+		if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ExpiresAt); err != nil {
+			panic(fmt.Errorf("error inserting invite link: %w", err))
+		}
 
-	if err != nil {
-		panic(fmt.Errorf("error inserting invited user: %w", err))
-	}
+		created = true
 
-	link.UserID = user.ID
-	if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ExpiresAt); err != nil {
-		panic(fmt.Errorf("error inserting invite link: %w", err))
-	}
+		return true
+	})
 
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
-
-	return true
+	return created
 }
 
 func (this *UserRepository) CreateAdmin(ctx context.Context, admin *model.User, passwordHash string) (created bool) {
-	err := this.pool.QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
 		Scan(&admin.ID, &admin.Permission, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
 	if isUniqueViolation(err) {
 		return false
@@ -226,7 +220,7 @@ func (this *UserRepository) FindByEmail(ctx context.Context, email string) (*mod
 }
 
 func (this *UserRepository) findOne(ctx context.Context, query string, arg any) (*model.User, bool) {
-	rows, err := this.pool.Query(ctx, query, arg)
+	rows, err := PoolOf(ctx, this.databases).Query(ctx, query, arg)
 	if err != nil {
 		panic(fmt.Errorf("error finding user: %w", err))
 	}
@@ -245,7 +239,7 @@ func (this *UserRepository) findOne(ctx context.Context, query string, arg any) 
 
 func (this *UserRepository) AdminExists(ctx context.Context) bool {
 	var exists bool
-	if err := this.pool.QueryRow(ctx, adminExistsQuery).Scan(&exists); err != nil {
+	if err := PoolOf(ctx, this.databases).QueryRow(ctx, adminExistsQuery).Scan(&exists); err != nil {
 		panic(fmt.Errorf("error checking whether the admin exists: %w", err))
 	}
 
@@ -253,26 +247,23 @@ func (this *UserRepository) AdminExists(ctx context.Context) bool {
 }
 
 func (this *UserRepository) List(ctx context.Context, limit, offset int) (users []*model.User, total int) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
+		if err := tx.QueryRow(ctx, countUsersQuery).Scan(&total); err != nil {
+			panic(fmt.Errorf("error counting users: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		rows, err := tx.Query(ctx, listUsersQuery, limit, offset)
+		if err != nil {
+			panic(fmt.Errorf("error listing users: %w", err))
+		}
 
-	if err := tx.QueryRow(ctx, countUsersQuery).Scan(&total); err != nil {
-		panic(fmt.Errorf("error counting users: %w", err))
-	}
+		users, err = pgx.AppendRows(make([]*model.User, 0), rows, scanUser)
+		if err != nil {
+			panic(fmt.Errorf("error listing users: %w", err))
+		}
 
-	rows, err := tx.Query(ctx, listUsersQuery, limit, offset)
-	if err != nil {
-		panic(fmt.Errorf("error listing users: %w", err))
-	}
-
-	users, err = pgx.AppendRows(make([]*model.User, 0), rows, scanUser)
-	if err != nil {
-		panic(fmt.Errorf("error listing users: %w", err))
-	}
+		return true
+	})
 
 	return users, total
 }
@@ -283,7 +274,7 @@ func (this *UserRepository) UpdateEmailAndPermission(
 	email string,
 	permission model.Permission,
 ) (updated, conflict bool) {
-	tag, err := this.pool.Exec(ctx, updateUserEmailAndPermissionQuery, id, email, permission)
+	tag, err := PoolOf(ctx, this.databases).Exec(ctx, updateUserEmailAndPermissionQuery, id, email, permission)
 	if isUniqueViolation(err) {
 		return false, true
 	}
@@ -296,43 +287,38 @@ func (this *UserRepository) UpdateEmailAndPermission(
 }
 
 func (this *UserRepository) Deactivate(ctx context.Context, id int64) (changed bool) {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		tag, err := tx.Exec(ctx, deactivateUserQuery, id)
+		if err != nil {
+			panic(fmt.Errorf("error deactivating user: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		if tag.RowsAffected() == 0 {
+			return false
+		}
 
-	tag, err := tx.Exec(ctx, deactivateUserQuery, id)
-	if err != nil {
-		panic(fmt.Errorf("error deactivating user: %w", err))
-	}
+		if _, err := tx.Exec(ctx, deleteUserSessionsQuery, id); err != nil {
+			panic(fmt.Errorf("error deleting user sessions: %w", err))
+		}
 
-	if tag.RowsAffected() == 0 {
-		return false
-	}
+		if _, err := tx.Exec(ctx, deleteUserAPIKeysQuery, id); err != nil {
+			panic(fmt.Errorf("error deleting user API keys: %w", err))
+		}
 
-	if _, err := tx.Exec(ctx, deleteUserSessionsQuery, id); err != nil {
-		panic(fmt.Errorf("error deleting user sessions: %w", err))
-	}
+		if _, err := tx.Exec(ctx, deleteOpenLinkQuery, id); err != nil {
+			panic(fmt.Errorf("error deleting user open link: %w", err))
+		}
 
-	if _, err := tx.Exec(ctx, deleteUserAPIKeysQuery, id); err != nil {
-		panic(fmt.Errorf("error deleting user API keys: %w", err))
-	}
+		changed = true
 
-	if _, err := tx.Exec(ctx, deleteOpenLinkQuery, id); err != nil {
-		panic(fmt.Errorf("error deleting user open link: %w", err))
-	}
+		return true
+	})
 
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
-
-	return true
+	return changed
 }
 
 func (this *UserRepository) Reactivate(ctx context.Context, id int64) (changed bool) {
-	tag, err := this.pool.Exec(ctx, reactivateUserQuery, id)
+	tag, err := PoolOf(ctx, this.databases).Exec(ctx, reactivateUserQuery, id)
 	if err != nil {
 		panic(fmt.Errorf("error reactivating user: %w", err))
 	}
@@ -341,46 +327,41 @@ func (this *UserRepository) Reactivate(ctx context.Context, id int64) (changed b
 }
 
 func (this *UserRepository) SetPasswordWithLink(ctx context.Context, tokenHash []byte, passwordHash string) (set bool) {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		// the user row is locked before the link, as every writer of users, sessions and links does, so they never deadlock
+		var userID int64
+		err := tx.QueryRow(ctx, lockUserByLinkQuery, tokenHash).Scan(&userID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		if err != nil {
+			panic(fmt.Errorf("error locking link user: %w", err))
+		}
 
-	// the user row is locked before the link, as every writer of users, sessions and links does, so they never deadlock
-	var userID int64
-	err = tx.QueryRow(ctx, lockUserByLinkQuery, tokenHash).Scan(&userID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false
-	}
+		err = tx.QueryRow(ctx, useLinkQuery, tokenHash).Scan(&userID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false
+		}
 
-	if err != nil {
-		panic(fmt.Errorf("error locking link user: %w", err))
-	}
+		if err != nil {
+			panic(fmt.Errorf("error using link: %w", err))
+		}
 
-	err = tx.QueryRow(ctx, useLinkQuery, tokenHash).Scan(&userID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false
-	}
+		if _, err := tx.Exec(ctx, setUserPasswordHashQuery, userID, passwordHash); err != nil {
+			panic(fmt.Errorf("error setting user password: %w", err))
+		}
 
-	if err != nil {
-		panic(fmt.Errorf("error using link: %w", err))
-	}
+		if _, err := tx.Exec(ctx, deleteUserSessionsQuery, userID); err != nil {
+			panic(fmt.Errorf("error deleting user sessions: %w", err))
+		}
 
-	if _, err := tx.Exec(ctx, setUserPasswordHashQuery, userID, passwordHash); err != nil {
-		panic(fmt.Errorf("error setting user password: %w", err))
-	}
+		set = true
 
-	if _, err := tx.Exec(ctx, deleteUserSessionsQuery, userID); err != nil {
-		panic(fmt.Errorf("error deleting user sessions: %w", err))
-	}
+		return true
+	})
 
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
-
-	return true
+	return set
 }
 
 func (this *UserRepository) ChangePasswordKeepingSession(
@@ -390,35 +371,30 @@ func (this *UserRepository) ChangePasswordKeepingSession(
 	newPasswordHash string,
 	keptSessionIDHash []byte,
 ) (changed bool) {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		tag, err := tx.Exec(ctx, changeVerifiedPasswordHashQuery, userID, verifiedPasswordHash, newPasswordHash)
+		if err != nil {
+			panic(fmt.Errorf("error changing user password: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		if tag.RowsAffected() == 0 {
+			return false
+		}
 
-	tag, err := tx.Exec(ctx, changeVerifiedPasswordHashQuery, userID, verifiedPasswordHash, newPasswordHash)
-	if err != nil {
-		panic(fmt.Errorf("error changing user password: %w", err))
-	}
+		if _, err := tx.Exec(ctx, deleteUserOtherSessionsQuery, userID, keptSessionIDHash); err != nil {
+			panic(fmt.Errorf("error deleting user other sessions: %w", err))
+		}
 
-	if tag.RowsAffected() == 0 {
-		return false
-	}
+		if _, err := tx.Exec(ctx, deleteOpenLinkQuery, userID); err != nil {
+			panic(fmt.Errorf("error deleting user open link: %w", err))
+		}
 
-	if _, err := tx.Exec(ctx, deleteUserOtherSessionsQuery, userID, keptSessionIDHash); err != nil {
-		panic(fmt.Errorf("error deleting user other sessions: %w", err))
-	}
+		changed = true
 
-	if _, err := tx.Exec(ctx, deleteOpenLinkQuery, userID); err != nil {
-		panic(fmt.Errorf("error deleting user open link: %w", err))
-	}
+		return true
+	})
 
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
-
-	return true
+	return changed
 }
 
 func scanUser(row pgx.CollectableRow) (*model.User, error) {

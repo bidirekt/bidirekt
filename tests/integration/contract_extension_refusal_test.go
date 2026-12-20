@@ -48,7 +48,7 @@ func (this *IntegrationSuite) serveWithRefusingExtensionStore() {
 
 	suiteComponents := this.Components
 	this.T().Cleanup(func() {
-		served.Pool.Close()
+		served.Databases.Close()
 		this.Components = suiteComponents
 	})
 

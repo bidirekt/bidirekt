@@ -6,8 +6,8 @@ import (
 )
 
 func Register(kernel *components.Components) {
-	userRepository := repository.NewUserRepository(kernel.Pool)
-	linkRepository := repository.NewOneTimeLinkRepository(kernel.Pool)
+	userRepository := repository.NewUserRepository(kernel.Databases)
+	linkRepository := repository.NewOneTimeLinkRepository(kernel.Databases)
 	useCase := NewGenerateLinkUseCase(userRepository, linkRepository, kernel.Settings.PublicURL)
 	uiHandler := NewGenerateLinkUiHandler(useCase)
 	kernel.Server.Post("/users/:id/link", uiHandler.Handle)

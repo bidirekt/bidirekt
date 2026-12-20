@@ -97,7 +97,7 @@ func (this *ContractRepository) LoadCounterparts(
 			}
 
 			if table, hints := this.tableOf(resource.ConsumerHash.String, resource.Protocol).(ProviderHintTable); hints {
-				if hint, found := table.LoadProviderHint(ctx, this.pool, resource, environmentID); found {
+				if hint, found := table.LoadProviderHint(ctx, PoolOf(ctx, this.databases), resource, environmentID); found {
 					counterparts.ProviderHints[resource.ProviderHash] = hint
 				}
 			}
@@ -150,7 +150,7 @@ func (this *ContractRepository) loadRegisteredProvider(
 ) (model.RegisteredProvider, bool) {
 	var registered model.RegisteredProvider
 
-	err := this.pool.QueryRow(ctx, registeredProviderQuery, participantName, environmentID).
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, registeredProviderQuery, participantName, environmentID).
 		Scan(&registered.ParticipantID, &registered.DeployedVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.RegisteredProvider{}, false
@@ -169,7 +169,8 @@ func (this *ContractRepository) loadDeployedResources(
 	providerHash string,
 	environmentID int64,
 ) []model.PersistedResource {
-	rows, err := this.pool.Query(
+	pool := PoolOf(ctx, this.databases)
+	rows, err := pool.Query(
 		ctx,
 		deployedResourcesByProviderHashAndEnvironmentQuery,
 		string(direction),
@@ -181,7 +182,7 @@ func (this *ContractRepository) loadDeployedResources(
 	}
 
 	tableRows := scanTableRows(rows)
-	identities := this.identitiesOf(ctx, this.pool, tableRows)
+	identities := this.identitiesOf(ctx, pool, tableRows)
 	resources := make([]model.PersistedResource, len(tableRows))
 
 	for index, row := range tableRows {
@@ -190,7 +191,7 @@ func (this *ContractRepository) loadDeployedResources(
 	}
 
 	for index := range resources {
-		resources[index].Schemas = model.CatalogFor(this.loadSchemasAt(ctx, this.pool, catalogs, resources[index].ContractID), resources[index].Bodies)
+		resources[index].Schemas = model.CatalogFor(this.loadSchemasAt(ctx, pool, catalogs, resources[index].ContractID), resources[index].Bodies)
 	}
 
 	return resources

@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"github.com/bidirekt/bidirekt/internal/components/database"
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
@@ -26,7 +27,7 @@ func (this *IntegrationSuite) TestParticipantRepository_CreateWithAnExistingName
 	this.Require().NoError(err)
 	defer pool.Close()
 
-	repo := repository.NewParticipantRepository(pool)
+	repo := repository.NewParticipantRepository(database.NewSingle(pool))
 
 	created := repo.Create(ctx, model.NewParticipant(duplicatedParticipantName), nil)
 	this.Require().Equal(repository.ParticipantCreated, created.Outcome)

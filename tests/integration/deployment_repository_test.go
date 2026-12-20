@@ -133,7 +133,7 @@ func (this *IntegrationSuite) TestCurrentDeploymentInEnv_RollbackPicksLatestRowE
 	this.insertDeploymentAt(participantID, "v2", productionID, "2026-05-10T00:00:00Z")
 	this.insertDeploymentAt(participantID, "v1", productionID, "2026-05-15T00:00:00Z")
 
-	repo := repository.NewDeploymentRepository(this.Pool)
+	repo := repository.NewDeploymentRepository(this.Components.Databases)
 	version, contractID, ok := repo.CurrentDeploymentInEnv(context.Background(), participantID, productionID)
 	this.True(ok)
 	this.Equal("v1", version)
@@ -146,7 +146,7 @@ func (this *IntegrationSuite) TestCurrentDeploymentInEnv_NoRowsReturnsNotFound()
 	participantID := this.participantIDForDeploymentRepository("api")
 	productionID := this.environmentIDForDeploymentRepository("production")
 
-	repo := repository.NewDeploymentRepository(this.Pool)
+	repo := repository.NewDeploymentRepository(this.Components.Databases)
 	version, contractID, ok := repo.CurrentDeploymentInEnv(context.Background(), participantID, productionID)
 	this.False(ok)
 	this.Equal("", version)
@@ -168,7 +168,7 @@ func (this *IntegrationSuite) TestCurrentDeploymentInEnv_ScopedPerEnvironment() 
 	this.insertDeploymentAt(participantID, "v1", productionID, "2026-05-01T00:00:00Z")
 	this.insertDeploymentAt(participantID, "v2", stagingID, "2026-05-02T00:00:00Z")
 
-	repo := repository.NewDeploymentRepository(this.Pool)
+	repo := repository.NewDeploymentRepository(this.Components.Databases)
 
 	prodVersion, prodContractID, prodOk := repo.CurrentDeploymentInEnv(context.Background(), participantID, productionID)
 	this.True(prodOk)

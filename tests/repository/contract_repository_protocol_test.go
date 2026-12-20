@@ -3,6 +3,7 @@ package repository_test
 import (
 	"context"
 	"fmt"
+	"github.com/bidirekt/bidirekt/internal/components/database"
 	"testing"
 	"time"
 
@@ -67,7 +68,7 @@ func (this *ContractRepositoryProtocolSuite) TearDownSuite() {
 }
 
 func (this *ContractRepositoryProtocolSuite) restRepository() *repository.ContractRepository {
-	return repository.NewContractRepository(this.pool, repository.Protocols{Tables: []repository.ProtocolTable{restrepository.New()}})
+	return repository.NewContractRepository(database.NewSingle(this.pool), repository.Protocols{Tables: []repository.ProtocolTable{restrepository.New()}})
 }
 
 func (this *ContractRepositoryProtocolSuite) uploadedPetsContract(participantName string) *model.UploadedContract {
@@ -180,7 +181,7 @@ func (this *ContractRepositoryProtocolSuite) TestLoadedResourcesCarryTheirProtoc
 
 func (this *ContractRepositoryProtocolSuite) TestPublishingAProtocolWithoutARegisteredTableFails() {
 	contract := this.uploadedPetsContract("pets_unregistered_publish")
-	repo := repository.NewContractRepository(this.pool, repository.Protocols{})
+	repo := repository.NewContractRepository(database.NewSingle(this.pool), repository.Protocols{})
 
 	defer func() {
 		panicked, isError := recover().(error)
@@ -257,7 +258,7 @@ func (this *recordingExtensionStore) LoadContractExtensions(_ context.Context, _
 }
 
 func (this *ContractRepositoryProtocolSuite) repositoryWithExtensions(store *recordingExtensionStore) *repository.ContractRepository {
-	return repository.NewContractRepository(this.pool, repository.Protocols{
+	return repository.NewContractRepository(database.NewSingle(this.pool), repository.Protocols{
 		Tables:     []repository.ProtocolTable{restrepository.New()},
 		Extensions: []repository.ContractExtensionStore{store},
 	})

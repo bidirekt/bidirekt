@@ -16,10 +16,10 @@ func Register(
 	protocols repository.Protocols,
 	hooks []compatibility_checker.ProtocolHooks,
 ) {
-	contractRepository := repository.NewContractRepository(kernel.Pool, protocols)
-	deploymentRepository := repository.NewDeploymentRepository(kernel.Pool)
-	environmentRepository := repository.NewEnvironmentRepository(kernel.Pool)
-	participantRepository := repository.NewParticipantRepository(kernel.Pool)
+	contractRepository := repository.NewContractRepository(kernel.Databases, protocols)
+	deploymentRepository := repository.NewDeploymentRepository(kernel.Databases)
+	environmentRepository := repository.NewEnvironmentRepository(kernel.Databases)
+	participantRepository := repository.NewParticipantRepository(kernel.Databases)
 	compatibilityChecker := compatibility_checker.NewCompatibilityChecker(localFilesHaveNoVerdict{}, hooks)
 
 	useCase := NewValidateContractUseCase(

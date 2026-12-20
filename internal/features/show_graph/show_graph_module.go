@@ -8,8 +8,8 @@ import (
 
 func Register(kernel *components.Components, contracts *repository.ContractRepository) {
 	useCase := NewShowGraphUseCase(
-		graphqlrepository.NewGraphLoader(kernel.Pool),
-		repository.NewEnvironmentRepository(kernel.Pool),
+		graphqlrepository.NewGraphLoader(kernel.Databases),
+		repository.NewEnvironmentRepository(kernel.Databases),
 		contracts,
 	)
 	uiHandler := NewShowGraphUiHandler(useCase)

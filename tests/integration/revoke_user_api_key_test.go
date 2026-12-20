@@ -41,7 +41,7 @@ func (this *IntegrationSuite) revokeUserAPIKeyCreate(userID int64, name string) 
 		Permission:    model.PermissionRead,
 		ExpiresAt:     null.Time{},
 	}
-	this.Require().True(repository.NewAPIKeyRepository(this.Pool).Create(context.Background(), stored))
+	this.Require().True(repository.NewAPIKeyRepository(this.Components.Databases).Create(context.Background(), stored))
 
 	return key, stored.ID
 }

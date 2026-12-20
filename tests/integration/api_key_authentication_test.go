@@ -39,7 +39,7 @@ func (this *IntegrationSuite) apiKeyAuthenticationCreateKey(userID int64, permis
 		Permission:    permission,
 		ExpiresAt:     expiresAt,
 	}
-	this.Require().True(repository.NewAPIKeyRepository(this.Pool).Create(context.Background(), stored))
+	this.Require().True(repository.NewAPIKeyRepository(this.Components.Databases).Create(context.Background(), stored))
 
 	return key, stored
 }
@@ -113,7 +113,7 @@ func (this *IntegrationSuite) TestApiKeyAuthentication_RefusesARevokedKey() {
 	status, _, body := this.apiKeyAuthenticationRead(key)
 	this.Require().Equal(http.StatusOK, status, body)
 
-	_, deleted := repository.NewAPIKeyRepository(this.Pool).DeleteByIDAndUser(context.Background(), stored.ID, userID)
+	_, deleted := repository.NewAPIKeyRepository(this.Components.Databases).DeleteByIDAndUser(context.Background(), stored.ID, userID)
 	this.Require().True(deleted)
 
 	this.apiKeyAuthenticationAssertRefused(key)

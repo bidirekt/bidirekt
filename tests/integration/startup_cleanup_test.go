@@ -12,9 +12,9 @@ import (
 
 func (this *IntegrationSuite) TestStartup_DeletesExpiredSessionsAndLinksAndKeepsTheAdminSession() {
 	ctx := context.Background()
-	users := repository.NewUserRepository(this.Pool)
-	sessions := repository.NewSessionRepository(this.Pool)
-	links := repository.NewOneTimeLinkRepository(this.Pool)
+	users := repository.NewUserRepository(this.Components.Databases)
+	sessions := repository.NewSessionRepository(this.Components.Databases)
+	links := repository.NewOneTimeLinkRepository(this.Components.Databases)
 
 	ana := &model.User{Email: "ana@x.com", Permission: model.PermissionWrite}
 	this.Require().True(users.CreateInvited(ctx, ana,
@@ -47,7 +47,7 @@ func (this *IntegrationSuite) TestStartup_DeletesExpiredSessionsAndLinksAndKeeps
 
 	restarted, err := internal.Run()
 	this.Require().NoError(err)
-	restarted.Pool.Close()
+	restarted.Databases.Close()
 
 	this.Equal(2, this.countRows("sessions"))
 	_, found := sessions.FindByIDHash(ctx, []byte("admin-session"))
@@ -62,7 +62,7 @@ func (this *IntegrationSuite) TestStartup_DeletesExpiredSessionsAndLinksAndKeeps
 
 func (this *IntegrationSuite) TestStartup_DeletesExpiredAPIKeysAndKeepsTheOnesThatNeverExpire() {
 	ctx := context.Background()
-	apiKeys := repository.NewAPIKeyRepository(this.Pool)
+	apiKeys := repository.NewAPIKeyRepository(this.Components.Databases)
 	userID := this.createActiveUser("kai@x.com", model.PermissionWrite, "kai-correct-horse-battery")
 
 	for hash, expiresAt := range map[string]null.Time{
@@ -82,7 +82,7 @@ func (this *IntegrationSuite) TestStartup_DeletesExpiredAPIKeysAndKeepsTheOnesTh
 
 	restarted, err := internal.Run()
 	this.Require().NoError(err)
-	restarted.Pool.Close()
+	restarted.Databases.Close()
 
 	this.Equal(2, this.countRows("api_keys"))
 	_, _, found := apiKeys.FindByHash(ctx, []byte("kai-expired-key"))
@@ -105,7 +105,7 @@ func (this *IntegrationSuite) TestStartup_GivesUpOnACleanupThatCannotGetItsLockA
 	go func() {
 		restarted, err := internal.Run()
 		if restarted != nil {
-			restarted.Pool.Close()
+			restarted.Databases.Close()
 		}
 		finished <- err
 	}()

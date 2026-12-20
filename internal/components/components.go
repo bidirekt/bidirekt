@@ -9,12 +9,16 @@ import (
 	"github.com/bidirekt/bidirekt/internal/components/sessions"
 	"github.com/bidirekt/bidirekt/internal/repository"
 	"github.com/gofiber/fiber/v3"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+type Databases interface {
+	repository.Databases
+	Close()
+}
 
 type Components struct {
 	Server        *fiber.App
-	Pool          *pgxpool.Pool
+	Databases     Databases
 	ListenAddr    string
 	Settings      config.Settings
 	SessionKeeper *sessions.Keeper
@@ -26,13 +30,14 @@ func New(sections []breakreport.ProtocolSection) (*Components, error) {
 		return nil, err
 	}
 
-	pool, err := database.Open()
+	pool, err := database.Open(settings.Database.URL, settings.Database.ConnectAttempts)
 	if err != nil {
 		return nil, err
 	}
-	users := repository.NewUserRepository(pool)
-	sessionKeeper := sessions.NewKeeper(settings, repository.NewSessionRepository(pool), users)
-	bearerKeeper := bearer.NewKeeper(settings, users, repository.NewAPIKeyRepository(pool))
+	databases := database.NewSingle(pool)
+	users := repository.NewUserRepository(databases)
+	sessionKeeper := sessions.NewKeeper(settings, repository.NewSessionRepository(databases), users)
+	bearerKeeper := bearer.NewKeeper(settings, users, repository.NewAPIKeyRepository(databases))
 	httpServer := server.New(settings, sessionKeeper, bearerKeeper, sections)
 
 	if err := database.Migrate(pool); err != nil {
@@ -40,14 +45,14 @@ func New(sections []breakreport.ProtocolSection) (*Components, error) {
 		return nil, err
 	}
 
-	if err := deleteExpiredCredentials(pool); err != nil {
+	if err := deleteExpiredCredentials(databases); err != nil {
 		pool.Close()
 		return nil, err
 	}
 
 	return &Components{
 		Server:        httpServer,
-		Pool:          pool,
+		Databases:     databases,
 		ListenAddr:    config.ListenAddr(),
 		Settings:      settings,
 		SessionKeeper: sessionKeeper,

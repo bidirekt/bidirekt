@@ -6,7 +6,7 @@ import (
 )
 
 func Register(kernel *components.Components) {
-	userRepository := repository.NewUserRepository(kernel.Pool)
+	userRepository := repository.NewUserRepository(kernel.Databases)
 	useCase := NewSetupAdminUseCase(userRepository)
 	uiHandler := NewSetupAdminUiHandler(useCase, kernel.SessionKeeper)
 	kernel.Server.Get("/setup", uiHandler.ShowForm)

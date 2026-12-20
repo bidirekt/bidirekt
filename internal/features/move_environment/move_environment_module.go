@@ -6,7 +6,7 @@ import (
 )
 
 func Register(kernel *components.Components) {
-	environmentRepository := repository.NewEnvironmentRepository(kernel.Pool)
+	environmentRepository := repository.NewEnvironmentRepository(kernel.Databases)
 	useCase := NewMoveEnvironmentUseCase(environmentRepository)
 	uiHandler := NewMoveEnvironmentUiHandler(useCase)
 	kernel.Server.Post("/environments/:id/move-up", uiHandler.MoveUp)

@@ -7,9 +7,9 @@ import (
 
 func Register(kernel *components.Components) {
 	useCase := NewShowEnvironmentUseCase(
-		repository.NewEnvironmentHeaderRepository(kernel.Pool),
-		repository.NewVersionStateRepository(kernel.Pool),
-		repository.NewEnvironmentPageRepository(kernel.Pool),
+		repository.NewEnvironmentHeaderRepository(kernel.Databases),
+		repository.NewVersionStateRepository(kernel.Databases),
+		repository.NewEnvironmentPageRepository(kernel.Databases),
 	)
 	uiHandler := NewShowEnvironmentUiHandler(useCase)
 	kernel.Server.Get("/environments/:id", uiHandler.Handle)

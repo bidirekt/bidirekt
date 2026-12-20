@@ -7,9 +7,9 @@ import (
 
 func Register(kernel *components.Components) {
 	useCase := NewListActivityUseCase(
-		repository.NewActivityRepository(kernel.Pool),
-		repository.NewEnvironmentRepository(kernel.Pool),
-		repository.NewCompatibilityRepository(kernel.Pool),
+		repository.NewActivityRepository(kernel.Databases),
+		repository.NewEnvironmentRepository(kernel.Databases),
+		repository.NewCompatibilityRepository(kernel.Databases),
 	)
 	uiHandler := NewListActivityUiHandler(useCase)
 	kernel.Server.Get("/activity", uiHandler.Handle)

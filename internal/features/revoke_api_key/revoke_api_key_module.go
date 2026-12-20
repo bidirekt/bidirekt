@@ -6,7 +6,7 @@ import (
 )
 
 func Register(kernel *components.Components) {
-	apiKeyRepository := repository.NewAPIKeyRepository(kernel.Pool)
+	apiKeyRepository := repository.NewAPIKeyRepository(kernel.Databases)
 	useCase := NewRevokeAPIKeyUseCase(apiKeyRepository)
 	uiHandler := NewRevokeAPIKeyUiHandler(useCase, kernel.SessionKeeper)
 	kernel.Server.Get("/profile/api-keys/:id/revoke", uiHandler.ShowConfirmation)

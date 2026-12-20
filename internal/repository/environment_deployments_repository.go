@@ -6,7 +6,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -37,11 +36,11 @@ const (
 )
 
 type EnvironmentDeploymentsRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewEnvironmentDeploymentsRepository(pool *pgxpool.Pool) *EnvironmentDeploymentsRepository {
-	return &EnvironmentDeploymentsRepository{pool: pool}
+func NewEnvironmentDeploymentsRepository(databases Databases) *EnvironmentDeploymentsRepository {
+	return &EnvironmentDeploymentsRepository{databases: databases}
 }
 
 func (this *EnvironmentDeploymentsRepository) List(
@@ -50,38 +49,35 @@ func (this *EnvironmentDeploymentsRepository) List(
 	name string,
 	limit, offset int,
 ) (deployments []model.Deployment, total int) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
+		if err := tx.QueryRow(ctx, countEnvironmentDeploymentsQuery, environmentID, name).Scan(&total); err != nil {
+			panic(fmt.Errorf("error counting environment deployments: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		rows, err := tx.Query(ctx, listEnvironmentDeploymentsQuery, environmentID, name, limit, offset)
+		if err != nil {
+			panic(fmt.Errorf("error listing environment deployments: %w", err))
+		}
 
-	if err := tx.QueryRow(ctx, countEnvironmentDeploymentsQuery, environmentID, name).Scan(&total); err != nil {
-		panic(fmt.Errorf("error counting environment deployments: %w", err))
-	}
+		deployments, err = pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
+			deployment := model.Deployment{Participant: &model.Participant{}}
+			err := row.Scan(
+				&deployment.ID,
+				&deployment.Participant.ID,
+				&deployment.Participant.Name,
+				&deployment.Version,
+				&deployment.Rollback,
+				&deployment.DeployedAt,
+			)
 
-	rows, err := tx.Query(ctx, listEnvironmentDeploymentsQuery, environmentID, name, limit, offset)
-	if err != nil {
-		panic(fmt.Errorf("error listing environment deployments: %w", err))
-	}
+			return deployment, err
+		})
+		if err != nil {
+			panic(fmt.Errorf("error scanning environment deployments: %w", err))
+		}
 
-	deployments, err = pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-		deployment := model.Deployment{Participant: &model.Participant{}}
-		err := row.Scan(
-			&deployment.ID,
-			&deployment.Participant.ID,
-			&deployment.Participant.Name,
-			&deployment.Version,
-			&deployment.Rollback,
-			&deployment.DeployedAt,
-		)
-
-		return deployment, err
+		return true
 	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning environment deployments: %w", err))
-	}
 
 	return deployments, total
 }

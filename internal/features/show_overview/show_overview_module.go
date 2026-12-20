@@ -7,9 +7,9 @@ import (
 
 func Register(kernel *components.Components) {
 	useCase := NewShowOverviewUseCase(
-		repository.NewOverviewRepository(kernel.Pool),
-		repository.NewVersionStateRepository(kernel.Pool),
-		repository.NewCompatibilityRepository(kernel.Pool),
+		repository.NewOverviewRepository(kernel.Databases),
+		repository.NewVersionStateRepository(kernel.Databases),
+		repository.NewCompatibilityRepository(kernel.Databases),
 	)
 	uiHandler := NewShowOverviewUiHandler(useCase)
 	kernel.Server.Get("/", uiHandler.Handle)

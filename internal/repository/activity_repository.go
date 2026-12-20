@@ -7,7 +7,6 @@ import (
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -58,11 +57,11 @@ const (
 )
 
 type ActivityRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewActivityRepository(pool *pgxpool.Pool) *ActivityRepository {
-	return &ActivityRepository{pool: pool}
+func NewActivityRepository(databases Databases) *ActivityRepository {
+	return &ActivityRepository{databases: databases}
 }
 
 func (this *ActivityRepository) List(
@@ -72,43 +71,40 @@ func (this *ActivityRepository) List(
 	name string,
 	limit, offset int,
 ) (events []model.ActivityEvent, total int) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
+		filters := []any{deployments, checks, blockedOnly, environmentID, name}
+		if err := tx.QueryRow(ctx, countActivityQuery, filters...).Scan(&total); err != nil {
+			panic(fmt.Errorf("error counting activity: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		rows, err := tx.Query(ctx, listActivityQuery, append(filters, limit, offset)...)
+		if err != nil {
+			panic(fmt.Errorf("error listing activity: %w", err))
+		}
 
-	filters := []any{deployments, checks, blockedOnly, environmentID, name}
-	if err := tx.QueryRow(ctx, countActivityQuery, filters...).Scan(&total); err != nil {
-		panic(fmt.Errorf("error counting activity: %w", err))
-	}
+		events, err = pgx.AppendRows(make([]model.ActivityEvent, 0), rows, func(row pgx.CollectableRow) (model.ActivityEvent, error) {
+			var event model.ActivityEvent
+			err := row.Scan(
+				&event.Kind,
+				&event.ID,
+				&event.At,
+				&event.Participant.ID,
+				&event.Participant.Name,
+				&event.Version,
+				&event.Environment.ID,
+				&event.Environment.Name,
+				&event.Deployable,
+				&event.RolledBack,
+			)
 
-	rows, err := tx.Query(ctx, listActivityQuery, append(filters, limit, offset)...)
-	if err != nil {
-		panic(fmt.Errorf("error listing activity: %w", err))
-	}
+			return event, err
+		})
+		if err != nil {
+			panic(fmt.Errorf("error scanning activity: %w", err))
+		}
 
-	events, err = pgx.AppendRows(make([]model.ActivityEvent, 0), rows, func(row pgx.CollectableRow) (model.ActivityEvent, error) {
-		var event model.ActivityEvent
-		err := row.Scan(
-			&event.Kind,
-			&event.ID,
-			&event.At,
-			&event.Participant.ID,
-			&event.Participant.Name,
-			&event.Version,
-			&event.Environment.ID,
-			&event.Environment.Name,
-			&event.Deployable,
-			&event.RolledBack,
-		)
-
-		return event, err
+		return true
 	})
-	if err != nil {
-		panic(fmt.Errorf("error scanning activity: %w", err))
-	}
 
 	return events, total
 }

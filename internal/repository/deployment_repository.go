@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -58,56 +57,51 @@ const (
 )
 
 type DeploymentRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewDeploymentRepository(pool *pgxpool.Pool) *DeploymentRepository {
-	return &DeploymentRepository{pool: pool}
+func NewDeploymentRepository(databases Databases) *DeploymentRepository {
+	return &DeploymentRepository{databases: databases}
 }
 
 func (this *DeploymentRepository) Insert(ctx context.Context, d *model.Deployment) (recorded bool) {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		if _, err := tx.Exec(ctx, lockParticipantForDeploymentQuery, d.Participant.ID); err != nil {
+			panic(fmt.Errorf("error locking participant for deployment: %w", err))
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		err := tx.QueryRow(
+			ctx,
+			insertDeploymentQuery,
+			d.Participant.ID,
+			d.Version,
+			d.Environment.ID,
+		).Scan(&d.ID, &d.Rollback, &d.DeployedAt)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false
+		}
 
-	if _, err := tx.Exec(ctx, lockParticipantForDeploymentQuery, d.Participant.ID); err != nil {
-		panic(fmt.Errorf("error locking participant for deployment: %w", err))
-	}
+		if err != nil {
+			panic(fmt.Errorf("error inserting deployment: %w", err))
+		}
 
-	err = tx.QueryRow(
-		ctx,
-		insertDeploymentQuery,
-		d.Participant.ID,
-		d.Version,
-		d.Environment.ID,
-	).Scan(&d.ID, &d.Rollback, &d.DeployedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false
-	}
+		if _, err := tx.Exec(
+			ctx,
+			upsertCurrentDeploymentQuery,
+			d.Participant.ID,
+			d.Environment.ID,
+			d.Version,
+			d.DeployedAt,
+		); err != nil {
+			panic(fmt.Errorf("error upserting current deployment: %w", err))
+		}
 
-	if err != nil {
-		panic(fmt.Errorf("error inserting deployment: %w", err))
-	}
+		recorded = true
 
-	if _, err := tx.Exec(
-		ctx,
-		upsertCurrentDeploymentQuery,
-		d.Participant.ID,
-		d.Environment.ID,
-		d.Version,
-		d.DeployedAt,
-	); err != nil {
-		panic(fmt.Errorf("error upserting current deployment: %w", err))
-	}
+		return true
+	})
 
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
-
-	return true
+	return recorded
 }
 
 func (this *DeploymentRepository) CurrentDeploymentInEnv(
@@ -115,7 +109,7 @@ func (this *DeploymentRepository) CurrentDeploymentInEnv(
 	participantID int64,
 	environmentID int64,
 ) (version string, contractID int64, deployed bool) {
-	err := this.pool.QueryRow(ctx, currentDeploymentInEnvQuery, participantID, environmentID).Scan(&version, &contractID)
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, currentDeploymentInEnvQuery, participantID, environmentID).Scan(&version, &contractID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", 0, false
 	}

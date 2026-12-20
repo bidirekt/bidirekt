@@ -100,7 +100,7 @@ func (this *IntegrationSuite) TestSessionDoor_ActiveUserSession_PassesTheDoorAnd
 	this.Contains(body, `action="/sign-out"`)
 	this.Contains(body, doorCSRFToken)
 
-	session, found := repository.NewSessionRepository(this.Pool).FindByIDHash(context.Background(), idHash)
+	session, found := repository.NewSessionRepository(this.Components.Databases).FindByIDHash(context.Background(), idHash)
 	this.Require().True(found)
 	this.WithinDuration(time.Now(), session.LastSeenAt, time.Minute)
 }

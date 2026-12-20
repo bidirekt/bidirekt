@@ -7,7 +7,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -65,64 +64,60 @@ const (
 )
 
 type OneTimeLinkRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewOneTimeLinkRepository(pool *pgxpool.Pool) *OneTimeLinkRepository {
-	return &OneTimeLinkRepository{pool: pool}
+func NewOneTimeLinkRepository(databases Databases) *OneTimeLinkRepository {
+	return &OneTimeLinkRepository{databases: databases}
 }
 
 // ReplaceOpen sets link.Purpose (invite for a user without a password, reset otherwise) and link.ExpiresAt to the stored value.
 func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.OneTimeLink) (email string, found, deactivated, replacedUsable bool) {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		// Locking the user serializes two concurrent replacements, which would otherwise both delete
+		// the same open link and then clash on the one-open-link-per-user index, and keeps the state
+		// read here, which decides the purpose, unchanged until the new link is committed.
+		var active, hasPassword bool
+		err := tx.QueryRow(ctx, lockLinkUserQuery, link.UserID).Scan(&email, &active, &hasPassword)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false
+		}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		if err != nil {
+			panic(fmt.Errorf("error locking link user: %w", err))
+		}
 
-	// Locking the user serializes two concurrent replacements, which would otherwise both delete
-	// the same open link and then clash on the one-open-link-per-user index, and keeps the state
-	// read here, which decides the purpose, unchanged until the new link is committed.
-	var active, hasPassword bool
-	err = tx.QueryRow(ctx, lockLinkUserQuery, link.UserID).Scan(&email, &active, &hasPassword)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", false, false, false
-	}
+		if !active {
+			found, deactivated = true, true
+			return false
+		}
 
-	if err != nil {
-		panic(fmt.Errorf("error locking link user: %w", err))
-	}
+		link.Purpose = model.LinkPurposeReset
+		if !hasPassword {
+			link.Purpose = model.LinkPurposeInvite
+		}
 
-	if !active {
-		return email, true, true, false
-	}
+		if err := tx.QueryRow(ctx, deleteOpenLinkQuery, link.UserID).Scan(&replacedUsable); err != nil {
+			panic(fmt.Errorf("error deleting open link: %w", err))
+		}
 
-	link.Purpose = model.LinkPurposeReset
-	if !hasPassword {
-		link.Purpose = model.LinkPurposeInvite
-	}
+		if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ExpiresAt); err != nil {
+			panic(fmt.Errorf("error inserting link: %w", err))
+		}
 
-	if err := tx.QueryRow(ctx, deleteOpenLinkQuery, link.UserID).Scan(&replacedUsable); err != nil {
-		panic(fmt.Errorf("error deleting open link: %w", err))
-	}
+		found = true
 
-	if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ExpiresAt); err != nil {
-		panic(fmt.Errorf("error inserting link: %w", err))
-	}
+		return true
+	})
 
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
-
-	return email, true, false, replacedUsable
+	return email, found, deactivated, replacedUsable
 }
 
 func (this *OneTimeLinkRepository) FindUsable(ctx context.Context, tokenHash []byte) (*model.OneTimeLink, *model.User, bool) {
 	link := &model.OneTimeLink{}
 	user := &model.User{}
 
-	err := this.pool.QueryRow(ctx, findUsableLinkQuery, tokenHash).Scan(
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findUsableLinkQuery, tokenHash).Scan(
 		&link.TokenHash,
 		&link.UserID,
 		&link.Purpose,
@@ -148,7 +143,7 @@ func (this *OneTimeLinkRepository) FindUsable(ctx context.Context, tokenHash []b
 }
 
 func (this *OneTimeLinkRepository) DeleteUsedAndExpired(ctx context.Context) {
-	if _, err := this.pool.Exec(ctx, deleteUsedAndExpiredLinksQuery); err != nil {
+	if _, err := PoolOf(ctx, this.databases).Exec(ctx, deleteUsedAndExpiredLinksQuery); err != nil {
 		panic(fmt.Errorf("error deleting used and expired links: %w", err))
 	}
 }

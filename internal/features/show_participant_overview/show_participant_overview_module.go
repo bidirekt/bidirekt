@@ -7,10 +7,10 @@ import (
 
 func Register(kernel *components.Components, links []repository.Links) {
 	useCase := NewShowParticipantOverviewUseCase(
-		repository.NewParticipantOverviewRepository(kernel.Pool, links),
-		repository.NewVersionStateRepository(kernel.Pool),
-		repository.NewCompatibilityRepository(kernel.Pool),
-		repository.NewProtocolLinks(kernel.Pool, links),
+		repository.NewParticipantOverviewRepository(kernel.Databases, links),
+		repository.NewVersionStateRepository(kernel.Databases),
+		repository.NewCompatibilityRepository(kernel.Databases),
+		repository.NewProtocolLinks(kernel.Databases, links),
 	)
 	uiHandler := NewShowParticipantOverviewUiHandler(useCase)
 	kernel.Server.Get("/participants/:name", uiHandler.Handle)

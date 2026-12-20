@@ -42,7 +42,7 @@ func (this *IntegrationSuite) generateLinkPreviousOpenLink(userID int64) []byte 
 
 func (this *IntegrationSuite) generateLinkPreviousLink(userID int64, expiresAt time.Time) []byte {
 	tokenHash := sha256.Sum256([]byte(generateLinkPreviousToken))
-	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Pool).ReplaceOpen(context.Background(), &model.OneTimeLink{
+	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(context.Background(), &model.OneTimeLink{
 		TokenHash: tokenHash[:],
 		UserID:    userID,
 		ExpiresAt: expiresAt,
@@ -57,7 +57,7 @@ func (this *IntegrationSuite) generateLinkAssertReplaced(userID int64, previousH
 	match := generateLinkInPage.FindStringSubmatch(body)
 	this.Require().Len(match, 2, "page shows no link")
 
-	links := repository.NewOneTimeLinkRepository(this.Pool)
+	links := repository.NewOneTimeLinkRepository(this.Components.Databases)
 	_, _, previousUsable := links.FindUsable(context.Background(), previousHash)
 	this.False(previousUsable, "the previous link still works")
 

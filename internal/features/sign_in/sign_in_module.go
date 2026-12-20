@@ -6,7 +6,7 @@ import (
 )
 
 func Register(kernel *components.Components) {
-	userRepository := repository.NewUserRepository(kernel.Pool)
+	userRepository := repository.NewUserRepository(kernel.Databases)
 	useCase := NewSignInUseCase(userRepository)
 	uiHandler := NewSignInUiHandler(useCase, kernel.SessionKeeper)
 	apiHandler := NewSignInApiHandler(useCase, kernel.Settings)

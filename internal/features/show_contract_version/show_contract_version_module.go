@@ -7,9 +7,9 @@ import (
 
 func Register(kernel *components.Components) {
 	useCase := NewShowContractVersionUseCase(
-		repository.NewContractVersionPageRepository(kernel.Pool),
-		repository.NewVersionStateRepository(kernel.Pool),
-		repository.NewCompatibilityRepository(kernel.Pool),
+		repository.NewContractVersionPageRepository(kernel.Databases),
+		repository.NewVersionStateRepository(kernel.Databases),
+		repository.NewCompatibilityRepository(kernel.Databases),
 	)
 	uiHandler := NewShowContractVersionUiHandler(useCase)
 	kernel.Server.Get("/participants/:name/versions/:version", uiHandler.Handle)

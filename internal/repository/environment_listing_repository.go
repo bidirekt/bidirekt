@@ -7,7 +7,6 @@ import (
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -46,52 +45,49 @@ const (
 )
 
 type EnvironmentListingRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewEnvironmentListingRepository(pool *pgxpool.Pool) *EnvironmentListingRepository {
-	return &EnvironmentListingRepository{pool: pool}
+func NewEnvironmentListingRepository(databases Databases) *EnvironmentListingRepository {
+	return &EnvironmentListingRepository{databases: databases}
 }
 
 func (this *EnvironmentListingRepository) List(ctx context.Context, limit, offset int) (environments []*model.EnvironmentListing, total int) {
-	tx, err := this.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
-
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if err := tx.QueryRow(ctx, countEnvironmentListingsQuery).Scan(&total); err != nil {
-		panic(fmt.Errorf("error counting environments: %w", err))
-	}
-
-	rows, err := tx.Query(ctx, listEnvironmentListingsQuery, limit, offset)
-	if err != nil {
-		panic(fmt.Errorf("error listing environments: %w", err))
-	}
-
-	environments, err = pgx.AppendRows(make([]*model.EnvironmentListing, 0), rows, func(row pgx.CollectableRow) (*model.EnvironmentListing, error) {
-		var (
-			environment     = &model.EnvironmentListing{}
-			participantName null.String
-			deployedAt      null.Time
-		)
-		if err := row.Scan(&environment.ID, &environment.Name, &environment.Running, &participantName, &deployedAt); err != nil {
-			return environment, err
+	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
+		if err := tx.QueryRow(ctx, countEnvironmentListingsQuery).Scan(&total); err != nil {
+			panic(fmt.Errorf("error counting environments: %w", err))
 		}
 
-		if deployedAt.Valid {
-			environment.LastDeployment = &model.Deployment{
-				Participant: &model.Participant{Name: participantName.String},
-				DeployedAt:  deployedAt.Time,
+		rows, err := tx.Query(ctx, listEnvironmentListingsQuery, limit, offset)
+		if err != nil {
+			panic(fmt.Errorf("error listing environments: %w", err))
+		}
+
+		environments, err = pgx.AppendRows(make([]*model.EnvironmentListing, 0), rows, func(row pgx.CollectableRow) (*model.EnvironmentListing, error) {
+			var (
+				environment     = &model.EnvironmentListing{}
+				participantName null.String
+				deployedAt      null.Time
+			)
+			if err := row.Scan(&environment.ID, &environment.Name, &environment.Running, &participantName, &deployedAt); err != nil {
+				return environment, err
 			}
+
+			if deployedAt.Valid {
+				environment.LastDeployment = &model.Deployment{
+					Participant: &model.Participant{Name: participantName.String},
+					DeployedAt:  deployedAt.Time,
+				}
+			}
+
+			return environment, nil
+		})
+		if err != nil {
+			panic(fmt.Errorf("error listing environments: %w", err))
 		}
 
-		return environment, nil
+		return true
 	})
-	if err != nil {
-		panic(fmt.Errorf("error listing environments: %w", err))
-	}
 
 	return environments, total
 }

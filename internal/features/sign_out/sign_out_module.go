@@ -6,7 +6,7 @@ import (
 )
 
 func Register(kernel *components.Components) {
-	sessionRepository := repository.NewSessionRepository(kernel.Pool)
+	sessionRepository := repository.NewSessionRepository(kernel.Databases)
 	useCase := NewSignOutUseCase(sessionRepository)
 	uiHandler := NewSignOutUiHandler(useCase, kernel.SessionKeeper)
 	kernel.Server.Post(signOutPath, uiHandler.SignOut)

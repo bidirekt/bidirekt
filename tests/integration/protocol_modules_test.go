@@ -120,7 +120,7 @@ func (this *IntegrationSuite) serveOnlyModules(modules ...internal.Module) {
 
 	suiteComponents := this.Components
 	this.T().Cleanup(func() {
-		served.Pool.Close()
+		served.Databases.Close()
 		this.Components = suiteComponents
 	})
 

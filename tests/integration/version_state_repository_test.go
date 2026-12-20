@@ -72,7 +72,7 @@ func (this *IntegrationSuite) TestVersionStateRepository_ListsTheNewestVersionOf
 	staging := model.Environment{ID: this.idForVersionState(`SELECT id FROM environments WHERE name = $1`, "staging"), Name: "staging"}
 	production := model.Environment{ID: this.idForVersionState(`SELECT id FROM environments WHERE name = $1`, "production"), Name: "production"}
 
-	states := repository.NewVersionStateRepository(this.Pool).ListNewestVersionStates(context.Background())
+	states := repository.NewVersionStateRepository(this.Components.Databases).ListNewestVersionStates(context.Background())
 
 	this.Require().Len(states, 4)
 	var stagingDeployedAt time.Time
@@ -101,7 +101,7 @@ func (this *IntegrationSuite) TestVersionStateRepository_WithoutEnvironmentsList
 	this.mustPostForVersionState("/api/participants", `{"participant":"petstore_api"}`)
 	this.mustPostForVersionState("/api/contracts", this.publishBody("petstore_api", "1.0.0", contractFragment{"contract.yaml", versionStateAPIContract}))
 
-	this.Empty(repository.NewVersionStateRepository(this.Pool).ListNewestVersionStates(context.Background()))
+	this.Empty(repository.NewVersionStateRepository(this.Components.Databases).ListNewestVersionStates(context.Background()))
 }
 
 func (this *IntegrationSuite) TestVersionStateRepository_ListsTheStatesOfAnyVersionInEveryEnvironment() {
@@ -116,7 +116,7 @@ func (this *IntegrationSuite) TestVersionStateRepository_ListsTheStatesOfAnyVers
 	this.deployForVersionState("petstore_api", "1.0.0", "production")
 	api := model.Participant{ID: this.idForVersionState(`SELECT id FROM participants WHERE name = $1`, "petstore_api"), Name: "petstore_api"}
 
-	states := repository.NewVersionStateRepository(this.Pool).ListVersionStates(context.Background(), api.ID, "1.0.0")
+	states := repository.NewVersionStateRepository(this.Components.Databases).ListVersionStates(context.Background(), api.ID, "1.0.0")
 
 	this.Require().Len(states, 2)
 	this.Equal("staging", states[0].Environment.Name)
@@ -128,7 +128,7 @@ func (this *IntegrationSuite) TestVersionStateRepository_ListsTheStatesOfAnyVers
 	this.True(states[1].Running)
 	this.False(states[1].DeployedAt.IsZero())
 	this.Equal("1.0.0", states[1].Version)
-	this.Empty(repository.NewVersionStateRepository(this.Pool).ListVersionStates(context.Background(), api.ID, "9.9.9"))
+	this.Empty(repository.NewVersionStateRepository(this.Components.Databases).ListVersionStates(context.Background(), api.ID, "9.9.9"))
 }
 
 func (this *IntegrationSuite) TestVersionStateRepository_ListsTheNewestVersionOfEveryPublishedParticipantInOneEnvironment() {
@@ -143,7 +143,7 @@ func (this *IntegrationSuite) TestVersionStateRepository_ListsTheNewestVersionOf
 	this.deployForVersionState("petstore_api", "1.0.0", "production")
 	production := model.Environment{ID: this.idForVersionState(`SELECT id FROM environments WHERE name = $1`, "production"), Name: "production"}
 
-	states := repository.NewVersionStateRepository(this.Pool).ListNewestVersionStatesIn(context.Background(), production.ID)
+	states := repository.NewVersionStateRepository(this.Components.Databases).ListNewestVersionStatesIn(context.Background(), production.ID)
 
 	this.Require().Len(states, 2)
 	this.Equal("petstore_api", states[0].Participant.Name)

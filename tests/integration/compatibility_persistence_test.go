@@ -376,7 +376,7 @@ func (this *IntegrationSuite) TestCompatibilityPersistence_RecordingTheSamePairT
 	this.mustPostForPersistence("/api/contracts",
 		this.publishBody("front", "v1", contractFragment{"api.yaml", persistenceWidgetsConsumerContract}))
 
-	compatibilityRepository := repository.NewCompatibilityRepository(this.Pool)
+	compatibilityRepository := repository.NewCompatibilityRepository(this.Components.Databases)
 
 	frontContractID := this.contractIDForPersistence("front", "v1")
 	widgetsContractID := this.contractIDForPersistence("widgets", "v1")

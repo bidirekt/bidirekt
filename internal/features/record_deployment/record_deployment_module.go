@@ -6,9 +6,9 @@ import (
 )
 
 func Register(kernel *components.Components) {
-	participantRepository := repository.NewParticipantRepository(kernel.Pool)
-	environmentRepository := repository.NewEnvironmentRepository(kernel.Pool)
-	deploymentRepository := repository.NewDeploymentRepository(kernel.Pool)
+	participantRepository := repository.NewParticipantRepository(kernel.Databases)
+	environmentRepository := repository.NewEnvironmentRepository(kernel.Databases)
+	deploymentRepository := repository.NewDeploymentRepository(kernel.Databases)
 	useCase := NewRecordDeploymentUseCase(deploymentRepository, participantRepository, environmentRepository)
 	apiHandler := NewRecordDeploymentApiHandler(useCase)
 	kernel.Server.Post("/api/deployments", apiHandler.Handle)

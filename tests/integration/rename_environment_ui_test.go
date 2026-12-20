@@ -27,7 +27,7 @@ func (this *IntegrationSuite) renameEnvironmentUiCreate(name string) (id int64) 
 	status, response := this.post("/api/environments", `{"environment":"`+name+`"}`)
 	this.Require().Equal(http.StatusOK, status, response)
 
-	environment, found := repository.NewEnvironmentRepository(this.Pool).FindByName(context.Background(), name)
+	environment, found := repository.NewEnvironmentRepository(this.Components.Databases).FindByName(context.Background(), name)
 	this.Require().True(found)
 
 	return environment.ID
@@ -55,7 +55,7 @@ func (this *IntegrationSuite) renameEnvironmentUiPost(id int64, newName string) 
 }
 
 func (this *IntegrationSuite) renameEnvironmentUiNameOf(id int64) string {
-	environment, found := repository.NewEnvironmentRepository(this.Pool).FindByID(context.Background(), id)
+	environment, found := repository.NewEnvironmentRepository(this.Components.Databases).FindByID(context.Background(), id)
 	this.Require().True(found)
 
 	return environment.Name
@@ -180,7 +180,7 @@ func (this *IntegrationSuite) TestRenameEnvironmentUi_RenameByIDOfAnIdGoneInBetw
 	_, err := this.Pool.Exec(context.Background(), `DELETE FROM environments WHERE id = $1`, productionID)
 	this.Require().NoError(err)
 
-	found, conflict := repository.NewEnvironmentRepository(this.Pool).RenameByID(context.Background(), productionID, "prod")
+	found, conflict := repository.NewEnvironmentRepository(this.Components.Databases).RenameByID(context.Background(), productionID, "prod")
 
 	this.False(found)
 	this.False(conflict)
@@ -191,7 +191,7 @@ func (this *IntegrationSuite) TestRenameEnvironmentUi_RenameByIDOntoATakenNameIs
 	productionID := this.renameEnvironmentUiCreate("production")
 	this.renameEnvironmentUiCreate("staging")
 
-	found, conflict := repository.NewEnvironmentRepository(this.Pool).RenameByID(context.Background(), productionID, "staging")
+	found, conflict := repository.NewEnvironmentRepository(this.Components.Databases).RenameByID(context.Background(), productionID, "staging")
 
 	this.True(found)
 	this.True(conflict)

@@ -7,10 +7,10 @@ import (
 
 func Register(kernel *components.Components) {
 	useCase := NewListEnvironmentChecksUseCase(
-		repository.NewEnvironmentHeaderRepository(kernel.Pool),
-		repository.NewVersionStateRepository(kernel.Pool),
-		repository.NewEnvironmentChecksRepository(kernel.Pool),
-		repository.NewCompatibilityRepository(kernel.Pool),
+		repository.NewEnvironmentHeaderRepository(kernel.Databases),
+		repository.NewVersionStateRepository(kernel.Databases),
+		repository.NewEnvironmentChecksRepository(kernel.Databases),
+		repository.NewCompatibilityRepository(kernel.Databases),
 	)
 	uiHandler := NewListEnvironmentChecksUiHandler(useCase)
 	kernel.Server.Get("/environments/:id/checks", uiHandler.Handle)

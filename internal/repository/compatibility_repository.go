@@ -8,7 +8,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -72,11 +71,11 @@ const (
 )
 
 type CompatibilityRepository struct {
-	pool *pgxpool.Pool
+	databases Databases
 }
 
-func NewCompatibilityRepository(pool *pgxpool.Pool) *CompatibilityRepository {
-	return &CompatibilityRepository{pool: pool}
+func NewCompatibilityRepository(databases Databases) *CompatibilityRepository {
+	return &CompatibilityRepository{databases: databases}
 }
 
 func (this *CompatibilityRepository) RecordCheck(
@@ -85,27 +84,20 @@ func (this *CompatibilityRepository) RecordCheck(
 	results []model.CompatibilityCheckResult,
 	newVerdicts []model.CompatibilityVerdict,
 ) {
-	tx, err := this.pool.Begin(ctx)
-	if err != nil {
-		panic(fmt.Errorf("error starting transaction: %w", err))
-	}
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		this.insertCheck(ctx, tx, check)
 
-	defer func() { _ = tx.Rollback(ctx) }()
+		for i := range newVerdicts {
+			this.insertVerdict(ctx, tx, &newVerdicts[i])
+		}
 
-	this.insertCheck(ctx, tx, check)
+		for i := range results {
+			results[i].CheckID = check.ID
+			this.insertCheckResult(ctx, tx, &results[i])
+		}
 
-	for i := range newVerdicts {
-		this.insertVerdict(ctx, tx, &newVerdicts[i])
-	}
-
-	for i := range results {
-		results[i].CheckID = check.ID
-		this.insertCheckResult(ctx, tx, &results[i])
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		panic(fmt.Errorf("error committing transaction: %w", err))
-	}
+		return true
+	})
 }
 
 func (this *CompatibilityRepository) FindCheck(ctx context.Context, checkID int64) (*model.CompatibilityCheck, bool) {
@@ -118,7 +110,7 @@ func (this *CompatibilityRepository) FindCheck(ctx context.Context, checkID int6
 }
 
 func (this *CompatibilityRepository) ListChecks(ctx context.Context, checkIDs []int64) []model.CompatibilityCheck {
-	rows, err := this.pool.Query(ctx, listCompatibilityChecksQuery, checkIDs)
+	rows, err := PoolOf(ctx, this.databases).Query(ctx, listCompatibilityChecksQuery, checkIDs)
 	if err != nil {
 		panic(fmt.Errorf("error listing compatibility checks: %w", err))
 	}
@@ -151,7 +143,7 @@ func collectCompatibilityChecks(rows pgx.Rows) []model.CompatibilityCheck {
 }
 
 func (this *CompatibilityRepository) ListResultsOfChecks(ctx context.Context, checkIDs []int64) map[int64][]model.CompatibilityCheckResult {
-	rows, err := this.pool.Query(ctx, listResultsOfChecksQuery, checkIDs)
+	rows, err := PoolOf(ctx, this.databases).Query(ctx, listResultsOfChecksQuery, checkIDs)
 	if err != nil {
 		panic(fmt.Errorf("error listing results of checks: %w", err))
 	}
@@ -205,7 +197,7 @@ func (this *CompatibilityRepository) GetVerdict(
 	verdict := &model.CompatibilityVerdict{}
 	var breaks []byte
 
-	err := this.pool.QueryRow(ctx, findCompatibilityVerdictQuery, contractIDOne, contractIDTwo).Scan(
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findCompatibilityVerdictQuery, contractIDOne, contractIDTwo).Scan(
 		&verdict.ContractIDOne,
 		&verdict.ContractIDTwo,
 		&breaks,

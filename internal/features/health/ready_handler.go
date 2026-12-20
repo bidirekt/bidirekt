@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components/respond"
+	"github.com/bidirekt/bidirekt/internal/repository"
 	"github.com/gofiber/fiber/v3"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -15,18 +15,23 @@ const (
 )
 
 type ReadyHandler struct {
-	pool *pgxpool.Pool
+	databases repository.Databases
 }
 
-func NewReadyHandler(pool *pgxpool.Pool) *ReadyHandler {
-	return &ReadyHandler{pool: pool}
+func NewReadyHandler(databases repository.Databases) *ReadyHandler {
+	return &ReadyHandler{databases: databases}
 }
 
 func (this *ReadyHandler) Handle(ctx fiber.Ctx) error {
 	pingCtx, cancel := context.WithTimeout(ctx.Context(), pingTimeout)
 	defer cancel()
 
-	if err := this.pool.Ping(pingCtx); err != nil {
+	pool, err := this.databases.Pool(pingCtx)
+	if err != nil {
+		return respond.Problem(ctx, fiber.StatusServiceUnavailable, DatabaseUnavailable)
+	}
+
+	if err := pool.Ping(pingCtx); err != nil {
 		return respond.Problem(ctx, fiber.StatusServiceUnavailable, DatabaseUnavailable)
 	}
 

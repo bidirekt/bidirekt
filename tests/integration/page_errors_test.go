@@ -34,9 +34,9 @@ func (this *IntegrationSuite) requestPage(method, path string) (status int, head
 
 func (this *IntegrationSuite) sendPageErrorsRequest(req *http.Request) (status int, header http.Header, body string) {
 	idHash := sha256.Sum256([]byte(pageErrorsSessionCookie))
-	sessions := repository.NewSessionRepository(this.Pool)
+	sessions := repository.NewSessionRepository(this.Components.Databases)
 	if _, found := sessions.FindByIDHash(context.Background(), idHash[:]); !found {
-		admin, found := repository.NewUserRepository(this.Pool).FindByID(context.Background(), this.adminID)
+		admin, found := repository.NewUserRepository(this.Components.Databases).FindByID(context.Background(), this.adminID)
 		this.Require().True(found)
 		session := &model.Session{IDHash: idHash[:], UserID: this.adminID, CSRFToken: pageErrorsCSRFToken}
 		this.Require().True(sessions.Create(context.Background(), session, admin.PasswordHash.String))

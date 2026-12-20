@@ -101,7 +101,7 @@ func (this *IntegrationSuite) TestAdminRoutes_RefuseToChangeTheAdminRow() {
 		this.Contains(body, adminRoutesNoAccess, request.method+" "+request.path)
 	}
 
-	admin, found := repository.NewUserRepository(this.Pool).FindByID(context.Background(), this.adminID)
+	admin, found := repository.NewUserRepository(this.Components.Databases).FindByID(context.Background(), this.adminID)
 	this.Require().True(found)
 	this.Equal(adminRoutesAdminEmail, admin.Email)
 	this.Equal(model.PermissionAdmin, admin.Permission)

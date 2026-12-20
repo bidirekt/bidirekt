@@ -188,8 +188,8 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, components_tokens, repository, model]
     canUse: [fiber]
   feature_health:
-    mayDependOn: [components, components_respond, components_versions]
-    canUse: [fiber, pgx]
+    mayDependOn: [components, components_respond, components_versions, repository]
+    canUse: [fiber]
   feature_invite_user:
     mayDependOn: [components, components_access, components_pages, components_respond, components_tokens, repository, model, validations]
     canUse: [fiber]
@@ -307,7 +307,7 @@ deps:
     mayDependOn: [components_access, components_config, components_pages, components_respond, components_tokens, repository, model]
     canUse: [fiber, golang_jwt]
   components_database:
-    mayDependOn: [components_config, pkg, migrations]
+    mayDependOn: [pkg, migrations]
     canUse: [pgx]
   components_input:
     mayDependOn: [components_respond]

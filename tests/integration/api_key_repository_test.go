@@ -68,7 +68,7 @@ func (this *IntegrationSuite) apiKeyRepositoryLastUsedAt(keyID int64) (lastUsedA
 
 func (this *IntegrationSuite) TestAPIKeyRepository_Create_StoresTheKeyFoundByItsHashWithItsOwner() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	userID := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
 	expiresAt := time.Now().Add(90 * 24 * time.Hour).Truncate(time.Second)
 
@@ -100,7 +100,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_Create_StoresTheKeyFoundByIts
 
 func (this *IntegrationSuite) TestAPIKeyRepository_CreateWithoutExpiry_StoresAKeyThatNeverExpires() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	userID := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionRead)
 
 	this.Require().True(repo.Create(ctx, apiKeyRepositoryKey("ana-ci", userID, model.PermissionRead)))
@@ -112,7 +112,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_CreateWithoutExpiry_StoresAKe
 
 func (this *IntegrationSuite) TestAPIKeyRepository_Create_StoresOnlyAKeyTheOwnersPermissionCovers() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	owners := map[model.Permission]int64{
 		model.PermissionRead:  this.apiKeyRepositoryCreateUser("reader@x.com", model.PermissionRead),
 		model.PermissionWrite: this.apiKeyRepositoryCreateUser("writer@x.com", model.PermissionWrite),
@@ -143,7 +143,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_Create_StoresOnlyAKeyTheOwner
 
 func (this *IntegrationSuite) TestAPIKeyRepository_CreateForADeactivatedInvitedOrUnknownOwner_StoresNothing() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	deactivated := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
 	this.setUserState(deactivated, model.UserDeactivated)
 	invited := this.apiKeyRepositoryCreateUser("bob@x.com", model.PermissionWrite)
@@ -157,7 +157,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_CreateForADeactivatedInvitedO
 
 func (this *IntegrationSuite) TestAPIKeyRepository_CreateWhileADeactivationIsOpen_WaitsForItAndStoresNothing() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	userID := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
 
 	deactivation, err := this.Pool.Begin(ctx)
@@ -180,7 +180,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_CreateWhileADeactivationIsOpe
 
 func (this *IntegrationSuite) TestAPIKeyRepository_CreateWhileADemotionIsOpen_WaitsForItAndStoresNothing() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	userID := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
 
 	demotion, err := this.Pool.Begin(ctx)
@@ -203,7 +203,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_CreateWhileADemotionIsOpen_Wa
 
 func (this *IntegrationSuite) TestAPIKeyRepository_DeletingTheOwner_DeletesOnlyTheirKeys() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	ana := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
 	bob := this.apiKeyRepositoryCreateUser("bob@x.com", model.PermissionWrite)
 	this.Require().True(repo.Create(ctx, apiKeyRepositoryKey("ana-laptop", ana, model.PermissionWrite)))
@@ -220,7 +220,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_DeletingTheOwner_DeletesOnlyT
 
 func (this *IntegrationSuite) TestAPIKeyRepository_ListByUser_PagesThatUsersKeysNewestFirstWithTheirTotal() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	ana := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
 	bob := this.apiKeyRepositoryCreateUser("bob@x.com", model.PermissionWrite)
 
@@ -259,7 +259,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_ListByUser_PagesThatUsersKeys
 
 func (this *IntegrationSuite) TestAPIKeyRepository_FindByHash_BringsTheOwnersCurrentPermission() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	userID := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
 	this.Require().True(repo.Create(ctx, apiKeyRepositoryKey("ana-laptop", userID, model.PermissionWrite)))
 
@@ -274,7 +274,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_FindByHash_BringsTheOwnersCur
 
 func (this *IntegrationSuite) TestAPIKeyRepository_DeleteByIDAndUser_DeletesOnlyTheOwnersKeyAndReturnsItsName() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	ana := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
 	bob := this.apiKeyRepositoryCreateUser("bob@x.com", model.PermissionWrite)
 	key := apiKeyRepositoryKey("ana-laptop", ana, model.PermissionWrite)
@@ -298,7 +298,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_DeleteByIDAndUser_DeletesOnly
 
 func (this *IntegrationSuite) TestAPIKeyRepository_FindByIDAndUser_FindsOnlyTheOwnersKey() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	ana := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
 	bob := this.apiKeyRepositoryCreateUser("bob@x.com", model.PermissionWrite)
 	key := apiKeyRepositoryKey("ana-laptop", ana, model.PermissionWrite)
@@ -318,7 +318,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_FindByIDAndUser_FindsOnlyTheO
 
 func (this *IntegrationSuite) TestAPIKeyRepository_MarkUsed_SetsLastUsedAtOfThatKeyOnly() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	userID := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
 	laptop := apiKeyRepositoryKey("ana-laptop", userID, model.PermissionWrite)
 	this.Require().True(repo.Create(ctx, laptop))
@@ -338,7 +338,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_MarkUsed_SetsLastUsedAtOfThat
 
 func (this *IntegrationSuite) TestAPIKeyRepository_MarkUsedWithinAMinuteOfTheLastUse_LeavesLastUsedAtUnchanged() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	userID := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
 	key := apiKeyRepositoryKey("ana-laptop", userID, model.PermissionWrite)
 	this.Require().True(repo.Create(ctx, key))
@@ -353,7 +353,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_MarkUsedWithinAMinuteOfTheLas
 
 func (this *IntegrationSuite) TestAPIKeyRepository_MarkUsedMoreThanAMinuteAfterTheLastUse_SetsLastUsedAtToNow() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	userID := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
 	key := apiKeyRepositoryKey("ana-laptop", userID, model.PermissionWrite)
 	this.Require().True(repo.Create(ctx, key))
@@ -367,7 +367,7 @@ func (this *IntegrationSuite) TestAPIKeyRepository_MarkUsedMoreThanAMinuteAfterT
 
 func (this *IntegrationSuite) TestAPIKeyRepository_DeleteExpired_DeletesKeysPastTheirExpiryAndKeepsTheOthers() {
 	ctx := context.Background()
-	repo := repository.NewAPIKeyRepository(this.Pool)
+	repo := repository.NewAPIKeyRepository(this.Components.Databases)
 	userID := this.apiKeyRepositoryCreateUser("ana@x.com", model.PermissionWrite)
 
 	expired := apiKeyRepositoryKey("ana-expired", userID, model.PermissionRead)

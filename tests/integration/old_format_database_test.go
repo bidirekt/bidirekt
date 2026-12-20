@@ -220,11 +220,13 @@ func (this *IntegrationSuite) serveOldFormatDatabase(pool *pgxpool.Pool) {
 
 	suiteComponents, suitePool, suiteWriterToken := this.Components, this.Pool, this.writerToken
 	this.T().Cleanup(func() {
-		served.Pool.Close()
+		served.Databases.Close()
 		this.Components, this.Pool, this.writerToken = suiteComponents, suitePool, suiteWriterToken
 	})
 
-	this.Components, this.Pool = served, served.Pool
+	servedPool, err := served.Databases.Pool(context.Background())
+	this.Require().NoError(err)
+	this.Components, this.Pool = served, servedPool
 	this.createActiveUser(suiteWriterEmail, model.PermissionWrite, suiteWriterPassword)
 	this.writerToken = this.signInToApi(suiteWriterEmail, suiteWriterPassword)
 	this.createActiveUser(suiteAdminEmail, model.PermissionAdmin, suiteAdminSecret)

@@ -31,7 +31,7 @@ func (this *IntegrationSuite) startSetupAdminApp() *components.Components {
 
 	app, err := internal.Run()
 	this.Require().NoError(err)
-	this.T().Cleanup(app.Pool.Close)
+	this.T().Cleanup(app.Databases.Close)
 
 	return app
 }
