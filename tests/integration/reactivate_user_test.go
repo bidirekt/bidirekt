@@ -100,13 +100,12 @@ func (this *IntegrationSuite) reactivateUserCountRows(table string, userID int64
 func (this *IntegrationSuite) reactivateUserDeactivateRacing(userID int64, race func(adminCookie, csrfToken string) (status int)) (raceStatus int) {
 	ctx := context.Background()
 	tokenHash := sha256.Sum256([]byte(reactivateUserLinkToken))
-	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(ctx, &model.OneTimeLink{
+	result := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(ctx, &model.OneTimeLink{
 		TokenHash: tokenHash[:],
 		UserID:    userID,
 		ExpiresAt: time.Now().Add(time.Hour),
 	})
-	this.Require().True(found)
-	this.Require().False(deactivated)
+	this.Require().Equal(repository.OpenLinkReplaced, result.Outcome)
 	adminCookie := this.signInAsAdmin()
 	_, _, users := this.getPage("/users", adminCookie)
 	csrfToken := this.csrfTokenFrom(users)
@@ -151,13 +150,12 @@ func (this *IntegrationSuite) TestReactivateUser_AnInvitedUserComesBackInvitedWi
 	userID := this.createActiveUser(reactivateUserEmail, model.PermissionRead, reactivateUserPassword)
 	this.setUserState(userID, model.UserInvited)
 	tokenHash := sha256.Sum256([]byte(reactivateUserLinkToken))
-	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(context.Background(), &model.OneTimeLink{
+	result := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(context.Background(), &model.OneTimeLink{
 		TokenHash: tokenHash[:],
 		UserID:    userID,
 		ExpiresAt: time.Now().Add(time.Hour),
 	})
-	this.Require().True(found)
-	this.Require().False(deactivated)
+	this.Require().Equal(repository.OpenLinkReplaced, result.Outcome)
 	status, _ := this.reactivateUserPost(userID, "deactivate")
 	this.Require().Equal(http.StatusSeeOther, status)
 

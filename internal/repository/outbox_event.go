@@ -1,0 +1,60 @@
+package repository
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/jackc/pgx/v5"
+)
+
+const (
+	userCreatedEvent      = "user_created"
+	userInvitedEvent      = "user_invited"
+	userEmailChangedEvent = "user_email_changed"
+	userDeactivatedEvent  = "user_deactivated"
+	userReactivatedEvent  = "user_reactivated"
+)
+
+const insertOutboxEventQuery = `
+	INSERT INTO outbox_events
+		(type, payload)
+	VALUES
+		($1, $2)
+`
+
+type userEventPayload struct {
+	UserUUID string `json:"userUuid"`
+	Email    string `json:"email"`
+}
+
+type userCreatedEventPayload struct {
+	UserUUID   string           `json:"userUuid"`
+	Email      string           `json:"email"`
+	Permission model.Permission `json:"permission"`
+}
+
+type userInvitedEventPayload struct {
+	UserUUID   string           `json:"userUuid"`
+	Email      string           `json:"email"`
+	Permission model.Permission `json:"permission"`
+	LinkID     int64            `json:"linkId"`
+}
+
+type userEmailChangedEventPayload struct {
+	UserUUID      string `json:"userUuid"`
+	Email         string `json:"email"`
+	PreviousEmail string `json:"previousEmail"`
+}
+
+func insertOutboxEvent(ctx context.Context, tx pgx.Tx, eventType string, payload any) {
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		panic(fmt.Errorf("error encoding %s event: %w", eventType, err))
+	}
+
+	if _, err := tx.Exec(ctx, insertOutboxEventQuery, eventType, encoded); err != nil {
+		panic(fmt.Errorf("error inserting %s event: %w", eventType, err))
+	}
+}

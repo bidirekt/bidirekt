@@ -12,7 +12,7 @@ import (
 const (
 	lockAPIKeyOwnerQuery = `
 		SELECT
-			id, email, permission, password_hash, active, created_at, updated_at
+			id, uuid, email, permission, password_hash, active, created_at, updated_at
 		FROM
 			users
 		WHERE
@@ -52,7 +52,7 @@ const (
 	findAPIKeyByHashQuery = `
 		SELECT
 			k.id, k.user_id, k.key_hash, k.display_prefix, k.name, k.permission, k.created_at, k.last_used_at, k.expires_at,
-			u.id, u.email, u.permission, u.password_hash, u.active, u.created_at, u.updated_at
+			u.id, u.uuid, u.email, u.permission, u.password_hash, u.active, u.created_at, u.updated_at
 		FROM
 			api_keys k
 		JOIN
@@ -175,7 +175,7 @@ func (this *APIKeyRepository) FindByHash(ctx context.Context, keyHash []byte) (*
 	key := &model.APIKey{}
 	owner := &model.User{}
 
-	err := PoolOf(ctx, this.databases).QueryRow(ctx, findAPIKeyByHashQuery, keyHash).Scan(
+	targets := []any{
 		&key.ID,
 		&key.UserID,
 		&key.KeyHash,
@@ -185,14 +185,9 @@ func (this *APIKeyRepository) FindByHash(ctx context.Context, keyHash []byte) (*
 		&key.CreatedAt,
 		&key.LastUsedAt,
 		&key.ExpiresAt,
-		&owner.ID,
-		&owner.Email,
-		&owner.Permission,
-		&owner.PasswordHash,
-		&owner.Active,
-		&owner.CreatedAt,
-		&owner.UpdatedAt,
-	)
+	}
+
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findAPIKeyByHashQuery, keyHash).Scan(append(targets, userScanTargets(owner)...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, false
 	}

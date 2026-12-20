@@ -38,13 +38,13 @@ const (
 			(token_hash, user_id, purpose, expires_at)
 		VALUES
 			($1, $2, $3, $4)
-		RETURNING expires_at
+		RETURNING id, expires_at
 	`
 
 	findUsableLinkQuery = `
 		SELECT
-			l.token_hash, l.user_id, l.purpose, l.expires_at, l.used_at,
-			u.id, u.email, u.permission, u.password_hash, u.active, u.created_at, u.updated_at
+			l.id, l.token_hash, l.user_id, l.purpose, l.expires_at, l.used_at,
+			u.id, u.uuid, u.email, u.permission, u.password_hash, u.active, u.created_at, u.updated_at
 		FROM
 			one_time_links l
 		JOIN
@@ -71,14 +71,16 @@ func NewOneTimeLinkRepository(databases Databases) *OneTimeLinkRepository {
 	return &OneTimeLinkRepository{databases: databases}
 }
 
-// ReplaceOpen sets link.Purpose (invite for a user without a password, reset otherwise) and link.ExpiresAt to the stored value.
-func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.OneTimeLink) (email string, found, deactivated, replacedUsable bool) {
+// ReplaceOpen sets link.Purpose (invite for a user without a password, reset otherwise) and link.ID and link.ExpiresAt to the stored values.
+func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.OneTimeLink) ReplaceOpenLinkResult {
+	result := ReplaceOpenLinkResult{Outcome: LinkUserNotFound}
+
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		// Locking the user serializes two concurrent replacements, which would otherwise both delete
 		// the same open link and then clash on the one-open-link-per-user index, and keeps the state
 		// read here, which decides the purpose, unchanged until the new link is committed.
 		var active, hasPassword bool
-		err := tx.QueryRow(ctx, lockLinkUserQuery, link.UserID).Scan(&email, &active, &hasPassword)
+		err := tx.QueryRow(ctx, lockLinkUserQuery, link.UserID).Scan(&result.Email, &active, &hasPassword)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false
 		}
@@ -88,7 +90,7 @@ func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.
 		}
 
 		if !active {
-			found, deactivated = true, true
+			result.Outcome = LinkUserDeactivated
 			return false
 		}
 
@@ -97,40 +99,36 @@ func (this *OneTimeLinkRepository) ReplaceOpen(ctx context.Context, link *model.
 			link.Purpose = model.LinkPurposeInvite
 		}
 
-		if err := tx.QueryRow(ctx, deleteOpenLinkQuery, link.UserID).Scan(&replacedUsable); err != nil {
+		if err := tx.QueryRow(ctx, deleteOpenLinkQuery, link.UserID).Scan(&result.ReplacedUsable); err != nil {
 			panic(fmt.Errorf("error deleting open link: %w", err))
 		}
 
-		if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ExpiresAt); err != nil {
+		if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ID, &link.ExpiresAt); err != nil {
 			panic(fmt.Errorf("error inserting link: %w", err))
 		}
 
-		found = true
+		result.Outcome = OpenLinkReplaced
 
 		return true
 	})
 
-	return email, found, deactivated, replacedUsable
+	return result
 }
 
 func (this *OneTimeLinkRepository) FindUsable(ctx context.Context, tokenHash []byte) (*model.OneTimeLink, *model.User, bool) {
 	link := &model.OneTimeLink{}
 	user := &model.User{}
 
-	err := PoolOf(ctx, this.databases).QueryRow(ctx, findUsableLinkQuery, tokenHash).Scan(
+	targets := []any{
+		&link.ID,
 		&link.TokenHash,
 		&link.UserID,
 		&link.Purpose,
 		&link.ExpiresAt,
 		&link.UsedAt,
-		&user.ID,
-		&user.Email,
-		&user.Permission,
-		&user.PasswordHash,
-		&user.Active,
-		&user.CreatedAt,
-		&user.UpdatedAt,
-	)
+	}
+
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findUsableLinkQuery, tokenHash).Scan(append(targets, userScanTargets(user)...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, false
 	}

@@ -42,13 +42,12 @@ func (this *IntegrationSuite) generateLinkPreviousOpenLink(userID int64) []byte 
 
 func (this *IntegrationSuite) generateLinkPreviousLink(userID int64, expiresAt time.Time) []byte {
 	tokenHash := sha256.Sum256([]byte(generateLinkPreviousToken))
-	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(context.Background(), &model.OneTimeLink{
+	result := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(context.Background(), &model.OneTimeLink{
 		TokenHash: tokenHash[:],
 		UserID:    userID,
 		ExpiresAt: expiresAt,
 	})
-	this.Require().True(found)
-	this.Require().False(deactivated)
+	this.Require().Equal(repository.OpenLinkReplaced, result.Outcome)
 
 	return tokenHash[:]
 }

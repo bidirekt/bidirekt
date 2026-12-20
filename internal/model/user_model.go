@@ -44,6 +44,7 @@ const (
 
 type User struct {
 	ID           int64
+	UUID         string
 	Email        string
 	Permission   Permission
 	PasswordHash null.String

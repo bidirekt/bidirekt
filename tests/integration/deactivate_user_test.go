@@ -91,13 +91,12 @@ func (this *IntegrationSuite) deactivateUserCountRows(table string, userID int64
 
 func (this *IntegrationSuite) deactivateUserSeedLink(userID int64) {
 	tokenHash := sha256.Sum256([]byte(deactivateUserLinkToken))
-	_, found, deactivated, _ := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(context.Background(), &model.OneTimeLink{
+	result := repository.NewOneTimeLinkRepository(this.Components.Databases).ReplaceOpen(context.Background(), &model.OneTimeLink{
 		TokenHash: tokenHash[:],
 		UserID:    userID,
 		ExpiresAt: time.Now().Add(time.Hour),
 	})
-	this.Require().True(found)
-	this.Require().False(deactivated)
+	this.Require().Equal(repository.OpenLinkReplaced, result.Outcome)
 }
 
 func (this *IntegrationSuite) deactivateUserRacing(userID int64, race func(adminCookie, csrfToken string) (status int)) (raceStatus int) {
