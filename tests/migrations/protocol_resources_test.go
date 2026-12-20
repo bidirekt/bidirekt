@@ -83,11 +83,11 @@ func (this *ProtocolResourcesSuite) SetupSuite() {
 	this.Require().NoError(err)
 	this.pool = pool
 
-	_, err = migrator.New(pool, this.migrationsBefore(protocolResourcesMigration), migrationsTable).Migrate(ctx)
+	_, err = migrator.New(pool, this.migrationsBefore(protocolResourcesMigration), migrationsTable).MigrateContext(ctx)
 	this.Require().NoError(err)
 	_, err = pool.Exec(ctx, oldFormatData)
 	this.Require().NoError(err)
-	_, err = migrator.New(pool, migrations.FS, migrationsTable).Migrate(ctx)
+	_, err = migrator.New(pool, migrations.FS, migrationsTable).MigrateContext(ctx)
 	this.Require().NoError(err)
 }
 

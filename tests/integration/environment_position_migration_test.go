@@ -62,12 +62,12 @@ func (this *IntegrationSuite) TestEnvironmentPositionMigration_ExistingEnvironme
 		this.Require().NoError(err)
 	}()
 
-	_, err = migrator.New(pool, migrationsBeforeEnvironmentPosition{FS: migrations.FS}, environmentPositionMigrationsTable).Migrate(ctx)
+	_, err = migrator.New(pool, migrationsBeforeEnvironmentPosition{FS: migrations.FS}, environmentPositionMigrationsTable).MigrateContext(ctx)
 	this.Require().NoError(err)
 	_, err = pool.Exec(ctx, `INSERT INTO environments (name) VALUES ('staging'), ('dev'), ('production')`)
 	this.Require().NoError(err)
 
-	_, err = migrator.New(pool, migrations.FS, environmentPositionMigrationsTable).Migrate(ctx)
+	_, err = migrator.New(pool, migrations.FS, environmentPositionMigrationsTable).MigrateContext(ctx)
 	this.Require().NoError(err)
 
 	rows, err := pool.Query(ctx, `SELECT name, position FROM environments ORDER BY position`)

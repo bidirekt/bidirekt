@@ -87,7 +87,7 @@ func (this *PluginSuite) SetupSuite() {
 	this.Require().NoError(err)
 	this.pool = pool
 
-	_, err = migrator.New(pool, migrations.FS, "public.schema_migrations").Migrate(ctx)
+	_, err = migrator.New(pool, migrations.FS, "public.schema_migrations").MigrateContext(ctx)
 	this.Require().NoError(err)
 	_, err = pool.Exec(ctx, seed)
 	this.Require().NoError(err)

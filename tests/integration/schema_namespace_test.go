@@ -80,7 +80,7 @@ func (this *IntegrationSuite) TestSchemaNamespaceMigration_KeepsTheSchemasAlread
 	ctx := context.Background()
 
 	pool := this.openSchemaNamespaceDatabase(ctx)
-	_, err := migrator.New(pool, this.migrationsBeforeSchemaNamespace(), schemaNamespaceMigrationsTable).Migrate(ctx)
+	_, err := migrator.New(pool, this.migrationsBeforeSchemaNamespace(), schemaNamespaceMigrationsTable).MigrateContext(ctx)
 	this.Require().NoError(err)
 	_, err = pool.Exec(ctx, `
 		INSERT INTO participants (id, name) VALUES (1, 'petstore_api');
@@ -88,7 +88,7 @@ func (this *IntegrationSuite) TestSchemaNamespaceMigration_KeepsTheSchemasAlread
 	`)
 	this.Require().NoError(err)
 
-	_, err = migrator.New(pool, migrations.FS, schemaNamespaceMigrationsTable).Migrate(ctx)
+	_, err = migrator.New(pool, migrations.FS, schemaNamespaceMigrationsTable).MigrateContext(ctx)
 	this.Require().NoError(err)
 
 	var namespaces []string

@@ -53,7 +53,13 @@ func New(
 	}
 }
 
-func (this *Migrator) Migrate(ctx context.Context) (applied int, err error) {
+func (this *Migrator) Migrate() error {
+	_, err := this.MigrateContext(context.Background())
+
+	return err
+}
+
+func (this *Migrator) MigrateContext(ctx context.Context) (applied int, err error) {
 	migrationFiles, err := this.getMigrationFiles()
 	if err != nil {
 		return 0, fmt.Errorf("error reading migrations directory: %w", err)

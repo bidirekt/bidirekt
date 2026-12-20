@@ -120,7 +120,7 @@ func (this *MigratorSuite) TestAppliesAllPendingMigrations() {
 	this.writeMigration("20260102000000_create_bar.sql", "CREATE TABLE bar (id SERIAL PRIMARY KEY);")
 
 	m := migrator.New(this.pool, os.DirFS(this.dir), "public.schema_migrations")
-	applied, err := m.Migrate(context.Background())
+	applied, err := m.MigrateContext(context.Background())
 	if err != nil {
 		this.T().Fatalf("Migrate returned error: %v", err)
 	}
@@ -136,7 +136,7 @@ func (this *MigratorSuite) TestRecordsTheBareFileNameAsMigrationKey() {
 	this.writeMigration("20260102000000_create_bar.sql", "CREATE TABLE bar (id SERIAL PRIMARY KEY);")
 
 	m := migrator.New(this.pool, os.DirFS(this.dir), "public.schema_migrations")
-	_, err := m.Migrate(context.Background())
+	_, err := m.MigrateContext(context.Background())
 	this.NoError(err)
 
 	this.Equal(
@@ -149,11 +149,11 @@ func (this *MigratorSuite) TestIsIdempotent() {
 	this.writeMigration("20260101000000_create_foo.sql", "CREATE TABLE foo (id SERIAL PRIMARY KEY);")
 
 	m := migrator.New(this.pool, os.DirFS(this.dir), "public.schema_migrations")
-	applied, err := m.Migrate(context.Background())
+	applied, err := m.MigrateContext(context.Background())
 	this.NoError(err)
 	this.Equal(1, applied)
 
-	applied, err = m.Migrate(context.Background())
+	applied, err = m.MigrateContext(context.Background())
 	this.NoError(err)
 	this.Equal(0, applied)
 
@@ -164,12 +164,12 @@ func (this *MigratorSuite) TestPicksUpNewlyAddedMigrations() {
 	this.writeMigration("20260101000000_create_foo.sql", "CREATE TABLE foo (id SERIAL PRIMARY KEY);")
 
 	m := migrator.New(this.pool, os.DirFS(this.dir), "public.schema_migrations")
-	_, err := m.Migrate(context.Background())
+	_, err := m.MigrateContext(context.Background())
 	this.NoError(err)
 	this.Equal(1, this.countMigrations())
 
 	this.writeMigration("20260102000000_create_bar.sql", "CREATE TABLE bar (id SERIAL PRIMARY KEY);")
-	applied, err := m.Migrate(context.Background())
+	applied, err := m.MigrateContext(context.Background())
 	this.NoError(err)
 	this.Equal(1, applied)
 
@@ -179,7 +179,7 @@ func (this *MigratorSuite) TestPicksUpNewlyAddedMigrations() {
 
 func (this *MigratorSuite) TestEnsuresMigrationsTable() {
 	m := migrator.New(this.pool, os.DirFS(this.dir), "public.schema_migrations")
-	_, err := m.Migrate(context.Background())
+	_, err := m.MigrateContext(context.Background())
 	this.NoError(err)
 
 	this.True(this.tableExists("schema_migrations"))
@@ -190,7 +190,7 @@ func (this *MigratorSuite) TestUnqualifiedTableNameCreatesNoSchema() {
 	this.writeMigration("20260101000000_create_foo.sql", "CREATE TABLE foo (id SERIAL PRIMARY KEY);")
 
 	m := migrator.New(this.pool, os.DirFS(this.dir), "schema_migrations")
-	_, err := m.Migrate(context.Background())
+	_, err := m.MigrateContext(context.Background())
 	this.NoError(err)
 
 	// the table resolves through search_path into public, and the table name is not
@@ -204,7 +204,7 @@ func (this *MigratorSuite) TestQualifiedTableNameCreatesItsSchema() {
 	this.writeMigration("20260101000000_create_foo.sql", "CREATE TABLE foo (id SERIAL PRIMARY KEY);")
 
 	m := migrator.New(this.pool, os.DirFS(this.dir), "meta.schema_migrations")
-	_, err := m.Migrate(context.Background())
+	_, err := m.MigrateContext(context.Background())
 	this.NoError(err)
 
 	this.True(this.schemaExists("meta"))
@@ -225,7 +225,7 @@ func (this *MigratorSuite) TestSkipsNonSqlAndDirectories() {
 	}
 
 	m := migrator.New(this.pool, os.DirFS(this.dir), "public.schema_migrations")
-	_, err := m.Migrate(context.Background())
+	_, err := m.MigrateContext(context.Background())
 	this.NoError(err)
 
 	this.Equal(1, this.countMigrations())
@@ -235,7 +235,7 @@ func (this *MigratorSuite) TestReturnsErrorOnInvalidSQL() {
 	this.writeMigration("20260101000000_broken.sql", "THIS IS NOT VALID SQL;")
 
 	m := migrator.New(this.pool, os.DirFS(this.dir), "public.schema_migrations")
-	applied, err := m.Migrate(context.Background())
+	applied, err := m.MigrateContext(context.Background())
 
 	this.Error(err)
 	this.Equal(0, applied)
@@ -247,7 +247,7 @@ func (this *MigratorSuite) TestRollsBackAllPendingWhenAnyMigrationFails() {
 	this.writeMigration("20260102000000_broken.sql", "THIS IS NOT VALID SQL;")
 
 	m := migrator.New(this.pool, os.DirFS(this.dir), "public.schema_migrations")
-	applied, err := m.Migrate(context.Background())
+	applied, err := m.MigrateContext(context.Background())
 
 	this.Error(err)
 	this.Equal(0, applied)
@@ -261,7 +261,7 @@ func (this *MigratorSuite) TestPanicsOnInvalidFilenameFormat() {
 	m := migrator.New(this.pool, os.DirFS(this.dir), "public.schema_migrations")
 	this.PanicsWithValue(
 		`migrator: invalid migration filename "0001_legacy_format.sql": expected format YYYYMMDDHHMMSS_subject.sql (e.g. 20260520143022_add_users_table.sql)`,
-		func() { _, _ = m.Migrate(context.Background()) },
+		func() { _, _ = m.MigrateContext(context.Background()) },
 	)
 }
 
@@ -269,7 +269,7 @@ func (this *MigratorSuite) TestPanicsOnInvalidTimestamp() {
 	this.writeMigration("20260230000000_bad_date.sql", "CREATE TABLE bad (id SERIAL PRIMARY KEY);")
 
 	m := migrator.New(this.pool, os.DirFS(this.dir), "public.schema_migrations")
-	this.Panics(func() { _, _ = m.Migrate(context.Background()) })
+	this.Panics(func() { _, _ = m.MigrateContext(context.Background()) })
 }
 
 func (this *MigratorSuite) TestConcurrentMigratorsApplyEachMigrationOnce() {
@@ -284,7 +284,7 @@ func (this *MigratorSuite) TestConcurrentMigratorsApplyEachMigrationOnce() {
 		wg.Go(func() {
 			m := migrator.New(this.pool, os.DirFS(this.dir), "public.schema_migrations")
 			<-start
-			_, err := m.Migrate(context.Background())
+			_, err := m.MigrateContext(context.Background())
 			errs <- err
 		})
 	}
@@ -301,4 +301,14 @@ func (this *MigratorSuite) TestConcurrentMigratorsApplyEachMigrationOnce() {
 	)
 	this.True(this.tableExists("foo"))
 	this.True(this.tableExists("bar"))
+}
+
+func (this *MigratorSuite) TestMigrateWithoutAContextAppliesAllPendingMigrations() {
+	this.writeMigration("20260101000000_create_foo.sql", "CREATE TABLE foo (id SERIAL PRIMARY KEY);")
+
+	err := migrator.New(this.pool, os.DirFS(this.dir), "public.schema_migrations").Migrate()
+
+	this.NoError(err)
+	this.Equal(1, this.countMigrations())
+	this.True(this.tableExists("foo"))
 }

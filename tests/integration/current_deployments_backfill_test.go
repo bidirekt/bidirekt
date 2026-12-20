@@ -91,7 +91,7 @@ func (this *IntegrationSuite) TestCurrentDeploymentsMigration_BackfillsTheNewest
 	defer this.dropBackfillDatabase(ctx, pool)
 
 	before := migrationsWithout{FS: migrations.FS, hidden: backfillMigration}
-	_, err := migrator.New(pool, before, backfillMigrationTable).Migrate(ctx)
+	_, err := migrator.New(pool, before, backfillMigrationTable).MigrateContext(ctx)
 	this.Require().NoError(err)
 
 	var tableExists bool
@@ -144,7 +144,7 @@ func (this *IntegrationSuite) TestCurrentDeploymentsMigration_BackfillsTheNewest
 		)
 	}
 
-	_, err = migrator.New(pool, migrations.FS, backfillMigrationTable).Migrate(ctx)
+	_, err = migrator.New(pool, migrations.FS, backfillMigrationTable).MigrateContext(ctx)
 	this.Require().NoError(err)
 
 	rows, err := pool.Query(ctx,

@@ -218,7 +218,7 @@ func (this *IntegrationSuite) TestResourceHashProtocolMigration_MatchesProviderA
 	ctx := context.Background()
 
 	pool := this.openHashProtocolDatabase(ctx)
-	_, err := migrator.New(pool, this.migrationsBeforeHashProtocol(), hashProtocolMigrationsTable).Migrate(ctx)
+	_, err := migrator.New(pool, this.migrationsBeforeHashProtocol(), hashProtocolMigrationsTable).MigrateContext(ctx)
 	this.Require().NoError(err)
 	_, err = pool.Exec(ctx, hashProtocolOldPetstoreData)
 	this.Require().NoError(err)
