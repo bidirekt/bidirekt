@@ -18,7 +18,7 @@ func NewCreateAPIKeyApiHandler(useCase *CreateAPIKeyUseCase) *CreateAPIKeyApiHan
 }
 
 func (this *CreateAPIKeyApiHandler) Handle(ctx fiber.Ctx) error {
-	if !access.Allows(ctx, model.PermissionRead) {
+	if _, signedIn := access.SessionFrom(ctx); !signedIn || !access.Allows(ctx, model.PermissionRead) {
 		return respond.Problem(ctx, fiber.StatusForbidden, access.ForbiddenMessage)
 	}
 

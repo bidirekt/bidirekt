@@ -96,3 +96,16 @@ func (this *IntegrationSuite) TestCreateAPIKeyApi_NeedsAToken() {
 	this.Equal(http.StatusUnauthorized, status)
 	this.JSONEq(`{"message":"unauthenticated"}`, body)
 }
+
+func (this *IntegrationSuite) TestCreateAPIKeyApi_AnAPIKeyCannotCreateAnother() {
+	status, body := this.post(createAPIKeyApiPath, `{"name":"writer-ci","permission":"write"}`)
+	this.Require().Equal(http.StatusOK, status, body)
+	var created createAPIKeyApiCreated
+	this.Require().NoError(json.Unmarshal([]byte(body), &created))
+
+	status, _, body = this.postWithToken(createAPIKeyApiPath, created.Key, `{"name":"key-made-ci","permission":"read"}`)
+
+	this.Equal(http.StatusForbidden, status)
+	this.JSONEq(`{"message":"forbidden"}`, body)
+	this.Equal(1, this.countRows("api_keys"))
+}

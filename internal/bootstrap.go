@@ -39,7 +39,6 @@ import (
 	"github.com/bidirekt/bidirekt/internal/features/record_deployment"
 	"github.com/bidirekt/bidirekt/internal/features/refresh_token"
 	"github.com/bidirekt/bidirekt/internal/features/rename_environment"
-	"github.com/bidirekt/bidirekt/internal/features/request_password_reset"
 	"github.com/bidirekt/bidirekt/internal/features/revoke_api_key"
 	"github.com/bidirekt/bidirekt/internal/features/revoke_user_api_key"
 	"github.com/bidirekt/bidirekt/internal/features/set_password"
@@ -115,7 +114,6 @@ var apiPathsOutsideBearerDoor = []bearer.Exemption{
 	{Path: "/api/refresh-token", InvalidInput: refresh_token.RefreshTokenInvalidInputMessage},
 	{Path: "/api/sign-out", InvalidInput: sign_out.SignOutInvalidInputMessage},
 	{Path: "/api/set-password", InvalidInput: set_password.SetPasswordInvalidInputMessage},
-	{Path: "/api/request-password-reset", InvalidInput: request_password_reset.RequestPasswordResetInvalidInputMessage},
 	{Path: "/api/setup", InvalidInput: setup_admin.SetupAdminInvalidInputMessage},
 }
 
@@ -225,7 +223,6 @@ func RunWith(modules []Module) (*components.Components, error) {
 	reactivate_user.RegisterPages(kernel)
 	set_password.RegisterAPI(kernel)
 	set_password.RegisterPages(kernel)
-	request_password_reset.RegisterAPI(kernel)
 	setup_admin.RegisterAPI(kernel)
 	setup_admin.RegisterPages(kernel)
 	show_check.RegisterAPI(kernel, reportReader, links)
