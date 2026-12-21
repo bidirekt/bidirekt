@@ -52,7 +52,7 @@ func (this *InviteUserUseCase) Execute(ctx context.Context, input InviteUserInpu
 		return InviteUserOutput{Status: PermissionInvalid}, nil
 	}
 
-	link, url, err := onetimelinks.New(this.publicURL, time.Now())
+	link, token, err := onetimelinks.New(time.Now())
 	if err != nil {
 		return InviteUserOutput{}, err
 	}
@@ -66,7 +66,7 @@ func (this *InviteUserUseCase) Execute(ctx context.Context, input InviteUserInpu
 
 	output := InviteUserOutput{Status: UserInvited, User: user, ExpiresAt: link.ExpiresAt}
 	if input.CreateLinkAnswer {
-		output.Link = url
+		output.Link = this.publicURL + setPasswordPath + token
 	}
 
 	return output, nil

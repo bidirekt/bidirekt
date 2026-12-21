@@ -7,18 +7,15 @@ import (
 	"github.com/bidirekt/bidirekt/internal/model"
 )
 
-const (
-	lifetime        = 24 * time.Hour
-	setPasswordPath = "/set-password?token="
-)
+const lifetime = 24 * time.Hour
 
-func New(publicURL string, now time.Time) (link *model.OneTimeLink, url string, err error) {
+func New(now time.Time) (link *model.OneTimeLink, token string, err error) {
 	token, tokenHash, err := NewToken()
 	if err != nil {
 		return nil, "", err
 	}
 
-	return &model.OneTimeLink{TokenHash: tokenHash, ExpiresAt: now.Add(lifetime)}, publicURL + setPasswordPath + token, nil
+	return &model.OneTimeLink{TokenHash: tokenHash, ExpiresAt: now.Add(lifetime)}, token, nil
 }
 
 func NewToken() (token string, tokenHash []byte, err error) {

@@ -13,6 +13,8 @@ const (
 	userIDParam = "id"
 
 	generateLinkTemplate = "generate_link.html"
+
+	setPasswordPath = "/set-password?token="
 )
 
 type GenerateLinkPage struct {
