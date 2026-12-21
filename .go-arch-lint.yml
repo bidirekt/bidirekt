@@ -131,7 +131,6 @@ deps:
       - repository_protocols_graphql
       - model_protocols_graphql
       - feature_can_i_deploy
-      - feature_create_admin
       - feature_create_api_key
       - feature_create_environment
       - feature_create_participant
@@ -140,7 +139,6 @@ deps:
       - feature_generate_link
       - feature_health
       - feature_invite_user
-      - feature_issue_link
       - feature_list_environments
       - feature_list_participants
       - feature_list_participant_pages
@@ -182,7 +180,7 @@ deps:
     mayDependOn: [contracts, components, components_access, repository, model, validations]
     canUse: [fiber, guregu_null]
   feature_create_admin:
-    mayDependOn: [components_passwords, repository, model, validations]
+    mayDependOn: [repository, model, validations]
   feature_create_api_key:
     mayDependOn: [components, components_access, components_pages, components_respond, components_tokens, repository, model]
     canUse: [fiber, guregu_null]
@@ -402,7 +400,9 @@ deps:
       - contracts
       - contracts_protocols_rest
       - contracts_protocols_graphql
+      - feature_create_admin
       - feature_health
+      - feature_issue_link
       - feature_show_check
       - feature_show_graph
       - migrations

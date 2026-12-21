@@ -15,18 +15,11 @@ import (
 const shutdownTimeout = 8 * time.Second
 
 func main() {
-	switch subcommand(os.Args) {
-	case "healthcheck":
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		if err := internal.Healthcheck(); err != nil {
 			log.Fatalf("healthcheck: %v", err)
 		}
 		return
-	case "migrate":
-		os.Exit(internal.Migrate(os.Stderr))
-	case "create-admin":
-		os.Exit(internal.CreateAdmin(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
-	case "issue-link":
-		os.Exit(internal.IssueLink(os.Args[2:], os.Stdout, os.Stderr))
 	}
 
 	components, err := internal.Run()
@@ -50,12 +43,4 @@ func main() {
 		log.Printf("shutdown: %v", err)
 	}
 	components.Databases.Close()
-}
-
-func subcommand(arguments []string) string {
-	if len(arguments) > 1 {
-		return arguments[1]
-	}
-
-	return ""
 }

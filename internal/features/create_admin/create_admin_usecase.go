@@ -3,7 +3,6 @@ package create_admin
 import (
 	"context"
 
-	"github.com/bidirekt/bidirekt/internal/components/passwords"
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
 	"github.com/bidirekt/bidirekt/internal/validations"
@@ -15,7 +14,6 @@ const (
 	AdminCreated CreateAdminStatus = iota
 	AdminAlreadyCreated
 	EmailInvalid
-	PasswordHashInvalid
 	AnotherAdminExists
 	EmailTakenByAnotherUser
 )
@@ -41,10 +39,6 @@ func NewCreateAdminUseCase(userRepository *repository.UserRepository) *CreateAdm
 func (this *CreateAdminUseCase) Execute(ctx context.Context, input CreateAdminInput) CreateAdminOutput {
 	if validations.Email(input.Email) != nil {
 		return CreateAdminOutput{Status: EmailInvalid}
-	}
-
-	if !passwords.IsHash(input.PasswordHash) {
-		return CreateAdminOutput{Status: PasswordHashInvalid}
 	}
 
 	admin := &model.User{Email: input.Email}
