@@ -14,17 +14,17 @@ type OpenBao struct {
 	pools   *poolRegistry
 }
 
-func NewOpenBao(settings config.OpenBao, firstOpen FirstOpen) (*OpenBao, error) {
-	return NewOpenBaoWithClock(settings, firstOpen, systemClock{})
+func NewOpenBao(settings config.OpenBao, prepareDatabase PrepareDatabase) (*OpenBao, error) {
+	return NewOpenBaoWithClock(settings, prepareDatabase, systemClock{})
 }
 
-func NewOpenBaoWithClock(settings config.OpenBao, firstOpen FirstOpen, clock Clock) (*OpenBao, error) {
+func NewOpenBaoWithClock(settings config.OpenBao, prepareDatabase PrepareDatabase, clock Clock) (*OpenBao, error) {
 	secrets, err := newSecretStore(settings, clock)
 	if err != nil {
 		return nil, err
 	}
 
-	return &OpenBao{secrets: secrets, pools: newPoolRegistry(firstOpen, clock, secrets.forget)}, nil
+	return &OpenBao{secrets: secrets, pools: newPoolRegistry(prepareDatabase, clock, secrets.forget)}, nil
 }
 
 func (this *OpenBao) Pool(ctx context.Context) (*pgxpool.Pool, error) {

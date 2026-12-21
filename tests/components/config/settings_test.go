@@ -217,6 +217,8 @@ func setValidMultiTenantSettings(t *testing.T) {
 	t.Setenv("BIDIREKT_OPENBAO_ADDR", "http://openbao:8200")
 	t.Setenv("BIDIREKT_OPENBAO_ROLE_ID", "broker-role")
 	t.Setenv("BIDIREKT_OPENBAO_SECRET_ID", "broker-secret")
+	t.Setenv("BIDIREKT_ACCOUNTS_ISSUER", "https://accounts.example.com")
+	t.Setenv("BIDIREKT_ACCOUNTS_JWKS_URL", "http://accounts:8081/.well-known/jwks.json")
 }
 
 func TestRead_DefaultsToSingleTenant(t *testing.T) {
@@ -229,7 +231,7 @@ func TestRead_DefaultsToSingleTenant(t *testing.T) {
 
 			require.NoError(t, err)
 			assert.Equal(t, config.TenancySingle, settings.Tenancy)
-			assert.Equal(t, config.OpenBao{}, settings.OpenBao)
+			assert.Equal(t, config.MultiTenant{}, settings.MultiTenant)
 		})
 	}
 }
@@ -254,13 +256,16 @@ func TestRead_ReturnsTheMultiTenantSettings(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, config.TenancyMulti, settings.Tenancy)
-	assert.Equal(t, config.OpenBao{Addr: "http://openbao:8200", RoleID: "broker-role", SecretID: "broker-secret"}, settings.OpenBao)
+	assert.Equal(t, config.MultiTenant{
+		OpenBao:  config.OpenBao{Addr: "http://openbao:8200", RoleID: "broker-role", SecretID: "broker-secret"},
+		Accounts: config.Accounts{Issuer: "https://accounts.example.com", JWKSURL: "http://accounts:8081/.well-known/jwks.json"},
+	}, settings.MultiTenant)
 	assert.Equal(t, []string{"10.0.0.5"}, settings.TrustedProxies)
 	assert.Equal(t, config.Database{}, settings.Database)
 }
 
 func TestRead_RefusesMultiTenantWithoutARequiredVariable(t *testing.T) {
-	for _, variable := range []string{"BIDIREKT_OPENBAO_ADDR", "BIDIREKT_OPENBAO_ROLE_ID", "BIDIREKT_OPENBAO_SECRET_ID", "BIDIREKT_TRUSTED_PROXIES"} {
+	for _, variable := range []string{"BIDIREKT_OPENBAO_ADDR", "BIDIREKT_OPENBAO_ROLE_ID", "BIDIREKT_OPENBAO_SECRET_ID", "BIDIREKT_TRUSTED_PROXIES", "BIDIREKT_ACCOUNTS_ISSUER", "BIDIREKT_ACCOUNTS_JWKS_URL"} {
 		t.Run(variable, func(t *testing.T) {
 			setValidMultiTenantSettings(t)
 			t.Setenv(variable, "")
@@ -290,6 +295,19 @@ func TestRead_RefusesAnOpenBaoAddressThatIsNotAnHTTPURL(t *testing.T) {
 			_, err := config.Read()
 
 			assert.EqualError(t, err, "BIDIREKT_OPENBAO_ADDR must be an http or https URL")
+		})
+	}
+}
+
+func TestRead_RefusesAnAccountsKeySetAddressThatIsNotAnHTTPURL(t *testing.T) {
+	for _, address := range []string{"accounts:8081/.well-known/jwks.json", "ftp://accounts", "http://"} {
+		t.Run(address, func(t *testing.T) {
+			setValidMultiTenantSettings(t)
+			t.Setenv("BIDIREKT_ACCOUNTS_JWKS_URL", address)
+
+			_, err := config.Read()
+
+			assert.EqualError(t, err, "BIDIREKT_ACCOUNTS_JWKS_URL must be an http or https URL")
 		})
 	}
 }

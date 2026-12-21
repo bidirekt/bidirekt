@@ -2,6 +2,8 @@ package integration_test
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -18,6 +20,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/components/tenant"
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/gofiber/fiber/v3"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/openbao/openbao/api/v2"
 	"github.com/stretchr/testify/suite"
@@ -39,6 +42,8 @@ const (
 	multiTenantAdminPassword   = "multi-tenant-admin-correct-horse"
 	multiTenantWriterEmail     = "writer@example.com"
 	multiTenantWriterPassword  = "multi-tenant-writer-correct-horse"
+	multiTenantAccountsIssuer  = "http://accounts.localhost"
+	multiTenantAccountsKeyID   = "multi-tenant-accounts-key"
 )
 
 func TestMultiTenantSuite(t *testing.T) {
@@ -57,6 +62,8 @@ type MultiTenantSuite struct {
 	Components   *components.Components
 	testCount    int
 	clientIP     string
+	accountsKey  ed25519.PrivateKey
+	accountsKeys *httptest.Server
 }
 
 func (this *MultiTenantSuite) SetupSuite() {
@@ -113,6 +120,8 @@ func (this *MultiTenantSuite) SetupSuite() {
 	secret, err := this.openBaoRoot.Logical().Write("auth/approle/role/broker/secret-id", nil)
 	this.Require().NoError(err)
 
+	this.serveAccountsKeySet()
+
 	this.createTenantDatabase(multiTenantAcme)
 	this.createTenantDatabase(multiTenantGlobex)
 
@@ -124,6 +133,8 @@ func (this *MultiTenantSuite) SetupSuite() {
 	this.T().Setenv("BIDIREKT_OPENBAO_ADDR", openBaoAddress)
 	this.T().Setenv("BIDIREKT_OPENBAO_ROLE_ID", role.Data["role_id"].(string))
 	this.T().Setenv("BIDIREKT_OPENBAO_SECRET_ID", secret.Data["secret_id"].(string))
+	this.T().Setenv("BIDIREKT_ACCOUNTS_ISSUER", multiTenantAccountsIssuer)
+	this.T().Setenv("BIDIREKT_ACCOUNTS_JWKS_URL", this.accountsKeys.URL)
 
 	this.Components, err = internal.Run()
 	this.Require().NoError(err)
@@ -133,6 +144,9 @@ func (this *MultiTenantSuite) TearDownSuite() {
 	ctx := context.Background()
 	if this.Components != nil {
 		this.Components.Databases.Close()
+	}
+	if this.accountsKeys != nil {
+		this.accountsKeys.Close()
 	}
 	if this.postgres != nil {
 		_ = this.postgres.Terminate(ctx)
@@ -145,13 +159,66 @@ func (this *MultiTenantSuite) TearDownSuite() {
 func (this *MultiTenantSuite) SetupTest() {
 	for _, tenantID := range []string{multiTenantAcme, multiTenantGlobex} {
 		_, err := this.tenantPool(tenantID).Exec(context.Background(),
-			`TRUNCATE participants, environments, contracts, sessions, one_time_links, api_keys, users, outbox_events RESTART IDENTITY CASCADE`,
+			`TRUNCATE participants, environments, contracts, sessions, one_time_links, api_keys, users, outbox_events, tenant RESTART IDENTITY CASCADE`,
 		)
 		this.Require().NoError(err)
 	}
 
 	this.testCount++
 	this.clientIP = fmt.Sprintf("10.200.%d.%d", this.testCount>>8&255, this.testCount&255)
+}
+
+func (this *MultiTenantSuite) serveAccountsKeySet() {
+	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	this.Require().NoError(err)
+	this.accountsKey = privateKey
+
+	keySet, err := json.Marshal(map[string]any{"keys": []map[string]string{{
+		"kty": "OKP",
+		"crv": "Ed25519",
+		"x":   base64.RawURLEncoding.EncodeToString(publicKey),
+		"kid": multiTenantAccountsKeyID,
+		"alg": "EdDSA",
+		"use": "sig",
+	}}})
+	this.Require().NoError(err)
+
+	this.accountsKeys = httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write(keySet)
+	}))
+}
+
+func (this *MultiTenantSuite) accountsClaims(tenantID, purpose string) jwt.MapClaims {
+	return jwt.MapClaims{
+		"iss":     multiTenantAccountsIssuer,
+		"aud":     []string{multiTenantPublicURL},
+		"tenant":  tenantID,
+		"purpose": purpose,
+		"iat":     time.Now().Unix(),
+		"exp":     time.Now().Add(5 * time.Minute).Unix(),
+	}
+}
+
+func (this *MultiTenantSuite) signAccountsToken(claims jwt.MapClaims) string {
+	unsigned := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims)
+	unsigned.Header["kid"] = multiTenantAccountsKeyID
+
+	token, err := unsigned.SignedString(this.accountsKey)
+	this.Require().NoError(err)
+
+	return token
+}
+
+func (this *MultiTenantSuite) accountsToken(tenantID, purpose string) string {
+	return this.signAccountsToken(this.accountsClaims(tenantID, purpose))
+}
+
+func (this *MultiTenantSuite) initialPasswordToken(tenantID, email string) string {
+	claims := this.accountsClaims(tenantID, "initial-password")
+	claims["email"] = email
+
+	return this.signAccountsToken(claims)
 }
 
 func tenantDatabaseName(tenantID string) string {

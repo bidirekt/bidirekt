@@ -27,9 +27,9 @@ func (this *Keeper) selectTenant(ctx fiber.Ctx, exemption Exemption) error {
 		return exemption.NoTenant(ctx)
 	}
 
-	bound, err := this.bindTenant(ctx, tenantID)
+	bound, err := BindTenant(ctx, this.databases, tenantID)
 	if err != nil {
-		return respondUnavailable(ctx, err)
+		return RespondUnavailable(ctx, err)
 	}
 
 	if !bound {

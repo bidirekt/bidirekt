@@ -244,7 +244,7 @@ func (this *OpenBaoSuite) TestPool_FailsAsUnavailableWhenOpenBaoIsUnreachable() 
 
 func (this *OpenBaoSuite) TestPool_RunsTheFirstOpenOnceForConcurrentFirstRequests() {
 	var opens atomic.Int32
-	databases := this.newOpenBao(func(context.Context, *pgxpool.Pool) (int, error) {
+	databases := this.newOpenBao(func(context.Context, string, *pgxpool.Pool) (int, error) {
 		opens.Add(1)
 		time.Sleep(200 * time.Millisecond)
 		return 0, nil
@@ -267,9 +267,22 @@ func (this *OpenBaoSuite) TestPool_RunsTheFirstOpenOnceForConcurrentFirstRequest
 	}
 }
 
+func (this *OpenBaoSuite) TestPool_HandsTheTenantToTheDatabasePreparation() {
+	var prepared string
+	databases := this.newOpenBao(func(_ context.Context, tenantID string, _ *pgxpool.Pool) (int, error) {
+		prepared = tenantID
+		return 0, nil
+	})
+
+	_, err := databases.Pool(tenant.With(context.Background(), acmeTenant))
+
+	this.Require().NoError(err)
+	this.Equal(acmeTenant, prepared)
+}
+
 func (this *OpenBaoSuite) TestPool_SwapsTheWarmPoolWhenTheFirstOpenAppliedMigrations() {
 	var warm *pgxpool.Pool
-	databases := this.newOpenBao(func(_ context.Context, pool *pgxpool.Pool) (int, error) {
+	databases := this.newOpenBao(func(_ context.Context, _ string, pool *pgxpool.Pool) (int, error) {
 		warm = pool
 		return 3, nil
 	})
@@ -284,7 +297,7 @@ func (this *OpenBaoSuite) TestPool_SwapsTheWarmPoolWhenTheFirstOpenAppliedMigrat
 
 func (this *OpenBaoSuite) TestPool_KeepsTheWarmPoolWhenTheFirstOpenAppliedNothing() {
 	var warm *pgxpool.Pool
-	databases := this.newOpenBao(func(_ context.Context, pool *pgxpool.Pool) (int, error) {
+	databases := this.newOpenBao(func(_ context.Context, _ string, pool *pgxpool.Pool) (int, error) {
 		warm = pool
 		return 0, nil
 	})
@@ -297,7 +310,7 @@ func (this *OpenBaoSuite) TestPool_KeepsTheWarmPoolWhenTheFirstOpenAppliedNothin
 
 func (this *OpenBaoSuite) TestPool_OpensAgainAfterAFailedFirstOpen() {
 	var opens atomic.Int32
-	databases := this.newOpenBao(func(context.Context, *pgxpool.Pool) (int, error) {
+	databases := this.newOpenBao(func(context.Context, string, *pgxpool.Pool) (int, error) {
 		if opens.Add(1) == 1 {
 			return 0, errors.New("migration failed")
 		}
@@ -529,7 +542,7 @@ func (this *OpenBaoSuite) tokensOfRole(role string) (tokens []map[string]any) {
 	return tokens
 }
 
-func noMigration(context.Context, *pgxpool.Pool) (int, error) {
+func noMigration(context.Context, string, *pgxpool.Pool) (int, error) {
 	return 0, nil
 }
 
@@ -541,8 +554,8 @@ func (this *OpenBaoSuite) newOpenBaoOn(clock tenancy.Clock, settings config.Open
 	return databases
 }
 
-func (this *OpenBaoSuite) newOpenBao(firstOpen tenancy.FirstOpen) *tenancy.OpenBao {
-	databases, err := tenancy.NewOpenBao(this.settings, firstOpen)
+func (this *OpenBaoSuite) newOpenBao(prepareDatabase tenancy.PrepareDatabase) *tenancy.OpenBao {
+	databases, err := tenancy.NewOpenBao(this.settings, prepareDatabase)
 	this.Require().NoError(err)
 	this.T().Cleanup(databases.Close)
 

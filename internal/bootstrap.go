@@ -24,6 +24,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/features/generate_link"
 	"github.com/bidirekt/bidirekt/internal/features/health"
 	"github.com/bidirekt/bidirekt/internal/features/invite_user"
+	"github.com/bidirekt/bidirekt/internal/features/issue_link"
 	"github.com/bidirekt/bidirekt/internal/features/list_activity"
 	"github.com/bidirekt/bidirekt/internal/features/list_environment_checks"
 	"github.com/bidirekt/bidirekt/internal/features/list_environment_deployments"
@@ -44,8 +45,10 @@ import (
 	"github.com/bidirekt/bidirekt/internal/features/request_password_reset"
 	"github.com/bidirekt/bidirekt/internal/features/revoke_api_key"
 	"github.com/bidirekt/bidirekt/internal/features/revoke_user_api_key"
+	"github.com/bidirekt/bidirekt/internal/features/set_initial_password"
 	"github.com/bidirekt/bidirekt/internal/features/set_password"
 	"github.com/bidirekt/bidirekt/internal/features/setup_admin"
+	"github.com/bidirekt/bidirekt/internal/features/setup_tenant"
 	"github.com/bidirekt/bidirekt/internal/features/show_check"
 	"github.com/bidirekt/bidirekt/internal/features/show_compatibility"
 	"github.com/bidirekt/bidirekt/internal/features/show_contract_version"
@@ -128,6 +131,12 @@ var singleTenantAPIPathsOutsideBearerDoor = append(slices.Clone(identityAPIPaths
 	Path: "/api/setup", InvalidInput: setup_admin.SetupAdminInvalidInputMessage,
 })
 
+var multiTenantAPIPathsBehindOwnDoor = []bearer.OwnDoor{
+	{Path: "/api/setup-tenant", InvalidInput: setup_tenant.SetupTenantInvalidInputMessage},
+	{Path: "/api/issue-link", InvalidInput: issue_link.IssueLinkInvalidInputMessage},
+	{Path: "/api/set-initial-password", InvalidInput: set_initial_password.SetInitialPasswordInvalidInputMessage},
+}
+
 func Run() (*components.Components, error) {
 	return RunWith([]Module{RESTModule(), GraphQLModule()})
 }
@@ -173,11 +182,13 @@ func RunWith(modules []Module) (*components.Components, error) {
 
 	multiTenant := settings.Tenancy == config.TenancyMulti
 	apiPathsOutsideBearerDoor := singleTenantAPIPathsOutsideBearerDoor
+	var apiPathsBehindOwnDoor []bearer.OwnDoor
 	if multiTenant {
 		apiPathsOutsideBearerDoor = multiTenantAPIPathsOutsideBearerDoor
+		apiPathsBehindOwnDoor = multiTenantAPIPathsBehindOwnDoor
 	}
 
-	kernel, err := components.New(settings, sections, apiPathsOutsideBearerDoor)
+	kernel, err := components.New(settings, sections, apiPathsOutsideBearerDoor, apiPathsBehindOwnDoor)
 	if err != nil {
 		return nil, err
 	}
@@ -202,6 +213,9 @@ func RunWith(modules []Module) (*components.Components, error) {
 		profileLimiter = update_profile.NewUpdateProfileLimiter(nil)
 		health.RegisterMultiTenant(kernel)
 		request_password_reset.RegisterAPI(kernel)
+		setup_tenant.RegisterAPI(kernel)
+		issue_link.RegisterAPI(kernel)
+		set_initial_password.RegisterAPI(kernel)
 	} else {
 		profileLimiter = registerPages(kernel, modules, contracts, reserved, reportReader, links, signInLimiter)
 		health.Register(kernel)

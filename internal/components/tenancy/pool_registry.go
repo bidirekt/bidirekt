@@ -14,12 +14,12 @@ import (
 const (
 	idlePoolLifetime  = 30 * time.Minute
 	idlePoolSweep     = time.Minute
-	firstOpenTimeout  = time.Minute
+	prepareTimeout    = time.Minute
 	invalidPassword   = "28P01"
 	invalidAuthorizer = "28000"
 )
 
-type FirstOpen func(ctx context.Context, pool *pgxpool.Pool) (applied int, err error)
+type PrepareDatabase func(ctx context.Context, tenantID string, pool *pgxpool.Pool) (applied int, err error)
 
 type tenantPool struct {
 	connection connection
@@ -30,9 +30,9 @@ type tenantPool struct {
 }
 
 type poolRegistry struct {
-	clock     Clock
-	firstOpen FirstOpen
-	forget    func(tenantID string)
+	clock           Clock
+	prepareDatabase PrepareDatabase
+	forget          func(tenantID string)
 
 	mutex   sync.Mutex
 	current map[string]*tenantPool
@@ -42,14 +42,14 @@ type poolRegistry struct {
 	stopped chan struct{}
 }
 
-func newPoolRegistry(firstOpen FirstOpen, clock Clock, forget func(tenantID string)) *poolRegistry {
+func newPoolRegistry(prepareDatabase PrepareDatabase, clock Clock, forget func(tenantID string)) *poolRegistry {
 	registry := &poolRegistry{
-		clock:     clock,
-		firstOpen: firstOpen,
-		forget:    forget,
-		current:   map[string]*tenantPool{},
-		stop:      make(chan struct{}),
-		stopped:   make(chan struct{}),
+		clock:           clock,
+		prepareDatabase: prepareDatabase,
+		forget:          forget,
+		current:         map[string]*tenantPool{},
+		stop:            make(chan struct{}),
+		stopped:         make(chan struct{}),
 	}
 	go registry.sweepEvery(idlePoolSweep)
 
@@ -83,7 +83,7 @@ func (this *poolRegistry) poolFor(ctx context.Context, tenantID string, connecti
 }
 
 func (this *poolRegistry) open(ctx context.Context, tenantID string, entry *tenantPool) {
-	openCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), firstOpenTimeout)
+	openCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), prepareTimeout)
 	defer cancel()
 
 	pool, err := this.openPool(openCtx, tenantID, entry)
@@ -117,7 +117,7 @@ func (this *poolRegistry) openPool(ctx context.Context, tenantID string, entry *
 		return nil, err
 	}
 
-	applied, err := this.firstOpen(ctx, warm)
+	applied, err := this.prepareDatabase(ctx, tenantID, warm)
 	if err != nil {
 		warm.Close()
 		return nil, err

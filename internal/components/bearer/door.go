@@ -1,16 +1,12 @@
 package bearer
 
 import (
-	"errors"
-	"log"
 	"strings"
 	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components/access"
 	"github.com/bidirekt/bidirekt/internal/components/config"
 	"github.com/bidirekt/bidirekt/internal/components/pages"
-	"github.com/bidirekt/bidirekt/internal/components/respond"
-	"github.com/bidirekt/bidirekt/internal/components/tenant"
 	"github.com/bidirekt/bidirekt/internal/components/tokens"
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
@@ -18,10 +14,8 @@ import (
 )
 
 const (
-	bearerPrefix           = "Bearer "
-	lastUsedResolution     = time.Minute
-	unauthenticatedMessage = "unauthenticated"
-	unavailableMessage     = "service unavailable"
+	bearerPrefix       = "Bearer "
+	lastUsedResolution = time.Minute
 )
 
 // Exemption is an API path outside the bearer door, with the message its route answers to a body that is not JSON;
@@ -32,6 +26,13 @@ type Exemption struct {
 	NoTenant     fiber.Handler
 }
 
+// OwnDoor is an API path the bearer door leaves to the door its route installs, with the message its route
+// answers to a body that is not JSON.
+type OwnDoor struct {
+	Path         string
+	InvalidInput string
+}
+
 type Keeper struct {
 	settings   config.Settings
 	databases  repository.Databases
@@ -39,6 +40,7 @@ type Keeper struct {
 	apiKeys    *repository.APIKeyRepository
 	sessions   *repository.SessionRepository
 	exemptions []Exemption
+	ownDoors   []OwnDoor
 }
 
 func NewKeeper(
@@ -48,8 +50,17 @@ func NewKeeper(
 	apiKeys *repository.APIKeyRepository,
 	sessions *repository.SessionRepository,
 	exemptions []Exemption,
+	ownDoors []OwnDoor,
 ) *Keeper {
-	return &Keeper{settings: settings, databases: databases, users: users, apiKeys: apiKeys, sessions: sessions, exemptions: exemptions}
+	return &Keeper{
+		settings:   settings,
+		databases:  databases,
+		users:      users,
+		apiKeys:    apiKeys,
+		sessions:   sessions,
+		exemptions: exemptions,
+		ownDoors:   ownDoors,
+	}
 }
 
 func (this *Keeper) Door(ctx fiber.Ctx) error {
@@ -61,14 +72,17 @@ func (this *Keeper) Door(ctx fiber.Ctx) error {
 		return this.requireJSONFromPublicOrigin(ctx, exemption.InvalidInput, func() error { return this.selectTenant(ctx, exemption) })
 	}
 
+	if ownDoor, found := this.ownDoorOf(ctx.Path()); found {
+		return this.requireJSONFromPublicOrigin(ctx, ownDoor.InvalidInput, ctx.Next)
+	}
+
 	principal, sessionIDHash, ok, err := this.toPrincipal(ctx)
 	if err != nil {
-		return respondUnavailable(ctx, err)
+		return RespondUnavailable(ctx, err)
 	}
 
 	if !ok {
-		ctx.Set(fiber.HeaderWWWAuthenticate, "Bearer")
-		return respond.Problem(ctx, fiber.StatusUnauthorized, unauthenticatedMessage)
+		return RespondUnauthenticated(ctx)
 	}
 
 	access.GrantPrincipal(ctx, principal)
@@ -87,6 +101,16 @@ func (this *Keeper) exemptionOf(path string) (Exemption, bool) {
 	}
 
 	return Exemption{}, false
+}
+
+func (this *Keeper) ownDoorOf(path string) (OwnDoor, bool) {
+	for _, ownDoor := range this.ownDoors {
+		if ownDoor.Path == path {
+			return ownDoor, true
+		}
+	}
+
+	return OwnDoor{}, false
 }
 
 func (this *Keeper) toPrincipal(ctx fiber.Ctx) (principal access.Principal, sessionIDHash []byte, ok bool, err error) {
@@ -109,7 +133,7 @@ func (this *Keeper) apiKeyToPrincipal(ctx fiber.Ctx, key string) (access.Princip
 		return access.Principal{}, false, nil
 	}
 
-	if bound, err := this.bindTenant(ctx, tenantID); !bound || err != nil {
+	if bound, err := BindTenant(ctx, this.databases, tenantID); !bound || err != nil {
 		return access.Principal{}, false, err
 	}
 
@@ -144,7 +168,7 @@ func (this *Keeper) tokenToPrincipal(ctx fiber.Ctx, token string) (access.Princi
 		return access.Principal{}, nil, false, nil
 	}
 
-	if bound, err := this.bindTenant(ctx, tenantID); !bound || err != nil {
+	if bound, err := BindTenant(ctx, this.databases, tenantID); !bound || err != nil {
 		return access.Principal{}, nil, false, err
 	}
 
@@ -156,29 +180,4 @@ func (this *Keeper) tokenToPrincipal(ctx fiber.Ctx, token string) (access.Princi
 	principal, active := access.PrincipalOf(user)
 
 	return principal, sessionIDHash, active, nil
-}
-
-func (this *Keeper) bindTenant(ctx fiber.Ctx, tenantID string) (bound bool, err error) {
-	if tenantID == "" {
-		return true, nil
-	}
-
-	requestCtx := tenant.With(ctx.Context(), tenantID)
-	pool, err := this.databases.Pool(requestCtx)
-	if errors.Is(err, tenant.ErrUnknown) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-
-	ctx.SetContext(tenant.WithPool(requestCtx, pool))
-
-	return true, nil
-}
-
-func respondUnavailable(ctx fiber.Ctx, err error) error {
-	log.Printf("request %s %s failed: %v", ctx.Method(), ctx.Path(), err)
-
-	return respond.Problem(ctx, fiber.StatusServiceUnavailable, unavailableMessage)
 }
