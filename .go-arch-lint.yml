@@ -9,7 +9,6 @@ components:
   cmd:                        { in: cmd/** }
   bootstrap:                  { in: internal }
   feature_can_i_deploy:       { in: internal/features/can_i_deploy }
-  feature_create_admin:       { in: internal/features/create_admin }
   feature_create_api_key:     { in: internal/features/create_api_key }
   feature_create_environment: { in: internal/features/create_environment }
   feature_create_participant: { in: internal/features/create_participant }
@@ -179,8 +178,6 @@ deps:
   feature_can_i_deploy:
     mayDependOn: [contracts, components, components_access, repository, model, validations]
     canUse: [fiber, guregu_null]
-  feature_create_admin:
-    mayDependOn: [repository, model, validations]
   feature_create_api_key:
     mayDependOn: [components, components_access, components_pages, components_respond, components_tokens, repository, model]
     canUse: [fiber, guregu_null]
@@ -400,7 +397,6 @@ deps:
       - contracts
       - contracts_protocols_rest
       - contracts_protocols_graphql
-      - feature_create_admin
       - feature_health
       - feature_issue_link
       - feature_show_check
