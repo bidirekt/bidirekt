@@ -48,11 +48,11 @@ func TestIsAPIKey_OnlyWithTheKeyPrefix(t *testing.T) {
 	assert.False(t, model.IsAPIKey("BDK_Zm9vYmFy"))
 }
 
-func TestFormatAPIKey_PutsTheTenantAsHexBeforeTheSecretAndShowsTheSecret(t *testing.T) {
+func TestFormatAPIKey_PutsTheTenantAsHexBeforeTheSecretAndShowsTheSecretAfterAnElidedTenant(t *testing.T) {
 	key, displayPrefix := model.FormatAPIKey("0b6f1e9c-6d2a-4c8e-9f3b-7a1d2e3f4a5b", "Zm9vYmFyLWJhei1xdXV4LXNlY3JldC1rZXktMzI")
 
 	assert.Equal(t, "bdk_0b6f1e9c6d2a4c8e9f3b7a1d2e3f4a5b_Zm9vYmFyLWJhei1xdXV4LXNlY3JldC1rZXktMzI", key)
-	assert.Equal(t, "bdk_Zm9vYmFy", displayPrefix)
+	assert.Equal(t, "bdk_…_Zm9vYmFy", displayPrefix)
 }
 
 func TestAPIKeyTenant_ReadsTheTenantOfAMultiTenantKey(t *testing.T) {

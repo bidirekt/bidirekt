@@ -267,6 +267,37 @@ func (this *OpenBaoSuite) TestPool_RunsTheFirstOpenOnceForConcurrentFirstRequest
 	}
 }
 
+func (this *OpenBaoSuite) TestPool_FinishesTheFirstOpenWhenTheRequestIsCancelled() {
+	started, release := make(chan struct{}), make(chan struct{})
+	var opens atomic.Int32
+	var preparationErr error
+	databases := this.newOpenBao(func(ctx context.Context, _ string, _ *pgxpool.Pool) (int, error) {
+		opens.Add(1)
+		close(started)
+		<-release
+		preparationErr = ctx.Err()
+		return 0, preparationErr
+	})
+
+	requestCtx, cancel := context.WithCancel(tenant.With(context.Background(), acmeTenant))
+	cancelled := make(chan error, 1)
+	go func() {
+		_, err := databases.Pool(requestCtx)
+		cancelled <- err
+	}()
+	<-started
+	cancel()
+	close(release)
+	<-cancelled
+
+	pool, err := databases.Pool(tenant.With(context.Background(), acmeTenant))
+
+	this.Require().NoError(err)
+	this.NoError(preparationErr)
+	this.NoError(pool.Ping(context.Background()))
+	this.EqualValues(1, opens.Load())
+}
+
 func (this *OpenBaoSuite) TestPool_HandsTheTenantToTheDatabasePreparation() {
 	var prepared string
 	databases := this.newOpenBao(func(_ context.Context, tenantID string, _ *pgxpool.Pool) (int, error) {
@@ -463,6 +494,32 @@ func (this *OpenBaoSuite) TestPool_RefusesAnUnknownTenantFromCacheForOneMinute()
 	pool, err := databases.Pool(tenant.With(context.Background(), lateTenant))
 	this.Require().NoError(err)
 	this.Equal("acme", this.currentDatabase(pool))
+}
+
+func (this *OpenBaoSuite) TestSecrets_TheSweepEvictsUnknownTenantsAfterAMinuteAndKnownOnesAfterFiveMinutes() {
+	clock := newFakeClock()
+	databases := this.newOpenBaoOn(clock, this.settings)
+	_, err := databases.Pool(tenant.With(context.Background(), acmeTenant))
+	this.Require().NoError(err)
+	_, err = databases.Pool(tenant.With(context.Background(), unknownTenant))
+	this.Require().ErrorIs(err, tenant.ErrUnknown)
+	this.Require().Equal(2, databases.CachedTenants())
+
+	clock.advance(time.Minute - time.Second)
+	clock.sweep()
+	this.Equal(2, databases.CachedTenants())
+
+	clock.advance(time.Second)
+	clock.sweep()
+	this.Equal(1, databases.CachedTenants())
+
+	clock.advance(4*time.Minute - time.Second)
+	clock.sweep()
+	this.Equal(1, databases.CachedTenants())
+
+	clock.advance(time.Second)
+	clock.sweep()
+	this.Equal(0, databases.CachedTenants())
 }
 
 func (this *OpenBaoSuite) TestSecrets_RenewsTheAppRoleTokenHalfwayThroughItsLease() {

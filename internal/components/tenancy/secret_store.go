@@ -102,6 +102,24 @@ func (this *secretStore) forget(tenantID string) {
 	delete(this.cache, tenantID)
 }
 
+func (this *secretStore) cachedTenants() int {
+	this.cacheMutex.Lock()
+	defer this.cacheMutex.Unlock()
+
+	return len(this.cache)
+}
+
+func (this *secretStore) evictStale(now time.Time) {
+	this.cacheMutex.Lock()
+	defer this.cacheMutex.Unlock()
+
+	for tenantID, cached := range this.cache {
+		if !cached.isFreshAt(now) {
+			delete(this.cache, tenantID)
+		}
+	}
+}
+
 func (this *secretStore) read(ctx context.Context, tenantID string) (connection, error) {
 	if err := this.logIn(ctx); err != nil {
 		return connection{}, err

@@ -32,6 +32,7 @@ type verifierKeySet struct {
 	mutex   sync.Mutex
 	keys    map[string]ed25519.PublicKey
 	fetches atomic.Int32
+	failing atomic.Bool
 }
 
 func (this *verifierKeySet) put(keyID string, key ed25519.PublicKey) {
@@ -43,6 +44,11 @@ func (this *verifierKeySet) put(keyID string, key ed25519.PublicKey) {
 
 func (this *verifierKeySet) ServeHTTP(writer http.ResponseWriter, _ *http.Request) {
 	this.fetches.Add(1)
+	if this.failing.Load() {
+		writer.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
 	this.mutex.Lock()
 	defer this.mutex.Unlock()
 
@@ -120,9 +126,9 @@ func signVerifierToken(t *testing.T, key ed25519.PrivateKey, keyID string, claim
 func TestVerify_AcceptsAnAccountsTokenAndReadsItsPrincipal(t *testing.T) {
 	fixture := newVerifierFixture(t)
 
-	principal, valid := fixture.verifier.Verify(context.Background(), signVerifierToken(t, fixture.privateKey, verifierKeyID, verifierClaims()))
+	principal, err := fixture.verifier.Verify(context.Background(), signVerifierToken(t, fixture.privateKey, verifierKeyID, verifierClaims()))
 
-	require.True(t, valid)
+	require.NoError(t, err)
 	assert.Equal(t, accounts.Principal{Tenant: verifierTenant, Purpose: accounts.PurposeInitialPassword, Email: verifierEmail}, principal)
 }
 
@@ -131,9 +137,9 @@ func TestVerify_AcceptsTheAudienceAsAString(t *testing.T) {
 	claims := verifierClaims()
 	claims["aud"] = verifierAudience
 
-	_, valid := fixture.verifier.Verify(context.Background(), signVerifierToken(t, fixture.privateKey, verifierKeyID, claims))
+	_, err := fixture.verifier.Verify(context.Background(), signVerifierToken(t, fixture.privateKey, verifierKeyID, claims))
 
-	assert.True(t, valid)
+	assert.NoError(t, err)
 }
 
 func TestVerify_RefusesATokenWithAWrongClaim(t *testing.T) {
@@ -152,9 +158,9 @@ func TestVerify_RefusesATokenWithAWrongClaim(t *testing.T) {
 			claims := verifierClaims()
 			change(claims)
 
-			_, valid := fixture.verifier.Verify(context.Background(), signVerifierToken(t, fixture.privateKey, verifierKeyID, claims))
+			_, err := fixture.verifier.Verify(context.Background(), signVerifierToken(t, fixture.privateKey, verifierKeyID, claims))
 
-			assert.False(t, valid)
+			assert.Error(t, err)
 		})
 	}
 }
@@ -164,9 +170,9 @@ func TestVerify_RefusesABadSignature(t *testing.T) {
 	_, otherKey, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
 
-	_, valid := fixture.verifier.Verify(context.Background(), signVerifierToken(t, otherKey, verifierKeyID, verifierClaims()))
+	_, err = fixture.verifier.Verify(context.Background(), signVerifierToken(t, otherKey, verifierKeyID, verifierClaims()))
 
-	assert.False(t, valid)
+	assert.Error(t, err)
 }
 
 func TestVerify_RefusesAnotherAlgorithm(t *testing.T) {
@@ -176,25 +182,25 @@ func TestVerify_RefusesAnotherAlgorithm(t *testing.T) {
 	token, err := unsigned.SignedString([]byte("a-shared-secret-of-thirty-two-b!"))
 	require.NoError(t, err)
 
-	_, valid := fixture.verifier.Verify(context.Background(), token)
+	_, err = fixture.verifier.Verify(context.Background(), token)
 
-	assert.False(t, valid)
+	assert.Error(t, err)
 }
 
 func TestVerify_RefusesAnUnknownKeyID(t *testing.T) {
 	fixture := newVerifierFixture(t)
 
-	_, valid := fixture.verifier.Verify(context.Background(), signVerifierToken(t, fixture.privateKey, "unknown-key", verifierClaims()))
+	_, err := fixture.verifier.Verify(context.Background(), signVerifierToken(t, fixture.privateKey, "unknown-key", verifierClaims()))
 
-	assert.False(t, valid)
+	assert.Error(t, err)
 }
 
 func TestVerify_FetchesTheKeySetOnceForKnownKeys(t *testing.T) {
 	fixture := newVerifierFixture(t)
 
 	for range 3 {
-		_, valid := fixture.verifier.Verify(context.Background(), signVerifierToken(t, fixture.privateKey, verifierKeyID, verifierClaims()))
-		require.True(t, valid)
+		_, err := fixture.verifier.Verify(context.Background(), signVerifierToken(t, fixture.privateKey, verifierKeyID, verifierClaims()))
+		require.NoError(t, err)
 	}
 
 	assert.EqualValues(t, 1, fixture.keySet.fetches.Load())
@@ -202,8 +208,8 @@ func TestVerify_FetchesTheKeySetOnceForKnownKeys(t *testing.T) {
 
 func TestVerify_FetchesTheKeySetAgainForAnUnknownKeyAtMostOnceAMinute(t *testing.T) {
 	fixture := newVerifierFixture(t)
-	_, valid := fixture.verifier.Verify(context.Background(), signVerifierToken(t, fixture.privateKey, verifierKeyID, verifierClaims()))
-	require.True(t, valid)
+	_, err := fixture.verifier.Verify(context.Background(), signVerifierToken(t, fixture.privateKey, verifierKeyID, verifierClaims()))
+	require.NoError(t, err)
 
 	newPublicKey, newPrivateKey, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
@@ -211,17 +217,17 @@ func TestVerify_FetchesTheKeySetAgainForAnUnknownKeyAtMostOnceAMinute(t *testing
 	newToken := signVerifierToken(t, newPrivateKey, "new-key", verifierClaims())
 
 	fixture.clock.advance(30 * time.Second)
-	_, valid = fixture.verifier.Verify(context.Background(), newToken)
-	assert.False(t, valid)
+	_, err = fixture.verifier.Verify(context.Background(), newToken)
+	assert.Error(t, err)
 	assert.EqualValues(t, 1, fixture.keySet.fetches.Load())
 
 	fixture.clock.advance(30 * time.Second)
-	_, valid = fixture.verifier.Verify(context.Background(), newToken)
-	assert.True(t, valid)
+	_, err = fixture.verifier.Verify(context.Background(), newToken)
+	assert.NoError(t, err)
 	assert.EqualValues(t, 2, fixture.keySet.fetches.Load())
 
-	_, valid = fixture.verifier.Verify(context.Background(), signVerifierToken(t, newPrivateKey, "still-unknown", verifierClaims()))
-	assert.False(t, valid)
+	_, err = fixture.verifier.Verify(context.Background(), signVerifierToken(t, newPrivateKey, "still-unknown", verifierClaims()))
+	assert.Error(t, err)
 	assert.EqualValues(t, 2, fixture.keySet.fetches.Load())
 }
 
@@ -230,7 +236,40 @@ func TestVerify_RefusesEveryTokenWhileTheKeySetIsUnreachable(t *testing.T) {
 	require.NoError(t, err)
 	verifier := accounts.NewVerifier(config.Accounts{Issuer: verifierIssuer, JWKSURL: "http://127.0.0.1:1/jwks.json"}, verifierAudience, time.Now)
 
-	_, valid := verifier.Verify(context.Background(), signVerifierToken(t, privateKey, verifierKeyID, verifierClaims()))
+	_, err = verifier.Verify(context.Background(), signVerifierToken(t, privateKey, verifierKeyID, verifierClaims()))
 
-	assert.False(t, valid)
+	assert.ErrorIs(t, err, accounts.ErrKeySetUnavailable)
+}
+
+func TestVerify_FetchesAgainRightAfterAFailedFetch(t *testing.T) {
+	fixture := newVerifierFixture(t)
+	token := signVerifierToken(t, fixture.privateKey, verifierKeyID, verifierClaims())
+	fixture.keySet.failing.Store(true)
+
+	_, err := fixture.verifier.Verify(context.Background(), token)
+	require.ErrorIs(t, err, accounts.ErrKeySetUnavailable)
+
+	fixture.keySet.failing.Store(false)
+	_, err = fixture.verifier.Verify(context.Background(), token)
+
+	assert.NoError(t, err)
+	assert.EqualValues(t, 2, fixture.keySet.fetches.Load())
+}
+
+func TestVerify_RefusesAnUnverifiableTokenWithoutBlamingTheKeySet(t *testing.T) {
+	fixture := newVerifierFixture(t)
+	_, otherKey, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+
+	for name, token := range map[string]string{
+		"unknown key id": signVerifierToken(t, fixture.privateKey, "unknown-key", verifierClaims()),
+		"bad signature":  signVerifierToken(t, otherKey, verifierKeyID, verifierClaims()),
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := fixture.verifier.Verify(context.Background(), token)
+
+			assert.Error(t, err)
+			assert.NotErrorIs(t, err, accounts.ErrKeySetUnavailable)
+		})
+	}
 }

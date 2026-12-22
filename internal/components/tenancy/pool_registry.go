@@ -14,7 +14,6 @@ import (
 const (
 	idlePoolLifetime  = 30 * time.Minute
 	idlePoolSweep     = time.Minute
-	prepareTimeout    = time.Minute
 	invalidPassword   = "28P01"
 	invalidAuthorizer = "28000"
 )
@@ -33,6 +32,7 @@ type poolRegistry struct {
 	clock           Clock
 	prepareDatabase PrepareDatabase
 	forget          func(tenantID string)
+	evictStale      func(now time.Time)
 
 	mutex   sync.Mutex
 	current map[string]*tenantPool
@@ -42,11 +42,12 @@ type poolRegistry struct {
 	stopped chan struct{}
 }
 
-func newPoolRegistry(prepareDatabase PrepareDatabase, clock Clock, forget func(tenantID string)) *poolRegistry {
+func newPoolRegistry(prepareDatabase PrepareDatabase, clock Clock, forget func(tenantID string), evictStale func(now time.Time)) *poolRegistry {
 	registry := &poolRegistry{
 		clock:           clock,
 		prepareDatabase: prepareDatabase,
 		forget:          forget,
+		evictStale:      evictStale,
 		current:         map[string]*tenantPool{},
 		stop:            make(chan struct{}),
 		stopped:         make(chan struct{}),
@@ -83,10 +84,7 @@ func (this *poolRegistry) poolFor(ctx context.Context, tenantID string, connecti
 }
 
 func (this *poolRegistry) open(ctx context.Context, tenantID string, entry *tenantPool) {
-	openCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), prepareTimeout)
-	defer cancel()
-
-	pool, err := this.openPool(openCtx, tenantID, entry)
+	pool, err := this.openPool(context.WithoutCancel(ctx), tenantID, entry)
 	if err != nil {
 		err = fmt.Errorf("failed to open the database of tenant %s: %w", tenantID, err)
 	}
@@ -168,9 +166,11 @@ func (this *poolRegistry) sweepEvery(interval time.Duration) {
 	for {
 		select {
 		case <-ticks:
-			for _, pool := range this.takeIdle(this.clock.Now()) {
+			now := this.clock.Now()
+			for _, pool := range this.takeIdle(now) {
 				pool.Close()
 			}
+			this.evictStale(now)
 		case <-this.stop:
 			return
 		}

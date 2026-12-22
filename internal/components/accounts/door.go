@@ -1,6 +1,7 @@
 package accounts
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/bidirekt/bidirekt/internal/components/access"
@@ -28,8 +29,11 @@ func (this *Door) Require(purpose Purpose) fiber.Handler {
 			return bearer.RespondUnauthenticated(ctx)
 		}
 
-		principal, valid := this.verifier.Verify(ctx.Context(), token)
-		if !valid {
+		principal, err := this.verifier.Verify(ctx.Context(), token)
+		if errors.Is(err, ErrKeySetUnavailable) {
+			return bearer.RespondUnavailable(ctx, err)
+		}
+		if err != nil {
 			return bearer.RespondUnauthenticated(ctx)
 		}
 

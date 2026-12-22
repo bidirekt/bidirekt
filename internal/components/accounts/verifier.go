@@ -3,7 +3,6 @@ package accounts
 import (
 	"context"
 	"errors"
-	"log"
 	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components/config"
@@ -28,7 +27,10 @@ func NewVerifier(settings config.Accounts, audience string, now func() time.Time
 	return &Verifier{issuer: settings.Issuer, audience: audience, keys: newKeySet(settings.JWKSURL, now)}
 }
 
-func (this *Verifier) Verify(ctx context.Context, token string) (Principal, bool) {
+var errInvalidToken = errors.New("invalid accounts token")
+
+// Verify fails with ErrKeySetUnavailable when the token can't be checked because the key set couldn't be fetched.
+func (this *Verifier) Verify(ctx context.Context, token string) (Principal, error) {
 	claims := &tokenClaims{}
 	_, err := jwt.ParseWithClaims(token, claims,
 		func(parsed *jwt.Token) (any, error) {
@@ -40,21 +42,16 @@ func (this *Verifier) Verify(ctx context.Context, token string) (Principal, bool
 		jwt.WithAudience(this.audience),
 		jwt.WithExpirationRequired(),
 	)
+	if errors.Is(err, ErrKeySetUnavailable) {
+		return Principal{}, err
+	}
 	if err != nil {
-		logKeySetFailure(err)
-		return Principal{}, false
+		return Principal{}, errInvalidToken
 	}
 
 	if !tenant.IsID(claims.Tenant) {
-		return Principal{}, false
+		return Principal{}, errInvalidToken
 	}
 
-	return Principal{Tenant: claims.Tenant, Purpose: claims.Purpose, Email: claims.Email}, true
-}
-
-func logKeySetFailure(err error) {
-	var keySetErr *keySetError
-	if errors.As(err, &keySetErr) {
-		log.Printf("accounts token refused: %v", keySetErr)
-	}
+	return Principal{Tenant: claims.Tenant, Purpose: claims.Purpose, Email: claims.Email}, nil
 }

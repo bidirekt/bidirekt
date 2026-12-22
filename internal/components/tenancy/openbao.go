@@ -24,7 +24,7 @@ func NewOpenBaoWithClock(settings config.OpenBao, prepareDatabase PrepareDatabas
 		return nil, err
 	}
 
-	return &OpenBao{secrets: secrets, pools: newPoolRegistry(prepareDatabase, clock, secrets.forget)}, nil
+	return &OpenBao{secrets: secrets, pools: newPoolRegistry(prepareDatabase, clock, secrets.forget, secrets.evictStale)}, nil
 }
 
 func (this *OpenBao) Pool(ctx context.Context) (*pgxpool.Pool, error) {
@@ -57,6 +57,10 @@ func (this *OpenBao) poolFor(ctx context.Context, tenantID string) (*pgxpool.Poo
 	}
 
 	return this.pools.poolFor(ctx, tenantID, connection)
+}
+
+func (this *OpenBao) CachedTenants() int {
+	return this.secrets.cachedTenants()
 }
 
 func (this *OpenBao) Ready(ctx context.Context) error {

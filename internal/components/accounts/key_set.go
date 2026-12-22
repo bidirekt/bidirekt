@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,12 +19,18 @@ const (
 	keySetMaxBytes        = 1 << 20
 )
 
+var ErrKeySetUnavailable = errors.New("the accounts key set is unavailable")
+
 type keySetError struct {
 	err error
 }
 
 func (this *keySetError) Error() string {
 	return this.err.Error()
+}
+
+func (this *keySetError) Is(target error) bool {
+	return target == ErrKeySetUnavailable
 }
 
 type jsonWebKey struct {
@@ -60,12 +67,11 @@ func (this *keySet) key(ctx context.Context, keyID string) (ed25519.PublicKey, e
 		return nil, fmt.Errorf("unknown key id %q", keyID)
 	}
 
-	this.fetched, this.fetchedAt = true, this.now()
 	keys, err := this.fetch(ctx)
 	if err != nil {
 		return nil, &keySetError{err: err}
 	}
-	this.keys = keys
+	this.keys, this.fetched, this.fetchedAt = keys, true, this.now()
 
 	if key, found := this.keys[keyID]; found {
 		return key, nil

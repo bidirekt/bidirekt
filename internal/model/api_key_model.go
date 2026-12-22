@@ -12,15 +12,17 @@ const (
 	apiKeyDisplayedSecretLength = 8
 	apiKeyTenantLength          = 32
 	apiKeyTenantSeparator       = "_"
+	apiKeyHiddenTenant          = "…"
 )
 
 func FormatAPIKey(tenant, secret string) (key, displayPrefix string) {
-	displayPrefix = APIKeyPrefix + secret[:apiKeyDisplayedSecretLength]
+	displayedSecret := secret[:apiKeyDisplayedSecretLength]
 	if tenant == "" {
-		return APIKeyPrefix + secret, displayPrefix
+		return APIKeyPrefix + secret, APIKeyPrefix + displayedSecret
 	}
 
-	return APIKeyPrefix + strings.ReplaceAll(tenant, "-", "") + apiKeyTenantSeparator + secret, displayPrefix
+	return APIKeyPrefix + strings.ReplaceAll(tenant, "-", "") + apiKeyTenantSeparator + secret,
+		APIKeyPrefix + apiKeyHiddenTenant + apiKeyTenantSeparator + displayedSecret
 }
 
 func IsAPIKey(credential string) bool {

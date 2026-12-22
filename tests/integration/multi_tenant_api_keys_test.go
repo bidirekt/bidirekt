@@ -30,7 +30,7 @@ func (this *MultiTenantSuite) TestMultiTenant_CreatesKeysThatCarryTheTenant() {
 
 	acmeHex := strings.ReplaceAll(multiTenantAcme, "-", "")
 	this.Regexp(regexp.MustCompile(`^bdk_`+acmeHex+`_[A-Za-z0-9_-]{43}$`), key)
-	this.Equal("bdk_"+key[len("bdk_"+acmeHex+"_"):][:8], displayPrefix)
+	this.Equal("bdk_…_"+key[len("bdk_"+acmeHex+"_"):][:8], displayPrefix)
 	this.Equal(1, this.countTenantRows(multiTenantAcme, `SELECT count(*) FROM api_keys WHERE display_prefix = $1`, displayPrefix))
 }
 
