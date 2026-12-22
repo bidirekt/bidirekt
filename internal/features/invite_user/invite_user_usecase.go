@@ -66,7 +66,7 @@ func (this *InviteUserUseCase) Execute(ctx context.Context, input InviteUserInpu
 
 	output := InviteUserOutput{Status: UserInvited, User: user, ExpiresAt: link.ExpiresAt}
 	if input.CreateLinkAnswer {
-		output.Link = this.publicURL + setPasswordPath + token
+		output.Link = onetimelinks.SetPasswordURL(this.publicURL, token)
 	}
 
 	return output, nil

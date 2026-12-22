@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -24,14 +25,6 @@ const (
 		VALUES
 			($1)
 		ON CONFLICT DO NOTHING
-	`
-
-	insertAdminWithoutPasswordQuery = `
-		INSERT INTO users
-			(email, permission)
-		VALUES
-			($1, 'admin')
-		RETURNING id, uuid, permission, password_hash, active, created_at, updated_at
 	`
 
 	setMissingPasswordHashQuery = `
@@ -243,25 +236,9 @@ func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User,
 
 func (this *UserRepository) CreateAdmin(ctx context.Context, admin *model.User, passwordHash string) (created bool) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
-		err := tx.QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
-			Scan(&admin.ID, &admin.UUID, &admin.Permission, &admin.PasswordHash, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
-		if isUniqueViolation(err) {
-			return false
-		}
+		created = insertAdmin(ctx, tx, admin, null.StringFrom(passwordHash))
 
-		if err != nil {
-			panic(fmt.Errorf("error inserting the admin: %w", err))
-		}
-
-		insertOutboxEvent(ctx, tx, userCreatedEvent, userCreatedEventPayload{
-			UserUUID:   admin.UUID,
-			Email:      admin.Email,
-			Permission: admin.Permission,
-		})
-
-		created = true
-
-		return true
+		return created
 	})
 
 	return created
@@ -275,21 +252,10 @@ func (this *UserRepository) CreateTenantAdmin(ctx context.Context, tenantID stri
 			panic(fmt.Errorf("error recording the tenant: %w", err))
 		}
 
-		err := tx.QueryRow(ctx, insertAdminWithoutPasswordQuery, admin.Email).
-			Scan(&admin.ID, &admin.UUID, &admin.Permission, &admin.PasswordHash, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
-		if isUniqueViolation(err) {
+		if !insertAdmin(ctx, tx, admin, null.String{}) {
 			return false
 		}
 
-		if err != nil {
-			panic(fmt.Errorf("error inserting the tenant admin: %w", err))
-		}
-
-		insertOutboxEvent(ctx, tx, userCreatedEvent, userCreatedEventPayload{
-			UserUUID:   admin.UUID,
-			Email:      admin.Email,
-			Permission: admin.Permission,
-		})
 		insertInviteLink(ctx, tx, admin, link, InviteKindAccountReady)
 
 		created = true
@@ -298,6 +264,26 @@ func (this *UserRepository) CreateTenantAdmin(ctx context.Context, tenantID stri
 	})
 
 	return created
+}
+
+func insertAdmin(ctx context.Context, tx pgx.Tx, admin *model.User, passwordHash null.String) (inserted bool) {
+	err := tx.QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
+		Scan(&admin.ID, &admin.UUID, &admin.Permission, &admin.PasswordHash, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
+	if isUniqueViolation(err) {
+		return false
+	}
+
+	if err != nil {
+		panic(fmt.Errorf("error inserting the admin: %w", err))
+	}
+
+	insertOutboxEvent(ctx, tx, userCreatedEvent, userCreatedEventPayload{
+		UserUUID:   admin.UUID,
+		Email:      admin.Email,
+		Permission: admin.Permission,
+	})
+
+	return true
 }
 
 func insertInviteLink(ctx context.Context, tx pgx.Tx, user *model.User, link *model.OneTimeLink, kind InviteKind) {

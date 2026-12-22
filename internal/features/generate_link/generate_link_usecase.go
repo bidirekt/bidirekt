@@ -70,7 +70,7 @@ func (this *GenerateLinkUseCase) Execute(ctx context.Context, input GenerateLink
 		Status:           LinkGenerated,
 		Email:            result.Email,
 		Purpose:          link.Purpose,
-		Link:             this.publicURL + setPasswordPath + token,
+		Link:             onetimelinks.SetPasswordURL(this.publicURL, token),
 		ExpiresAt:        link.ExpiresAt,
 		ReplacedOpenLink: result.ReplacedUsable,
 	}, nil

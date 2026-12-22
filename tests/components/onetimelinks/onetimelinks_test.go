@@ -52,3 +52,7 @@ func TestNewToken_EveryCallGetsItsOwnToken(t *testing.T) {
 
 	assert.NotEqual(t, first, second)
 }
+
+func TestSetPasswordURL_PointsAtTheSetPasswordPageWithTheToken(t *testing.T) {
+	assert.Equal(t, "https://broker.example.com/set-password?token=abc", onetimelinks.SetPasswordURL("https://broker.example.com", "abc"))
+}

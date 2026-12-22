@@ -16,8 +16,6 @@ const (
 	permissionFormField = "permission"
 
 	inviteUserTemplate = "invite_user.html"
-
-	setPasswordPath = "/set-password?token="
 )
 
 type InviteUserPage struct {
