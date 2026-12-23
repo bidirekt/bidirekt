@@ -151,6 +151,30 @@ extend type Money @shared {
 	assert.Empty(t, merged.Directives)
 }
 
+func TestSDLFormat_Federation_ADeprecatedFieldOfAnInterfaceFieldThatIsNot_IsAcceptedAndNotKept(t *testing.T) {
+	sdl := directivesLink + `
+type Query {
+  node: Node
+}
+
+interface Node {
+  name: String!
+}
+
+type Person implements Node @key(fields: "id") {
+  id: ID!
+  name: String! @deprecated(reason: "Use fullName")
+  fullName: String!
+}
+`
+
+	merged := mergedDirectives(t, model.ContractFile{Source: "schema.graphqls", Content: sdl})
+
+	assert.Equal(t, []graphqlmodel.Directive{
+		{Coordinate: "Person", Directive: "key", Fields: "id", Resolvable: true},
+	}, merged.Directives)
+}
+
 func TestSDLFormat_WithoutALink_KeepsNoDirective(t *testing.T) {
 	merged := mergedDirectives(t, model.ContractFile{Source: "schema.graphqls", Content: "type Query {\n  pet: Pet\n}\n\ntype Pet {\n  id: ID!\n}\n"})
 

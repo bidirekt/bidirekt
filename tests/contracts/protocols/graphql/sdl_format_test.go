@@ -139,6 +139,15 @@ func TestSDLFormat_AnInterface_IsAUnionOfItsImplementationsWithItsOwnFields(t *t
 	}, sdlSchema(t, declarations, "Node"))
 }
 
+func TestSDLFormat_ADeprecatedFieldOfAnInterfaceFieldThatIsNot_IsAccepted(t *testing.T) {
+	declarations := sdlDeclarations(t, "type Query {\n  node: Node\n}\n\ninterface Node {\n  name: String!\n}\n\ntype Person implements Node {\n  name: String! @deprecated(reason: \"Use fullName\")\n  fullName: String!\n}\n")
+
+	assert.Equal(t, contract.Schema{Type: "object", Properties: map[string]contract.Schema{
+		"name":     {Type: "string"},
+		"fullName": {Type: "string"},
+	}}, sdlSchema(t, declarations, "Person"))
+}
+
 func TestSDLFormat_AnInterfaceFieldWithArguments_PointsAtItsArgumentsSchema(t *testing.T) {
 	declarations := sdlDeclarations(t, "type Query {\n  node: Node\n}\n\ninterface Node {\n  friends(first: Int): [Node!]!\n}\n\ntype Person implements Node {\n  friends(first: Int): [Node!]!\n}\n")
 
