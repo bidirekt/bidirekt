@@ -57,12 +57,11 @@ func pingDatabase(pool *pgxpool.Pool, timeout time.Duration) error {
 	return pool.Ping(ctx)
 }
 
-func Migrate(pool *pgxpool.Pool) error {
-	m := migrator.New(pool, migrations.FS, "public.schema_migrations")
-
-	if err := m.Migrate(); err != nil {
-		return fmt.Errorf("failed to run migrations: %w", err)
+func Migrate(ctx context.Context, pool *pgxpool.Pool) (applied int, err error) {
+	applied, err = migrator.New(pool, migrations.FS, "public.schema_migrations").MigrateContext(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("failed to run migrations: %w", err)
 	}
 
-	return nil
+	return applied, nil
 }

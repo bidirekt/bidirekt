@@ -91,7 +91,8 @@ func (this *IntegrationSuite) TestCurrentDeploymentsMigration_BackfillsTheNewest
 	defer this.dropBackfillDatabase(ctx, pool)
 
 	before := migrationsWithout{FS: migrations.FS, hidden: backfillMigration}
-	this.Require().NoError(migrator.New(pool, before, backfillMigrationTable).Migrate())
+	_, err := migrator.New(pool, before, backfillMigrationTable).MigrateContext(ctx)
+	this.Require().NoError(err)
 
 	var tableExists bool
 	this.Require().NoError(pool.QueryRow(ctx, `SELECT to_regclass('current_deployments') IS NOT NULL`).Scan(&tableExists))
@@ -143,7 +144,8 @@ func (this *IntegrationSuite) TestCurrentDeploymentsMigration_BackfillsTheNewest
 		)
 	}
 
-	this.Require().NoError(migrator.New(pool, migrations.FS, backfillMigrationTable).Migrate())
+	_, err = migrator.New(pool, migrations.FS, backfillMigrationTable).MigrateContext(ctx)
+	this.Require().NoError(err)
 
 	rows, err := pool.Query(ctx,
 		`SELECT p.name, e.name, cd.version, cd.contract_id, cd.deployed_at

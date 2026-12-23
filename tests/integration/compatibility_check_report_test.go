@@ -223,7 +223,8 @@ func (this *IntegrationSuite) TestCheckReportMigration_LeavesEarlierChecksNull()
 	}()
 
 	before := checkReportMigrationsWithout{FS: migrations.FS, hidden: checkReportMigration}
-	this.Require().NoError(migrator.New(pool, before, checkReportBackfillMigrationTable).Migrate())
+	_, err := migrator.New(pool, before, checkReportBackfillMigrationTable).MigrateContext(ctx)
+	this.Require().NoError(err)
 
 	seed := func(query string, args ...any) int64 {
 		var id int64
@@ -245,7 +246,8 @@ func (this *IntegrationSuite) TestCheckReportMigration_LeavesEarlierChecksNull()
 		checkID,
 	)
 
-	this.Require().NoError(migrator.New(pool, migrations.FS, checkReportBackfillMigrationTable).Migrate())
+	_, err = migrator.New(pool, migrations.FS, checkReportBackfillMigrationTable).MigrateContext(ctx)
+	this.Require().NoError(err)
 
 	var report, environmentName, role *string
 	this.Require().NoError(pool.QueryRow(ctx,

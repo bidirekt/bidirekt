@@ -17,6 +17,7 @@ components:
   feature_generate_link:      { in: internal/features/generate_link }
   feature_health:             { in: internal/features/health }
   feature_invite_user:        { in: internal/features/invite_user }
+  feature_issue_link:         { in: internal/features/issue_link }
   feature_list_environments:  { in: internal/features/list_environments }
   feature_list_participants:  { in: internal/features/list_participants }
   feature_list_participant_pages: { in: internal/features/list_participant_pages }
@@ -201,6 +202,8 @@ deps:
   feature_invite_user:
     mayDependOn: [components, components_access, components_onetimelinks, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
+  feature_issue_link:
+    mayDependOn: [components_onetimelinks, repository]
   feature_list_environments:
     mayDependOn: [components, components_access, repository, model]
     canUse: [fiber]
@@ -395,6 +398,7 @@ deps:
       - contracts_protocols_rest
       - contracts_protocols_graphql
       - feature_health
+      - feature_issue_link
       - feature_show_check
       - feature_show_graph
       - migrations
