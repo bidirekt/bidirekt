@@ -6,6 +6,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/components/bearer"
 	"github.com/bidirekt/bidirekt/internal/components/config"
 	"github.com/bidirekt/bidirekt/internal/components/respond"
+	"github.com/bidirekt/bidirekt/internal/components/tenant"
 	"github.com/gofiber/fiber/v3"
 )
 
@@ -26,10 +27,10 @@ func (this *RefreshTokenApiHandler) Handle(ctx fiber.Ctx) error {
 
 	output := this.useCase.Execute(ctx.Context(), RefreshTokenInput{RefreshToken: requestBody.RefreshToken})
 	if output.Status == RefreshTokenInvalid {
-		return respond.Problem(ctx, fiber.StatusUnauthorized, RefreshTokenInvalidMessage)
+		return RespondRefreshTokenInvalid(ctx)
 	}
 
-	token, expiresAt, err := bearer.Issue(this.settings, output.UserID, output.SessionIDHash, time.Now())
+	token, expiresAt, err := bearer.Issue(this.settings, tenant.From(ctx.Context()), output.UserID, output.SessionIDHash, time.Now())
 	if err != nil {
 		return err
 	}
@@ -39,4 +40,8 @@ func (this *RefreshTokenApiHandler) Handle(ctx fiber.Ctx) error {
 		Token:     token,
 		ExpiresAt: expiresAt.UTC().Format(time.RFC3339),
 	})
+}
+
+func RespondRefreshTokenInvalid(ctx fiber.Ctx) error {
+	return respond.Problem(ctx, fiber.StatusUnauthorized, RefreshTokenInvalidMessage)
 }

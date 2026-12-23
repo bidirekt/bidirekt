@@ -9,7 +9,6 @@ func RegisterAPI(kernel *components.Components) {
 	useCase := NewRequestPasswordResetUseCase(
 		repository.NewUserRepository(kernel.Databases),
 		repository.NewOneTimeLinkRepository(kernel.Databases),
-		kernel.Settings.PublicURL,
 	)
 	kernel.Server.Post("/api/request-password-reset", NewRequestPasswordResetApiHandler(useCase).Handle)
 }

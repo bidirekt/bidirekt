@@ -27,15 +27,13 @@ type RequestPasswordResetOutput struct {
 type RequestPasswordResetUseCase struct {
 	userRepository *repository.UserRepository
 	linkRepository *repository.OneTimeLinkRepository
-	publicURL      string
 }
 
 func NewRequestPasswordResetUseCase(
 	userRepository *repository.UserRepository,
 	linkRepository *repository.OneTimeLinkRepository,
-	publicURL string,
 ) *RequestPasswordResetUseCase {
-	return &RequestPasswordResetUseCase{userRepository: userRepository, linkRepository: linkRepository, publicURL: publicURL}
+	return &RequestPasswordResetUseCase{userRepository: userRepository, linkRepository: linkRepository}
 }
 
 func (this *RequestPasswordResetUseCase) Execute(ctx context.Context, input RequestPasswordResetInput) (RequestPasswordResetOutput, error) {
@@ -44,7 +42,7 @@ func (this *RequestPasswordResetUseCase) Execute(ctx context.Context, input Requ
 		return RequestPasswordResetOutput{Status: ResetIgnored}, nil
 	}
 
-	link, _, err := onetimelinks.New(this.publicURL, time.Now())
+	link, _, err := onetimelinks.New(time.Now())
 	if err != nil {
 		return RequestPasswordResetOutput{}, err
 	}

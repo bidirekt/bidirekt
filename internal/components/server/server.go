@@ -45,6 +45,30 @@ func respondError(ctx fiber.Ctx, err error) error {
 }
 
 func New(settings config.Settings, sessionKeeper *sessions.Keeper, bearerKeeper *bearer.Keeper, sections []breakreport.ProtocolSection) *fiber.App {
+	server := newApp(settings)
+	server.Use(helmet.New(helmet.Config{
+		Next:                  func(ctx fiber.Ctx) bool { return !pages.IsPagePath(ctx.Path()) },
+		ContentSecurityPolicy: pageContentSecurityPolicy,
+	}))
+	server.Use(input.Door())
+	serveAssets(server, sections)
+	server.Use(versions.Door)
+	server.Use(sessionKeeper.Door)
+	server.Use(bearerKeeper.Door)
+
+	return server
+}
+
+func NewAPIOnly(settings config.Settings, bearerKeeper *bearer.Keeper) *fiber.App {
+	server := newApp(settings)
+	server.Use(input.Door())
+	server.Use(versions.Door)
+	server.Use(bearerKeeper.Door)
+
+	return server
+}
+
+func newApp(settings config.Settings) *fiber.App {
 	appConfig := fiber.Config{
 		BodyLimit:     publishBodyLimit,
 		ErrorHandler:  respondError,
@@ -61,15 +85,6 @@ func New(settings config.Settings, sessionKeeper *sessions.Keeper, bearerKeeper 
 	server.Server().SecureErrorLogMessage = true
 
 	server.Use(recover.New(recover.Config{EnableStackTrace: true}))
-	server.Use(helmet.New(helmet.Config{
-		Next:                  func(ctx fiber.Ctx) bool { return !pages.IsPagePath(ctx.Path()) },
-		ContentSecurityPolicy: pageContentSecurityPolicy,
-	}))
-	server.Use(input.Door())
-	serveAssets(server, sections)
-	server.Use(versions.Door)
-	server.Use(sessionKeeper.Door)
-	server.Use(bearerKeeper.Door)
 
 	return server
 }

@@ -72,7 +72,7 @@ func (this *IntegrationSuite) TestInviteUserApi_AdminInvitesAndGetsTheLink() {
 	this.Require().NoError(rows.Err())
 	this.Equal([]string{"user_invited", "invite_email_requested"}, types)
 	this.Equal(map[string]any{"userUuid": response.User.UUID, "email": inviteUserApiEmail}, events["user_invited"])
-	this.Equal(map[string]any{"userUuid": response.User.UUID, "email": inviteUserApiEmail, "linkId": float64(linkID)}, events["invite_email_requested"])
+	this.Equal(map[string]any{"userUuid": response.User.UUID, "email": inviteUserApiEmail, "linkId": float64(linkID), "kind": "invite"}, events["invite_email_requested"])
 }
 
 func (this *IntegrationSuite) TestInviteUserApi_AnExistingEmailIsAConflictCarryingThatUser() {

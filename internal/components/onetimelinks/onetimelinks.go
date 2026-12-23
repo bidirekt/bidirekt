@@ -12,13 +12,13 @@ const (
 	setPasswordPath = "/set-password?token="
 )
 
-func New(publicURL string, now time.Time) (link *model.OneTimeLink, url string, err error) {
+func New(now time.Time) (link *model.OneTimeLink, token string, err error) {
 	token, tokenHash, err := NewToken()
 	if err != nil {
 		return nil, "", err
 	}
 
-	return &model.OneTimeLink{TokenHash: tokenHash, ExpiresAt: now.Add(lifetime)}, publicURL + setPasswordPath + token, nil
+	return &model.OneTimeLink{TokenHash: tokenHash, ExpiresAt: now.Add(lifetime)}, token, nil
 }
 
 func NewToken() (token string, tokenHash []byte, err error) {
@@ -28,4 +28,8 @@ func NewToken() (token string, tokenHash []byte, err error) {
 	}
 
 	return token, tokens.Hash(token), nil
+}
+
+func SetPasswordURL(publicURL, token string) string {
+	return publicURL + setPasswordPath + token
 }

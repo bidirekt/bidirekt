@@ -23,5 +23,9 @@ func (this *SignOutApiHandler) Handle(ctx fiber.Ctx) error {
 
 	this.useCase.Execute(ctx.Context(), SignOutInput{SessionIDHash: tokens.Hash(requestBody.RefreshToken), Kind: model.SessionRefresh})
 
+	return RespondSignedOut(ctx)
+}
+
+func RespondSignedOut(ctx fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(SignOutResponseBody{Message: SignedOutMessage})
 }

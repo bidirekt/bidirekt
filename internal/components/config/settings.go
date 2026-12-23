@@ -65,14 +65,44 @@ func databaseConnectAttempts() (int, error) {
 	return attempts, nil
 }
 
+type Tenancy string
+
+const (
+	TenancySingle Tenancy = "single"
+	TenancyMulti  Tenancy = "multi"
+)
+
+type OpenBao struct {
+	Addr     string
+	RoleID   string
+	SecretID string
+}
+
+type Accounts struct {
+	Issuer  string
+	JWKSURL string
+}
+
+type MultiTenant struct {
+	OpenBao  OpenBao
+	Accounts Accounts
+}
+
 type Settings struct {
+	Tenancy         Tenancy
 	PublicURL       string
 	TrustedProxies  []string
 	TokenSigningKey []byte
 	Database        Database
+	MultiTenant     MultiTenant
 }
 
 func Read() (Settings, error) {
+	tenancy, err := tenancy()
+	if err != nil {
+		return Settings{}, err
+	}
+
 	publicURL, err := publicURL()
 	if err != nil {
 		return Settings{}, err
@@ -88,17 +118,84 @@ func Read() (Settings, error) {
 		return Settings{}, err
 	}
 
-	database, err := ReadDatabase()
+	settings := Settings{
+		Tenancy:         tenancy,
+		PublicURL:       publicURL,
+		TrustedProxies:  trustedProxies,
+		TokenSigningKey: tokenSigningKey,
+	}
+
+	if tenancy == TenancyMulti {
+		settings.MultiTenant, err = readMultiTenant(settings)
+	} else {
+		settings.Database, err = ReadDatabase()
+	}
 	if err != nil {
 		return Settings{}, err
 	}
 
-	return Settings{
-		PublicURL:       publicURL,
-		TrustedProxies:  trustedProxies,
-		TokenSigningKey: tokenSigningKey,
-		Database:        database,
-	}, nil
+	return settings, nil
+}
+
+func tenancy() (Tenancy, error) {
+	switch value := Tenancy(os.Getenv("BIDIREKT_TENANCY")); value {
+	case "", TenancySingle:
+		return TenancySingle, nil
+	case TenancyMulti:
+		return TenancyMulti, nil
+	default:
+		return "", errors.New("BIDIREKT_TENANCY must be single or multi")
+	}
+}
+
+func readMultiTenant(settings Settings) (MultiTenant, error) {
+	if len(settings.TrustedProxies) == 0 {
+		return MultiTenant{}, errors.New("BIDIREKT_TRUSTED_PROXIES is required in multi-tenant mode")
+	}
+
+	if os.Getenv("BIDIREKT_DATABASE_URL") != "" {
+		return MultiTenant{}, errors.New("BIDIREKT_DATABASE_URL is not used in multi-tenant mode")
+	}
+
+	multiTenant := MultiTenant{
+		OpenBao: OpenBao{
+			Addr:     os.Getenv("BIDIREKT_OPENBAO_ADDR"),
+			RoleID:   os.Getenv("BIDIREKT_OPENBAO_ROLE_ID"),
+			SecretID: os.Getenv("BIDIREKT_OPENBAO_SECRET_ID"),
+		},
+		Accounts: Accounts{
+			Issuer:  os.Getenv("BIDIREKT_ACCOUNTS_ISSUER"),
+			JWKSURL: os.Getenv("BIDIREKT_ACCOUNTS_JWKS_URL"),
+		},
+	}
+	for _, required := range []struct{ name, value string }{
+		{"BIDIREKT_OPENBAO_ADDR", multiTenant.OpenBao.Addr},
+		{"BIDIREKT_OPENBAO_ROLE_ID", multiTenant.OpenBao.RoleID},
+		{"BIDIREKT_OPENBAO_SECRET_ID", multiTenant.OpenBao.SecretID},
+		{"BIDIREKT_ACCOUNTS_ISSUER", multiTenant.Accounts.Issuer},
+		{"BIDIREKT_ACCOUNTS_JWKS_URL", multiTenant.Accounts.JWKSURL},
+	} {
+		if required.value == "" {
+			return MultiTenant{}, errors.New(required.name + " is required in multi-tenant mode")
+		}
+	}
+
+	for _, address := range []struct{ name, value string }{
+		{"BIDIREKT_OPENBAO_ADDR", multiTenant.OpenBao.Addr},
+		{"BIDIREKT_ACCOUNTS_JWKS_URL", multiTenant.Accounts.JWKSURL},
+	} {
+		if !isHTTPURL(address.value) {
+			return MultiTenant{}, errors.New(address.name + " must be an http or https URL")
+		}
+	}
+
+	return multiTenant, nil
+}
+
+func isHTTPURL(value string) bool {
+	parsed, err := url.Parse(value)
+
+	return err == nil && (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Host != ""
 }
 
 var defaultPorts = map[string]string{"https": "443", "http": "80"}

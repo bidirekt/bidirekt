@@ -32,8 +32,10 @@ components:
   feature_request_password_reset: { in: internal/features/request_password_reset }
   feature_revoke_api_key:     { in: internal/features/revoke_api_key }
   feature_revoke_user_api_key: { in: internal/features/revoke_user_api_key }
+  feature_set_initial_password: { in: internal/features/set_initial_password }
   feature_set_password:       { in: internal/features/set_password }
   feature_setup_admin:        { in: internal/features/setup_admin }
+  feature_setup_tenant:       { in: internal/features/setup_tenant }
   feature_show_check:         { in: internal/features/show_check }
   feature_show_participant_overview: { in: internal/features/show_participant_overview }
   feature_show_participant_versions: { in: internal/features/show_participant_versions }
@@ -60,6 +62,7 @@ components:
   components_onetimelinks:  { in: internal/components/onetimelinks }
   components_input:         { in: internal/components/input }
   components_access:        { in: internal/components/access }
+  components_accounts:      { in: internal/components/accounts }
   components_breakreport:   { in: internal/components/breakreport }
   components_breakreport_protocols_rest: { in: internal/components/breakreport/protocols/rest }
   components_breakreport_protocols_graphql: { in: internal/components/breakreport/protocols/graphql }
@@ -68,6 +71,8 @@ components:
   components_bearer:        { in: internal/components/bearer }
   components_sessions:      { in: internal/components/sessions }
   components_database:      { in: internal/components/database }
+  components_tenant:        { in: internal/components/tenant }
+  components_tenancy:       { in: internal/components/tenancy }
   components_server:        { in: internal/components/server }
   components_versions:      { in: internal/components/versions }
   contracts:
@@ -109,6 +114,7 @@ vendors:
   golang_jwt:     { in: [github.com/golang-jwt/jwt/v5, github.com/golang-jwt/jwt/v5/**] }
   fasthttp:       { in: [github.com/valyala/fasthttp, github.com/valyala/fasthttp/**] }
   gqlparser:      { in: [github.com/vektah/gqlparser/v2, github.com/vektah/gqlparser/v2/**] }
+  openbao:        { in: [github.com/openbao/openbao/api/v2, github.com/openbao/openbao/api/v2/**] }
 
 deps:
   cmd:
@@ -138,6 +144,7 @@ deps:
       - feature_generate_link
       - feature_health
       - feature_invite_user
+      - feature_issue_link
       - feature_list_environments
       - feature_list_participants
       - feature_list_participant_pages
@@ -152,8 +159,10 @@ deps:
       - feature_request_password_reset
       - feature_revoke_api_key
       - feature_revoke_user_api_key
+      - feature_set_initial_password
       - feature_set_password
       - feature_setup_admin
+      - feature_setup_tenant
       - feature_show_check
       - feature_show_participant_overview
       - feature_show_participant_versions
@@ -179,7 +188,7 @@ deps:
     mayDependOn: [contracts, components, components_access, repository, model, validations]
     canUse: [fiber, guregu_null]
   feature_create_api_key:
-    mayDependOn: [components, components_access, components_pages, components_respond, components_tokens, repository, model]
+    mayDependOn: [components, components_access, components_pages, components_respond, components_tenant, components_tokens, repository, model]
     canUse: [fiber, guregu_null]
   feature_create_environment:
     mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]
@@ -203,7 +212,8 @@ deps:
     mayDependOn: [components, components_access, components_onetimelinks, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_issue_link:
-    mayDependOn: [components_onetimelinks, repository]
+    mayDependOn: [components, components_accounts, components_onetimelinks, components_respond, repository]
+    canUse: [fiber]
   feature_list_environments:
     mayDependOn: [components, components_access, repository, model]
     canUse: [fiber]
@@ -232,7 +242,7 @@ deps:
     mayDependOn: [components, components_access, repository, model, validations]
     canUse: [fiber]
   feature_refresh_token:
-    mayDependOn: [components, components_bearer, components_config, components_respond, components_tokens, repository, model]
+    mayDependOn: [components, components_bearer, components_config, components_respond, components_tenant, components_tokens, repository, model]
     canUse: [fiber]
   feature_request_password_reset:
     mayDependOn: [components, components_onetimelinks, components_respond, repository, model]
@@ -246,11 +256,17 @@ deps:
   feature_revoke_user_api_key:
     mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]
     canUse: [fiber]
+  feature_set_initial_password:
+    mayDependOn: [components, components_accounts, components_passwords, components_respond, repository, model, validations]
+    canUse: [fiber]
   feature_set_password:
     mayDependOn: [components, components_access, components_pages, components_passwords, components_respond, components_sessions, components_tokens, repository, model, validations]
     canUse: [fiber]
   feature_setup_admin:
     mayDependOn: [components, components_access, components_pages, components_passwords, components_respond, components_sessions, repository, model, validations]
+    canUse: [fiber]
+  feature_setup_tenant:
+    mayDependOn: [components, components_accounts, components_onetimelinks, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_show_check:
     mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model]
@@ -265,7 +281,7 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber]
   feature_sign_in:
-    mayDependOn: [components, components_access, components_bearer, components_config, components_pages, components_passwords, components_respond, components_sessions, repository, model]
+    mayDependOn: [components, components_access, components_bearer, components_config, components_pages, components_passwords, components_respond, components_sessions, components_tenant, repository, model]
     canUse: [fiber]
   feature_sign_out:
     mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, components_tokens, repository, model]
@@ -274,7 +290,7 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
     canUse: [fiber, guregu_null]
   feature_update_profile:
-    mayDependOn: [components, components_access, components_pages, components_passwords, components_respond, components_sessions, repository, model, validations]
+    mayDependOn: [components, components_access, components_pages, components_passwords, components_respond, components_sessions, components_tenant, repository, model, validations]
     canUse: [fiber]
   feature_validate_contract:
     mayDependOn: [contracts, components, components_access, repository, model, validations]
@@ -312,11 +328,14 @@ deps:
     canUse: [fiber]
 
   components:
-    mayDependOn: [components_bearer, components_breakreport, components_config, components_database, components_server, components_sessions, repository, model]
+    mayDependOn: [components_accounts, components_bearer, components_breakreport, components_config, components_database, components_server, components_sessions, components_tenancy, repository, model]
     canUse: [fiber, pgx]
   components_access:
     mayDependOn: [model]
     canUse: [fiber]
+  components_accounts:
+    mayDependOn: [components_access, components_bearer, components_config, components_respond, components_tenant, repository]
+    canUse: [fiber, golang_jwt]
   components_breakreport:
     mayDependOn: [model]
   components_breakreport_protocols_rest:
@@ -324,10 +343,10 @@ deps:
   components_breakreport_protocols_graphql:
     mayDependOn: [components_breakreport, model, model_protocols_graphql]
   components_bearer:
-    mayDependOn: [components_access, components_config, components_pages, components_respond, components_tokens, repository, model]
+    mayDependOn: [components_access, components_config, components_pages, components_respond, components_tenant, components_tokens, repository, model]
     canUse: [fiber, golang_jwt]
   components_database:
-    mayDependOn: [pkg, migrations]
+    mayDependOn: [pkg, migrations, repository, model]
     canUse: [pgx]
   components_input:
     mayDependOn: [components_respond]
@@ -335,6 +354,12 @@ deps:
   components_pages:
     mayDependOn: [components_access, model]
     canUse: [fiber, guregu_null]
+  components_tenant:
+    mayDependOn: [validations]
+    canUse: [pgx]
+  components_tenancy:
+    mayDependOn: [components_config, components_tenant]
+    canUse: [pgx, openbao]
   components_onetimelinks:
     mayDependOn: [components_tokens, model]
   components_passwords:
@@ -383,6 +408,7 @@ deps:
       - bootstrap
       - components
       - components_access
+      - components_accounts
       - components_bearer
       - components_breakreport
       - components_breakreport_protocols_rest
@@ -392,6 +418,8 @@ deps:
       - components_onetimelinks
       - components_pages
       - components_passwords
+      - components_tenant
+      - components_tenancy
       - components_tokens
       - components_versions
       - contracts
@@ -410,4 +438,4 @@ deps:
       - model_protocols_graphql
       - validations
       - pkg
-    canUse: [fiber, pgx, guregu_null, yaml, testify, testcontainers, golang_jwt]
+    canUse: [fiber, pgx, guregu_null, yaml, testify, testcontainers, golang_jwt, openbao]

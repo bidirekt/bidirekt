@@ -38,10 +38,18 @@ type userCreatedEventPayload struct {
 	Permission model.Permission `json:"permission"`
 }
 
+type InviteKind string
+
+const (
+	InviteKindInvite       InviteKind = "invite"
+	InviteKindAccountReady InviteKind = "account_ready"
+)
+
 type inviteEmailRequestedEventPayload struct {
-	UserUUID string `json:"userUuid"`
-	Email    string `json:"email"`
-	LinkID   int64  `json:"linkId"`
+	UserUUID string     `json:"userUuid"`
+	Email    string     `json:"email"`
+	LinkID   int64      `json:"linkId"`
+	Kind     InviteKind `json:"kind"`
 }
 
 type userEmailChangedEventPayload struct {

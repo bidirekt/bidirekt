@@ -1,4 +1,4 @@
-package components
+package database
 
 import (
 	"context"
@@ -9,10 +9,10 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-const startupCleanupTimeout = 5 * time.Second
+const expiredCredentialsCleanupTimeout = 5 * time.Second
 
-func deleteExpiredCredentials(databases repository.Databases) (err error) {
-	ctx, cancel := context.WithTimeout(context.Background(), startupCleanupTimeout)
+func DeleteExpiredCredentials(databases repository.Databases) (err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), expiredCredentialsCleanupTimeout)
 	defer cancel()
 
 	defer func() {

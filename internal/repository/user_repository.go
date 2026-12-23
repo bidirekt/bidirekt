@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -16,6 +17,23 @@ const (
 		VALUES
 			($1, $2)
 		RETURNING id, uuid, active, created_at, updated_at
+	`
+
+	insertTenantQuery = `
+		INSERT INTO tenant
+			(uuid)
+		VALUES
+			($1)
+		ON CONFLICT DO NOTHING
+	`
+
+	setMissingPasswordHashQuery = `
+		UPDATE users
+		SET
+			password_hash = $2,
+			updated_at = now()
+		WHERE
+			id = $1 AND password_hash IS NULL
 	`
 
 	insertAdminQuery = `
@@ -205,17 +223,8 @@ func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User,
 			panic(fmt.Errorf("error inserting invited user: %w", err))
 		}
 
-		link.UserID = user.ID
-		if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ID, &link.ExpiresAt); err != nil {
-			panic(fmt.Errorf("error inserting invite link: %w", err))
-		}
-
 		insertOutboxEvent(ctx, tx, userInvitedEvent, userEventPayload{UserUUID: user.UUID, Email: user.Email})
-		insertOutboxEvent(ctx, tx, inviteEmailRequestedEvent, inviteEmailRequestedEventPayload{
-			UserUUID: user.UUID,
-			Email:    user.Email,
-			LinkID:   link.ID,
-		})
+		insertInviteLink(ctx, tx, user, link, InviteKindInvite)
 
 		created = true
 
@@ -227,21 +236,27 @@ func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User,
 
 func (this *UserRepository) CreateAdmin(ctx context.Context, admin *model.User, passwordHash string) (created bool) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
-		err := tx.QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
-			Scan(&admin.ID, &admin.UUID, &admin.Permission, &admin.PasswordHash, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
-		if isUniqueViolation(err) {
+		created = insertAdmin(ctx, tx, admin, null.StringFrom(passwordHash))
+
+		return created
+	})
+
+	return created
+}
+
+// CreateTenantAdmin records the tenant when its table is empty and creates its admin without a password, with the
+// admin's invite link, in one transaction.
+func (this *UserRepository) CreateTenantAdmin(ctx context.Context, tenantID string, admin *model.User, link *model.OneTimeLink) (created bool) {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		if _, err := tx.Exec(ctx, insertTenantQuery, tenantID); err != nil {
+			panic(fmt.Errorf("error recording the tenant: %w", err))
+		}
+
+		if !insertAdmin(ctx, tx, admin, null.String{}) {
 			return false
 		}
 
-		if err != nil {
-			panic(fmt.Errorf("error inserting the admin: %w", err))
-		}
-
-		insertOutboxEvent(ctx, tx, userCreatedEvent, userCreatedEventPayload{
-			UserUUID:   admin.UUID,
-			Email:      admin.Email,
-			Permission: admin.Permission,
-		})
+		insertInviteLink(ctx, tx, admin, link, InviteKindAccountReady)
 
 		created = true
 
@@ -249,6 +264,40 @@ func (this *UserRepository) CreateAdmin(ctx context.Context, admin *model.User, 
 	})
 
 	return created
+}
+
+func insertAdmin(ctx context.Context, tx pgx.Tx, admin *model.User, passwordHash null.String) (inserted bool) {
+	err := tx.QueryRow(ctx, insertAdminQuery, admin.Email, passwordHash).
+		Scan(&admin.ID, &admin.UUID, &admin.Permission, &admin.PasswordHash, &admin.Active, &admin.CreatedAt, &admin.UpdatedAt)
+	if isUniqueViolation(err) {
+		return false
+	}
+
+	if err != nil {
+		panic(fmt.Errorf("error inserting the admin: %w", err))
+	}
+
+	insertOutboxEvent(ctx, tx, userCreatedEvent, userCreatedEventPayload{
+		UserUUID:   admin.UUID,
+		Email:      admin.Email,
+		Permission: admin.Permission,
+	})
+
+	return true
+}
+
+func insertInviteLink(ctx context.Context, tx pgx.Tx, user *model.User, link *model.OneTimeLink, kind InviteKind) {
+	link.UserID = user.ID
+	if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ID, &link.ExpiresAt); err != nil {
+		panic(fmt.Errorf("error inserting invite link: %w", err))
+	}
+
+	insertOutboxEvent(ctx, tx, inviteEmailRequestedEvent, inviteEmailRequestedEventPayload{
+		UserUUID: user.UUID,
+		Email:    user.Email,
+		LinkID:   link.ID,
+		Kind:     kind,
+	})
 }
 
 func (this *UserRepository) FindByID(ctx context.Context, id int64) (*model.User, bool) {
@@ -439,6 +488,31 @@ func (this *UserRepository) SetPasswordWithLink(ctx context.Context, tokenHash [
 
 		if _, err := tx.Exec(ctx, deleteUserSessionsQuery, userID); err != nil {
 			panic(fmt.Errorf("error deleting user sessions: %w", err))
+		}
+
+		set = true
+
+		return true
+	})
+
+	return set
+}
+
+// SetInitialPassword sets the password of a user who has none and deletes the user's open links.
+func (this *UserRepository) SetInitialPassword(ctx context.Context, userID int64, passwordHash string) (set bool) {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		tag, err := tx.Exec(ctx, setMissingPasswordHashQuery, userID, passwordHash)
+		if err != nil {
+			panic(fmt.Errorf("error setting the initial password: %w", err))
+		}
+
+		if tag.RowsAffected() == 0 {
+			return false
+		}
+
+		var deletedUsable bool
+		if err := tx.QueryRow(ctx, deleteOpenLinkQuery, userID).Scan(&deletedUsable); err != nil {
+			panic(fmt.Errorf("error deleting user open links: %w", err))
 		}
 
 		set = true

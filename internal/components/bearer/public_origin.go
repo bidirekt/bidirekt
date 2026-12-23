@@ -8,7 +8,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-func (this *Keeper) requireJSONFromPublicOrigin(ctx fiber.Ctx, invalidInputMessage string) error {
+func (this *Keeper) requireJSONFromPublicOrigin(ctx fiber.Ctx, invalidInputMessage string, next func() error) error {
 	if origin := ctx.Get(fiber.HeaderOrigin); origin != "" && origin != this.settings.PublicURL {
 		return respond.Problem(ctx, fiber.StatusForbidden, access.ForbiddenMessage)
 	}
@@ -17,5 +17,5 @@ func (this *Keeper) requireJSONFromPublicOrigin(ctx fiber.Ctx, invalidInputMessa
 		return respond.Problem(ctx, fiber.StatusBadRequest, invalidInputMessage)
 	}
 
-	return ctx.Next()
+	return next()
 }

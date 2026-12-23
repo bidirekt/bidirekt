@@ -52,7 +52,7 @@ func (this *GenerateLinkUseCase) Execute(ctx context.Context, input GenerateLink
 		return GenerateLinkOutput{Status: TargetIsTheAdmin}, nil
 	}
 
-	link, url, err := onetimelinks.New(this.publicURL, time.Now())
+	link, token, err := onetimelinks.New(time.Now())
 	if err != nil {
 		return GenerateLinkOutput{}, err
 	}
@@ -70,7 +70,7 @@ func (this *GenerateLinkUseCase) Execute(ctx context.Context, input GenerateLink
 		Status:           LinkGenerated,
 		Email:            result.Email,
 		Purpose:          link.Purpose,
-		Link:             url,
+		Link:             onetimelinks.SetPasswordURL(this.publicURL, token),
 		ExpiresAt:        link.ExpiresAt,
 		ReplacedOpenLink: result.ReplacedUsable,
 	}, nil

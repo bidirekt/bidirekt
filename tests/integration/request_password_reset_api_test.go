@@ -12,7 +12,7 @@ const (
 	requestPasswordResetApiPassword = "rosa-correct-horse-battery"
 )
 
-func (this *IntegrationSuite) TestRequestPasswordResetApi_IsNotOutsideTheBearerDoor() {
+func (this *IntegrationSuite) TestRequestPasswordResetApi_IsNotOutsideTheBearerDoorInSingleTenantMode() {
 	this.createActiveUser(requestPasswordResetApiEmail, model.PermissionWrite, requestPasswordResetApiPassword)
 
 	status, _, body := this.postWithToken(requestPasswordResetApiPath, "", `{"email":"`+requestPasswordResetApiEmail+`"}`)
@@ -23,7 +23,7 @@ func (this *IntegrationSuite) TestRequestPasswordResetApi_IsNotOutsideTheBearerD
 	this.Equal(0, this.countRows("outbox_events"))
 }
 
-func (this *IntegrationSuite) TestRequestPasswordResetApi_IsNotARoute() {
+func (this *IntegrationSuite) TestRequestPasswordResetApi_IsNotARouteInSingleTenantMode() {
 	this.createActiveUser(requestPasswordResetApiEmail, model.PermissionWrite, requestPasswordResetApiPassword)
 
 	status, body := this.post(requestPasswordResetApiPath, `{"email":"`+requestPasswordResetApiEmail+`"}`)

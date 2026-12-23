@@ -13,10 +13,9 @@ import (
 )
 
 const (
-	displayedRandomLength = 8
-	maxNameCharacters     = 100
-	day                   = 24 * time.Hour
-	neverExpires          = "never"
+	maxNameCharacters = 100
+	day               = 24 * time.Hour
+	neverExpires      = "never"
 )
 
 var lifetimes = map[string]time.Duration{
@@ -38,6 +37,7 @@ const (
 )
 
 type CreateAPIKeyInput struct {
+	Tenant          string
 	UserID          int64
 	OwnerPermission model.Permission
 	Name            string
@@ -85,11 +85,11 @@ func (this *CreateAPIKeyUseCase) Execute(ctx context.Context, input CreateAPIKey
 		return CreateAPIKeyOutput{}, err
 	}
 
-	key := model.APIKeyPrefix + random
+	key, displayPrefix := model.FormatAPIKey(input.Tenant, random)
 	apiKey := &model.APIKey{
 		UserID:        input.UserID,
 		KeyHash:       tokens.Hash(key),
-		DisplayPrefix: model.APIKeyPrefix + random[:displayedRandomLength],
+		DisplayPrefix: displayPrefix,
 		Name:          input.Name,
 		Permission:    permission,
 		ExpiresAt:     expiresAt,

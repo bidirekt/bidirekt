@@ -1,7 +1,6 @@
 package onetimelinks_test
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -11,31 +10,27 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const oneTimeLinksPublicURL = "https://broker.example"
-
 var oneTimeLinksNow = time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
 
 func TestNew_ExpiresTwentyFourHoursLater(t *testing.T) {
-	link, _, err := onetimelinks.New(oneTimeLinksPublicURL, oneTimeLinksNow)
+	link, _, err := onetimelinks.New(oneTimeLinksNow)
 	require.NoError(t, err)
 
 	assert.Equal(t, oneTimeLinksNow.Add(24*time.Hour), link.ExpiresAt)
 }
 
-func TestNew_URLCarriesTheTokenWhoseHashIsStored(t *testing.T) {
-	link, url, err := onetimelinks.New(oneTimeLinksPublicURL, oneTimeLinksNow)
+func TestNew_ReturnsTheTokenWhoseHashIsStored(t *testing.T) {
+	link, token, err := onetimelinks.New(oneTimeLinksNow)
 	require.NoError(t, err)
 
-	token, found := strings.CutPrefix(url, oneTimeLinksPublicURL+"/set-password?token=")
-	require.True(t, found, url)
 	assert.NotEmpty(t, token)
 	assert.Equal(t, tokens.Hash(token), link.TokenHash)
 }
 
 func TestNew_EveryLinkGetsItsOwnToken(t *testing.T) {
-	_, first, err := onetimelinks.New(oneTimeLinksPublicURL, oneTimeLinksNow)
+	_, first, err := onetimelinks.New(oneTimeLinksNow)
 	require.NoError(t, err)
-	_, second, err := onetimelinks.New(oneTimeLinksPublicURL, oneTimeLinksNow)
+	_, second, err := onetimelinks.New(oneTimeLinksNow)
 	require.NoError(t, err)
 
 	assert.NotEqual(t, first, second)
@@ -56,4 +51,8 @@ func TestNewToken_EveryCallGetsItsOwnToken(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.NotEqual(t, first, second)
+}
+
+func TestSetPasswordURL_PointsAtTheSetPasswordPageWithTheToken(t *testing.T) {
+	assert.Equal(t, "https://broker.example.com/set-password?token=abc", onetimelinks.SetPasswordURL("https://broker.example.com", "abc"))
 }

@@ -105,7 +105,7 @@ func (this *IntegrationSuite) TestUserOutboxEvents_InviteRecordsUserInvitedThenT
 	userUUID := this.userOutboxEventsUUIDOf(userOutboxEventsEmail)
 	this.Equal([]userOutboxEvent{
 		{Type: "user_invited", Payload: map[string]any{"userUuid": userUUID, "email": userOutboxEventsEmail}},
-		{Type: "invite_email_requested", Payload: map[string]any{"userUuid": userUUID, "email": userOutboxEventsEmail, "linkId": float64(linkID)}},
+		{Type: "invite_email_requested", Payload: map[string]any{"userUuid": userUUID, "email": userOutboxEventsEmail, "linkId": float64(linkID), "kind": "invite"}},
 	}, this.userOutboxEvents())
 }
 
