@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/jackc/pgx/v5"
@@ -20,11 +21,15 @@ const (
 	passwordResetRequestedEvent = "password_reset_requested"
 )
 
+// accountReadyEmailDelay gives the admin time to set the password in the browser: that deletes the link, and an event
+// whose link is gone sends no email.
+const accountReadyEmailDelay = 2 * time.Minute
+
 const insertOutboxEventQuery = `
 	INSERT INTO outbox_events
-		(type, payload)
+		(type, payload, next_attempt_at)
 	VALUES
-		($1, $2)
+		($1, $2, now() + NULLIF($3::interval, interval '0'))
 `
 
 type userEventPayload struct {
@@ -66,12 +71,16 @@ type passwordResetRequestedEventPayload struct {
 }
 
 func insertOutboxEvent(ctx context.Context, tx pgx.Tx, eventType string, payload any) {
+	insertDelayedOutboxEvent(ctx, tx, eventType, payload, 0)
+}
+
+func insertDelayedOutboxEvent(ctx context.Context, tx pgx.Tx, eventType string, payload any, delay time.Duration) {
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		panic(fmt.Errorf("error encoding %s event: %w", eventType, err))
 	}
 
-	if _, err := tx.Exec(ctx, insertOutboxEventQuery, eventType, encoded); err != nil {
+	if _, err := tx.Exec(ctx, insertOutboxEventQuery, eventType, encoded, delay); err != nil {
 		panic(fmt.Errorf("error inserting %s event: %w", eventType, err))
 	}
 }

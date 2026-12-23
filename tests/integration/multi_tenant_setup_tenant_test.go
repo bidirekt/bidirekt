@@ -97,6 +97,16 @@ func (this *MultiTenantSuite) TestSetupTenant_CreatesTheAdminWithoutAPasswordAnd
 	this.Equal([]string{multiTenantAcme}, this.setupTenantRecorded(multiTenantAcme))
 }
 
+func (this *MultiTenantSuite) TestSetupTenant_HoldsOnlyTheAccountReadyEmailForTwoMinutes() {
+	status, body := this.setupTenant(multiTenantAcme, setupTenantEmail)
+	this.Require().Equal(http.StatusCreated, status, body)
+
+	this.Equal(1, this.countTenantRows(multiTenantAcme,
+		`SELECT count(*) FROM outbox_events WHERE type = 'invite_email_requested' AND next_attempt_at = created_at + interval '2 minutes'`))
+	this.Equal(1, this.countTenantRows(multiTenantAcme,
+		`SELECT count(*) FROM outbox_events WHERE type = 'user_created' AND next_attempt_at IS NULL`))
+}
+
 func (this *MultiTenantSuite) TestSetupTenant_SameEmailAgainChangesNothing() {
 	status, body := this.setupTenant(multiTenantAcme, setupTenantEmail)
 	this.Require().Equal(http.StatusCreated, status, body)
