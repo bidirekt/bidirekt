@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/guregu/null"
@@ -224,7 +225,7 @@ func (this *UserRepository) CreateInvited(ctx context.Context, user *model.User,
 		}
 
 		insertOutboxEvent(ctx, tx, userInvitedEvent, userEventPayload{UserUUID: user.UUID, Email: user.Email})
-		insertInviteLink(ctx, tx, user, link, InviteKindInvite)
+		insertInviteLink(ctx, tx, user, link, InviteKindInvite, 0)
 
 		created = true
 
@@ -256,7 +257,7 @@ func (this *UserRepository) CreateTenantAdmin(ctx context.Context, tenantID stri
 			return false
 		}
 
-		insertInviteLink(ctx, tx, admin, link, InviteKindAccountReady)
+		insertInviteLink(ctx, tx, admin, link, InviteKindAccountReady, accountReadyEmailDelay)
 
 		created = true
 
@@ -286,18 +287,25 @@ func insertAdmin(ctx context.Context, tx pgx.Tx, admin *model.User, passwordHash
 	return true
 }
 
-func insertInviteLink(ctx context.Context, tx pgx.Tx, user *model.User, link *model.OneTimeLink, kind InviteKind) {
+func insertInviteLink(
+	ctx context.Context,
+	tx pgx.Tx,
+	user *model.User,
+	link *model.OneTimeLink,
+	kind InviteKind,
+	emailDelay time.Duration,
+) {
 	link.UserID = user.ID
 	if err := tx.QueryRow(ctx, insertLinkQuery, link.TokenHash, link.UserID, link.Purpose, link.ExpiresAt).Scan(&link.ID, &link.ExpiresAt); err != nil {
 		panic(fmt.Errorf("error inserting invite link: %w", err))
 	}
 
-	insertOutboxEvent(ctx, tx, inviteEmailRequestedEvent, inviteEmailRequestedEventPayload{
+	insertDelayedOutboxEvent(ctx, tx, inviteEmailRequestedEvent, inviteEmailRequestedEventPayload{
 		UserUUID: user.UUID,
 		Email:    user.Email,
 		LinkID:   link.ID,
 		Kind:     kind,
-	})
+	}, emailDelay)
 }
 
 func (this *UserRepository) FindByID(ctx context.Context, id int64) (*model.User, bool) {
