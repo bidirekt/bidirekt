@@ -9,6 +9,10 @@ updates:
     groups:
       go-minor-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # From 2.5.65 on, LoadSchema refuses valid schemas, such as @deprecated on a field but not on the interface field it implements.
+      - dependency-name: github.com/vektah/gqlparser/v2
+        versions: ["> 2.5.64"]
 
   - package-ecosystem: docker
     directory: /
