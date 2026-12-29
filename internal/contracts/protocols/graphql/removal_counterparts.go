@@ -2,6 +2,7 @@ package graphql
 
 import (
 	"context"
+	"maps"
 	"slices"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
@@ -17,7 +18,7 @@ func (this CheckerHooks) RemovalCounterparts(
 ) compatibility_checker.RemovalPairs {
 	var removal compatibility_checker.RemovalPairs
 
-	deployedGraphs := map[string]bool{}
+	declaredGraphs := map[string]bool{}
 
 	for _, environment := range environments {
 		graph := this.graphs.DeployedGraph(ctx, environment.ID, participant.ID)
@@ -25,20 +26,25 @@ func (this CheckerHooks) RemovalCounterparts(
 			continue
 		}
 
-		deployedGraphs[graph] = true
+		declaredGraphs[graph] = true
 		deployed := this.removalFromDeployedGraph(ctx, participant, graph, environment)
 		removal.Pairs = append(removal.Pairs, deployed.Pairs...)
 		removal.BrokenCompositions = append(removal.BrokenCompositions, deployed.BrokenCompositions...)
 	}
 
-	newest := this.graphs.NewestGraph(ctx, participant.ID)
-	if newest == "" || deployedGraphs[newest] || this.graphs.GraphDeclaredByOthers(ctx, newest, participant.ID) {
-		return removal
+	if newest := this.graphs.NewestGraph(ctx, participant.ID); newest != "" {
+		declaredGraphs[newest] = true
 	}
 
-	gone := composedGraph{name: newest}
-	for _, consumer := range this.removalConsumers(ctx, participant, newest, environments) {
-		removal.Pairs = append(removal.Pairs, consumer.toPair(consumer.brokenBy(gone.notDeployed())))
+	for _, graph := range slices.Sorted(maps.Keys(declaredGraphs)) {
+		if this.graphs.GraphDeclaredByOthers(ctx, graph, participant.ID) {
+			continue
+		}
+
+		gone := composedGraph{name: graph}
+		for _, consumer := range this.removalConsumers(ctx, participant, graph, environments) {
+			removal.Pairs = append(removal.Pairs, consumer.toPair(consumer.brokenBy(gone.notDeployed())))
+		}
 	}
 
 	return removal

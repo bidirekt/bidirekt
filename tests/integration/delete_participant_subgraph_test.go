@@ -40,6 +40,13 @@ type Pet @key(fields: "id") {
 }
 `
 
+	deleteSubgraphSharedPriceSDL = deleteSubgraphLink + `
+type Pet @key(fields: "id") {
+  id: ID!
+  price: Int! @shareable
+}
+`
+
 	deleteSubgraphAPIWithPriceSDL = deleteSubgraphLink + `
 type Query {
   pet(id: ID!): Pet
@@ -87,6 +94,7 @@ schemas:
 var (
 	deleteSubgraphReadsName     = deleteSubgraphConsumer("name: {type: string}")
 	deleteSubgraphReadsReviews  = deleteSubgraphConsumer("reviews: {type: array, items: {type: string}}")
+	deleteSubgraphReadsPrice    = deleteSubgraphConsumer("price: {type: integer}")
 	deleteSubgraphReadsUnserved = deleteSubgraphConsumer("owner: {type: string}")
 )
 
@@ -287,6 +295,44 @@ func (this *IntegrationSuite) TestDeleteSubgraph_TheLastMemberOfTheGraph_EveryCo
 			{"petstore_admin", []string{}, true},
 			{"petstore_web", []string{"production"}, true},
 		},
+		BrokenGraphs: []deleteSubgraphBrokenGraph{},
+	})
+}
+
+func (this *IntegrationSuite) TestDeleteSubgraph_AloneInItsGraphAndAConsumerRunsWhereItDoesNot_IsRefused() {
+	this.setUpDeleteSubgraph("petstore_api", "petstore_web")
+	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphAPISDL, "staging")
+	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName, "production")
+	this.publishForDeleteSubgraph("petstore_web", "2.0.0", deleteSubgraphProvidesNoGraph)
+
+	this.assertSubgraphRefused("petstore_api", deleteSubgraphBlockers{
+		Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{"production"}, false}},
+		BrokenGraphs: []deleteSubgraphBrokenGraph{},
+	})
+}
+
+func (this *IntegrationSuite) TestDeleteSubgraph_AloneInItsGraphAndANewestVersionRunsWhereItDoesNot_IsReportedAsBoth() {
+	this.setUpDeleteSubgraph("petstore_api", "petstore_web")
+	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphAPISDL, "staging")
+	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName, "production")
+
+	this.assertSubgraphRefused("petstore_api", deleteSubgraphBlockers{
+		Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{"production"}, true}},
+		BrokenGraphs: []deleteSubgraphBrokenGraph{},
+	})
+}
+
+func (this *IntegrationSuite) TestDeleteSubgraph_AConsumerUsesAFieldTwoSubgraphsServe_OnlyTheLastOneServingItIsRefused() {
+	this.setUpDeleteSubgraph("petstore_api", "petstore_catalog", "petstore_prices", "petstore_web")
+	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphAPISDL, "production")
+	this.publishSubgraphForDeleteSubgraph("petstore_catalog", "1.0.0", deleteSubgraphSharedPriceSDL, "production")
+	this.publishSubgraphForDeleteSubgraph("petstore_prices", "1.0.0", deleteSubgraphSharedPriceSDL, "production")
+	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsPrice, "production")
+
+	this.assertSubgraphDeleted("petstore_catalog")
+
+	this.assertSubgraphRefused("petstore_prices", deleteSubgraphBlockers{
+		Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{"production"}, true}},
 		BrokenGraphs: []deleteSubgraphBrokenGraph{},
 	})
 }
