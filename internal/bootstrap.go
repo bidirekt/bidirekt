@@ -218,7 +218,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 		issue_link.RegisterAPI(kernel)
 		set_initial_password.RegisterAPI(kernel)
 	} else {
-		profileLimiter = registerPages(kernel, modules, contracts, reserved, reportReader, links, signInLimiter)
+		profileLimiter = registerPages(kernel, modules, contracts, reserved, reportReader, hooks, links, signInLimiter)
 		health.Register(kernel)
 		generate_link.RegisterAPI(kernel)
 		setup_admin.RegisterAPI(kernel)
@@ -280,6 +280,7 @@ func registerPages(
 	contracts *repository.ContractRepository,
 	reserved []repository.ReservedNames,
 	reportReader *breakreport.Reader,
+	hooks []compatibility_checker.ProtocolHooks,
 	links []repository.Links,
 	signInLimiter *sign_in.SignInLimiter,
 ) (profileLimiter fiber.Handler) {
@@ -312,6 +313,7 @@ func registerPages(
 	show_participant_versions.RegisterPages(kernel, links)
 	list_participant_deployments.RegisterPages(kernel, links)
 	list_participant_checks.RegisterPages(kernel, links)
+	delete_participant.RegisterPages(kernel, hooks, links)
 	show_contract_version.RegisterPages(kernel)
 	list_environment_pages.RegisterPages(kernel)
 	show_environment.RegisterPages(kernel)

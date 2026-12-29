@@ -2,7 +2,7 @@
 
 {{define "content"}}
 {{with .Page}}
-{{template "participant_header" .}}
+{{template "participant_header" $}}
 {{if eq .Header.Versions 0}}
 <section class="sheet">
   <div class="empty">

@@ -3,7 +3,7 @@
 {{define "content"}}
 {{with .Page}}
 {{$name := .Header.Participant.Name}}
-{{template "participant_header" .}}
+{{template "participant_header" $}}
 <section class="sec">
   <h2 class="h2">Can the newest go everywhere?</h2>
   <div class="sheet">

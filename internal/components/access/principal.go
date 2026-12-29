@@ -39,7 +39,7 @@ func PrincipalCappedBy(user *model.User, ceiling model.Permission) (Principal, b
 	return Principal{UserID: user.ID, UserUUID: user.UUID, Email: user.Email, Permission: user.Permission.CappedBy(ceiling)}, true
 }
 
-func (this Principal) ManagesUsers() bool {
+func (this Principal) IsAdmin() bool {
 	return this.Permission == model.PermissionAdmin
 }
 
@@ -67,7 +67,7 @@ func SessionFrom(ctx fiber.Ctx) (Session, bool) {
 
 func IsAdmin(ctx fiber.Ctx) bool {
 	principal, ok := PrincipalFrom(ctx)
-	return ok && principal.ManagesUsers()
+	return ok && principal.IsAdmin()
 }
 
 func Allows(ctx fiber.Ctx, permission model.Permission) bool {

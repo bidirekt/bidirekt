@@ -4,6 +4,13 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/bidirekt/bidirekt/internal/model"
+)
+
+const (
+	participantTabHeaderReaderEmail    = "rui@x.com"
+	participantTabHeaderReaderPassword = "participant-tab-header-correct-horse"
 )
 
 const participantTabHeaderContract = `contract: bidirekt
@@ -92,16 +99,28 @@ func participantTabHeaderHead(participant, sub string) string {
 		`<div class="head">`,
 		`  <div>`,
 		`    <h1 class="mono">` + participant + `</h1>`,
-		`    <p class="sub">` + sub + `</p>`,
-		`  </div>`,
-		`</div>`,
+		`    <p class="sub">` + sub,
 	}, "\n")
 }
 
-func (this *IntegrationSuite) TestParticipantTabHeader_EveryTabRendersTheSameHeader() {
-	this.seedForParticipantTabHeader()
-	sessionCookie := this.signInAsAdmin()
+func participantTabHeaderDeleteButton(participant string) string {
+	return `  <div class="acts"><a class="btn danger" href="/participants/` + participant + `/delete">Delete participant</a></div>` + "\n"
+}
 
+func (this *IntegrationSuite) TestParticipantTabHeader_EveryTabRendersTheSameHeaderAndOnlyTheAdminSeesTheDeleteButton() {
+	this.seedForParticipantTabHeader()
+	this.createActiveUser(participantTabHeaderReaderEmail, model.PermissionRead, participantTabHeaderReaderPassword)
+	adminCookie := this.signInAsAdmin()
+
+	viewers := []struct {
+		name    string
+		cookie  string
+		deletes bool
+	}{
+		{"admin", adminCookie, true},
+		{"writer", this.signInAsUser(suiteWriterEmail, suiteWriterPassword), false},
+		{"reader", this.signInAsUser(participantTabHeaderReaderEmail, participantTabHeaderReaderPassword), false},
+	}
 	participants := []struct {
 		name   string
 		sub    string
@@ -109,29 +128,35 @@ func (this *IntegrationSuite) TestParticipantTabHeader_EveryTabRendersTheSameHea
 	}{
 		{name: "orders_web", sub: `Calls none · called by none · newest published <time`, counts: [4]int{2, 2, 2, 1}},
 		{name: "orders_api", sub: `Calls none · called by none · newest published <time`, counts: [4]int{2, 1, 0, 0}},
-		{name: "orders_admin", sub: `Calls none · called by none · never published`, counts: [4]int{2, 0, 0, 0}},
+		{name: "orders_admin", sub: `Calls none · called by none · never published</p>`, counts: [4]int{2, 0, 0, 0}},
 		{name: "orders_subgraph", sub: `Calls none · called by none · newest published <time`, counts: [4]int{2, 1, 1, 0}},
 	}
 
-	for _, participant := range participants {
-		for _, tab := range participantTabHeaderTabs {
-			this.Run(participant.name+"/"+tab.name, func() {
-				status, _, body := this.getPage("/participants/"+participant.name+tab.path, sessionCookie)
+	for _, viewer := range viewers {
+		for _, participant := range participants {
+			for _, tab := range participantTabHeaderTabs {
+				this.Run(viewer.name+"/"+participant.name+"/"+tab.name, func() {
+					status, _, body := this.getPage("/participants/"+participant.name+tab.path, viewer.cookie)
 
-				this.Require().Equal(http.StatusOK, status, body)
-				head := participantTabHeaderHead(participant.name, participant.sub)
-				if strings.HasSuffix(participant.sub, "<time") {
-					head = head[:strings.LastIndex(head, "<time")+len("<time")]
-				}
-				at := strings.Index(body, head)
-				this.Require().GreaterOrEqual(at, 0, body)
-				this.Equal(1, strings.Count(body, head), body)
-				this.Contains(body[at:], "</p>\n  </div>\n</div>\n"+participantTabHeaderNav(participant.name, tab.current, participant.counts), body)
-			})
+					this.Require().Equal(http.StatusOK, status, body)
+					head := participantTabHeaderHead(participant.name, participant.sub)
+					at := strings.Index(body, head)
+					this.Require().GreaterOrEqual(at, 0, body)
+					this.Equal(1, strings.Count(body, head), body)
+					button := ""
+					if viewer.deletes {
+						button = participantTabHeaderDeleteButton(participant.name)
+					} else {
+						this.NotContains(body, "Delete participant")
+						this.NotContains(body, "/delete")
+					}
+					this.Contains(body[at:], "</p>\n  </div>\n"+button+"</div>\n"+participantTabHeaderNav(participant.name, tab.current, participant.counts), body)
+				})
+			}
 		}
 	}
 
-	status, _, body := this.getPage("/participants/orders_subgraph", sessionCookie)
+	status, _, body := this.getPage("/participants/orders_subgraph", adminCookie)
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Contains(body, `<span class="badges"><a class="badge wrap" href="/graphs/orders_graph">graph orders_graph</a></span>`)
 }
