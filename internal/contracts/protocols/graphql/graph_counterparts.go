@@ -42,7 +42,7 @@ func (this CheckerHooks) ExtraCounterparts(
 	environment *model.Environment,
 ) compatibility_checker.ExtraPairs {
 	pairs := compatibility_checker.ExtraPairs{Providers: map[string]bool{}}
-	graphs := newGraphsInCheck(this, contract, environment)
+	graphs := newGraphsInCheck(this, contract.ParticipantID, contract, environment)
 	candidateGraph := graphOf(contract)
 
 	for _, graph := range consumedProviders(contract) {
@@ -114,43 +114,27 @@ func (this CheckerHooks) toGraphConsumerPairs(ctx context.Context, graphs *graph
 	var pairs []compatibility_checker.ExtraPair
 
 	for _, deployed := range this.graphs.DeployedConsumers(ctx, graphs.environment.ID, graph) {
-		if deployed.ParticipantID == graphs.contract.ParticipantID {
+		if deployed.ParticipantID == graphs.participantID {
 			continue
 		}
 
-		consumer := this.contracts.GetContractByIDAndVersion(ctx, deployed.ContractID, deployed.Version)
-		if len(consumedFrom(consumer, graph)) == 0 {
+		consumer, consumes := this.loadGraphConsumer(ctx, graph, deployed)
+		if !consumes {
 			continue
 		}
 
 		candidate, base := graphs.candidate(ctx, graph), graphs.base(ctx, graph)
-		counterpart := compatibility_checker.Counterpart{
-			ParticipantID:      consumer.ParticipantID,
-			ParticipantName:    consumer.ParticipantName,
-			ParticipantVersion: null.StringFrom(deployed.Version),
-			Role:               model.CounterpartConsumer,
-		}
 
 		switch {
 		case candidate.contract == nil && base.contract != nil:
-			pairs = append(pairs, compatibility_checker.ExtraPair{
-				Resources:   consumedReturns(consumer, graph),
-				Counterpart: counterpart,
-				ReadyBreak:  candidate.notComposable(),
-			})
+			pairs = append(pairs, consumer.brokenBy(candidate.notComposable()))
 		case candidate.contract != nil:
 			if base.contract == nil {
 				base = graphs.withoutParticipant(ctx, graph)
 			}
 
 			if base.contract != nil {
-				pairs = append(pairs, compatibility_checker.ExtraPair{
-					Resources:   consumedFrom(consumer, graph),
-					Contract:    candidate.contract,
-					Counterpart: counterpart,
-					Base:        base.contract,
-					Details:     map[string]string{graphqlmodel.GraphKey: graph},
-				})
+				pairs = append(pairs, consumer.comparedWith(candidate, base))
 			}
 		}
 	}
@@ -158,27 +142,72 @@ func (this CheckerHooks) toGraphConsumerPairs(ctx context.Context, graphs *graph
 	return pairs
 }
 
-// graphsInCheck composes each graph once per check: the candidate composition serves the participant as a consumer
-// of the graph and as one of its subgraphs.
-type graphsInCheck struct {
-	hooks       CheckerHooks
+// graphConsumer is one version of a consumer of the graph.
+type graphConsumer struct {
+	graph       string
 	contract    *model.PersistedContract
-	environment *model.Environment
-	deployed    map[string][]*model.PersistedContract
-	candidates  map[string]composedGraph
-	bases       map[string]composedGraph
-	without     map[string]composedGraph
+	counterpart compatibility_checker.Counterpart
 }
 
-func newGraphsInCheck(hooks CheckerHooks, contract *model.PersistedContract, environment *model.Environment) *graphsInCheck {
+func (this CheckerHooks) loadGraphConsumer(ctx context.Context, graph string, version graphqlmodel.DeployedContract) (consumer graphConsumer, consumes bool) {
+	contract := this.contracts.GetContractByIDAndVersion(ctx, version.ContractID, version.Version)
+	if len(consumedFrom(contract, graph)) == 0 {
+		return graphConsumer{}, false
+	}
+
+	return graphConsumer{
+		graph:    graph,
+		contract: contract,
+		counterpart: compatibility_checker.Counterpart{
+			ParticipantID:      contract.ParticipantID,
+			ParticipantName:    contract.ParticipantName,
+			ParticipantVersion: null.StringFrom(version.Version),
+			Role:               model.CounterpartConsumer,
+		},
+	}, true
+}
+
+func (this graphConsumer) brokenBy(readyBreak compatibility_checker.ReadyBreak) compatibility_checker.ExtraPair {
+	return compatibility_checker.ExtraPair{
+		Resources:   consumedReturns(this.contract, this.graph),
+		Counterpart: this.counterpart,
+		ReadyBreak:  readyBreak,
+	}
+}
+
+func (this graphConsumer) comparedWith(candidate, base composedGraph) compatibility_checker.ExtraPair {
+	return compatibility_checker.ExtraPair{
+		Resources:   consumedFrom(this.contract, this.graph),
+		Contract:    candidate.contract,
+		Counterpart: this.counterpart,
+		Base:        base.contract,
+		Details:     map[string]string{graphqlmodel.GraphKey: this.graph},
+	}
+}
+
+// graphsInCheck composes each graph once per check: the candidate composition serves the participant as a consumer
+// of the graph and as one of its subgraphs. The contract is nil when the check has no candidate.
+type graphsInCheck struct {
+	hooks         CheckerHooks
+	participantID int64
+	contract      *model.PersistedContract
+	environment   *model.Environment
+	deployed      map[string][]*model.PersistedContract
+	candidates    map[string]composedGraph
+	bases         map[string]composedGraph
+	without       map[string]composedGraph
+}
+
+func newGraphsInCheck(hooks CheckerHooks, participantID int64, contract *model.PersistedContract, environment *model.Environment) *graphsInCheck {
 	return &graphsInCheck{
-		hooks:       hooks,
-		contract:    contract,
-		environment: environment,
-		deployed:    map[string][]*model.PersistedContract{},
-		candidates:  map[string]composedGraph{},
-		bases:       map[string]composedGraph{},
-		without:     map[string]composedGraph{},
+		hooks:         hooks,
+		participantID: participantID,
+		contract:      contract,
+		environment:   environment,
+		deployed:      map[string][]*model.PersistedContract{},
+		candidates:    map[string]composedGraph{},
+		bases:         map[string]composedGraph{},
+		without:       map[string]composedGraph{},
 	}
 }
 
@@ -191,7 +220,7 @@ func (this *graphsInCheck) candidate(ctx context.Context, graph string) composed
 
 	members := this.deployedOthers(ctx, graph)
 
-	if graphOf(this.contract) == graph {
+	if this.contract != nil && graphOf(this.contract) == graph {
 		members = append(members, this.contract)
 	}
 
@@ -223,7 +252,7 @@ func (this *graphsInCheck) withoutParticipant(ctx context.Context, graph string)
 
 func (this *graphsInCheck) deployedOthers(ctx context.Context, graph string) []*model.PersistedContract {
 	return slices.DeleteFunc(slices.Clone(this.deployedMembers(ctx, graph)), func(member *model.PersistedContract) bool {
-		return member.ParticipantID == this.contract.ParticipantID
+		return member.ParticipantID == this.participantID
 	})
 }
 
