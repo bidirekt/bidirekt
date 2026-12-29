@@ -17,12 +17,12 @@ const (
 	backfillMigrationTable = "public.schema_migrations"
 )
 
-type migrationsWithout struct {
+type migrationsBefore struct {
 	fs.FS
 	hidden string
 }
 
-func (this migrationsWithout) Open(name string) (fs.File, error) {
+func (this migrationsBefore) Open(name string) (fs.File, error) {
 	if name == this.hidden {
 		return nil, fs.ErrNotExist
 	}
@@ -30,7 +30,7 @@ func (this migrationsWithout) Open(name string) (fs.File, error) {
 	return this.FS.Open(name)
 }
 
-func (this migrationsWithout) ReadDir(name string) ([]fs.DirEntry, error) {
+func (this migrationsBefore) ReadDir(name string) ([]fs.DirEntry, error) {
 	entries, err := fs.ReadDir(this.FS, name)
 	if err != nil {
 		return nil, err
@@ -38,7 +38,7 @@ func (this migrationsWithout) ReadDir(name string) ([]fs.DirEntry, error) {
 
 	visible := make([]fs.DirEntry, 0, len(entries))
 	for _, entry := range entries {
-		if entry.Name() != this.hidden {
+		if entry.Name() < this.hidden {
 			visible = append(visible, entry)
 		}
 	}
@@ -90,18 +90,18 @@ func (this *IntegrationSuite) TestCurrentDeploymentsMigration_BackfillsTheNewest
 	pool := this.openBackfillDatabase(ctx)
 	defer this.dropBackfillDatabase(ctx, pool)
 
-	before := migrationsWithout{FS: migrations.FS, hidden: backfillMigration}
+	before := migrationsBefore{FS: migrations.FS, hidden: backfillMigration}
 	_, err := migrator.New(pool, before, backfillMigrationTable).MigrateContext(ctx)
 	this.Require().NoError(err)
 
 	var tableExists bool
 	this.Require().NoError(pool.QueryRow(ctx, `SELECT to_regclass('current_deployments') IS NOT NULL`).Scan(&tableExists))
-	this.Require().False(tableExists, "the hidden migration must not run before the deployments are seeded")
+	this.Require().False(tableExists, "the hidden migrations must not run before the deployments are seeded")
 
 	apiID := this.backfillSeed(ctx, pool, `INSERT INTO participants (name) VALUES ('api') RETURNING id`)
 	frontID := this.backfillSeed(ctx, pool, `INSERT INTO participants (name) VALUES ('front') RETURNING id`)
-	productionID := this.backfillSeed(ctx, pool, `INSERT INTO environments (name, position) VALUES ('production', 1) RETURNING id`)
-	stagingID := this.backfillSeed(ctx, pool, `INSERT INTO environments (name, position) VALUES ('staging', 2) RETURNING id`)
+	productionID := this.backfillSeed(ctx, pool, `INSERT INTO environments (name) VALUES ('production') RETURNING id`)
+	stagingID := this.backfillSeed(ctx, pool, `INSERT INTO environments (name) VALUES ('staging') RETURNING id`)
 
 	contractIDs := map[int64]map[string]int64{apiID: {}, frontID: {}}
 	for _, participantID := range []int64{apiID, frontID} {

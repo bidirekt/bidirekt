@@ -15,9 +15,12 @@ import (
 
 type GraphLoader interface {
 	GraphNamed(ctx context.Context, name string) bool
-	DeployedMembers(ctx context.Context, environmentID int64, graph string) []graphqlmodel.DeployedContract
-	DeployedConsumers(ctx context.Context, environmentID int64, provider string) []graphqlmodel.DeployedContract
+	DeployedMembers(ctx context.Context, environmentID int64, graph string) []graphqlmodel.GraphContract
+	DeployedConsumers(ctx context.Context, environmentID int64, provider string) []graphqlmodel.GraphContract
 	DeployedGraph(ctx context.Context, environmentID, participantID int64) string
+	NewestConsumers(ctx context.Context, provider string) []graphqlmodel.GraphContract
+	NewestGraph(ctx context.Context, participantID int64) string
+	GraphDeclaredByOthers(ctx context.Context, graph string, participantID int64) bool
 }
 
 type ContractLoader interface {
@@ -68,10 +71,7 @@ func toGraphPair(contract *model.PersistedContract, graph composedGraph) compati
 		return compatibility_checker.ExtraPair{
 			Resources:   consumedReturns(contract, graph.name),
 			Counterpart: counterpart,
-			ReadyBreak: compatibility_checker.ReadyBreak{
-				Reason:  model.ReasonProviderResourceNotDeployedInEnvironment,
-				Details: map[string]string{graphqlmodel.GraphKey: graph.name},
-			},
+			ReadyBreak:  graph.notDeployed(),
 		}
 	}
 
@@ -149,7 +149,7 @@ type graphConsumer struct {
 	counterpart compatibility_checker.Counterpart
 }
 
-func (this CheckerHooks) loadGraphConsumer(ctx context.Context, graph string, version graphqlmodel.DeployedContract) (consumer graphConsumer, consumes bool) {
+func (this CheckerHooks) loadGraphConsumer(ctx context.Context, graph string, version graphqlmodel.GraphContract) (consumer graphConsumer, consumes bool) {
 	contract := this.contracts.GetContractByIDAndVersion(ctx, version.ContractID, version.Version)
 	if len(consumedFrom(contract, graph)) == 0 {
 		return graphConsumer{}, false
@@ -289,6 +289,13 @@ func toComposedGraph(name string, members []*model.PersistedContract) composedGr
 	contract, _, failures := ToComposedGraph(name, members)
 
 	return composedGraph{name: name, members: versions, contract: contract, failures: failures}
+}
+
+func (this composedGraph) notDeployed() compatibility_checker.ReadyBreak {
+	return compatibility_checker.ReadyBreak{
+		Reason:  model.ReasonProviderResourceNotDeployedInEnvironment,
+		Details: map[string]string{graphqlmodel.GraphKey: this.name},
+	}
 }
 
 func (this composedGraph) notComposable() compatibility_checker.ReadyBreak {

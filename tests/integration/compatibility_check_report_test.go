@@ -80,12 +80,12 @@ consumes:
             204: ~
 `
 
-type checkReportMigrationsWithout struct {
+type checkReportMigrationsBefore struct {
 	fs.FS
 	hidden string
 }
 
-func (this checkReportMigrationsWithout) Open(name string) (fs.File, error) {
+func (this checkReportMigrationsBefore) Open(name string) (fs.File, error) {
 	if name == this.hidden {
 		return nil, fs.ErrNotExist
 	}
@@ -93,7 +93,7 @@ func (this checkReportMigrationsWithout) Open(name string) (fs.File, error) {
 	return this.FS.Open(name)
 }
 
-func (this checkReportMigrationsWithout) ReadDir(name string) ([]fs.DirEntry, error) {
+func (this checkReportMigrationsBefore) ReadDir(name string) ([]fs.DirEntry, error) {
 	entries, err := fs.ReadDir(this.FS, name)
 	if err != nil {
 		return nil, err
@@ -101,7 +101,7 @@ func (this checkReportMigrationsWithout) ReadDir(name string) ([]fs.DirEntry, er
 
 	visible := make([]fs.DirEntry, 0, len(entries))
 	for _, entry := range entries {
-		if entry.Name() != this.hidden {
+		if entry.Name() < this.hidden {
 			visible = append(visible, entry)
 		}
 	}
@@ -222,7 +222,7 @@ func (this *IntegrationSuite) TestCheckReportMigration_LeavesEarlierChecksNull()
 		this.Require().NoError(err)
 	}()
 
-	before := checkReportMigrationsWithout{FS: migrations.FS, hidden: checkReportMigration}
+	before := checkReportMigrationsBefore{FS: migrations.FS, hidden: checkReportMigration}
 	_, err := migrator.New(pool, before, checkReportBackfillMigrationTable).MigrateContext(ctx)
 	this.Require().NoError(err)
 
@@ -233,7 +233,7 @@ func (this *IntegrationSuite) TestCheckReportMigration_LeavesEarlierChecksNull()
 	}
 
 	participantID := seed(`INSERT INTO participants (name) VALUES ('front') RETURNING id`)
-	environmentID := seed(`INSERT INTO environments (name, position) VALUES ('production', 1) RETURNING id`)
+	environmentID := seed(`INSERT INTO environments (name) VALUES ('production') RETURNING id`)
 	contractID := seed(`INSERT INTO contracts (participant_id, checksum) VALUES ($1, 'v1') RETURNING id`, participantID)
 	checkID := seed(
 		`INSERT INTO compatibility_checks (participant_id, contract_id, version, environment_id, deployable)
