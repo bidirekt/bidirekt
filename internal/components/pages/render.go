@@ -24,13 +24,13 @@ var templateFiles embed.FS
 var layouts = template.Must(template.New("").Funcs(timeFuncs(time.Now)).Funcs(template.FuncMap{"sentence": Sentence}).ParseFS(templateFiles, "templates/layout*.html", "templates/partial_*.html"))
 
 type layoutData struct {
-	CSRFToken    string
-	Email        string
-	ManagesUsers bool
-	CanWrite     bool
-	Section      string
-	Notices      []model.SessionMessage
-	Page         any
+	CSRFToken string
+	Email     string
+	IsAdmin   bool
+	CanWrite  bool
+	Section   string
+	Notices   []model.SessionMessage
+	Page      any
 }
 
 func Render(ctx fiber.Ctx, status int, files fs.FS, page string, data any, sections ...fs.FS) error {
@@ -90,13 +90,13 @@ func layoutFor(ctx fiber.Ctx, page any) (layout string, data layoutData) {
 	principal, _ := access.PrincipalFrom(ctx)
 
 	return signedInLayout, layoutData{
-		CSRFToken:    session.CSRFToken,
-		Email:        principal.Email,
-		ManagesUsers: principal.ManagesUsers(),
-		CanWrite:     principal.CanWrite(),
-		Section:      sectionOf(ctx.Path()),
-		Notices:      session.Messages,
-		Page:         page,
+		CSRFToken: session.CSRFToken,
+		Email:     principal.Email,
+		IsAdmin:   principal.IsAdmin(),
+		CanWrite:  principal.CanWrite(),
+		Section:   sectionOf(ctx.Path()),
+		Notices:   session.Messages,
+		Page:      page,
 	}
 }
 

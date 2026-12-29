@@ -32,7 +32,7 @@
     <h2>About passwords</h2>
     <ul>
       <li>Changing your password doesn't revoke your API keys.</li>
-      {{if not .ManagesUsers}}<li>Forgot the current one? Ask your broker's admin for a reset link.</li>{{end}}
+      {{if not .IsAdmin}}<li>Forgot the current one? Ask your broker's admin for a reset link.</li>{{end}}
     </ul>
   </aside>
 </div>
