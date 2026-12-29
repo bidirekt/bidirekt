@@ -3,7 +3,7 @@
 {{define "content"}}
 {{with .Page}}
 {{$name := .Header.Participant.Name}}
-{{template "participant_header" .}}
+{{template "participant_header" $}}
 {{if .Header.LatestVersion.Valid}}
 <nav class="chips" aria-label="Verdict">
   {{range .Tabs}}<a class="chip" href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}

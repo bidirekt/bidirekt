@@ -1,4 +1,4 @@
-{{define "participant_header"}}{{$name := .Header.Participant.Name}}<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><span aria-current="page">{{$name}}</span></nav>
+{{define "participant_header"}}{{with .Page}}{{$name := .Header.Participant.Name}}<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><span aria-current="page">{{$name}}</span></nav>
 <div class="head">
   <div>
     <h1 class="mono">{{$name}}</h1>
@@ -10,6 +10,6 @@
   <a href="{{.ParticipantURL}}/versions"{{if eq .ParticipantTab "versions"}} aria-current="page"{{end}}>Versions <span class="count">{{.Header.Versions}}</span></a>
   <a href="{{.ParticipantURL}}/deployments"{{if eq .ParticipantTab "deployments"}} aria-current="page"{{end}}>Deployments <span class="count">{{.Header.Deployments}}</span></a>
   <a href="{{.ParticipantURL}}/checks"{{if eq .ParticipantTab "checks"}} aria-current="page"{{end}}>Checks <span class="count">{{.Header.Checks}}</span></a>
-</nav>{{end}}
+</nav>{{end}}{{end}}
 
 {{define "participant_count"}}{{if eq . 0}}none{{else if eq . 1}}1 participant{{else}}{{.}} participants{{end}}{{end}}
