@@ -16,17 +16,13 @@ const (
 		WHERE cd.environment_id = $1 AND gm.graph_name = $2
 	`
 
-	// A participant that once consumed the provider is listed too; what its deployed contract consumes decides.
 	deployedConsumersQuery = `
 		SELECT cd.participant_id, cd.contract_id, cd.version
 		FROM current_deployments cd
 		WHERE cd.environment_id = $1
 		  AND EXISTS (
-			SELECT 1 FROM resources r
-			WHERE r.participant_id = cd.participant_id
-			  AND r.direction = 'consumes'
-			  AND r.protocol = 'graphql'
-			  AND r.consumed_provider = $2
+			SELECT 1 FROM declared_providers dp
+			WHERE dp.contract_id = cd.contract_id AND dp.provider = $2
 		  )
 		ORDER BY cd.participant_id
 	`
@@ -38,6 +34,38 @@ const (
 			JOIN graphql_graph_members gm ON gm.contract_id = cd.contract_id
 			WHERE cd.environment_id = $1 AND cd.participant_id = $2
 		), '')
+	`
+
+	newestConsumersQuery = `
+		SELECT l.participant_id, l.contract_id, l.version
+		FROM latest_contract_versions l
+		WHERE EXISTS (
+			SELECT 1 FROM declared_providers dp
+			WHERE dp.contract_id = l.contract_id AND dp.provider = $1
+		)
+		ORDER BY l.participant_id
+	`
+
+	newestGraphQuery = `
+		SELECT COALESCE((
+			SELECT gm.graph_name
+			FROM latest_contract_versions l
+			JOIN graphql_graph_members gm ON gm.contract_id = l.contract_id
+			WHERE l.participant_id = $1
+		), '')
+	`
+
+	graphDeclaredByOthersQuery = `
+		SELECT EXISTS (
+			SELECT 1
+			FROM graphql_graph_members gm
+			JOIN (
+				SELECT participant_id, contract_id FROM current_deployments
+				UNION ALL
+				SELECT participant_id, contract_id FROM latest_contract_versions
+			) used ON used.contract_id = gm.contract_id
+			WHERE gm.graph_name = $1 AND used.participant_id <> $2
+		)
 	`
 )
 
@@ -58,12 +86,17 @@ func (this GraphLoader) GraphNamed(ctx context.Context, name string) bool {
 	return named
 }
 
-func (this GraphLoader) DeployedMembers(ctx context.Context, environmentID int64, graph string) []graphqlmodel.DeployedContract {
-	return this.deployedContracts(ctx, deployedMembersQuery, environmentID, graph)
+func (this GraphLoader) DeployedMembers(ctx context.Context, environmentID int64, graph string) []graphqlmodel.GraphContract {
+	return this.graphContracts(ctx, deployedMembersQuery, environmentID, graph)
 }
 
-func (this GraphLoader) DeployedConsumers(ctx context.Context, environmentID int64, provider string) []graphqlmodel.DeployedContract {
-	return this.deployedContracts(ctx, deployedConsumersQuery, environmentID, provider)
+func (this GraphLoader) DeployedConsumers(ctx context.Context, environmentID int64, provider string) []graphqlmodel.GraphContract {
+	return this.graphContracts(ctx, deployedConsumersQuery, environmentID, provider)
+}
+
+// NewestConsumers are the participants whose newest published version consumes the provider, with that version.
+func (this GraphLoader) NewestConsumers(ctx context.Context, provider string) []graphqlmodel.GraphContract {
+	return this.graphContracts(ctx, newestConsumersQuery, provider)
 }
 
 // DeployedGraph is the graph of the version the participant has deployed in the environment, empty when there is none.
@@ -77,27 +110,49 @@ func (this GraphLoader) DeployedGraph(ctx context.Context, environmentID, partic
 	return graph
 }
 
-func (this GraphLoader) deployedContracts(ctx context.Context, query string, environmentID int64, of any) []graphqlmodel.DeployedContract {
-	rows, err := repository.PoolOf(ctx, this.databases).Query(ctx, query, environmentID, of)
+// NewestGraph is the graph the participant's newest published version declares, empty when there is none.
+func (this GraphLoader) NewestGraph(ctx context.Context, participantID int64) string {
+	var graph string
+
+	if err := repository.PoolOf(ctx, this.databases).QueryRow(ctx, newestGraphQuery, participantID).Scan(&graph); err != nil {
+		panic(fmt.Errorf("error loading newest graph: %w", err))
+	}
+
+	return graph
+}
+
+// GraphDeclaredByOthers is whether a running or the newest version of another participant declares the graph.
+func (this GraphLoader) GraphDeclaredByOthers(ctx context.Context, graph string, participantID int64) bool {
+	var declared bool
+
+	if err := repository.PoolOf(ctx, this.databases).QueryRow(ctx, graphDeclaredByOthersQuery, graph, participantID).Scan(&declared); err != nil {
+		panic(fmt.Errorf("error checking who declares the graph: %w", err))
+	}
+
+	return declared
+}
+
+func (this GraphLoader) graphContracts(ctx context.Context, query string, arguments ...any) []graphqlmodel.GraphContract {
+	rows, err := repository.PoolOf(ctx, this.databases).Query(ctx, query, arguments...)
 	if err != nil {
-		panic(fmt.Errorf("error loading deployed contracts of %v: %w", of, err))
+		panic(fmt.Errorf("error loading graph contracts of %v: %w", arguments, err))
 	}
 	defer rows.Close()
 
-	var deployed []graphqlmodel.DeployedContract
+	var contracts []graphqlmodel.GraphContract
 
 	for rows.Next() {
-		var contract graphqlmodel.DeployedContract
+		var contract graphqlmodel.GraphContract
 		if err := rows.Scan(&contract.ParticipantID, &contract.ContractID, &contract.Version); err != nil {
-			panic(fmt.Errorf("error scanning deployed contract of %v: %w", of, err))
+			panic(fmt.Errorf("error scanning graph contract of %v: %w", arguments, err))
 		}
 
-		deployed = append(deployed, contract)
+		contracts = append(contracts, contract)
 	}
 
 	if err := rows.Err(); err != nil {
-		panic(fmt.Errorf("error reading deployed contracts of %v: %w", of, err))
+		panic(fmt.Errorf("error reading graph contracts of %v: %w", arguments, err))
 	}
 
-	return deployed
+	return contracts
 }

@@ -28,6 +28,14 @@ const (
 		RETURNING id
 	`
 
+	lockParticipantForDeletionQuery = `
+		SELECT 1 FROM participants WHERE id = $1 FOR UPDATE
+	`
+
+	deleteParticipantQuery = `
+		DELETE FROM participants WHERE id = $1
+	`
+
 	hasContractForVersionQuery = `
 		SELECT EXISTS(SELECT 1 FROM contract_versions WHERE participant_id = $1 AND version = $2)
 	`
@@ -91,6 +99,26 @@ func (this *ParticipantRepository) Create(ctx context.Context, p *model.Particip
 	})
 
 	return result
+}
+
+// Delete removes the participant and, by the delete rules of the foreign keys, everything it owns.
+func (this *ParticipantRepository) Delete(ctx context.Context, participantID int64) (deleted bool) {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		if _, err := tx.Exec(ctx, lockParticipantForDeletionQuery, participantID); err != nil {
+			panic(fmt.Errorf("error locking participant for deletion: %w", err))
+		}
+
+		tag, err := tx.Exec(ctx, deleteParticipantQuery, participantID)
+		if err != nil {
+			panic(fmt.Errorf("error deleting participant: %w", err))
+		}
+
+		deleted = tag.RowsAffected() > 0
+
+		return deleted
+	})
+
+	return deleted
 }
 
 func (this *ParticipantRepository) ListNames(ctx context.Context) []string {

@@ -98,6 +98,7 @@ func (this *MultiTenantSuite) TestAccountsDoor_AccountsTokensOpenNoOtherRoute() 
 			{"GET", "/api/list-users", ""},
 			{"POST", "/api/invite-user", `{"email":"ana@x.com","permission":"read"}`},
 			{"POST", "/api/create-api-key", `{"name":"ci","permission":"read","expiresInDays":30}`},
+			{"POST", "/api/delete-participant", `{"participant":"petstore_api"}`},
 		} {
 			this.Run(request.path+" "+purpose, func() {
 				token := this.accountsToken(multiTenantAcme, purpose)

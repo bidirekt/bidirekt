@@ -68,3 +68,29 @@ type ReadyBreak struct {
 	Reason  model.BreakingReason
 	Details map[string]string
 }
+
+// RemovalCounterparts is the port of a protocol where a participant can be used under a name other than its own.
+type RemovalCounterparts interface {
+	RemovalCounterparts(ctx context.Context, participant *model.Participant, environments []model.Environment) RemovalPairs
+}
+
+type RemovalPairs struct {
+	Pairs []RemovalPair
+	// BrokenCompositions compose today and would not without the participant.
+	BrokenCompositions []BrokenComposition
+}
+
+// RemovalPair is one version of a consumer, compared in one environment.
+type RemovalPair struct {
+	ExtraPair
+	Environment model.Environment
+	// Running is whether the version runs in Environment.
+	Running         bool
+	NewestPublished bool
+}
+
+type BrokenComposition struct {
+	Name        string
+	Environment model.Environment
+	Errors      []string
+}
