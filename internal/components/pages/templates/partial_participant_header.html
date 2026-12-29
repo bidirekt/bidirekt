@@ -3,7 +3,8 @@
   <div>
     <h1 class="mono">{{$name}}</h1>
     <p class="sub">Calls {{template "participant_count" .Header.Calls}} · called by {{template "participant_count" .Header.CalledBy}} · {{if .Header.PublishedAt.Valid}}newest published {{listTime .Header.PublishedAt.Time}}{{else}}never published{{end}}</p>
-  </div>
+  </div>{{if $.IsAdmin}}
+  <div class="acts"><a class="btn danger" href="{{.ParticipantURL}}/delete">Delete participant</a></div>{{end}}
 </div>
 <nav class="tabs" aria-label="Participant">
   <a href="{{.ParticipantURL}}"{{if eq .ParticipantTab "overview"}} aria-current="page"{{end}}>Overview <span class="count">{{.Header.Environments}}</span></a>

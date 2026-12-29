@@ -12,6 +12,12 @@ func RegisterAPI(kernel *components.Components, hooks []compatibility_checker.Pr
 	kernel.Server.Post("/api/delete-participant", apiHandler.Handle)
 }
 
+func RegisterPages(kernel *components.Components, hooks []compatibility_checker.ProtocolHooks, links []repository.Links) {
+	uiHandler := NewDeleteParticipantUiHandler(newDeleteParticipantUseCase(kernel, hooks, links), kernel.SessionKeeper)
+	kernel.Server.Get("/participants/:name/delete", uiHandler.ShowConfirmation)
+	kernel.Server.Post("/participants/:name/delete", uiHandler.Handle)
+}
+
 func newDeleteParticipantUseCase(
 	kernel *components.Components,
 	hooks []compatibility_checker.ProtocolHooks,

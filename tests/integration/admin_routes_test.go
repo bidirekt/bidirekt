@@ -39,6 +39,8 @@ func (this *IntegrationSuite) adminRoutesSend(request adminRoutesRequest, cookie
 }
 
 func (this *IntegrationSuite) TestAdminRoutes_RefuseAWriteOrReadUserSession() {
+	status, response := this.post("/api/participants", `{"participant":"stafit-app"}`)
+	this.Require().Equal(http.StatusOK, status, response)
 	this.deleteSuiteWriter()
 
 	for _, user := range []struct {
@@ -66,6 +68,8 @@ func (this *IntegrationSuite) TestAdminRoutes_RefuseAWriteOrReadUserSession() {
 			{http.MethodGet, fmt.Sprintf("/users/%d/api-keys", userID), nil},
 			{http.MethodGet, fmt.Sprintf("/users/%d/api-keys/1/revoke", userID), nil},
 			{http.MethodPost, fmt.Sprintf("/users/%d/api-keys/1/revoke", userID), url.Values{}},
+			{http.MethodGet, "/participants/stafit-app/delete", nil},
+			{http.MethodPost, "/participants/stafit-app/delete", url.Values{}},
 		} {
 			status, body := this.adminRoutesSend(request, cookie, csrfToken)
 
@@ -75,6 +79,7 @@ func (this *IntegrationSuite) TestAdminRoutes_RefuseAWriteOrReadUserSession() {
 	}
 
 	this.Equal(3, this.countRows("users"))
+	this.Equal(1, this.countRows("participants"))
 	this.Equal(0, this.countRows("one_time_links"))
 }
 

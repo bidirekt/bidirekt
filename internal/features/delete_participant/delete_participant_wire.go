@@ -1,6 +1,10 @@
 package delete_participant
 
 import (
+	"net/url"
+	"strconv"
+	"strings"
+
 	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
 	"github.com/bidirekt/bidirekt/internal/model"
 )
@@ -13,8 +17,31 @@ const (
 	ParticipantNotFoundMessage           = "participant not found"
 	ParticipantInUseMessage              = "participant is in use"
 
-	participantParam = "participant"
+	participantParam     = "participant"
+	participantNameParam = "name"
+
+	participantsPath = "/participants"
+
+	deleteParticipantTemplate = "delete_participant.html"
 )
+
+type DeleteParticipantPage struct {
+	Name           string
+	ParticipantURL string
+	InUse          bool
+	Versions       string
+	Deployments    string
+	Checks         string
+	RunsIn         string
+	Dependents     []DependentRow
+	BrokenGraphs   []compatibility_checker.BrokenComposition
+}
+
+type DependentRow struct {
+	Name    string
+	URL     string
+	Reasons string
+}
 
 type DeleteParticipantRequestBody struct {
 	Participant string `json:"participant"`
@@ -94,4 +121,59 @@ func toBrokenGraphBodies(brokenGraphs []compatibility_checker.BrokenComposition)
 	}
 
 	return bodies
+}
+
+func toDeleteParticipantPage(output DeleteParticipantOutput) DeleteParticipantPage {
+	name := output.Header.Participant.Name
+
+	return DeleteParticipantPage{
+		Name:           name,
+		ParticipantURL: participantURL(name),
+		InUse:          output.Status == ParticipantInUse,
+		Versions:       toCounted(output.Header.Versions, "version"),
+		Deployments:    toCounted(output.Header.Deployments, "deployment"),
+		Checks:         toCounted(output.Header.Checks, "check"),
+		RunsIn:         toSentenceList(output.Environments),
+		Dependents:     toDependentRows(output.Dependents),
+		BrokenGraphs:   output.BrokenGraphs,
+	}
+}
+
+func toDependentRows(dependents []model.ParticipantDependent) []DependentRow {
+	rows := make([]DependentRow, 0, len(dependents))
+	for _, dependent := range dependents {
+		var reasons []string
+		if len(dependent.Environments) > 0 {
+			reasons = append(reasons, "running in "+strings.Join(dependent.Environments, ", "))
+		}
+		if dependent.NewestPublished {
+			reasons = append(reasons, "newest published")
+		}
+
+		rows = append(rows, DependentRow{Name: dependent.Name, URL: participantURL(dependent.Name), Reasons: strings.Join(reasons, " · ")})
+	}
+
+	return rows
+}
+
+func toCounted(count int, noun string) string {
+	if count == 1 {
+		return "1 " + noun
+	}
+
+	return strconv.Itoa(count) + " " + noun + "s"
+}
+
+func toSentenceList(names []string) string {
+	if len(names) < 2 {
+		return strings.Join(names, "")
+	}
+
+	last := len(names) - 1
+
+	return strings.Join(names[:last], ", ") + " and " + names[last]
+}
+
+func participantURL(name string) string {
+	return participantsPath + "/" + url.PathEscape(name)
 }

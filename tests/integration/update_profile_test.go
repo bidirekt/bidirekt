@@ -25,7 +25,7 @@ const (
 	profileAskTheAdmin          = "Forgot the current one? Ask your broker's admin for a reset link."
 	profileReadDescription      = "Sees every data screen and their own profile; runs can-i-deploy and validate."
 	profileWriteDescription     = "Everything read does, plus publishing contracts, recording deployments, and creating participants and environments, and renaming environments."
-	profileAdminDescription     = "Everything write can do, plus managing users. The only admin of this broker."
+	profileAdminDescription     = "Everything write can do, plus managing users and deleting participants. The only admin of this broker."
 	profileKeepsAPIKeys         = `<li>Changing your password doesn't revoke your API keys.</li>`
 )
 

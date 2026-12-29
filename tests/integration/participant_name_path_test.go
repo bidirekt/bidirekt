@@ -29,11 +29,13 @@ func (this *IntegrationSuite) sendRawParticipantNamePathRequest(request string) 
 }
 
 func (this *IntegrationSuite) TestParticipantNamePath_AnInvalidUTF8ByteInTheNameIsNotFoundOnEveryRoute() {
-	sessionCookie := this.signInAsUser(suiteWriterEmail, suiteWriterPassword)
-
-	signedIn := "Host: localhost:8080\r\n" +
-		"Accept: text/html\r\n" +
-		"Cookie: " + suiteSessionCookieName + "=" + sessionCookie + "\r\n"
+	signedInWith := func(sessionCookie string) string {
+		return "Host: localhost:8080\r\n" +
+			"Accept: text/html\r\n" +
+			"Cookie: " + suiteSessionCookieName + "=" + sessionCookie + "\r\n"
+	}
+	signedIn := signedInWith(this.signInAsUser(suiteWriterEmail, suiteWriterPassword))
+	signedInAsAdmin := signedInWith(this.signInAsAdmin())
 
 	routes := []struct {
 		name    string
@@ -44,6 +46,7 @@ func (this *IntegrationSuite) TestParticipantNamePath_AnInvalidUTF8ByteInTheName
 		{"deployments", "GET /participants/pets\xff/deployments HTTP/1.1\r\n" + signedIn + "\r\n"},
 		{"checks", "GET /participants/pets\xff/checks HTTP/1.1\r\n" + signedIn + "\r\n"},
 		{"version", "GET /participants/pets\xff/versions/1.0.0 HTTP/1.1\r\n" + signedIn + "\r\n"},
+		{"delete", "GET /participants/pets\xff/delete HTTP/1.1\r\n" + signedInAsAdmin + "\r\n"},
 	}
 
 	for _, route := range routes {

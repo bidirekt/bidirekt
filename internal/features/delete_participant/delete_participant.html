@@ -1,0 +1,41 @@
+{{define "title"}}{{template "deletion_title" .Page}}{{end}}
+
+{{define "deletion_title"}}{{if .InUse}}{{.Name}} can't be deleted{{else}}Delete {{.Name}}?{{end}}{{end}}
+
+{{define "content"}}
+{{with .Page}}
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><a href="{{.ParticipantURL}}">{{.Name}}</a><span aria-hidden="true">/</span><span aria-current="page">delete</span></nav>
+<div class="head"><h1>{{template "deletion_title" .}}</h1></div>
+{{if .InUse}}
+{{if .Dependents}}
+<section class="sheet formcard confirm">
+  <div class="sheet-head"><p>These participants depend on it:</p></div>
+  <ul class="list">
+    {{range .Dependents}}
+    <li><a class="name" href="{{.URL}}">{{.Name}}</a> <span class="muted">{{.Reasons}}</span></li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
+{{range .BrokenGraphs}}
+<section class="sheet formcard confirm">
+  <div class="sheet-head"><p>The graph {{.Name}} would stop composing in {{.Environment.Name}}:</p></div>
+  <ul class="list errors">
+    {{range .Errors}}<li>{{.}}</li>{{end}}
+  </ul>
+</section>
+{{end}}
+<div class="actions"><a class="btn" href="{{.ParticipantURL}}">Back to {{.Name}}</a></div>
+{{else}}
+<form class="sheet formcard confirm" method="post" action="{{.ParticipantURL}}/delete">
+  <div class="form">
+    <p>Nobody depends on {{.Name}}. Deleting it removes its {{.Versions}}, {{.Deployments}} and {{.Checks}}, and frees the name.</p>
+    {{with .RunsIn}}<p>It runs in {{.}}. Any provider it calls there will no longer be protected from changes that break it.</p>{{end}}
+    <p>Checks of other participants stay. One blocked by {{.Name}} shows as blocked until its next can-i-deploy.</p>
+    <p>This can't be undone.</p>
+  </div>
+  <div class="form-foot"><button type="submit" class="btn danger">Delete participant</button><a class="btn" href="{{.ParticipantURL}}">Cancel</a></div>
+</form>
+{{end}}
+{{end}}
+{{end}}
