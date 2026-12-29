@@ -16,17 +16,13 @@ const (
 		WHERE cd.environment_id = $1 AND gm.graph_name = $2
 	`
 
-	// A participant that once consumed the provider is listed too; what its deployed contract consumes decides.
 	deployedConsumersQuery = `
 		SELECT cd.participant_id, cd.contract_id, cd.version
 		FROM current_deployments cd
 		WHERE cd.environment_id = $1
 		  AND EXISTS (
-			SELECT 1 FROM resources r
-			WHERE r.participant_id = cd.participant_id
-			  AND r.direction = 'consumes'
-			  AND r.protocol = 'graphql'
-			  AND r.consumed_provider = $2
+			SELECT 1 FROM declared_providers dp
+			WHERE dp.contract_id = cd.contract_id AND dp.provider = $2
 		  )
 		ORDER BY cd.participant_id
 	`

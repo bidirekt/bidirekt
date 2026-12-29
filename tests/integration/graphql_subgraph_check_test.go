@@ -724,3 +724,55 @@ schemas:
 		{"reviews.graphqls", subgraphCheckReviewsSDL + "\ntype Owner {\n  id: ID!\n}\n"},
 	}, true, `{"petstore_web": {"deployable": true, "participantVersion": "3.0.0"}}`)
 }
+
+const subgraphCheckReviewsWithoutItsFields = subgraphCheckLink + `
+type Query {
+  review(id: ID!): Review
+}
+
+type Review {
+  id: ID!
+  body: String!
+}
+`
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_AConsumerUsingSeveralFieldsOfTheGraph_HasEachBreakOnce() {
+	this.setUpSubgraphCheck("petstore_api", "petstore_reviews", "petstore_web")
+	this.publishForSubgraphCheck("petstore_api", "1.4.0", subgraphCheckGraphFile(subgraphCheckGraph), contractFragment{"api.graphqls", subgraphCheckAPISDL})
+	this.publishForSubgraphCheck("petstore_reviews", "2.0.0", subgraphCheckGraphFile(subgraphCheckGraph), contractFragment{"reviews.graphqls", subgraphCheckReviewsSDL})
+	this.publishForSubgraphCheck("petstore_web", "3.0.0", contractFragment{"web.yaml", `contract: bidirekt
+consumes:
+  petstore_graph:
+    graphql:
+      query:
+        pet: {arguments: IdArgs, returns: MaybePet}
+        review: {arguments: IdArgs, returns: MaybeReview}
+        latestReviews: {returns: Reviews}
+schemas:
+  IdArgs: {type: object, properties: {id: {type: string}}}
+  MaybePet: {ref: Pet, nullable: true}
+  Pet: {type: object, properties: {id: {type: string}, reviews: {type: array, items: {type: string}}}}
+  MaybeReview: {ref: Review, nullable: true}
+  Review: {type: object, properties: {body: {type: string}}}
+  Reviews: {type: array, items: {type: string}}
+`})
+	this.deployForSubgraphCheck("petstore_api", "1.4.0")
+	this.deployForSubgraphCheck("petstore_reviews", "2.0.0")
+	this.deployForSubgraphCheck("petstore_web", "3.0.0")
+
+	this.assertSubgraphCheck("petstore_reviews", "2.1.0", []contractFragment{
+		subgraphCheckGraphFile(subgraphCheckGraph),
+		{"reviews.graphqls", subgraphCheckReviewsWithoutItsFields},
+	}, false, `{"petstore_web": {
+		"deployable": false,
+		"participantVersion": "3.0.0",
+		"operations": {"query": {
+			"pet": {"returns": [
+				{"reason": "property_missing_in_provider", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.reviews", "propertyType": "[String!]!", "consumerField": "Pet.reviews", "graph": "petstore_graph"}}
+			]},
+			"latestReviews": {"returns": [
+				{"reason": "provider_resource_removed_but_still_consumed", "role": "provider", "details": {"graph": "petstore_graph"}}
+			]}
+		}}
+	}}`)
+}
