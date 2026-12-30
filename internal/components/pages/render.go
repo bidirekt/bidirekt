@@ -107,6 +107,8 @@ func sectionOf(path string) string {
 		return "overview"
 	case "checks":
 		return "compatibility"
+	case "publications":
+		return "participants"
 	}
 	return section
 }

@@ -254,8 +254,8 @@ func (this *IntegrationSuite) TestListActivity_PaginatesNewestFirstAndKeepsTheFi
 	this.mustPostForActivity("/api/contracts", this.publishBody("petstore_api", "1.0.0", contractFragment{"contract.yaml", activityAPIContract}))
 	this.deployForActivity("petstore_api", "1.0.0", "production")
 	_, err := this.Pool.Exec(context.Background(), `
-		INSERT INTO compatibility_checks (participant_id, contract_id, version, environment_id, deployable, created_at)
-		SELECT cv.participant_id, cv.contract_id, cv.version, e.id, true, '2026-01-01T00:00:00Z'
+		INSERT INTO compatibility_checks (participant_id, participant_name, contract_id, version, environment_id, environment_name, deployable, created_at)
+		SELECT cv.participant_id, cv.participant_name, cv.contract_id, cv.version, e.id, e.name, true, '2026-01-01T00:00:00Z'
 		FROM contract_versions cv CROSS JOIN environments e CROSS JOIN generate_series(1, 26)`)
 	this.Require().NoError(err)
 	cookie := this.signInAsAdmin()

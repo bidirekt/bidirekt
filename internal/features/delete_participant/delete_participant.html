@@ -12,7 +12,7 @@
 {{else}}
 <form class="sheet formcard confirm" method="post" action="{{.ParticipantURL}}/delete">
   <div class="form">
-    <p>Nobody depends on {{.Name}}. Deleting it removes its {{.Versions}}, {{.Deployments}} and {{.Checks}}, and frees the name.</p>
+    <p>Nobody depends on {{.Name}}. Deleting it frees the name. Its {{.Versions}}, {{.Deployments}} and {{.Checks}} stay in the history.</p>
     {{with .RunsIn}}<p>It runs in {{.}}. Any provider it calls there will no longer be protected from changes that break it.</p>{{end}}
     <p>Checks of other participants stay. One blocked by {{.Name}} shows as blocked until its next can-i-deploy.</p>
     <p>This can't be undone.</p>

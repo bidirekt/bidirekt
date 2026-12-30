@@ -54,9 +54,9 @@ func newListEnvironmentDeploymentsPage(
 	for _, deployment := range output.Deployments {
 		page.Deployments = append(page.Deployments, DeploymentRow{
 			ParticipantName: deployment.Participant.Name,
-			ParticipantURL:  pages.ParticipantURL(deployment.Participant.Name),
+			ParticipantURL:  pages.HistoryParticipantURL(deployment.Participant),
 			Version:         deployment.Version,
-			VersionURL:      pages.VersionURL(deployment.Participant.Name, deployment.Version),
+			VersionURL:      pages.HistoryVersionURL(deployment.Participant, deployment.Version, deployment.PublicationID),
 			Rollback:        deployment.Rollback,
 			DeployedAt:      deployment.DeployedAt,
 		})
@@ -94,11 +94,13 @@ type EnvironmentBody struct {
 }
 
 type DeploymentBody struct {
-	ID          int64     `json:"id"`
-	Participant string    `json:"participant"`
-	Version     string    `json:"version"`
-	Rollback    bool      `json:"rollback"`
-	DeployedAt  time.Time `json:"deployedAt"`
+	ID                 int64       `json:"id"`
+	Participant        string      `json:"participant"`
+	CurrentParticipant null.String `json:"currentParticipant"`
+	Version            string      `json:"version"`
+	PublicationID      null.Int    `json:"publicationId"`
+	Rollback           bool        `json:"rollback"`
+	DeployedAt         time.Time   `json:"deployedAt"`
 }
 
 func toListEnvironmentDeploymentsResponseBody(input ListEnvironmentDeploymentsInput, pageCount int64, output ListEnvironmentDeploymentsOutput) ListEnvironmentDeploymentsResponseBody {
@@ -114,11 +116,13 @@ func toListEnvironmentDeploymentsResponseBody(input ListEnvironmentDeploymentsIn
 	}
 	for _, deployment := range output.Deployments {
 		body.Deployments = append(body.Deployments, DeploymentBody{
-			ID:          deployment.ID,
-			Participant: deployment.Participant.Name,
-			Version:     deployment.Version,
-			Rollback:    deployment.Rollback,
-			DeployedAt:  deployment.DeployedAt,
+			ID:                 deployment.ID,
+			Participant:        deployment.Participant.Name,
+			CurrentParticipant: deployment.Participant.CurrentName,
+			Version:            deployment.Version,
+			PublicationID:      deployment.PublicationID,
+			Rollback:           deployment.Rollback,
+			DeployedAt:         deployment.DeployedAt,
 		})
 	}
 

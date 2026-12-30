@@ -371,8 +371,8 @@ func (this *IntegrationSuite) TestShowCompatibility_CheckWithoutReportShowsNotCo
 	this.publishForShowCompatibility("petstore_api", "1.4.0", showCompatibilityAPIContract)
 	_, err := this.Pool.Exec(context.Background(), `
 		WITH c AS (
-			INSERT INTO compatibility_checks (participant_id, contract_id, version, environment_id, deployable)
-			SELECT cv.participant_id, cv.contract_id, cv.version, e.id, false
+			INSERT INTO compatibility_checks (participant_id, participant_name, contract_id, version, environment_id, environment_name, deployable)
+			SELECT cv.participant_id, cv.participant_name, cv.contract_id, cv.version, e.id, e.name, false
 			FROM contract_versions cv CROSS JOIN environments e
 			RETURNING id
 		)
@@ -407,10 +407,10 @@ func (this *IntegrationSuite) TestShowCompatibility_PagesTwentyFiveParticipantsA
 	this.publishForShowCompatibility("petstore_api", "1", showCompatibilityAPIContract)
 	_, err := this.Pool.Exec(context.Background(), `
 		WITH p AS (
-			INSERT INTO participants (name) SELECT 'petstore_' || lpad(g::text, 2, '0') FROM generate_series(1, 26) g RETURNING id
+			INSERT INTO participants (name) SELECT 'petstore_' || lpad(g::text, 2, '0') FROM generate_series(1, 26) g RETURNING id, name
 		)
-		INSERT INTO contract_versions (participant_id, version, contract_id, contract_content)
-		SELECT p.id, cv.version, cv.contract_id, cv.contract_content FROM p CROSS JOIN contract_versions cv`)
+		INSERT INTO contract_versions (participant_id, participant_name, version, contract_id, contract_content)
+		SELECT p.id, p.name, cv.version, cv.contract_id, cv.contract_content FROM p CROSS JOIN contract_versions cv`)
 	this.Require().NoError(err)
 	cookie := this.signInAsAdmin()
 

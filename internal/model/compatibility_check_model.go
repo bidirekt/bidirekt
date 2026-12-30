@@ -9,16 +9,15 @@ import (
 )
 
 type CompatibilityCheck struct {
-	ID              int64
-	ParticipantID   int64
-	ParticipantName string
-	ContractID      int64
-	Version         string
-	EnvironmentID   int64
-	EnvironmentName string
-	Deployable      bool
-	Report          json.RawMessage
-	CreatedAt       time.Time
+	ID            int64
+	Participant   HistoryParticipant
+	ContractID    null.Int
+	Version       string
+	PublicationID null.Int
+	Environment   HistoryEnvironment
+	Deployable    bool
+	Report        json.RawMessage
+	CreatedAt     time.Time
 }
 
 type CompatibilityCheckResult struct {
@@ -26,11 +25,13 @@ type CompatibilityCheckResult struct {
 	CheckID                  int64
 	CounterpartName          string
 	CounterpartParticipantID null.Int
-	CounterpartVersion       null.String
-	VerdictContractIDOne     null.Int
-	VerdictContractIDTwo     null.Int
-	Deployable               bool
-	Role                     CounterpartRole
+	// CounterpartCurrentName is null when the counterpart is not registered, or was deleted since.
+	CounterpartCurrentName null.String
+	CounterpartVersion     null.String
+	VerdictContractIDOne   null.Int
+	VerdictContractIDTwo   null.Int
+	Deployable             bool
+	Role                   CounterpartRole
 }
 
 type BlockingCounterparts struct {

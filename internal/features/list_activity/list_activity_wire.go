@@ -7,6 +7,7 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 )
 
 const (
@@ -58,6 +59,7 @@ type EventRow struct {
 	Check          bool
 	ParticipantURL string
 	VersionURL     string
+	EnvironmentURL string
 }
 
 func newListActivityPage(input ListActivityInput, output ListActivityOutput, pager pages.Pager, now time.Time) ListActivityPage {
@@ -95,13 +97,13 @@ func newListActivityPage(input ListActivityInput, output ListActivityOutput, pag
 		if last := len(page.Days) - 1; last < 0 || page.Days[last].Label != label {
 			page.Days = append(page.Days, DayGroup{Label: label})
 		}
-		participantName := listed.Event.Participant.Name
 		last := &page.Days[len(page.Days)-1]
 		last.Events = append(last.Events, EventRow{
 			ListedEvent:    listed,
 			Check:          listed.Event.Kind == model.ActivityCheck,
-			ParticipantURL: pages.ParticipantURL(participantName),
-			VersionURL:     pages.VersionURL(participantName, listed.Event.Version),
+			ParticipantURL: pages.HistoryParticipantURL(listed.Event.Participant),
+			VersionURL:     pages.HistoryVersionURL(listed.Event.Participant, listed.Event.Version, listed.Event.PublicationID),
+			EnvironmentURL: pages.HistoryEnvironmentURL(listed.Event.Environment),
 		})
 	}
 
@@ -156,16 +158,23 @@ type EnvironmentBody struct {
 	Name string `json:"name"`
 }
 
+type HistoryEnvironmentBody struct {
+	ID   null.Int `json:"id"`
+	Name string   `json:"name"`
+}
+
 type EventBody struct {
-	Kind        model.ActivityKind `json:"kind"`
-	ID          int64              `json:"id"`
-	At          time.Time          `json:"at"`
-	Participant string             `json:"participant"`
-	Version     string             `json:"version"`
-	Environment EnvironmentBody    `json:"environment"`
-	Deployable  bool               `json:"deployable"`
-	RolledBack  bool               `json:"rolledBack"`
-	Breaking    BreakingBody       `json:"breaking"`
+	Kind               model.ActivityKind     `json:"kind"`
+	ID                 int64                  `json:"id"`
+	At                 time.Time              `json:"at"`
+	Participant        string                 `json:"participant"`
+	CurrentParticipant null.String            `json:"currentParticipant"`
+	Version            string                 `json:"version"`
+	PublicationID      null.Int               `json:"publicationId"`
+	Environment        HistoryEnvironmentBody `json:"environment"`
+	Deployable         bool                   `json:"deployable"`
+	RolledBack         bool                   `json:"rolledBack"`
+	Breaking           BreakingBody           `json:"breaking"`
 }
 
 type BreakingBody struct {
@@ -192,14 +201,16 @@ func toListActivityResponseBody(activityType Type, page, pageCount int64, output
 	}
 	for _, listed := range output.Events {
 		body.Events = append(body.Events, EventBody{
-			Kind:        listed.Event.Kind,
-			ID:          listed.Event.ID,
-			At:          listed.Event.At,
-			Participant: listed.Event.Participant.Name,
-			Version:     listed.Event.Version,
-			Environment: toEnvironmentBody(listed.Event.Environment),
-			Deployable:  listed.Event.Deployable,
-			RolledBack:  listed.Event.RolledBack,
+			Kind:               listed.Event.Kind,
+			ID:                 listed.Event.ID,
+			At:                 listed.Event.At,
+			Participant:        listed.Event.Participant.Name,
+			CurrentParticipant: listed.Event.Participant.CurrentName,
+			Version:            listed.Event.Version,
+			PublicationID:      listed.Event.PublicationID,
+			Environment:        HistoryEnvironmentBody{ID: listed.Event.Environment.ID, Name: listed.Event.Environment.Name},
+			Deployable:         listed.Event.Deployable,
+			RolledBack:         listed.Event.RolledBack,
 			Breaking: BreakingBody{
 				Breaks:        append([]string{}, listed.Breaking.Breaks...),
 				NeedsDeployed: append([]string{}, listed.Breaking.NeedsDeployed...),

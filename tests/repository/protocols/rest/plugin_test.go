@@ -33,7 +33,7 @@ const seed = `
 INSERT INTO participants (id, name) VALUES (1, 'pet-api');
 INSERT INTO environments (id, name, position) VALUES (1, 'production', 1), (2, 'staging', 2);
 INSERT INTO contracts (id, participant_id, checksum) VALUES (9, 1, 'first'), (10, 1, 'second');
-INSERT INTO contract_versions (participant_id, version, contract_id, contract_content) VALUES (1, '1', 9, ''), (1, '2', 10, '');
+INSERT INTO contract_versions (participant_id, participant_name, version, contract_id, contract_content) VALUES (1, 'pet-api', '1', 9, ''), (1, 'pet-api', '2', 10, '');
 INSERT INTO current_deployments (participant_id, environment_id, version, contract_id, deployed_at) VALUES (1, 1, '2', 10, now());
 
 INSERT INTO resources (id, participant_id, direction, protocol, body_role, provider_hash)

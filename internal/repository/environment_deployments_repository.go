@@ -13,22 +13,23 @@ const (
 		SELECT
 			COUNT(*)
 		FROM
-			deployments d
-			JOIN participants p ON p.id = d.participant_id
+			deployments
 		WHERE
-			d.environment_id = $1
-			AND strpos(p.name, $2) > 0
+			environment_id = $1
+			AND strpos(participant_name, $2) > 0
 	`
 
 	listEnvironmentDeploymentsQuery = `
 		SELECT
-			d.id, p.id, p.name, d.version, d.rollback, d.deployed_at
+			d.id, d.participant_id, d.participant_name, p.name, d.version, d.contract_version_id, d.environment_id, d.environment_name, e.name,
+			d.rollback, d.deployed_at
 		FROM
 			deployments d
-			JOIN participants p ON p.id = d.participant_id
+			LEFT JOIN participants p ON p.id = d.participant_id
+			LEFT JOIN environments e ON e.id = d.environment_id
 		WHERE
 			d.environment_id = $1
-			AND strpos(p.name, $2) > 0
+			AND strpos(d.participant_name, $2) > 0
 		ORDER BY
 			d.deployed_at DESC, d.id DESC
 		LIMIT $3 OFFSET $4
@@ -60,12 +61,17 @@ func (this *EnvironmentDeploymentsRepository) List(
 		}
 
 		deployments, err = pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-			deployment := model.Deployment{Participant: &model.Participant{}}
+			var deployment model.Deployment
 			err := row.Scan(
 				&deployment.ID,
 				&deployment.Participant.ID,
 				&deployment.Participant.Name,
+				&deployment.Participant.CurrentName,
 				&deployment.Version,
+				&deployment.PublicationID,
+				&deployment.Environment.ID,
+				&deployment.Environment.Name,
+				&deployment.Environment.CurrentName,
 				&deployment.Rollback,
 				&deployment.DeployedAt,
 			)

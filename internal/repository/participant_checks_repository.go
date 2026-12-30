@@ -19,14 +19,7 @@ const (
 			AND (NOT $2 OR NOT deployable)
 	`
 
-	listParticipantChecksQuery = `
-		SELECT
-			c.id, c.participant_id, p.name, c.contract_id, c.version, c.environment_id,
-			COALESCE(c.environment_name, e.name), c.deployable, c.report, c.created_at
-		FROM
-			compatibility_checks c
-			JOIN participants p ON p.id = c.participant_id
-			JOIN environments e ON e.id = c.environment_id
+	listParticipantChecksQuery = selectCompatibilityChecks + `
 		WHERE
 			c.participant_id = $1
 			AND (NOT $2 OR NOT c.deployable)

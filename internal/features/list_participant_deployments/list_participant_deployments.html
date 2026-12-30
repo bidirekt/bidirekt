@@ -30,7 +30,7 @@
       {{range .Deployments}}
       <tr>
         <td>{{listTime .DeployedAt}}</td>
-        <td><a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}}</a></td>
+        <td>{{if .EnvironmentURL}}<a class="badge env" href="{{.EnvironmentURL}}">{{.EnvironmentName}}</a>{{else}}<span class="badge env">{{.EnvironmentName}}</span>{{end}}</td>
         <td>{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}{{if .Rollback}}<span class="mx-why">{{template "icon_rollback" 12}} rolled back: this version already ran here before</span>{{end}}</td>
       </tr>
       {{end}}

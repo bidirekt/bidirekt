@@ -17,9 +17,12 @@ const (
 	`
 
 	listParticipantDeploymentsQuery = `
-		SELECT d.id, d.version, e.id, e.name, d.rollback, d.deployed_at
+		SELECT
+			d.id, d.participant_id, d.participant_name, p.name, d.version, d.contract_version_id, d.environment_id, d.environment_name, e.name,
+			d.rollback, d.deployed_at
 		FROM deployments d
-		JOIN environments e ON e.id = d.environment_id
+		LEFT JOIN participants p ON p.id = d.participant_id
+		LEFT JOIN environments e ON e.id = d.environment_id
 		WHERE d.participant_id = $1 AND ($2::bigint IS NULL OR d.environment_id = $2)
 		ORDER BY d.deployed_at DESC, d.id DESC
 		LIMIT $3 OFFSET $4
@@ -51,12 +54,17 @@ func (this *ParticipantDeploymentsRepository) List(
 		}
 
 		deployments, err = pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-			deployment := model.Deployment{Environment: &model.Environment{}}
+			var deployment model.Deployment
 			err := row.Scan(
 				&deployment.ID,
+				&deployment.Participant.ID,
+				&deployment.Participant.Name,
+				&deployment.Participant.CurrentName,
 				&deployment.Version,
+				&deployment.PublicationID,
 				&deployment.Environment.ID,
 				&deployment.Environment.Name,
+				&deployment.Environment.CurrentName,
 				&deployment.Rollback,
 				&deployment.DeployedAt,
 			)

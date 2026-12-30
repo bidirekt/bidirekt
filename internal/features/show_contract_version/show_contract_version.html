@@ -34,18 +34,7 @@
     {{end}}
   </div>
 </section>
-<section class="sheet">
-  <div class="sheet-head"><h2 class="h2">Contract <span class="muted">· exactly as published</span></h2><span class="muted">{{len .Files}} {{if eq (len .Files) 1}}file{{else}}files{{end}}</span></div>
-  <nav class="files" aria-label="Files">
-    {{range $index, $file := .Files}}<a href="#file-{{$index}}">{{$file.Source}}</a>{{end}}
-  </nav>
-</section>
-{{range $index, $file := .Files}}
-<section class="sheet" id="file-{{$index}}">
-  <div class="file-head"><span class="path">{{$file.Source}}</span><span class="muted">{{len $file.Lines}} {{if eq (len $file.Lines) 1}}line{{else}}lines{{end}} · select the text to copy</span></div>
-  <pre class="code">{{range $file.Lines}}<span class="l">{{.}}</span>{{end}}</pre>
-</section>
-{{end}}
+{{template "contract_files" .Files}}
 {{end}}
 {{end}}
 

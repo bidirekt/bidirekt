@@ -212,7 +212,7 @@ func (this *IntegrationSuite) openCheckReportBackfillDatabase(ctx context.Contex
 	return pool
 }
 
-func (this *IntegrationSuite) TestCheckReportMigration_LeavesEarlierChecksNull() {
+func (this *IntegrationSuite) TestCheckReportMigration_LeavesTheReportAndTheRoleOfEarlierChecksNull() {
 	ctx := context.Background()
 
 	pool := this.openCheckReportBackfillDatabase(ctx)
@@ -249,13 +249,14 @@ func (this *IntegrationSuite) TestCheckReportMigration_LeavesEarlierChecksNull()
 	_, err = migrator.New(pool, migrations.FS, checkReportBackfillMigrationTable).MigrateContext(ctx)
 	this.Require().NoError(err)
 
-	var report, environmentName, role *string
+	var report, role *string
+	var environmentName string
 	this.Require().NoError(pool.QueryRow(ctx,
 		`SELECT c.report::text, c.environment_name, r.role
 		   FROM compatibility_checks c
 		   JOIN compatibility_check_results r ON r.check_id = c.id`).Scan(&report, &environmentName, &role))
 
 	this.Nil(report)
-	this.Nil(environmentName)
+	this.Equal("production", environmentName)
 	this.Nil(role)
 }

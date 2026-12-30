@@ -47,13 +47,13 @@ func newShowEnvironmentPage(input ShowEnvironmentInput, output ShowEnvironmentOu
 		Running:        make([]RunningRow, 0, len(output.Running)),
 		Pager:          pager,
 	}
-	for _, deployment := range output.Running {
+	for _, running := range output.Running {
 		page.Running = append(page.Running, RunningRow{
-			ParticipantName: deployment.Participant.Name,
-			ParticipantURL:  participantURL(deployment.Participant.Name),
-			Version:         deployment.Version,
-			VersionURL:      versionURL(deployment.Participant.Name, deployment.Version),
-			DeployedAt:      deployment.DeployedAt,
+			ParticipantName: running.Participant.Name,
+			ParticipantURL:  participantURL(running.Participant.Name),
+			Version:         running.Version,
+			VersionURL:      versionURL(running.Participant.Name, running.Version),
+			DeployedAt:      running.DeployedAt,
 		})
 	}
 
@@ -117,8 +117,8 @@ func toShowEnvironmentResponseBody(input ShowEnvironmentInput, pageCount int64, 
 		PageCount:   pageCount,
 		Total:       output.Total,
 	}
-	for _, deployment := range output.Running {
-		body.Running = append(body.Running, RunningBody{Participant: deployment.Participant.Name, Version: deployment.Version, DeployedAt: deployment.DeployedAt})
+	for _, running := range output.Running {
+		body.Running = append(body.Running, RunningBody{Participant: running.Participant.Name, Version: running.Version, DeployedAt: running.DeployedAt})
 	}
 
 	return body

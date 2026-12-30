@@ -67,9 +67,9 @@ const providerSideReport = `{
 
 func consumerSideCheck() (model.CompatibilityCheck, []model.CompatibilityCheckResult) {
 	check := model.CompatibilityCheck{
-		ParticipantName: checkedParticipant,
-		EnvironmentName: checkEnvironment,
-		Report:          []byte(consumerSideReport),
+		Participant: model.HistoryParticipant{Name: checkedParticipant},
+		Environment: model.HistoryEnvironment{Name: checkEnvironment},
+		Report:      []byte(consumerSideReport),
 	}
 	results := []model.CompatibilityCheckResult{
 		{CounterpartName: "petstore_users", Role: model.CounterpartProvider, CounterpartVersion: null.StringFrom("3.0.0"), CounterpartParticipantID: null.IntFrom(1), Deployable: true},
@@ -196,9 +196,9 @@ func TestSentenceMarksTheNamesAndTheResource(t *testing.T) {
 
 func TestRemovedCountsOncePerEndpointAndMethodAndInteractionRemovedOncePerInteraction(t *testing.T) {
 	report := fromStoredCheck(model.CompatibilityCheck{
-		ParticipantName: "petstore_api",
-		EnvironmentName: checkEnvironment,
-		Report:          []byte(providerSideReport),
+		Participant: model.HistoryParticipant{Name: "petstore_api"},
+		Environment: model.HistoryEnvironment{Name: checkEnvironment},
+		Report:      []byte(providerSideReport),
 	}, []model.CompatibilityCheckResult{{CounterpartName: "petstore_web", Role: model.CounterpartConsumer, CounterpartVersion: null.StringFrom("2.2.0"), CounterpartParticipantID: null.IntFrom(1)}})
 
 	assert.Equal(t, 3, report.Breaks)
@@ -227,8 +227,8 @@ func TestRemovedCountsOncePerEndpointAndMethodAndInteractionRemovedOncePerIntera
 
 func TestProviderSideFieldBreakPutsTheCheckedProviderFixFirst(t *testing.T) {
 	report := fromStoredCheck(model.CompatibilityCheck{
-		ParticipantName: "petstore_api",
-		EnvironmentName: checkEnvironment,
+		Participant: model.HistoryParticipant{Name: "petstore_api"},
+		Environment: model.HistoryEnvironment{Name: checkEnvironment},
 		Report: []byte(`{"petstore_web": {"deployable": false, "participantVersion": "2.2.0", "endpoints": {
 			"/pets": {"get": {"200": [{"reason": "property_type_mismatch", "role": "provider", "details": {"property": "$", "consumerField": "Pets", "consumerPropertyType": "array<object>", "providerPropertyType": "object"}}]}}
 		}}}`),
@@ -246,8 +246,8 @@ func TestProviderSideFieldBreakPutsTheCheckedProviderFixFirst(t *testing.T) {
 
 func TestAQuotedNameInAPropertyPath_IsPrintedWithoutEscaping(t *testing.T) {
 	report := fromStoredCheck(model.CompatibilityCheck{
-		ParticipantName: checkedParticipant,
-		EnvironmentName: checkEnvironment,
+		Participant: model.HistoryParticipant{Name: checkedParticipant},
+		Environment: model.HistoryEnvironment{Name: checkEnvironment},
 		Report: []byte(`{"petstore_api": {"deployable": false, "participantVersion": "1.4.0", "endpoints": {
 			"/pets/*": {"get": {"200": [{"reason": "property_missing_in_provider", "role": "consumer", "details": {"property": "$.owner[\"first.name\"]", "consumerField": "Owner[\"first.name\"]", "propertyType": "string"}}]}}
 		}}}`),
@@ -260,8 +260,8 @@ func TestAQuotedNameInAPropertyPath_IsPrintedWithoutEscaping(t *testing.T) {
 
 func TestDistinctFieldBreaksCountSeparately(t *testing.T) {
 	report := fromStoredCheck(model.CompatibilityCheck{
-		ParticipantName: checkedParticipant,
-		EnvironmentName: checkEnvironment,
+		Participant: model.HistoryParticipant{Name: checkedParticipant},
+		Environment: model.HistoryEnvironment{Name: checkEnvironment},
 		Report: []byte(`{"petstore_api": {"deployable": false, "participantVersion": "1.4.0", "endpoints": {
 			"/pets": {"get": {"200": [
 				{"reason": "property_missing_in_provider", "role": "consumer", "details": {"property": "$[].status", "consumerField": "Pet.status", "propertyType": "string"}},
@@ -278,8 +278,8 @@ func TestDistinctFieldBreaksCountSeparately(t *testing.T) {
 
 func TestUnknownBreakFallsBackToItsReasonAndDetails(t *testing.T) {
 	report := fromStoredCheck(model.CompatibilityCheck{
-		ParticipantName: checkedParticipant,
-		EnvironmentName: checkEnvironment,
+		Participant: model.HistoryParticipant{Name: checkedParticipant},
+		Environment: model.HistoryEnvironment{Name: checkEnvironment},
 		Report: []byte(`{"petstore_api": {"deployable": false, "participantVersion": "1.4.0", "endpoints": {
 			"/pets": {"get": {"200": [{"reason": "property_missing_in_provider", "role": "consumer", "details": {"propertyType": "string"}}]}}
 		}}}`),
@@ -293,17 +293,17 @@ func TestUnknownBreakFallsBackToItsReasonAndDetails(t *testing.T) {
 
 func TestCheckWithoutAStoredReportListsTheCounterpartsWithoutCounts(t *testing.T) {
 	report := fromStoredCheck(model.CompatibilityCheck{
-		ParticipantName: checkedParticipant,
-		EnvironmentName: checkEnvironment,
+		Participant: model.HistoryParticipant{Name: checkedParticipant},
+		Environment: model.HistoryEnvironment{Name: checkEnvironment},
 	}, []model.CompatibilityCheckResult{
 		{CounterpartName: "petstore_reviews", Deployable: true},
-		{CounterpartName: "petstore_api", CounterpartVersion: null.StringFrom("1.4.0"), CounterpartParticipantID: null.IntFrom(1)},
+		{CounterpartName: "petstore_api", CounterpartVersion: null.StringFrom("1.4.0"), CounterpartParticipantID: null.IntFrom(1), CounterpartCurrentName: null.StringFrom("petstore_api")},
 	})
 
 	assert.False(t, report.Stored)
 	assert.Zero(t, report.Breaks)
 	assert.Equal(t, []breakreport.Counterpart{
-		{Name: "petstore_api", Version: "1.4.0", Registered: true},
+		{Name: "petstore_api", Version: "1.4.0", Registered: true, ParticipantID: null.IntFrom(1), CurrentName: null.StringFrom("petstore_api")},
 		{Name: "petstore_reviews", Deployable: true},
 	}, report.Counterparts)
 }
@@ -317,18 +317,18 @@ func TestUndecodableReportPanics(t *testing.T) {
 func TestUndecodableProtocolSectionPanics(t *testing.T) {
 	assert.Panics(t, func() {
 		fromStoredCheck(model.CompatibilityCheck{
-			ParticipantName: checkedParticipant,
-			EnvironmentName: checkEnvironment,
-			Report:          []byte(`{"petstore_api": {"endpoints": "not a tree"}}`),
+			Participant: model.HistoryParticipant{Name: checkedParticipant},
+			Environment: model.HistoryEnvironment{Name: checkEnvironment},
+			Report:      []byte(`{"petstore_api": {"endpoints": "not a tree"}}`),
 		}, []model.CompatibilityCheckResult{{CounterpartName: "petstore_api", Role: model.CounterpartProvider}})
 	})
 }
 
 func memberMissingCheck(checked string, counterpart model.CompatibilityCheckResult, report string) breakreport.Report {
 	return fromStoredCheck(model.CompatibilityCheck{
-		ParticipantName: checked,
-		EnvironmentName: checkEnvironment,
-		Report:          []byte(report),
+		Participant: model.HistoryParticipant{Name: checked},
+		Environment: model.HistoryEnvironment{Name: checkEnvironment},
+		Report:      []byte(report),
 	}, []model.CompatibilityCheckResult{counterpart})
 }
 
@@ -468,9 +468,9 @@ const twoSectionsReport = `{
 
 func twoSectionsCheck() breakreport.Report {
 	return breakreport.NewReader([]breakreport.ProtocolSection{probeSection{}, restbreakreport.New()}).FromStoredCheck(model.CompatibilityCheck{
-		ParticipantName: checkedParticipant,
-		EnvironmentName: checkEnvironment,
-		Report:          []byte(twoSectionsReport),
+		Participant: model.HistoryParticipant{Name: checkedParticipant},
+		Environment: model.HistoryEnvironment{Name: checkEnvironment},
+		Report:      []byte(twoSectionsReport),
 	}, []model.CompatibilityCheckResult{
 		{CounterpartName: "petstore_api", Role: model.CounterpartProvider, CounterpartVersion: null.StringFrom("1.4.0"), CounterpartParticipantID: null.IntFrom(1)},
 		{CounterpartName: "petstore_reviews", Role: model.CounterpartProvider, CounterpartVersion: null.StringFrom("1.0.0"), CounterpartParticipantID: null.IntFrom(1)},

@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"time"
+
+	"github.com/guregu/null"
+)
 
 type ActivityKind string
 
@@ -10,12 +14,13 @@ const (
 )
 
 type ActivityEvent struct {
-	Kind        ActivityKind
-	ID          int64
-	At          time.Time
-	Participant Participant
-	Version     string
-	Environment Environment
-	Deployable  bool
-	RolledBack  bool
+	Kind          ActivityKind
+	ID            int64
+	At            time.Time
+	Participant   HistoryParticipant
+	Version       string
+	PublicationID null.Int
+	Environment   HistoryEnvironment
+	Deployable    bool
+	RolledBack    bool
 }

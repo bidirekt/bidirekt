@@ -1,20 +1,26 @@
 package model
 
-import "time"
+import (
+	"time"
+
+	"github.com/guregu/null"
+)
 
 type Deployment struct {
 	ID          int64
-	Participant *Participant
+	Participant HistoryParticipant
 	Version     string
-	Environment *Environment
-	Rollback    bool
-	DeployedAt  time.Time
+	// PublicationID is null when no publication matches the version.
+	PublicationID null.Int
+	Environment   HistoryEnvironment
+	Rollback      bool
+	DeployedAt    time.Time
 }
 
 func NewDeployment(participant *Participant, version string, environment *Environment) *Deployment {
 	return &Deployment{
-		Participant: participant,
+		Participant: NewHistoryParticipant(participant.ID, participant.Name),
 		Version:     version,
-		Environment: environment,
+		Environment: NewHistoryEnvironment(environment.ID, environment.Name),
 	}
 }

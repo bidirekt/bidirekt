@@ -384,11 +384,11 @@ func (this *IntegrationSuite) TestCompatibilityPersistence_RecordingTheSamePairT
 
 	recordCheck := func() {
 		check := &model.CompatibilityCheck{
-			ParticipantID: this.participantIDForPersistence("front"),
-			ContractID:    frontContractID,
-			Version:       "v1",
-			EnvironmentID: this.environmentIDForPersistence("production"),
-			Deployable:    true,
+			Participant: model.NewHistoryParticipant(this.participantIDForPersistence("front"), "front"),
+			ContractID:  null.IntFrom(frontContractID),
+			Version:     "v1",
+			Environment: model.NewHistoryEnvironment(this.environmentIDForPersistence("production"), "production"),
+			Deployable:  true,
 		}
 
 		results := []model.CompatibilityCheckResult{{

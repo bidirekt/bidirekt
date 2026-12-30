@@ -34,7 +34,8 @@ type ListParticipantChecksPage struct {
 
 type CheckRow struct {
 	ListedCheck
-	VersionURL string
+	VersionURL     string
+	EnvironmentURL string
 }
 
 func newListParticipantChecksPage(tab Tab, output ListParticipantChecksOutput, pager pages.Pager) ListParticipantChecksPage {
@@ -54,7 +55,11 @@ func newListParticipantChecksPage(tab Tab, output ListParticipantChecksOutput, p
 		})
 	}
 	for _, listed := range output.Checks {
-		page.Checks = append(page.Checks, CheckRow{ListedCheck: listed, VersionURL: pages.VersionURL(participantName, listed.Check.Version)})
+		page.Checks = append(page.Checks, CheckRow{
+			ListedCheck:    listed,
+			VersionURL:     pages.HistoryVersionURL(listed.Check.Participant, listed.Check.Version, listed.Check.PublicationID),
+			EnvironmentURL: pages.HistoryEnvironmentURL(listed.Check.Environment),
+		})
 	}
 
 	return page
@@ -92,17 +97,18 @@ type ParticipantBody struct {
 }
 
 type CheckBody struct {
-	ID          int64           `json:"id"`
-	Version     string          `json:"version"`
-	Environment EnvironmentBody `json:"environment"`
-	Deployable  bool            `json:"deployable"`
-	CreatedAt   time.Time       `json:"createdAt"`
-	Breaking    BreakingBody    `json:"breaking"`
+	ID            int64           `json:"id"`
+	Version       string          `json:"version"`
+	PublicationID null.Int        `json:"publicationId"`
+	Environment   EnvironmentBody `json:"environment"`
+	Deployable    bool            `json:"deployable"`
+	CreatedAt     time.Time       `json:"createdAt"`
+	Breaking      BreakingBody    `json:"breaking"`
 }
 
 type EnvironmentBody struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID   null.Int `json:"id"`
+	Name string   `json:"name"`
 }
 
 type BreakingBody struct {
@@ -133,11 +139,12 @@ func toListParticipantChecksResponseBody(tab Tab, page, pageCount int64, output 
 	}
 	for _, listed := range output.Checks {
 		body.Checks = append(body.Checks, CheckBody{
-			ID:          listed.Check.ID,
-			Version:     listed.Check.Version,
-			Environment: EnvironmentBody{ID: listed.Check.EnvironmentID, Name: listed.Check.EnvironmentName},
-			Deployable:  listed.Check.Deployable,
-			CreatedAt:   listed.Check.CreatedAt,
+			ID:            listed.Check.ID,
+			Version:       listed.Check.Version,
+			PublicationID: listed.Check.PublicationID,
+			Environment:   EnvironmentBody{ID: listed.Check.Environment.ID, Name: listed.Check.Environment.Name},
+			Deployable:    listed.Check.Deployable,
+			CreatedAt:     listed.Check.CreatedAt,
 			Breaking: BreakingBody{
 				Breaks:        append([]string{}, listed.Breaking.Breaks...),
 				NeedsDeployed: append([]string{}, listed.Breaking.NeedsDeployed...),

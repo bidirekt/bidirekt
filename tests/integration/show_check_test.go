@@ -447,18 +447,16 @@ func (this *IntegrationSuite) TestShowCheck_KeepsTheEnvironmentNameOfTheCheck() 
 
 func (this *IntegrationSuite) TestShowCheck_CheckWithoutAStoredReportListsTheCounterpartsByNameWithTheirResult() {
 	checkPath := this.providerSideCheckForShowCheck()
-	_, err := this.Pool.Exec(context.Background(), `UPDATE compatibility_checks SET report = NULL, environment_name = NULL`)
+	_, err := this.Pool.Exec(context.Background(), `UPDATE compatibility_checks SET report = NULL`)
 	this.Require().NoError(err)
 	_, err = this.Pool.Exec(context.Background(), `UPDATE compatibility_check_results SET role = NULL`)
-	this.Require().NoError(err)
-	_, err = this.Pool.Exec(context.Background(), `UPDATE environments SET name = 'live'`)
 	this.Require().NoError(err)
 
 	status, _, body := this.getPage(checkPath, this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Contains(body, `can't go to <a class="name" href="`)
-	this.Contains(body, `">live</a></h1>`)
+	this.Contains(body, `">production</a></h1>`)
 	this.Contains(body, `<h2 class="h2">Checked against</h2>`)
 	this.Contains(body, `<div class="cp-row"><a class="name" href="/participants/petstore_reviews">petstore_reviews</a><span class="res ok">`+showCheckTick+`Can deploy</span></div>`)
 	this.Contains(body, `<div class="cp-row"><a class="name" href="/participants/petstore_web">petstore_web</a><span class="res bad">`+showCheckCross+`Blocked</span></div>`)

@@ -12,19 +12,22 @@ import (
 const (
 	insertDeploymentQuery = `
 		INSERT INTO deployments
-			(participant_id, version, environment_id, rollback, deployed_at)
+			(participant_id, participant_name, version, contract_version_id, environment_id, environment_name, rollback, deployed_at)
 		SELECT
 			$1,
 			$2,
 			$3,
+			(SELECT id FROM contract_versions WHERE participant_id = $1 AND version = $3),
+			$4,
+			$5,
 			EXISTS (
 				SELECT 1 FROM deployments
-				WHERE participant_id = $1 AND environment_id = $3 AND version = $2
+				WHERE participant_id = $1 AND environment_id = $4 AND version = $3
 			),
 			clock_timestamp()
 		WHERE NOT EXISTS (
 			SELECT 1 FROM current_deployments
-			WHERE participant_id = $1 AND environment_id = $3 AND version = $2
+			WHERE participant_id = $1 AND environment_id = $4 AND version = $3
 		)
 		RETURNING id, rollback, deployed_at
 	`
@@ -62,14 +65,16 @@ func NewDeploymentRepository(databases Databases) *DeploymentRepository {
 
 func (this *DeploymentRepository) Insert(ctx context.Context, d *model.Deployment) (recorded bool) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
-		lockParticipant(ctx, tx, d.Participant.ID, participantForNoKeyUpdate)
+		lockParticipant(ctx, tx, d.Participant.ID.Int64, participantForNoKeyUpdate)
 
 		err := tx.QueryRow(
 			ctx,
 			insertDeploymentQuery,
 			d.Participant.ID,
+			d.Participant.Name,
 			d.Version,
 			d.Environment.ID,
+			d.Environment.Name,
 		).Scan(&d.ID, &d.Rollback, &d.DeployedAt)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false

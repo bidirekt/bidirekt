@@ -38,7 +38,7 @@
       {{range .Deployments}}
       <tr>
         <td>{{listTime .DeployedAt}}</td>
-        <td><a class="name" href="{{.ParticipantURL}}">{{.ParticipantName}}</a></td>
+        <td>{{if .ParticipantURL}}<a class="name" href="{{.ParticipantURL}}">{{.ParticipantName}}</a>{{else}}<span class="name">{{.ParticipantName}}</span>{{end}}</td>
         <td>{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}{{if .Rollback}}<span class="mx-why">{{template "icon_rollback" 12}} rolled back: this version already ran here before</span>{{end}}</td>
       </tr>
       {{end}}

@@ -59,6 +59,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/features/show_participant_overview"
 	"github.com/bidirekt/bidirekt/internal/features/show_participant_versions"
 	"github.com/bidirekt/bidirekt/internal/features/show_profile"
+	"github.com/bidirekt/bidirekt/internal/features/show_publication"
 	"github.com/bidirekt/bidirekt/internal/features/sign_in"
 	"github.com/bidirekt/bidirekt/internal/features/sign_out"
 	"github.com/bidirekt/bidirekt/internal/features/update_profile"
@@ -257,6 +258,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 	list_participant_deployments.RegisterAPI(kernel, links)
 	list_participant_checks.RegisterAPI(kernel, links)
 	show_contract_version.RegisterAPI(kernel)
+	show_publication.RegisterAPI(kernel)
 	list_environment_pages.RegisterAPI(kernel)
 	show_environment.RegisterAPI(kernel)
 	list_environment_deployments.RegisterAPI(kernel)
@@ -315,6 +317,7 @@ func registerPages(
 	list_participant_checks.RegisterPages(kernel, links)
 	delete_participant.RegisterPages(kernel, hooks, links)
 	show_contract_version.RegisterPages(kernel)
+	show_publication.RegisterPages(kernel)
 	list_environment_pages.RegisterPages(kernel)
 	show_environment.RegisterPages(kernel)
 	list_environment_deployments.RegisterPages(kernel)

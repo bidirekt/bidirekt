@@ -53,7 +53,7 @@ func NewDeleteParticipantUseCase(
 	}
 }
 
-// FindDeletion answers what deleting the participant would remove and who depends on it, and deletes nothing.
+// FindDeletion answers what the participant has and who depends on it, and deletes nothing.
 func (this *DeleteParticipantUseCase) FindDeletion(ctx context.Context, input DeleteParticipantInput) DeleteParticipantOutput {
 	header, found := this.participantHeaderRepository.Find(ctx, input.Participant)
 	if !found {

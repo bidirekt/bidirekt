@@ -104,6 +104,7 @@ func (this *IntegrationSuite) TestListParticipantDeploymentsApi_AnswersWhatThePa
     {
       "id": 1,
       "version": "1.0.0",
+      "publicationId": 1,
       "environment": {
         "id": 2,
         "name": "production"

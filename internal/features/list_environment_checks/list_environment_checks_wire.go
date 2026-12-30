@@ -67,8 +67,8 @@ func newListEnvironmentChecksPage(input ListEnvironmentChecksInput, output ListE
 	for _, listed := range output.Checks {
 		page.Checks = append(page.Checks, CheckRow{
 			ListedCheck:    listed,
-			ParticipantURL: pages.ParticipantURL(listed.Check.ParticipantName),
-			VersionURL:     pages.VersionURL(listed.Check.ParticipantName, listed.Check.Version),
+			ParticipantURL: pages.HistoryParticipantURL(listed.Check.Participant),
+			VersionURL:     pages.HistoryVersionURL(listed.Check.Participant, listed.Check.Version, listed.Check.PublicationID),
 		})
 	}
 
@@ -106,12 +106,14 @@ type EnvironmentBody struct {
 }
 
 type CheckBody struct {
-	ID          int64        `json:"id"`
-	Participant string       `json:"participant"`
-	Version     string       `json:"version"`
-	Deployable  bool         `json:"deployable"`
-	CreatedAt   time.Time    `json:"createdAt"`
-	Breaking    BreakingBody `json:"breaking"`
+	ID                 int64        `json:"id"`
+	Participant        string       `json:"participant"`
+	CurrentParticipant null.String  `json:"currentParticipant"`
+	Version            string       `json:"version"`
+	PublicationID      null.Int     `json:"publicationId"`
+	Deployable         bool         `json:"deployable"`
+	CreatedAt          time.Time    `json:"createdAt"`
+	Breaking           BreakingBody `json:"breaking"`
 }
 
 type BreakingBody struct {
@@ -133,11 +135,13 @@ func toListEnvironmentChecksResponseBody(input ListEnvironmentChecksInput, pageC
 	}
 	for _, listed := range output.Checks {
 		body.Checks = append(body.Checks, CheckBody{
-			ID:          listed.Check.ID,
-			Participant: listed.Check.ParticipantName,
-			Version:     listed.Check.Version,
-			Deployable:  listed.Check.Deployable,
-			CreatedAt:   listed.Check.CreatedAt,
+			ID:                 listed.Check.ID,
+			Participant:        listed.Check.Participant.Name,
+			CurrentParticipant: listed.Check.Participant.CurrentName,
+			Version:            listed.Check.Version,
+			PublicationID:      listed.Check.PublicationID,
+			Deployable:         listed.Check.Deployable,
+			CreatedAt:          listed.Check.CreatedAt,
 			Breaking: BreakingBody{
 				Breaks:        append([]string{}, listed.Breaking.Breaks...),
 				NeedsDeployed: append([]string{}, listed.Breaking.NeedsDeployed...),

@@ -81,7 +81,9 @@ func (this *IntegrationSuite) TestShowCheckApi_AnswersABlockedCheckWithItsStored
   "check": {
     "id": 1,
     "participant": "petstore_api",
+    "currentParticipant": "petstore_api",
     "version": "2.0.0",
+    "publicationId": 2,
     "environment": {
       "id": 2,
       "name": "production"
@@ -95,6 +97,7 @@ func (this *IntegrationSuite) TestShowCheckApi_AnswersABlockedCheckWithItsStored
     "counterparts": [
       {
         "name": "petstore_web",
+        "currentName": "petstore_web",
         "role": "consumer",
         "version": "1.0.0",
         "registered": true,
@@ -135,7 +138,9 @@ func (this *IntegrationSuite) TestShowCheckApi_AnswersADeployableCheck() {
   "check": {
     "id": 2,
     "participant": "petstore_api",
+    "currentParticipant": "petstore_api",
     "version": "2.0.0",
+    "publicationId": 2,
     "environment": {
       "id": 1,
       "name": "staging"

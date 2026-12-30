@@ -48,7 +48,7 @@ func (this *EnvironmentPageRepository) ListRunning(
 	environmentID int64,
 	name string,
 	limit, offset int,
-) (deployments []model.Deployment, total int) {
+) (running []model.RunningParticipant, total int) {
 	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
 		if err := tx.QueryRow(ctx, countEnvironmentRunningQuery, environmentID, name).Scan(&total); err != nil {
 			panic(fmt.Errorf("error counting environment running participants: %w", err))
@@ -59,11 +59,11 @@ func (this *EnvironmentPageRepository) ListRunning(
 			panic(fmt.Errorf("error listing environment running participants: %w", err))
 		}
 
-		deployments, err = pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-			deployment := model.Deployment{Participant: &model.Participant{}}
-			err := row.Scan(&deployment.Participant.ID, &deployment.Participant.Name, &deployment.Version, &deployment.DeployedAt)
+		running, err = pgx.AppendRows(make([]model.RunningParticipant, 0), rows, func(row pgx.CollectableRow) (model.RunningParticipant, error) {
+			var participant model.RunningParticipant
+			err := row.Scan(&participant.Participant.ID, &participant.Participant.Name, &participant.Version, &participant.DeployedAt)
 
-			return deployment, err
+			return participant, err
 		})
 		if err != nil {
 			panic(fmt.Errorf("error scanning environment running participants: %w", err))
@@ -72,5 +72,5 @@ func (this *EnvironmentPageRepository) ListRunning(
 		return true
 	})
 
-	return deployments, total
+	return running, total
 }

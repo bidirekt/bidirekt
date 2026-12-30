@@ -1,13 +1,13 @@
-{{define "title"}}{{with .Page.Check}}{{if .Deployable}}Can deploy{{else}}Blocked{{end}} · {{.ParticipantName}} {{.Version}} to {{.EnvironmentName}}{{end}}{{end}}
+{{define "title"}}{{with .Page.Check}}{{if .Deployable}}Can deploy{{else}}Blocked{{end}} · {{.Participant.Name}} {{.Version}} to {{.Environment.Name}}{{end}}{{end}}
 
 {{define "content"}}
 {{with .Page}}
 {{range .DrawnSections}}<link rel="stylesheet" href="/assets/protocols/{{.}}.css">
-{{end}}<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><a href="{{.ParticipantURL}}">{{.Check.ParticipantName}}</a><span aria-hidden="true">/</span>{{if .VersionURL}}<a href="{{.VersionURL}}">{{.Check.Version}}</a>{{else}}<span>{{.Check.Version}}</span>{{end}}<span aria-hidden="true">/</span><span aria-current="page">{{.Check.EnvironmentName}}</span></nav>
+{{end}}<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span>{{if .ParticipantURL}}<a href="{{.ParticipantURL}}">{{.Check.Participant.Name}}</a>{{else}}<span>{{.Check.Participant.Name}}</span>{{end}}<span aria-hidden="true">/</span>{{if .VersionURL}}<a href="{{.VersionURL}}">{{.Check.Version}}</a>{{else}}<span>{{.Check.Version}}</span>{{end}}<span aria-hidden="true">/</span><span aria-current="page">{{.Check.Environment.Name}}</span></nav>
 <div class="head">
   <div>
     {{if .Check.Deployable}}<p class="res ok">{{template "icon_check" 14}}Can deploy</p>{{else}}<p class="res bad">{{template "icon_x" 14}}Blocked</p>{{end}}
-    <h1><span class="name">{{.Check.ParticipantName}}</span> {{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Check.Version}}</a>{{else}}<span class="ver">{{.Check.Version}}</span>{{end}} {{if .Check.Deployable}}can{{else}}can't{{end}} go to <a class="name" href="{{.EnvironmentURL}}">{{.Check.EnvironmentName}}</a></h1>
+    <h1><span class="name">{{.Check.Participant.Name}}</span> {{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Check.Version}}</a>{{else}}<span class="ver">{{.Check.Version}}</span>{{end}} {{if .Check.Deployable}}can{{else}}can't{{end}} go to {{if .EnvironmentURL}}<a class="name" href="{{.EnvironmentURL}}">{{.Check.Environment.Name}}</a>{{else}}<span class="name">{{.Check.Environment.Name}}</span>{{end}}</h1>
     <p class="sub">checked {{listTime .Check.CreatedAt}}</p>
   </div>
 </div>
@@ -28,7 +28,7 @@
     {{end}}
   </div>
   {{else}}
-  <p class="pad muted">nothing deployed in <span class="name">{{.Check.EnvironmentName}}</span> to compare with</p>
+  <p class="pad muted">nothing deployed in <span class="name">{{.Check.Environment.Name}}</span> to compare with</p>
   {{end}}
   {{if not (or .Report.Stored .Check.Deployable)}}<p class="sheet-foot">Why it broke wasn't stored for this check. Run can-i-deploy again to see it.</p>{{end}}
 </section>

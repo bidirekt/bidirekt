@@ -249,6 +249,7 @@ func (this *IntegrationSuite) TestShowCompatibilityApi_OpenCarriesTheReportsOfTh
             "counterparts": [
               {
                 "name": "petstore_web",
+                "currentName": "petstore_web",
                 "role": "consumer",
                 "version": "1.0.0",
                 "registered": true,

@@ -153,8 +153,8 @@ func (this *IntegrationSuite) storeVersionAcceptedByAnOlderGrammar(files ...cont
 	).Scan(&contractID))
 
 	_, err = this.Pool.Exec(ctx,
-		`INSERT INTO contract_versions (participant_id, version, contract_id, contract_content) VALUES ($1, $2, $3, $4)`,
-		participantID, republishVersion, contractID, string(content),
+		`INSERT INTO contract_versions (participant_id, participant_name, version, contract_id, contract_content) VALUES ($1, $2, $3, $4, $5)`,
+		participantID, republishParticipant, republishVersion, contractID, string(content),
 	)
 	this.Require().NoError(err)
 }

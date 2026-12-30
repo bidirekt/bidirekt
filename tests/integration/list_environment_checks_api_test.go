@@ -93,7 +93,9 @@ func (this *IntegrationSuite) TestListEnvironmentChecksApi_AnswersWhatThePageSho
     {
       "id": 1,
       "participant": "petstore_api",
+      "currentParticipant": "petstore_api",
       "version": "2.0.0",
+      "publicationId": 2,
       "deployable": false,
       "createdAt": "<time>",
       "breaking": {
@@ -133,7 +135,9 @@ func (this *IntegrationSuite) TestListEnvironmentChecksApi_FiltersByTabAndName()
     {
       "id": 1,
       "participant": "petstore_api",
+      "currentParticipant": "petstore_api",
       "version": "2.0.0",
+      "publicationId": 2,
       "deployable": false,
       "createdAt": "<time>",
       "breaking": {

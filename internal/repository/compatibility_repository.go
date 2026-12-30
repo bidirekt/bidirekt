@@ -13,9 +13,18 @@ import (
 const (
 	insertCompatibilityCheckQuery = `
 		INSERT INTO compatibility_checks
-			(participant_id, contract_id, version, environment_id, environment_name, deployable, report)
-		VALUES
-			($1, $2, $3, $4, $5, $6, $7)
+			(participant_id, participant_name, contract_id, version, contract_version_id, environment_id, environment_name, deployable, report)
+		VALUES (
+			$1,
+			$2,
+			$3,
+			$4,
+			(SELECT id FROM contract_versions WHERE participant_id = $1 AND version = $4),
+			$5,
+			$6,
+			$7,
+			$8
+		)
 		RETURNING id, created_at
 	`
 
@@ -36,28 +45,32 @@ const (
 		ON CONFLICT DO NOTHING
 	`
 
-	listCompatibilityChecksQuery = `
+	selectCompatibilityChecks = `
 		SELECT
-			c.id, c.participant_id, p.name, c.contract_id, c.version, c.environment_id,
-			COALESCE(c.environment_name, e.name), c.deployable, c.report, c.created_at
+			c.id, c.participant_id, c.participant_name, p.name, c.contract_id, c.version, c.contract_version_id,
+			c.environment_id, c.environment_name, e.name, c.deployable, c.report, c.created_at
 		FROM
 			compatibility_checks c
-			JOIN participants p ON p.id = c.participant_id
-			JOIN environments e ON e.id = c.environment_id
+			LEFT JOIN participants p ON p.id = c.participant_id
+			LEFT JOIN environments e ON e.id = c.environment_id
+	`
+
+	listCompatibilityChecksQuery = selectCompatibilityChecks + `
 		WHERE
 			c.id = ANY($1)
 	`
 
 	listResultsOfChecksQuery = `
 		SELECT
-			id, check_id, counterpart_name, counterpart_participant_id, counterpart_version,
-			verdict_contract_id_one, verdict_contract_id_two, deployable, COALESCE(role, '')
+			r.id, r.check_id, r.counterpart_name, r.counterpart_participant_id, p.name, r.counterpart_version,
+			r.verdict_contract_id_one, r.verdict_contract_id_two, r.deployable, COALESCE(r.role, '')
 		FROM
-			compatibility_check_results
+			compatibility_check_results r
+			LEFT JOIN participants p ON p.id = r.counterpart_participant_id
 		WHERE
-			check_id = ANY($1)
+			r.check_id = ANY($1)
 		ORDER BY
-			check_id, counterpart_name COLLATE "C"
+			r.check_id, r.counterpart_name COLLATE "C"
 	`
 
 	findCompatibilityVerdictQuery = `
@@ -123,12 +136,15 @@ func collectCompatibilityChecks(rows pgx.Rows) []model.CompatibilityCheck {
 		var check model.CompatibilityCheck
 		err := row.Scan(
 			&check.ID,
-			&check.ParticipantID,
-			&check.ParticipantName,
+			&check.Participant.ID,
+			&check.Participant.Name,
+			&check.Participant.CurrentName,
 			&check.ContractID,
 			&check.Version,
-			&check.EnvironmentID,
-			&check.EnvironmentName,
+			&check.PublicationID,
+			&check.Environment.ID,
+			&check.Environment.Name,
+			&check.Environment.CurrentName,
 			&check.Deployable,
 			&check.Report,
 			&check.CreatedAt,
@@ -155,6 +171,7 @@ func (this *CompatibilityRepository) ListResultsOfChecks(ctx context.Context, ch
 			&result.CheckID,
 			&result.CounterpartName,
 			&result.CounterpartParticipantID,
+			&result.CounterpartCurrentName,
 			&result.CounterpartVersion,
 			&result.VerdictContractIDOne,
 			&result.VerdictContractIDTwo,
@@ -226,11 +243,12 @@ func (this *CompatibilityRepository) insertCheck(
 	if err := tx.QueryRow(
 		ctx,
 		insertCompatibilityCheckQuery,
-		check.ParticipantID,
+		check.Participant.ID,
+		check.Participant.Name,
 		check.ContractID,
 		check.Version,
-		check.EnvironmentID,
-		check.EnvironmentName,
+		check.Environment.ID,
+		check.Environment.Name,
 		check.Deployable,
 		check.Report,
 	).Scan(&check.ID, &check.CreatedAt); err != nil {

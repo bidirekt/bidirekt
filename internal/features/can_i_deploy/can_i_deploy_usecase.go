@@ -100,13 +100,12 @@ func (this *CanIDeployUseCase) recordCheck(
 	}
 
 	check := &model.CompatibilityCheck{
-		ParticipantID:   contract.ParticipantID,
-		ContractID:      contract.ID,
-		Version:         contract.Version,
-		EnvironmentID:   environment.ID,
-		EnvironmentName: environment.Name,
-		Deployable:      deployable,
-		Report:          storedReport,
+		Participant: model.NewHistoryParticipant(contract.ParticipantID, contract.ParticipantName),
+		ContractID:  null.IntFrom(contract.ID),
+		Version:     contract.Version,
+		Environment: model.NewHistoryEnvironment(environment.ID, environment.Name),
+		Deployable:  deployable,
+		Report:      storedReport,
 	}
 
 	results := make([]model.CompatibilityCheckResult, 0, len(report.Results))
