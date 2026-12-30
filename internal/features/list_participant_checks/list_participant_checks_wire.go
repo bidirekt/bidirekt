@@ -85,15 +85,16 @@ type ListParticipantChecksResponseBody struct {
 }
 
 type ParticipantBody struct {
-	Name          string      `json:"name"`
-	LatestVersion null.String `json:"latestVersion"`
-	PublishedAt   null.Time   `json:"publishedAt"`
-	Calls         int         `json:"calls"`
-	CalledBy      int         `json:"calledBy"`
-	Environments  int         `json:"environments"`
-	Versions      int         `json:"versions"`
-	Deployments   int         `json:"deployments"`
-	Checks        int         `json:"checks"`
+	Name           string      `json:"name"`
+	Decommissioned bool        `json:"decommissioned"`
+	LatestVersion  null.String `json:"latestVersion"`
+	PublishedAt    null.Time   `json:"publishedAt"`
+	Calls          int         `json:"calls"`
+	CalledBy       int         `json:"calledBy"`
+	Environments   int         `json:"environments"`
+	Versions       int         `json:"versions"`
+	Deployments    int         `json:"deployments"`
+	Checks         int         `json:"checks"`
 }
 
 type CheckBody struct {
@@ -122,15 +123,16 @@ func toListParticipantChecksResponseBody(tab Tab, page, pageCount int64, output 
 		Message: ParticipantChecksListedMessage,
 		Tab:     tab,
 		Participant: ParticipantBody{
-			Name:          header.Participant.Name,
-			LatestVersion: header.LatestVersion,
-			PublishedAt:   header.PublishedAt,
-			Calls:         header.Calls,
-			CalledBy:      header.CalledBy,
-			Environments:  header.Environments,
-			Versions:      header.Versions,
-			Deployments:   header.Deployments,
-			Checks:        header.Checks,
+			Name:           header.Participant.Name,
+			Decommissioned: header.Participant.Decommissioned,
+			LatestVersion:  header.LatestVersion,
+			PublishedAt:    header.PublishedAt,
+			Calls:          header.Calls,
+			CalledBy:       header.CalledBy,
+			Environments:   header.Environments,
+			Versions:       header.Versions,
+			Deployments:    header.Deployments,
+			Checks:         header.Checks,
 		},
 		Checks:    make([]CheckBody, 0, len(output.Checks)),
 		Page:      page,

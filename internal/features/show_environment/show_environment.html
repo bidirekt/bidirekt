@@ -32,6 +32,7 @@
         <th scope="col">Participant</th>
         <th scope="col">Version</th>
         <th scope="col">Deployed</th>
+        {{if $.IsAdmin}}<th scope="col"><span class="sr">Actions</span></th>{{end}}
       </tr>
     </thead>
     <tbody>
@@ -40,6 +41,7 @@
         <td><a class="name" href="{{.ParticipantURL}}">{{.ParticipantName}}</a></td>
         <td>{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}}</td>
         <td>{{listTime .DeployedAt}}</td>
+        {{if $.IsAdmin}}<td class="acts"><a class="btn sm danger" href="{{.DecommissionURL}}">Decommission</a></td>{{end}}
       </tr>
       {{end}}
     </tbody>

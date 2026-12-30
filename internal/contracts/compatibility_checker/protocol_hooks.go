@@ -72,6 +72,8 @@ type ReadyBreak struct {
 // RemovalCounterparts is the port of a protocol where a participant can be used under a name other than its own.
 type RemovalCounterparts interface {
 	RemovalCounterparts(ctx context.Context, participant *model.Participant, environments []model.Environment) RemovalPairs
+	// RemovalCounterpartsFromEnvironment is for a participant that leaves one environment and stays in the others.
+	RemovalCounterpartsFromEnvironment(ctx context.Context, participant *model.Participant, environment model.Environment) RemovalPairs
 }
 
 type RemovalPairs struct {

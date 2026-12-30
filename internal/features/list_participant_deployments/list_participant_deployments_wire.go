@@ -90,15 +90,16 @@ type ListParticipantDeploymentsResponseBody struct {
 }
 
 type ParticipantBody struct {
-	Name          string      `json:"name"`
-	LatestVersion null.String `json:"latestVersion"`
-	PublishedAt   null.Time   `json:"publishedAt"`
-	Calls         int         `json:"calls"`
-	CalledBy      int         `json:"calledBy"`
-	Environments  int         `json:"environments"`
-	Versions      int         `json:"versions"`
-	Deployments   int         `json:"deployments"`
-	Checks        int         `json:"checks"`
+	Name           string      `json:"name"`
+	Decommissioned bool        `json:"decommissioned"`
+	LatestVersion  null.String `json:"latestVersion"`
+	PublishedAt    null.Time   `json:"publishedAt"`
+	Calls          int         `json:"calls"`
+	CalledBy       int         `json:"calledBy"`
+	Environments   int         `json:"environments"`
+	Versions       int         `json:"versions"`
+	Deployments    int         `json:"deployments"`
+	Checks         int         `json:"checks"`
 }
 
 type EnvironmentBody struct {
@@ -125,15 +126,16 @@ func toListParticipantDeploymentsResponseBody(page, pageCount int64, output List
 	body := ListParticipantDeploymentsResponseBody{
 		Message: ParticipantDeploymentsListedMessage,
 		Participant: ParticipantBody{
-			Name:          header.Participant.Name,
-			LatestVersion: header.LatestVersion,
-			PublishedAt:   header.PublishedAt,
-			Calls:         header.Calls,
-			CalledBy:      header.CalledBy,
-			Environments:  header.Environments,
-			Versions:      header.Versions,
-			Deployments:   header.Deployments,
-			Checks:        header.Checks,
+			Name:           header.Participant.Name,
+			Decommissioned: header.Participant.Decommissioned,
+			LatestVersion:  header.LatestVersion,
+			PublishedAt:    header.PublishedAt,
+			Calls:          header.Calls,
+			CalledBy:       header.CalledBy,
+			Environments:   header.Environments,
+			Versions:       header.Versions,
+			Deployments:    header.Deployments,
+			Checks:         header.Checks,
 		},
 		Environments: make([]EnvironmentBody, 0, len(output.Environments)),
 		Deployments:  make([]DeploymentBody, 0, len(output.Deployments)),

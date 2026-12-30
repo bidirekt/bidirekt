@@ -30,6 +30,7 @@ type ShowParticipantOverviewOutput struct {
 	Status        ShowParticipantOverviewStatus
 	Header        *model.ParticipantHeader
 	States        []model.VersionState
+	Decommissions []model.Decommission
 	Breaking      map[int64]model.BlockingCounterparts
 	Links         []repository.Link
 	Calls         []Provider
@@ -42,6 +43,7 @@ type ShowParticipantOverviewUseCase struct {
 	participantHeaderRepository   *repository.ParticipantHeaderRepository
 	participantOverviewRepository *repository.ParticipantOverviewRepository
 	versionStateRepository        *repository.VersionStateRepository
+	decommissionRepository        *repository.DecommissionRepository
 	compatibilityRepository       *repository.CompatibilityRepository
 	protocolLinks                 *repository.ProtocolLinks
 }
@@ -50,6 +52,7 @@ func NewShowParticipantOverviewUseCase(
 	participantHeaderRepository *repository.ParticipantHeaderRepository,
 	participantOverviewRepository *repository.ParticipantOverviewRepository,
 	versionStateRepository *repository.VersionStateRepository,
+	decommissionRepository *repository.DecommissionRepository,
 	compatibilityRepository *repository.CompatibilityRepository,
 	protocolLinks *repository.ProtocolLinks,
 ) *ShowParticipantOverviewUseCase {
@@ -57,6 +60,7 @@ func NewShowParticipantOverviewUseCase(
 		participantHeaderRepository:   participantHeaderRepository,
 		participantOverviewRepository: participantOverviewRepository,
 		versionStateRepository:        versionStateRepository,
+		decommissionRepository:        decommissionRepository,
 		compatibilityRepository:       compatibilityRepository,
 		protocolLinks:                 protocolLinks,
 	}
@@ -71,6 +75,7 @@ func (this *ShowParticipantOverviewUseCase) Execute(ctx context.Context, input S
 	output := ShowParticipantOverviewOutput{Status: ParticipantOverviewShown, Header: header}
 	if header.LatestVersion.Valid {
 		output.States = this.versionStateRepository.ListVersionStates(ctx, header.Participant.ID, header.LatestVersion.String)
+		output.Decommissions = this.decommissionRepository.List(ctx, header.Participant.ID)
 		output.Breaking = this.breakingOf(ctx, output.States)
 		output.Links = this.protocolLinks.ParticipantLinks(ctx, header.Participant.ID)
 	}

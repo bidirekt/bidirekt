@@ -1,7 +1,6 @@
 package show_environment
 
 import (
-	"net/url"
 	"strconv"
 	"time"
 
@@ -34,6 +33,7 @@ type RunningRow struct {
 	Version         string
 	VersionURL      string
 	DeployedAt      time.Time
+	DecommissionURL string
 }
 
 func newShowEnvironmentPage(input ShowEnvironmentInput, output ShowEnvironmentOutput, pager pages.Pager) ShowEnvironmentPage {
@@ -50,26 +50,15 @@ func newShowEnvironmentPage(input ShowEnvironmentInput, output ShowEnvironmentOu
 	for _, running := range output.Running {
 		page.Running = append(page.Running, RunningRow{
 			ParticipantName: running.Participant.Name,
-			ParticipantURL:  participantURL(running.Participant.Name),
+			ParticipantURL:  pages.ParticipantURL(running.Participant.Name),
 			Version:         running.Version,
-			VersionURL:      versionURL(running.Participant.Name, running.Version),
+			VersionURL:      pages.VersionURL(running.Participant.Name, running.Version),
 			DeployedAt:      running.DeployedAt,
+			DecommissionURL: pages.DecommissionURL(running.Participant.Name, output.Header.Environment.ID),
 		})
 	}
 
 	return page
-}
-
-func participantURL(participantName string) string {
-	return "/participants/" + url.PathEscape(participantName)
-}
-
-func versionURL(participantName, version string) string {
-	if version == "" || version == "." || version == ".." {
-		return ""
-	}
-
-	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
 }
 
 const (

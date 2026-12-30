@@ -16,11 +16,12 @@ const (
 )
 
 var versionStates = map[model.VersionPageState]string{
-	model.VersionDeployedNow: "ok",
-	model.VersionBlocked:     "bad",
-	model.VersionReady:       "ready",
-	model.VersionNotDeployed: "was",
-	model.VersionNotAsked:    "none",
+	model.VersionDeployedNow:    "ok",
+	model.VersionBlocked:        "bad",
+	model.VersionReady:          "ready",
+	model.VersionNotDeployed:    "was",
+	model.VersionNotAsked:       "none",
+	model.VersionDecommissioned: "decommissioned",
 }
 
 type ShowContractVersionPage struct {
@@ -72,21 +73,23 @@ const (
 )
 
 var versionStateValues = map[model.VersionPageState]string{
-	model.VersionDeployedNow: "deployed-now",
-	model.VersionBlocked:     "blocked",
-	model.VersionReady:       "ready",
-	model.VersionNotDeployed: "not-deployed",
-	model.VersionNotAsked:    "not-asked",
+	model.VersionDeployedNow:    "deployed-now",
+	model.VersionBlocked:        "blocked",
+	model.VersionReady:          "ready",
+	model.VersionNotDeployed:    "not-deployed",
+	model.VersionNotAsked:       "not-asked",
+	model.VersionDecommissioned: "decommissioned",
 }
 
 type ShowContractVersionResponseBody struct {
-	Message     string               `json:"message"`
-	Participant string               `json:"participant"`
-	Version     string               `json:"version"`
-	PublishedAt time.Time            `json:"publishedAt"`
-	Newest      bool                 `json:"newest"`
-	Files       []model.ContractFile `json:"files"`
-	States      []StateBody          `json:"states"`
+	Message        string               `json:"message"`
+	Participant    string               `json:"participant"`
+	Decommissioned bool                 `json:"decommissioned"`
+	Version        string               `json:"version"`
+	PublishedAt    time.Time            `json:"publishedAt"`
+	Newest         bool                 `json:"newest"`
+	Files          []model.ContractFile `json:"files"`
+	States         []StateBody          `json:"states"`
 }
 
 type StateBody struct {
@@ -117,13 +120,14 @@ type BreakingBody struct {
 func toShowContractVersionResponseBody(output ShowContractVersionOutput) ShowContractVersionResponseBody {
 	contractVersion := output.ContractVersion
 	body := ShowContractVersionResponseBody{
-		Message:     ContractVersionShownMessage,
-		Participant: contractVersion.ParticipantName,
-		Version:     contractVersion.Version,
-		PublishedAt: contractVersion.CreatedAt,
-		Newest:      contractVersion.Newest,
-		Files:       append([]model.ContractFile{}, contractVersion.Files...),
-		States:      make([]StateBody, 0, len(output.States)),
+		Message:        ContractVersionShownMessage,
+		Participant:    contractVersion.ParticipantName,
+		Decommissioned: contractVersion.Decommissioned,
+		Version:        contractVersion.Version,
+		PublishedAt:    contractVersion.CreatedAt,
+		Newest:         contractVersion.Newest,
+		Files:          append([]model.ContractFile{}, contractVersion.Files...),
+		States:         make([]StateBody, 0, len(output.States)),
 	}
 	for _, state := range output.States {
 		stateBody := StateBody{

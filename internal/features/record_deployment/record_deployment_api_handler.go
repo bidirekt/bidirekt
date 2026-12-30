@@ -49,6 +49,10 @@ func (this *RecordDeploymentApiHandler) Handle(ctx fiber.Ctx) error {
 		return this.respondVersionNotFound(ctx)
 	case EnvironmentNotFound:
 		return this.respondEnvironmentNotFound(ctx)
+	case ParticipantDecommissioned:
+		return this.respondDecommissioned(ctx, participantDecommissionedMessage(requestBody.Participant))
+	case ParticipantDecommissionedInEnvironment:
+		return this.respondDecommissioned(ctx, participantDecommissionedInMessage(requestBody.Participant, requestBody.Environment))
 	case DeploymentRolledBack:
 		return this.respondRolledBack(ctx)
 	}
@@ -97,5 +101,11 @@ func (this *RecordDeploymentApiHandler) respondVersionNotFound(ctx fiber.Ctx) er
 func (this *RecordDeploymentApiHandler) respondRolledBack(ctx fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(RecordDeploymentResponseBody{
 		Message: DeploymentRolledBackMessage,
+	})
+}
+
+func (this *RecordDeploymentApiHandler) respondDecommissioned(ctx fiber.Ctx, message string) error {
+	return ctx.Status(fiber.StatusConflict).JSON(RecordDeploymentResponseBody{
+		Message: message,
 	})
 }

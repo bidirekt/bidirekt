@@ -80,6 +80,7 @@ func (this *IntegrationSuite) TestShowParticipantVersionsApi_AnswersWhatThePageS
   "message": "participant versions listed",
   "participant": {
     "name": "petstore_api",
+    "decommissioned": false,
     "latestVersion": "2.0.0",
     "publishedAt": "<time>",
     "calls": 0,

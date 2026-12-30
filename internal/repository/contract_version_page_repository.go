@@ -12,7 +12,7 @@ import (
 const (
 	findContractVersionQuery = `
 		SELECT
-			cv.id, p.id, p.name, cv.version, cv.contract_content, cv.created_at,
+			cv.id, p.id, p.name, p.decommissioned, cv.version, cv.contract_content, cv.created_at,
 			l.participant_id IS NOT NULL
 		FROM
 			contract_versions cv
@@ -49,6 +49,7 @@ func (this *ContractVersionPageRepository) FindContractVersion(ctx context.Conte
 		&contractVersion.ID,
 		&contractVersion.ParticipantID,
 		&contractVersion.ParticipantName,
+		&contractVersion.Decommissioned,
 		&contractVersion.Version,
 		&contractContent,
 		&contractVersion.CreatedAt,

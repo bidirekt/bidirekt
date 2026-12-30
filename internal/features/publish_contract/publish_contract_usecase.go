@@ -19,6 +19,7 @@ const (
 	ContractFilesUnreadable
 	ContractValidationFailed
 	ContractVersionConflict
+	ContractParticipantDecommissioned
 )
 
 type PublishContractInput struct {
@@ -57,6 +58,10 @@ func (this *PublishContractUseCase) Execute(ctx context.Context, input PublishCo
 		return PublishContractOutput{Status: ContractParticipantNotFound}, nil
 	}
 
+	if participant.Decommissioned {
+		return PublishContractOutput{Status: ContractParticipantDecommissioned}, nil
+	}
+
 	uploadedContract, violations, readErr, err := this.interpreter.ToUploadedContract(input.Contracts, participant, input.Version)
 	if readErr != nil {
 		return PublishContractOutput{Status: ContractFilesUnreadable, ReadError: readErr.Error()}, nil
@@ -79,6 +84,8 @@ func (this *PublishContractUseCase) Execute(ctx context.Context, input PublishCo
 		},
 	)
 	switch result.Outcome {
+	case repository.PublishDecommissioned:
+		return PublishContractOutput{Status: ContractParticipantDecommissioned}, nil
 	case repository.PublishConflicted:
 		return PublishContractOutput{Status: ContractVersionConflict}, nil
 	case repository.PublishRefused:

@@ -134,6 +134,11 @@ func (this *ContractRepository) Publish(
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		lockParticipant(ctx, tx, contract.ParticipantID, participantForNoKeyUpdate)
 
+		if isDecommissioned(ctx, tx, contract.ParticipantID) {
+			result = PublishResult{Outcome: PublishDecommissioned}
+			return false
+		}
+
 		if refusal, refused := this.refuseExtensions(ctx, tx, contract.Extensions); refused {
 			result = PublishResult{Outcome: PublishRefused, Refusal: refusal}
 			return false

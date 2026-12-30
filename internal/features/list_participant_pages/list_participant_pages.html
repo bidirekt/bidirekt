@@ -42,7 +42,7 @@
     <tbody>
       {{range .Participants}}
       <tr>
-        <td><a class="name" href="{{.URL}}">{{.Name}}</a></td>
+        <td><a class="name" href="{{.URL}}">{{.Name}}</a>{{if .Decommissioned}} <span class="badge quiet">Decommissioned</span>{{end}}</td>
         {{if not .LatestVersion.Valid}}
         <td colspan="3"><span class="muted">never published — nothing to show yet</span></td>
         {{else if and (eq .Calls 0) (eq .CalledBy 0)}}

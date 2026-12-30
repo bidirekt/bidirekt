@@ -51,6 +51,8 @@ func (this *PublishContractApiHandler) Handle(ctx fiber.Ctx) error {
 	switch output.Status {
 	case ContractParticipantNotFound:
 		return this.respondParticipantNotFound(ctx)
+	case ContractParticipantDecommissioned:
+		return this.respondParticipantDecommissioned(ctx, requestBody.ServiceName)
 	case ContractFilesUnreadable:
 		return this.respondBadRequest(ctx, output.ReadError)
 	case ContractValidationFailed:
@@ -108,5 +110,11 @@ func (this *PublishContractApiHandler) respondVersionConflict(ctx fiber.Ctx) err
 func (this *PublishContractApiHandler) respondSuccess(ctx fiber.Ctx) error {
 	return ctx.Status(fiber.StatusOK).JSON(PublishContractResponseBody{
 		Message: ContractPublishSuccessfulMessage,
+	})
+}
+
+func (this *PublishContractApiHandler) respondParticipantDecommissioned(ctx fiber.Ctx, participant string) error {
+	return ctx.Status(fiber.StatusConflict).JSON(PublishContractResponseBody{
+		Message: participantDecommissionedMessage(participant),
 	})
 }

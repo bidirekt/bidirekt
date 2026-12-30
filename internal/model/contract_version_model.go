@@ -6,8 +6,10 @@ type ContractVersion struct {
 	ID              int64
 	ParticipantID   int64
 	ParticipantName string
-	Version         string
-	Files           []ContractFile
-	CreatedAt       time.Time
-	Newest          bool
+	// Decommissioned is whether the participant was decommissioned in every environment where it ran.
+	Decommissioned bool
+	Version        string
+	Files          []ContractFile
+	CreatedAt      time.Time
+	Newest         bool
 }

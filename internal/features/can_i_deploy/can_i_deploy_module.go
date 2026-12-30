@@ -19,6 +19,7 @@ func Register(kernel *components.Components, protocols repository.Protocols, hoo
 		compatibilityRepository,
 		compatibilityChecker,
 		participantRepository,
+		repository.NewDecommissionRepository(kernel.Databases),
 	)
 
 	apiHandler := NewCanIDeployApiHandler(useCase)

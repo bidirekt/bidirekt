@@ -79,6 +79,7 @@ func (this *IntegrationSuite) TestShowContractVersionApi_AnswersWhatThePageShows
 	this.JSONEq(`{
   "message": "contract version shown",
   "participant": "petstore_api",
+  "decommissioned": false,
   "version": "2.0.0",
   "publishedAt": "<time>",
   "newest": true,

@@ -11,9 +11,9 @@ import (
 
 const insertRegistryChangeQuery = `
 	INSERT INTO registry_changes
-		(kind, participant_id, participant_name, environment_id, environment_name, new_name)
+		(kind, participant_id, participant_name, environment_id, environment_name, new_name, created_at)
 	VALUES
-		($1, $2, $3, $4, $5, $6)
+		($1, $2, $3, $4, $5, $6, clock_timestamp())
 `
 
 type registryChange struct {
@@ -25,6 +25,8 @@ type registryChange struct {
 	NewName         null.String
 }
 
+// insertRegistryChange dates the change by the clock, as deployments are: the start of the transaction can be earlier
+// than a deployment it waited for.
 func insertRegistryChange(ctx context.Context, tx pgx.Tx, change registryChange) {
 	_, err := tx.Exec(
 		ctx,

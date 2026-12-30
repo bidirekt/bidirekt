@@ -28,3 +28,11 @@ type CanIDeployResponseBody struct {
 type CanIDeployErrorResponseBody struct {
 	Message string `json:"message"`
 }
+
+func participantDecommissionedMessage(participant string) string {
+	return participant + " is decommissioned"
+}
+
+func participantDecommissionedInMessage(participant, environment string) string {
+	return participant + " is decommissioned in " + environment
+}

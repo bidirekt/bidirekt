@@ -18,6 +18,23 @@ func (this *CompatibilityChecker) CheckRemoval(
 	participant *model.Participant,
 	environments []model.Environment,
 ) RemovalReport {
+	return this.checkRemoval(func(port RemovalCounterparts) RemovalPairs {
+		return port.RemovalCounterparts(ctx, participant, environments)
+	})
+}
+
+// CheckRemovalFromEnvironment answers as CheckRemoval, for a participant that leaves only that environment.
+func (this *CompatibilityChecker) CheckRemovalFromEnvironment(
+	ctx context.Context,
+	participant *model.Participant,
+	environment model.Environment,
+) RemovalReport {
+	return this.checkRemoval(func(port RemovalCounterparts) RemovalPairs {
+		return port.RemovalCounterpartsFromEnvironment(ctx, participant, environment)
+	})
+}
+
+func (this *CompatibilityChecker) checkRemoval(pairsOf func(port RemovalCounterparts) RemovalPairs) RemovalReport {
 	var report RemovalReport
 
 	for _, hooks := range this.protocols {
@@ -26,7 +43,7 @@ func (this *CompatibilityChecker) CheckRemoval(
 			continue
 		}
 
-		pairs := port.RemovalCounterparts(ctx, participant, environments)
+		pairs := pairsOf(port)
 		report.BrokenCompositions = append(report.BrokenCompositions, pairs.BrokenCompositions...)
 
 		for _, pair := range pairs.Pairs {

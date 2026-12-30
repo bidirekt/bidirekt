@@ -81,7 +81,7 @@ func (this *IntegrationSuite) TestVersionStateRepository_ListsTheNewestVersionOf
 	).Scan(&stagingDeployedAt))
 	this.True(stagingDeployedAt.Equal(states[0].DeployedAt))
 	states[0].DeployedAt = time.Time{}
-	this.Equal(model.VersionState{Participant: api, Version: "2.0.0", Environment: staging, Running: true, RunningVersion: "2.0.0", RanBefore: true}, states[0])
+	this.Equal(model.VersionState{Participant: api, Version: "2.0.0", Environment: staging, Running: true, RunningVersion: "2.0.0", RanBefore: true, CanDecommission: true}, states[0])
 	this.Equal(api, states[1].Participant)
 	this.Equal("2.0.0", states[1].Version)
 	this.Equal(production, states[1].Environment)

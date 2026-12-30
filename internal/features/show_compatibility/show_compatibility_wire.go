@@ -288,13 +288,6 @@ const (
 	PageNotFoundMessage        = "page not found"
 )
 
-var cellStateValues = map[model.CellState]string{
-	model.CellUpToDate: "up-to-date",
-	model.CellBlocked:  "blocked",
-	model.CellReady:    "ready",
-	model.CellNotAsked: "not-asked",
-}
-
 type ShowCompatibilityResponseBody struct {
 	Message      string            `json:"message"`
 	Tab          Tab               `json:"tab"`
@@ -398,7 +391,7 @@ func toShowCompatibilityResponseBody(tab Tab, page, pageCount int64, output Show
 func toCellBody(cell model.VersionState, output ShowCompatibilityOutput) CellBody {
 	body := CellBody{
 		Environment:    toEnvironmentBody(cell.Environment),
-		State:          cellStateValues[cell.ToCellState()],
+		State:          pages.CellStateValue(cell.ToCellState()),
 		RunningVersion: cell.RunningVersion,
 		Breaking:       BreakingBody{Breaks: []string{}, NeedsDeployed: []string{}},
 	}

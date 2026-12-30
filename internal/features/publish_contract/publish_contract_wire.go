@@ -27,3 +27,7 @@ type PublishContractValidationResponseBody struct {
 	Message    string                `json:"message"`
 	Violations []violation.Violation `json:"violations"`
 }
+
+func participantDecommissionedMessage(participant string) string {
+	return participant + " is decommissioned"
+}

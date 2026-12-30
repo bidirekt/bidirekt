@@ -81,6 +81,7 @@ func (this *IntegrationSuite) TestListParticipantChecksApi_AnswersWhatThePageSho
   "tab": "all",
   "participant": {
     "name": "petstore_api",
+    "decommissioned": false,
     "latestVersion": "2.0.0",
     "publishedAt": "<time>",
     "calls": 0,
@@ -141,6 +142,7 @@ func (this *IntegrationSuite) TestListParticipantChecksApi_BlockedListsOnlyBlock
   "tab": "blocked",
   "participant": {
     "name": "petstore_api",
+    "decommissioned": false,
     "latestVersion": "2.0.0",
     "publishedAt": "<time>",
     "calls": 0,

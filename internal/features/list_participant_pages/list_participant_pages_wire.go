@@ -109,11 +109,12 @@ type CountsBody struct {
 }
 
 type ParticipantBody struct {
-	Name          string      `json:"name"`
-	LatestVersion null.String `json:"latestVersion"`
-	PublishedAt   null.Time   `json:"publishedAt"`
-	Calls         int         `json:"calls"`
-	CalledBy      int         `json:"calledBy"`
+	Name           string      `json:"name"`
+	Decommissioned bool        `json:"decommissioned"`
+	LatestVersion  null.String `json:"latestVersion"`
+	PublishedAt    null.Time   `json:"publishedAt"`
+	Calls          int         `json:"calls"`
+	CalledBy       int         `json:"calledBy"`
 }
 
 func toListParticipantPagesResponseBody(tab Tab, page, pageCount int64, output ListParticipantPagesOutput) ListParticipantPagesResponseBody {
@@ -128,11 +129,12 @@ func toListParticipantPagesResponseBody(tab Tab, page, pageCount int64, output L
 	}
 	for _, participant := range output.Participants {
 		body.Participants = append(body.Participants, ParticipantBody{
-			Name:          participant.Name,
-			LatestVersion: participant.LatestVersion,
-			PublishedAt:   participant.PublishedAt,
-			Calls:         participant.Calls,
-			CalledBy:      participant.CalledBy,
+			Name:           participant.Name,
+			Decommissioned: participant.Decommissioned,
+			LatestVersion:  participant.LatestVersion,
+			PublishedAt:    participant.PublishedAt,
+			Calls:          participant.Calls,
+			CalledBy:       participant.CalledBy,
 		})
 	}
 

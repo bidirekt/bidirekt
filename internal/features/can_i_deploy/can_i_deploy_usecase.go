@@ -18,6 +18,8 @@ const (
 	ParticipantNotFound
 	ContractNotFound
 	EnvironmentNotFound
+	ParticipantDecommissioned
+	ParticipantDecommissionedInEnvironment
 )
 
 type CanIDeployInput struct {
@@ -38,6 +40,7 @@ type CanIDeployUseCase struct {
 	compatibilityRepository *repository.CompatibilityRepository
 	compatibilityChecker    *compatibility_checker.CompatibilityChecker
 	participantRepository   *repository.ParticipantRepository
+	decommissionRepository  *repository.DecommissionRepository
 }
 
 func NewCanIDeployUseCase(
@@ -46,6 +49,7 @@ func NewCanIDeployUseCase(
 	compatibilityRepository *repository.CompatibilityRepository,
 	compatibilityChecker *compatibility_checker.CompatibilityChecker,
 	participantRepository *repository.ParticipantRepository,
+	decommissionRepository *repository.DecommissionRepository,
 ) *CanIDeployUseCase {
 	return &CanIDeployUseCase{
 		contractRepository:      contractRepository,
@@ -53,6 +57,7 @@ func NewCanIDeployUseCase(
 		compatibilityRepository: compatibilityRepository,
 		compatibilityChecker:    compatibilityChecker,
 		participantRepository:   participantRepository,
+		decommissionRepository:  decommissionRepository,
 	}
 }
 
@@ -60,6 +65,10 @@ func (this *CanIDeployUseCase) Execute(ctx context.Context, input CanIDeployInpu
 	participant, exists := this.participantRepository.FindByName(ctx, input.Participant)
 	if !exists {
 		return CanIDeployOutput{Status: ParticipantNotFound}
+	}
+
+	if participant.Decommissioned {
+		return CanIDeployOutput{Status: ParticipantDecommissioned}
 	}
 
 	contract, exists := this.contractRepository.GetContractByNameAndVersion(ctx, participant.Name, input.Version)
@@ -70,6 +79,10 @@ func (this *CanIDeployUseCase) Execute(ctx context.Context, input CanIDeployInpu
 	environment, exists := this.environmentRepository.FindByName(ctx, input.Environment)
 	if !exists {
 		return CanIDeployOutput{Status: EnvironmentNotFound}
+	}
+
+	if this.decommissionRepository.IsDecommissionedIn(ctx, participant.ID, environment.ID) {
+		return CanIDeployOutput{Status: ParticipantDecommissionedInEnvironment}
 	}
 
 	counterparts := this.contractRepository.LoadCounterparts(ctx, contract, environment.ID)

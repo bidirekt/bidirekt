@@ -1,0 +1,27 @@
+{{define "title"}}{{template "decommission_title" .Page}}{{end}}
+
+{{define "decommission_title"}}Decommission {{.Participant}} in {{.Environment}}?{{end}}
+
+{{define "content"}}
+{{with .Page}}
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><a href="{{.ParticipantURL}}">{{.Participant}}</a><span aria-hidden="true">/</span><span aria-current="page">decommission</span></nav>
+<div class="head"><h1>{{template "decommission_title" .}}</h1></div>
+{{template "participant_usage" .Usage}}
+<form class="sheet formcard confirm" method="post" action="{{.DecommissionURL}}">
+  <div class="form">
+    <p>Do this once {{.Participant}} is turned off in {{.Environment}}. The broker turns nothing off: it stops counting it as running there.</p>
+    {{if not .Version}}
+    <p>{{.Participant}} does not run in {{.Environment}}, so nobody breaks there.</p>
+    {{else if .InUse}}
+    <p>{{.Participant}} {{.Version}} runs in {{.Environment}}, and what is listed above breaks without it.</p>
+    {{else}}
+    <p>{{.Participant}} {{.Version}} runs in {{.Environment}}, and nobody running there depends on it.</p>
+    {{end}}
+    <p>The broker will refuse can-i-deploy and record-deployment of {{.Participant}} to {{.Environment}}. Once it is decommissioned in every environment where it ran, the broker refuses them everywhere, and publish too.</p>
+    <p>The states shown for the other participants stay as they are until their next can-i-deploy: one blocked by {{.Participant}} shows Blocked, and one that depends on it can still show Can deploy.</p>
+    <p>Its contracts and its history stay, and Reactivate undoes this.</p>
+  </div>
+  <div class="form-foot"><button type="submit" class="btn danger">Decommission</button><a class="btn" href="{{.ParticipantURL}}">Cancel</a></div>
+</form>
+{{end}}
+{{end}}

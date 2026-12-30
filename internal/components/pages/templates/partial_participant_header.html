@@ -1,7 +1,7 @@
 {{define "participant_header"}}{{with .Page}}{{$name := .Header.Participant.Name}}<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><span aria-current="page">{{$name}}</span></nav>
 <div class="head">
   <div>
-    <h1 class="mono">{{$name}}</h1>
+    <h1 class="mono">{{$name}}{{if .Header.Participant.Decommissioned}} <span class="badge quiet">Decommissioned</span>{{end}}</h1>
     <p class="sub">Calls {{template "participant_count" .Header.Calls}} · called by {{template "participant_count" .Header.CalledBy}} · {{if .Header.PublishedAt.Valid}}newest published {{listTime .Header.PublishedAt.Time}}{{else}}never published{{end}}</p>
   </div>{{if $.IsAdmin}}
   <div class="acts"><a class="btn danger" href="{{.ParticipantURL}}/delete">Delete participant</a></div>{{end}}

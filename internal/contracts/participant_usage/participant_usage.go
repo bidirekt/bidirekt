@@ -44,6 +44,23 @@ func (this *ParticipantUsage) Find(ctx context.Context, participant *model.Parti
 	}
 }
 
+// FindInEnvironment answers which participants running in the environment consume the one that runs there, and which
+// graphs need it to compose there.
+func (this *ParticipantUsage) FindInEnvironment(ctx context.Context, participant *model.Participant, environment model.Environment) Usage {
+	removal := this.compatibilityChecker.CheckRemovalFromEnvironment(ctx, participant, environment)
+	dependents := toDependents(
+		slices.Concat(this.dependents.ListDependents(ctx, participant), removal.Dependents),
+		[]model.Environment{environment},
+	)
+
+	return Usage{
+		Dependents: slices.DeleteFunc(dependents, func(dependent model.ParticipantDependent) bool {
+			return len(dependent.Environments) == 0
+		}),
+		BrokenGraphs: toBrokenGraphs(removal.BrokenCompositions),
+	}
+}
+
 func toBrokenGraphs(compositions []compatibility_checker.BrokenComposition) []model.BrokenGraph {
 	graphs := make([]model.BrokenGraph, 0, len(compositions))
 	for _, composition := range compositions {

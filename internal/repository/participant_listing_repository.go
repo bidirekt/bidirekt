@@ -24,6 +24,7 @@ const (
 		SELECT
 			p.id,
 			p.name,
+			p.decommissioned,
 			l.version,
 			l.created_at,
 			(SELECT COUNT(DISTINCT dp.provider) FROM declared_providers dp WHERE dp.contract_id = l.contract_id)
@@ -66,7 +67,7 @@ func (this *ParticipantListingRepository) List(
 
 		participants, err = pgx.AppendRows(make([]*model.ParticipantListing, 0), rows, func(row pgx.CollectableRow) (*model.ParticipantListing, error) {
 			participant := &model.ParticipantListing{}
-			err := row.Scan(&participant.ID, &participant.Name, &participant.LatestVersion, &participant.PublishedAt, &participant.Calls)
+			err := row.Scan(&participant.ID, &participant.Name, &participant.Decommissioned, &participant.LatestVersion, &participant.PublishedAt, &participant.Calls)
 			return participant, err
 		})
 		if err != nil {

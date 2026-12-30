@@ -80,6 +80,7 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_AnswersWhatThePageS
   "message": "participant overview shown",
   "participant": {
     "name": "petstore_api",
+    "decommissioned": false,
     "latestVersion": "2.0.0",
     "publishedAt": "<time>",
     "calls": 0,
@@ -96,6 +97,7 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_AnswersWhatThePageS
         "name": "staging"
       },
       "state": "ready",
+      "canDecommission": false,
       "runningVersion": "",
       "deployedAt": null,
       "latestCheck": {
@@ -114,6 +116,7 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_AnswersWhatThePageS
         "name": "production"
       },
       "state": "blocked",
+      "canDecommission": true,
       "runningVersion": "1.0.0",
       "deployedAt": null,
       "latestCheck": {
@@ -129,6 +132,7 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_AnswersWhatThePageS
       }
     }
   ],
+  "decommissions": [],
   "links": [],
   "calls": [],
   "callsPage": 1,
@@ -153,6 +157,7 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_ListsTheProvidersIt
   "message": "participant overview shown",
   "participant": {
     "name": "petstore_web",
+    "decommissioned": false,
     "latestVersion": "1.0.0",
     "publishedAt": "<time>",
     "calls": 1,
@@ -169,6 +174,7 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_ListsTheProvidersIt
         "name": "staging"
       },
       "state": "not-asked",
+      "canDecommission": false,
       "runningVersion": "",
       "deployedAt": null,
       "latestCheck": null,
@@ -183,6 +189,7 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_ListsTheProvidersIt
         "name": "production"
       },
       "state": "up-to-date",
+      "canDecommission": true,
       "runningVersion": "1.0.0",
       "deployedAt": "<time>",
       "latestCheck": null,
@@ -192,6 +199,7 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_ListsTheProvidersIt
       }
     }
   ],
+  "decommissions": [],
   "links": [],
   "calls": [
     {
