@@ -24,6 +24,7 @@ const (
 
 type ShowOverviewPage struct {
 	Empty            bool
+	HasHistory       bool
 	Numbers          model.OverviewNumbers
 	Published        bool
 	Stuck            int
@@ -82,6 +83,7 @@ type series struct {
 func newShowOverviewPage(output ShowOverviewOutput) ShowOverviewPage {
 	page := ShowOverviewPage{
 		Empty:         output.Status == BrokerEmpty,
+		HasHistory:    output.HasHistory,
 		Numbers:       output.Numbers,
 		Published:     output.Published,
 		Stuck:         output.Stuck,
@@ -246,6 +248,7 @@ const OverviewShownMessage = "overview shown"
 type ShowOverviewResponseBody struct {
 	Message       string                `json:"message"`
 	Empty         bool                  `json:"empty"`
+	HasHistory    bool                  `json:"hasHistory"`
 	Numbers       OverviewNumbersBody   `json:"numbers"`
 	Published     bool                  `json:"published"`
 	Stuck         int                   `json:"stuck"`
@@ -297,8 +300,9 @@ type OverviewDayBody struct {
 
 func toShowOverviewResponseBody(output ShowOverviewOutput) ShowOverviewResponseBody {
 	body := ShowOverviewResponseBody{
-		Message: OverviewShownMessage,
-		Empty:   output.Status == BrokerEmpty,
+		Message:    OverviewShownMessage,
+		Empty:      output.Status == BrokerEmpty,
+		HasHistory: output.HasHistory,
 		Numbers: OverviewNumbersBody{
 			Participants:      output.Numbers.Participants,
 			NeverPublished:    output.Numbers.NeverPublished,

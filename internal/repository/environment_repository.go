@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -116,6 +117,18 @@ const (
 			position
 	`
 
+	lockEnvironmentQuery = `
+		SELECT name FROM environments WHERE id = $1 FOR UPDATE
+	`
+
+	environmentRunsAnythingQuery = `
+		SELECT EXISTS(SELECT 1 FROM current_deployments WHERE environment_id = $1)
+	`
+
+	renameDecommissionsEnvironmentQuery = `
+		UPDATE decommissions SET environment_name = $2 WHERE environment_id = $1
+	`
+
 	renameEnvironmentQuery = `
 		UPDATE
 			environments
@@ -123,6 +136,10 @@ const (
 			name = $2
 		WHERE
 			id = $1
+	`
+
+	deleteEnvironmentQuery = `
+		DELETE FROM environments WHERE id = $1
 	`
 )
 
@@ -302,15 +319,99 @@ func (this *EnvironmentRepository) ListNames(ctx context.Context) []string {
 	return names
 }
 
-func (this *EnvironmentRepository) RenameByID(ctx context.Context, id int64, newName string) (found, conflict bool) {
-	tag, err := PoolOf(ctx, this.databases).Exec(ctx, renameEnvironmentQuery, id, newName)
-	if isUniqueViolation(err) {
-		return true, true
+// Rename holds the environment's row, that every deployment and decommission there holds too, so what runs is read after
+// they end. One renamed since it was read is not found.
+func (this *EnvironmentRepository) Rename(ctx context.Context, e *model.Environment, newName string) (outcome RenameEnvironmentOutcome) {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		lockEnvironments(ctx, tx)
+
+		if name, exists := lockEnvironment(ctx, tx, e.ID); !exists || name != e.Name {
+			outcome = RenameEnvironmentNotFound
+			return false
+		}
+
+		if environmentRunsAnything(ctx, tx, e.ID) {
+			outcome = RenameEnvironmentInUse
+			return false
+		}
+
+		_, err := tx.Exec(ctx, renameEnvironmentQuery, e.ID, newName)
+		if isUniqueViolation(err) {
+			outcome = RenameEnvironmentNameTaken
+			return false
+		}
+
+		if err != nil {
+			panic(fmt.Errorf("error renaming environment: %w", err))
+		}
+
+		if _, err := tx.Exec(ctx, renameDecommissionsEnvironmentQuery, e.ID, newName); err != nil {
+			panic(fmt.Errorf("error renaming the environment of its decommissions: %w", err))
+		}
+
+		insertRegistryChange(ctx, tx, registryChange{
+			Kind:            model.ActivityEnvironmentRenamed,
+			EnvironmentID:   null.IntFrom(e.ID),
+			EnvironmentName: null.StringFrom(e.Name),
+			NewName:         null.StringFrom(newName),
+		})
+
+		outcome = EnvironmentRenamed
+
+		return true
+	})
+
+	return outcome
+}
+
+// Delete holds the environment's row as Rename does. Its deployments and checks stay, with its name, and the deletion
+// joins them. The positions of the others are left with the gap, that their order does not notice.
+func (this *EnvironmentRepository) Delete(ctx context.Context, environmentID int64) (outcome DeleteEnvironmentOutcome) {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		lockEnvironments(ctx, tx)
+
+		name, exists := lockEnvironment(ctx, tx, environmentID)
+		if !exists {
+			outcome = DeleteEnvironmentNotFound
+			return false
+		}
+
+		if environmentRunsAnything(ctx, tx, environmentID) {
+			outcome = DeleteEnvironmentInUse
+			return false
+		}
+
+		insertRegistryChange(ctx, tx, registryChange{Kind: model.ActivityEnvironmentDeleted, EnvironmentName: null.StringFrom(name)})
+
+		if _, err := tx.Exec(ctx, deleteEnvironmentQuery, environmentID); err != nil {
+			panic(fmt.Errorf("error deleting environment: %w", err))
+		}
+
+		outcome = EnvironmentDeleted
+
+		return true
+	})
+
+	return outcome
+}
+
+func lockEnvironment(ctx context.Context, tx pgx.Tx, environmentID int64) (name string, exists bool) {
+	err := tx.QueryRow(ctx, lockEnvironmentQuery, environmentID).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false
 	}
 
 	if err != nil {
-		panic(fmt.Errorf("error renaming environment: %w", err))
+		panic(fmt.Errorf("error locking environment: %w", err))
 	}
 
-	return tag.RowsAffected() > 0, false
+	return name, true
+}
+
+func environmentRunsAnything(ctx context.Context, tx pgx.Tx, environmentID int64) (runs bool) {
+	if err := tx.QueryRow(ctx, environmentRunsAnythingQuery, environmentID).Scan(&runs); err != nil {
+		panic(fmt.Errorf("error checking whether anything runs in the environment: %w", err))
+	}
+
+	return runs
 }

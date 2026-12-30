@@ -91,7 +91,9 @@ func (this *CanIDeployUseCase) Execute(ctx context.Context, input CanIDeployInpu
 
 	deployable := compatibilityReport.Deployable()
 
-	this.recordCheck(ctx, contract, environment, deployable, compatibilityReport)
+	if !this.recordCheck(ctx, contract, environment, deployable, compatibilityReport) {
+		return CanIDeployOutput{Status: EnvironmentNotFound}
+	}
 
 	return CanIDeployOutput{
 		Status:     ContractChecked,
@@ -106,7 +108,7 @@ func (this *CanIDeployUseCase) recordCheck(
 	environment *model.Environment,
 	deployable bool,
 	report *compatibility_checker.ContractCompatibilityReport,
-) {
+) (environmentFound bool) {
 	storedReport, err := json.Marshal(report.Hierarchical)
 	if err != nil {
 		panic(fmt.Errorf("error encoding compatibility check report: %w", err))
@@ -168,5 +170,5 @@ func (this *CanIDeployUseCase) recordCheck(
 		})
 	}
 
-	this.compatibilityRepository.RecordCheck(ctx, check, results, newVerdicts)
+	return this.compatibilityRepository.RecordCheck(ctx, check, results, newVerdicts)
 }

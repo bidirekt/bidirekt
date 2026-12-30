@@ -1,0 +1,28 @@
+{{define "title"}}{{template "deletion_title" .Page}}{{end}}
+
+{{define "deletion_title"}}{{if .Running}}{{.Name}} can't be deleted{{else}}Delete {{.Name}}?{{end}}{{end}}
+
+{{define "content"}}
+{{with .Page}}
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="/environments">environments</a><span aria-hidden="true">/</span><a href="{{.EnvironmentURL}}">{{.Name}}</a><span aria-hidden="true">/</span><span aria-current="page">delete</span></nav>
+<div class="head"><h1>{{template "deletion_title" .}}</h1></div>
+{{if .Running}}
+{{template "environment_usage" .Running}}
+<div class="actions"><a class="btn" href="{{.EnvironmentURL}}">Back to {{.Name}}</a></div>
+{{else}}
+<form class="sheet formcard confirm" method="post" action="{{.EnvironmentURL}}/delete">
+  <div class="form">
+    <p>Nothing runs in {{.Name}}. Deleting it frees the name. Its {{.Deployments}} and {{.Checks}} stay in the history.</p>
+    <p>Pipelines that use <span class="mono">{{.Name}}</span> get <code>environment not found</code>.</p>
+    <p>This can't be undone.</p>
+    <div class="field">
+      <label for="name">Type <span class="mono">{{.Name}}</span> to confirm</label>
+      <input class="input" id="name" name="name" type="text" autocomplete="off" value="{{.TypedName}}" required{{if .NameError}} autofocus aria-invalid="true" aria-describedby="name-err"{{end}}>
+      {{with .NameError}}<p class="err" id="name-err">{{template "icon_error" 14}}<span>{{sentence .}}</span></p>{{end}}
+    </div>
+  </div>
+  <div class="form-foot"><button type="submit" class="btn danger">Delete environment</button><a class="btn" href="{{.EnvironmentURL}}">Cancel</a></div>
+</form>
+{{end}}
+{{end}}
+{{end}}

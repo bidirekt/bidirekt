@@ -12,10 +12,12 @@ type RenameEnvironmentStatus int
 
 const (
 	EnvironmentRenamed RenameEnvironmentStatus = iota
-	EnvironmentInvalidInput
+	RenamePossible
 	EnvironmentNotFound
-	EnvironmentAlreadyExists
-	EnvironmentFound
+	EnvironmentInUse
+	NewNameInvalid
+	NewNameIsCurrent
+	NewNameTaken
 )
 
 type RenameEnvironmentByNameInput struct {
@@ -29,27 +31,52 @@ type RenameEnvironmentByIDInput struct {
 }
 
 type RenameEnvironmentOutput struct {
-	Status RenameEnvironmentStatus
-}
-
-type FindEnvironmentOutput struct {
 	Status      RenameEnvironmentStatus
 	Environment *model.Environment
+	// Running has everything that runs in the environment, and is empty unless the Status is EnvironmentInUse.
+	Running []model.RunningParticipant
 }
 
 type RenameEnvironmentUseCase struct {
-	environmentRepository *repository.EnvironmentRepository
+	environmentRepository     *repository.EnvironmentRepository
+	environmentPageRepository *repository.EnvironmentPageRepository
 }
 
-func NewRenameEnvironmentUseCase(environmentRepository *repository.EnvironmentRepository) *RenameEnvironmentUseCase {
-	return &RenameEnvironmentUseCase{environmentRepository: environmentRepository}
+func NewRenameEnvironmentUseCase(
+	environmentRepository *repository.EnvironmentRepository,
+	environmentPageRepository *repository.EnvironmentPageRepository,
+) *RenameEnvironmentUseCase {
+	return &RenameEnvironmentUseCase{environmentRepository: environmentRepository, environmentPageRepository: environmentPageRepository}
+}
+
+// FindEnvironment answers whether the environment can be renamed at all, whatever the new name.
+func (this *RenameEnvironmentUseCase) FindEnvironment(ctx context.Context, id int64) RenameEnvironmentOutput {
+	environment, found := this.environmentRepository.FindByID(ctx, id)
+	if !found {
+		return RenameEnvironmentOutput{Status: EnvironmentNotFound}
+	}
+
+	running := this.environmentPageRepository.ListEveryRunning(ctx, id)
+	if len(running) > 0 {
+		return RenameEnvironmentOutput{Status: EnvironmentInUse, Environment: environment, Running: running}
+	}
+
+	return RenameEnvironmentOutput{Status: RenamePossible, Environment: environment}
+}
+
+// FindRename answers whether the environment can take the new name, and renames nothing.
+func (this *RenameEnvironmentUseCase) FindRename(ctx context.Context, input RenameEnvironmentByIDInput) RenameEnvironmentOutput {
+	output := this.FindEnvironment(ctx, input.ID)
+	if output.Status != RenamePossible {
+		return output
+	}
+
+	output.Status = this.newNameStatus(ctx, output.Environment, input.NewName)
+
+	return output
 }
 
 func (this *RenameEnvironmentUseCase) RenameByName(ctx context.Context, input RenameEnvironmentByNameInput) RenameEnvironmentOutput {
-	if validations.UnpaddedValue(input.OldName) != nil || validations.UnpaddedValue(input.NewName) != nil {
-		return RenameEnvironmentOutput{Status: EnvironmentInvalidInput}
-	}
-
 	environment, found := this.environmentRepository.FindByName(ctx, input.OldName)
 	if !found {
 		return RenameEnvironmentOutput{Status: EnvironmentNotFound}
@@ -58,28 +85,40 @@ func (this *RenameEnvironmentUseCase) RenameByName(ctx context.Context, input Re
 	return this.RenameByID(ctx, RenameEnvironmentByIDInput{ID: environment.ID, NewName: input.NewName})
 }
 
-func (this *RenameEnvironmentUseCase) FindEnvironment(ctx context.Context, id int64) FindEnvironmentOutput {
-	environment, found := this.environmentRepository.FindByID(ctx, id)
-	if !found {
-		return FindEnvironmentOutput{Status: EnvironmentNotFound}
+func (this *RenameEnvironmentUseCase) RenameByID(ctx context.Context, input RenameEnvironmentByIDInput) RenameEnvironmentOutput {
+	output := this.FindRename(ctx, input)
+	if output.Status != RenamePossible {
+		return output
 	}
 
-	return FindEnvironmentOutput{Status: EnvironmentFound, Environment: environment}
+	switch this.environmentRepository.Rename(ctx, output.Environment, input.NewName) {
+	case repository.RenameEnvironmentNotFound:
+		return RenameEnvironmentOutput{Status: EnvironmentNotFound}
+	case repository.RenameEnvironmentInUse:
+		// Something was deployed there after the question, so the question is asked again.
+		return this.RenameByID(ctx, input)
+	case repository.RenameEnvironmentNameTaken:
+		output.Status = NewNameTaken
+		return output
+	}
+
+	output.Status = EnvironmentRenamed
+
+	return output
 }
 
-func (this *RenameEnvironmentUseCase) RenameByID(ctx context.Context, input RenameEnvironmentByIDInput) RenameEnvironmentOutput {
-	if validations.UnpaddedValue(input.NewName) != nil {
-		return RenameEnvironmentOutput{Status: EnvironmentInvalidInput}
+func (this *RenameEnvironmentUseCase) newNameStatus(ctx context.Context, environment *model.Environment, newName string) RenameEnvironmentStatus {
+	if newName == environment.Name {
+		return NewNameIsCurrent
 	}
 
-	found, conflict := this.environmentRepository.RenameByID(ctx, input.ID, input.NewName)
-	if conflict {
-		return RenameEnvironmentOutput{Status: EnvironmentAlreadyExists}
+	if validations.UnpaddedValue(newName) != nil {
+		return NewNameInvalid
 	}
 
-	if !found {
-		return RenameEnvironmentOutput{Status: EnvironmentNotFound}
+	if _, taken := this.environmentRepository.FindByName(ctx, newName); taken {
+		return NewNameTaken
 	}
 
-	return RenameEnvironmentOutput{Status: EnvironmentRenamed}
+	return RenamePossible
 }

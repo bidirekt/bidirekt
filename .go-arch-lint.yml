@@ -14,6 +14,7 @@ components:
   feature_create_participant: { in: internal/features/create_participant }
   feature_deactivate_user:    { in: internal/features/deactivate_user }
   feature_decommission_participant: { in: internal/features/decommission_participant }
+  feature_delete_environment: { in: internal/features/delete_environment }
   feature_delete_participant: { in: internal/features/delete_participant }
   feature_edit_user:          { in: internal/features/edit_user }
   feature_generate_link:      { in: internal/features/generate_link }
@@ -70,6 +71,7 @@ components:
   components_breakreport:   { in: internal/components/breakreport }
   components_breakreport_protocols_rest: { in: internal/components/breakreport/protocols/rest }
   components_breakreport_protocols_graphql: { in: internal/components/breakreport/protocols/graphql }
+  components_environmentusage: { in: internal/components/environmentusage }
   components_pages:         { in: internal/components/pages }
   components_participantusage: { in: internal/components/participantusage }
   components_respond:       { in: internal/components/respond }
@@ -147,6 +149,7 @@ deps:
       - feature_create_participant
       - feature_deactivate_user
       - feature_decommission_participant
+      - feature_delete_environment
       - feature_delete_participant
       - feature_edit_user
       - feature_generate_link
@@ -212,6 +215,9 @@ deps:
   feature_decommission_participant:
     mayDependOn: [contracts, components, components_access, components_pages, components_participantusage, components_respond, components_sessions, repository, model, validations]
     canUse: [fiber, guregu_null]
+  feature_delete_environment:
+    mayDependOn: [components, components_access, components_environmentusage, components_pages, components_respond, components_sessions, repository, model]
+    canUse: [fiber]
   feature_delete_participant:
     mayDependOn: [contracts, components, components_access, components_pages, components_participantusage, components_respond, components_sessions, repository, model, validations]
     canUse: [fiber]
@@ -267,7 +273,7 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]
     canUse: [fiber]
   feature_rename_environment:
-    mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]
+    mayDependOn: [components, components_access, components_environmentusage, components_pages, components_respond, components_sessions, repository, model, validations]
     canUse: [fiber]
   feature_revoke_api_key:
     mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model]
@@ -385,6 +391,8 @@ deps:
     canUse: [pgx, openbao]
   components_onetimelinks:
     mayDependOn: [components_tokens, model]
+  components_environmentusage:
+    mayDependOn: [components_pages, model]
   components_participantusage:
     mayDependOn: [components_pages, model]
   components_passwords:
@@ -440,6 +448,7 @@ deps:
       - components_breakreport_protocols_graphql
       - components_config
       - components_database
+      - components_environmentusage
       - components_onetimelinks
       - components_pages
       - components_participantusage

@@ -14,6 +14,7 @@ import (
 const (
 	showOverviewReaderEmail    = "reader@x.com"
 	showOverviewReaderPassword = "reader-correct-horse-battery"
+	showOverviewOnlyHistory    = `<p class="sub">This broker has history. <a href="/activity">See it in Activity</a></p>`
 )
 
 const showOverviewAPIContract = `contract: bidirekt
@@ -336,6 +337,32 @@ func (this *IntegrationSuite) TestShowOverview_EmptyBrokerShowsTheCliStepsInOrde
 	this.NotContains(body, `class="headline`)
 	this.NotContains(body, `class="flow"`)
 	this.NotContains(body, `See all activity`)
+	this.NotContains(body, `has history`)
+}
+
+func (this *IntegrationSuite) TestShowOverview_OnceTheLastEnvironmentOrTheLastParticipantIsDeletedItKeepsTheStepsAndSaysThereIsHistory() {
+	for name, deletion := range map[string]struct{ path, body string }{
+		"the last environment": {"/api/delete-environment", `{"id":1}`},
+		"the last participant": {"/api/delete-participant", `{"participant":"petstore_api"}`},
+	} {
+		this.Run(name, func() {
+			this.SetupTest()
+			this.createForShowOverview([]string{"production"}, []string{"petstore_api"})
+			admin := this.signInToApi(suiteAdminEmail, suiteAdminSecret)
+			status, _, response := this.postWithToken(deletion.path, admin, deletion.body)
+			this.Require().Equal(http.StatusOK, status, response)
+
+			_, _, body := this.getPage("/", this.signInAsAdmin())
+
+			this.Contains(body, showOverviewOnlyHistory)
+			this.NotContains(body, `no data yet`)
+			this.Contains(body, `class="steps"`)
+			this.Contains(body, `<code class="cmd">bidirekt create-participant</code>`)
+			status, response = this.get("/api/show-overview")
+			this.Equal(http.StatusOK, status)
+			this.Contains(response, `"empty":true,"hasHistory":true,`)
+		})
+	}
 }
 
 func (this *IntegrationSuite) TestShowOverview_BrokerWithoutEnvironmentsIsEmptyAndReadSeesNoCreateButtons() {
@@ -346,7 +373,8 @@ func (this *IntegrationSuite) TestShowOverview_BrokerWithoutEnvironmentsIsEmptyA
 	status, _, body := this.getPage("/", this.signInAsUser(showOverviewReaderEmail, showOverviewReaderPassword))
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<p class="sub">This broker has no data yet.</p>`)
+	this.Contains(body, showOverviewOnlyHistory)
+	this.NotContains(body, `no data yet`)
 	this.Contains(body, `<div><b>1</b><span>participant · 0 never published</span></div>`)
 	this.Contains(body, `<div><b>1</b><span>version published</span></div>`)
 	this.Contains(body, `<code class="cmd">bidirekt create-environment</code>`)

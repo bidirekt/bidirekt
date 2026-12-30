@@ -2,242 +2,242 @@ package integration_test
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"net/url"
-	"strconv"
+	"regexp"
+	"strings"
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
 const (
-	renameEnvironmentUiReaderEmail     = "rename-environment-reader@x.com"
-	renameEnvironmentUiReaderPassword  = "rename-environment-reader-correct-horse"
-	renameEnvironmentUiInvalidInput    = "Environment invalid input"
-	renameEnvironmentUiAlreadyExists   = "Environment already exists"
-	renameEnvironmentUiRenamed         = "environment renamed"
-	renameEnvironmentUiNoAccess        = "<h1>You don&#39;t have access</h1>"
-	renameEnvironmentUiNotFound        = "<h1>Not Found</h1>"
-	renameEnvironmentUiNameFieldError  = `<p class="err" id="name-err"><svg`
-	renameEnvironmentUiNameInvalidMark = `aria-invalid="true" aria-describedby="name-err"`
-	renameEnvironmentUiWarnIcon        = `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 1.8l6.5 11.7h-13z"/><path d="M8 6.5v3M8 11.6v.01"/></svg>`
+	renameEnvironmentUiPath           = "/environments/1/rename"
+	renameEnvironmentUiConfirm        = renameEnvironmentUiPath + "/confirm"
+	renameEnvironmentUiStepOne        = `<form class="sheet formcard confirm" method="post" action="` + renameEnvironmentUiConfirm + `">`
+	renameEnvironmentUiStepTwo        = `<form class="sheet formcard confirm" method="post" action="` + renameEnvironmentUiPath + `">`
+	renameEnvironmentUiButton         = `<a class="btn" href="` + renameEnvironmentUiPath + `">Rename</a>`
+	renameEnvironmentUiReaderEmail    = "rename-environment-reader@x.com"
+	renameEnvironmentUiReaderPassword = "rename-environment-reader-correct-horse"
+	renameEnvironmentUiNoAccess       = "<h1>You don&#39;t have access</h1>"
+	renameEnvironmentUiNotFound       = "<h1>Not Found</h1>"
+	renameEnvironmentUiContract       = `contract: bidirekt
+provides:
+  rest:
+    /pay:
+      get:
+        responses:
+          200: ~
+`
 )
 
-func (this *IntegrationSuite) renameEnvironmentUiCreate(name string) (id int64) {
-	status, response := this.post("/api/environments", `{"environment":"`+name+`"}`)
-	this.Require().Equal(http.StatusOK, status, response)
+var (
+	renameEnvironmentUiContent = regexp.MustCompile(`(?s)<div class="head">.*</main>`)
+	renameEnvironmentUiTag     = regexp.MustCompile(`<[^>]*>`)
+)
 
-	environment, found := repository.NewEnvironmentRepository(this.Components.Databases).FindByName(context.Background(), name)
-	this.Require().True(found)
+// renameEnvironmentUiTexts reads the title of the page and every line of text below it, as a person sees them.
+func (this *IntegrationSuite) renameEnvironmentUiTexts(page string) []string {
+	content := strings.ReplaceAll(renameEnvironmentUiContent.FindString(page), "</button>", "\n")
+	this.Require().NotEmpty(content, page)
 
-	return environment.ID
-}
-
-func (this *IntegrationSuite) renameEnvironmentUiWriter() (sessionCookie, csrfToken string) {
-	sessionCookie = this.signInAsUser(suiteWriterEmail, suiteWriterPassword)
-	_, _, page := this.getPage("/environments", sessionCookie)
-
-	return sessionCookie, this.csrfTokenFrom(page)
-}
-
-func (this *IntegrationSuite) renameEnvironmentUiReader() (sessionCookie, csrfToken string) {
-	this.createActiveUser(renameEnvironmentUiReaderEmail, model.PermissionRead, renameEnvironmentUiReaderPassword)
-	sessionCookie = this.signInAsUser(renameEnvironmentUiReaderEmail, renameEnvironmentUiReaderPassword)
-	_, _, page := this.getPage("/environments", sessionCookie)
-
-	return sessionCookie, this.csrfTokenFrom(page)
-}
-
-func (this *IntegrationSuite) renameEnvironmentUiPost(id int64, newName string) (status int, header http.Header, body string) {
-	sessionCookie, csrfToken := this.renameEnvironmentUiWriter()
-
-	return this.postForm(renameEnvironmentUiPath(id), sessionCookie, csrfToken, url.Values{"name": {newName}})
-}
-
-func (this *IntegrationSuite) renameEnvironmentUiNameOf(id int64) string {
-	environment, found := repository.NewEnvironmentRepository(this.Components.Databases).FindByID(context.Background(), id)
-	this.Require().True(found)
-
-	return environment.Name
-}
-
-func renameEnvironmentUiPath(id int64) string {
-	return "/environments/" + strconv.FormatInt(id, 10) + "/rename"
-}
-
-func (this *IntegrationSuite) TestRenameEnvironmentUi_FormIsPrefilledWithTheCurrentNameAndWarnsTheCI() {
-	productionID := this.renameEnvironmentUiCreate("production")
-	productionPath := "/environments/" + strconv.FormatInt(productionID, 10)
-	sessionCookie, _ := this.renameEnvironmentUiWriter()
-
-	status, header, body := this.getPage(renameEnvironmentUiPath(productionID), sessionCookie)
-
-	this.Require().Equal(http.StatusOK, status, body)
-	this.Equal("text/html; charset=utf-8", header.Get("Content-Type"))
-	this.Equal("no-store", header.Get("Cache-Control"))
-	this.Contains(body, `<a href="`+productionPath+`">production</a>`)
-	this.Contains(body, "<h1>Rename production</h1>")
-	this.Contains(body, `<form class="sheet formcard" method="post" action="`+productionPath+`/rename">`)
-	this.Contains(body, `name="name" type="text" autocomplete="off" value="production" required autofocus>`)
-	this.Contains(body, `<div class="warn" role="note">`+renameEnvironmentUiWarnIcon+`<span><b>Pipelines use this name.</b> Until they are updated, any pipeline still using <span class="mono">production</span> gets <code>environment not found</code>. Deployments and checks stay attached to the environment.</span></div>`)
-	this.Contains(body, `<button type="submit" class="btn primary">Rename</button><a class="btn" href="`+productionPath+`">Cancel</a>`)
-	this.NotContains(body, `aria-invalid`)
-}
-
-func (this *IntegrationSuite) TestRenameEnvironmentUi_RenamesAndRedirectsToTheEnvironmentWithTheSessionMessage() {
-	productionID := this.renameEnvironmentUiCreate("production")
-	productionPath := "/environments/" + strconv.FormatInt(productionID, 10)
-	sessionCookie, csrfToken := this.renameEnvironmentUiWriter()
-
-	status, header, body := this.postForm(renameEnvironmentUiPath(productionID), sessionCookie, csrfToken, url.Values{"name": {"prod"}})
-
-	this.Require().Equal(http.StatusSeeOther, status, body)
-	this.Equal(productionPath, header.Get("Location"))
-	this.Equal("prod", this.renameEnvironmentUiNameOf(productionID))
-	this.Equal(1, this.countRows("environments"))
-
-	_, _, landed := this.getPage(productionPath, sessionCookie)
-	this.Contains(landed, `<div class="flash" role="status">`)
-	this.Contains(landed, "<span>"+renameEnvironmentUiRenamed+"</span>")
-	this.Contains(landed, `<h1 class="name">prod</h1>`)
-
-	_, _, reloaded := this.getPage(productionPath, sessionCookie)
-	this.NotContains(reloaded, renameEnvironmentUiRenamed)
-}
-
-func (this *IntegrationSuite) TestRenameEnvironmentUi_TheSameNameIsASuccess() {
-	productionID := this.renameEnvironmentUiCreate("production")
-
-	status, header, body := this.renameEnvironmentUiPost(productionID, "production")
-
-	this.Require().Equal(http.StatusSeeOther, status, body)
-	this.Equal("/environments/"+strconv.FormatInt(productionID, 10), header.Get("Location"))
-	this.Equal("production", this.renameEnvironmentUiNameOf(productionID))
-}
-
-func (this *IntegrationSuite) TestRenameEnvironmentUi_APaddedNameIsAFieldErrorKeepingTheValue() {
-	productionID := this.renameEnvironmentUiCreate("production")
-
-	status, header, body := this.renameEnvironmentUiPost(productionID, " prod")
-
-	this.Require().Equal(http.StatusBadRequest, status, body)
-	this.Equal("no-store", header.Get("Cache-Control"))
-	this.Contains(body, "<h1>Rename production</h1>")
-	this.Contains(body, `value=" prod" required autofocus `+renameEnvironmentUiNameInvalidMark)
-	this.Contains(body, renameEnvironmentUiNameFieldError)
-	this.Contains(body, "<span>"+renameEnvironmentUiInvalidInput+"</span>")
-	this.Equal("production", this.renameEnvironmentUiNameOf(productionID))
-}
-
-func (this *IntegrationSuite) TestRenameEnvironmentUi_AnEmptyNameIsAFieldError() {
-	productionID := this.renameEnvironmentUiCreate("production")
-
-	status, _, body := this.renameEnvironmentUiPost(productionID, "")
-
-	this.Require().Equal(http.StatusBadRequest, status, body)
-	this.Contains(body, `value="" required autofocus `+renameEnvironmentUiNameInvalidMark)
-	this.Contains(body, "<span>"+renameEnvironmentUiInvalidInput+"</span>")
-	this.Equal("production", this.renameEnvironmentUiNameOf(productionID))
-}
-
-func (this *IntegrationSuite) TestRenameEnvironmentUi_ATakenNameIsAFieldConflictKeepingTheValue() {
-	productionID := this.renameEnvironmentUiCreate("production")
-	this.renameEnvironmentUiCreate("staging")
-
-	status, header, body := this.renameEnvironmentUiPost(productionID, "staging")
-
-	this.Require().Equal(http.StatusConflict, status, body)
-	this.Equal("no-store", header.Get("Cache-Control"))
-	this.Contains(body, `value="staging" required autofocus `+renameEnvironmentUiNameInvalidMark)
-	this.Contains(body, renameEnvironmentUiNameFieldError)
-	this.Contains(body, "<span>"+renameEnvironmentUiAlreadyExists+"</span>")
-	this.Equal("production", this.renameEnvironmentUiNameOf(productionID))
-}
-
-func (this *IntegrationSuite) TestRenameEnvironmentUi_AnUnknownIdIsNotFound() {
-	sessionCookie, csrfToken := this.renameEnvironmentUiWriter()
-
-	_, _, unknown := this.getPage("/environments/999999/rename", sessionCookie)
-	this.Contains(unknown, "<h1>No environment with ID 999999</h1>")
-	postStatus, _, postBody := this.postForm("/environments/999999/rename", sessionCookie, csrfToken, url.Values{"name": {"prod"}})
-	this.Equal(http.StatusNotFound, postStatus)
-	this.Contains(postBody, renameEnvironmentUiNotFound)
-
-	for _, path := range []string{"/environments/01/rename", "/environments/0/rename", "/environments/abc/rename"} {
-		getStatus, _, getBody := this.getPage(path, sessionCookie)
-		postStatus, _, postBody := this.postForm(path, sessionCookie, csrfToken, url.Values{"name": {"prod"}})
-
-		this.Equal(http.StatusNotFound, getStatus, path)
-		this.Contains(getBody, renameEnvironmentUiNotFound, path)
-		this.Equal(http.StatusNotFound, postStatus, path)
-		this.Contains(postBody, renameEnvironmentUiNotFound, path)
+	var texts []string
+	for line := range strings.Lines(content) {
+		if text := strings.TrimSpace(html.UnescapeString(renameEnvironmentUiTag.ReplaceAllString(line, ""))); text != "" {
+			texts = append(texts, text)
+		}
 	}
-	this.Zero(this.countRows("environments"))
+
+	return texts
 }
 
-func (this *IntegrationSuite) TestRenameEnvironmentUi_RenameByIDOfAnIdGoneInBetweenIsNotFound() {
-	productionID := this.renameEnvironmentUiCreate("production")
-	_, err := this.Pool.Exec(context.Background(), `DELETE FROM environments WHERE id = $1`, productionID)
-	this.Require().NoError(err)
-
-	found, conflict := repository.NewEnvironmentRepository(this.Components.Databases).RenameByID(context.Background(), productionID, "prod")
-
-	this.False(found)
-	this.False(conflict)
-	this.Zero(this.countRows("environments"))
+func (this *IntegrationSuite) renameEnvironmentUiPost(path, body string) {
+	status, response := this.post(path, body)
+	this.Require().Equal(http.StatusOK, status, response)
 }
 
-func (this *IntegrationSuite) TestRenameEnvironmentUi_RenameByIDOntoATakenNameIsAFoundConflict() {
-	productionID := this.renameEnvironmentUiCreate("production")
-	this.renameEnvironmentUiCreate("staging")
-
-	found, conflict := repository.NewEnvironmentRepository(this.Components.Databases).RenameByID(context.Background(), productionID, "staging")
-
-	this.True(found)
-	this.True(conflict)
-	this.Equal("production", this.renameEnvironmentUiNameOf(productionID))
+func (this *IntegrationSuite) renameEnvironmentUiCreate(names ...string) {
+	for _, name := range names {
+		this.renameEnvironmentUiPost("/api/environments", `{"environment":"`+name+`"}`)
+	}
 }
 
-func (this *IntegrationSuite) TestRenameEnvironmentUi_AReadUserIsForbiddenOnGetAndPost() {
-	productionID := this.renameEnvironmentUiCreate("production")
-	sessionCookie, csrfToken := this.renameEnvironmentUiReader()
+func (this *IntegrationSuite) renameEnvironmentUiDeploy(participant string) {
+	this.renameEnvironmentUiPost("/api/participants", `{"participant":"`+participant+`"}`)
+	this.renameEnvironmentUiPost("/api/contracts", this.publishBody(participant, "1.0.0", contractFragment{"contract.yaml", renameEnvironmentUiContract}))
+	this.renameEnvironmentUiPost("/api/deployments", `{"participant":"`+participant+`","version":"1.0.0","environment":"production"}`)
+}
 
-	getStatus, _, getBody := this.getPage(renameEnvironmentUiPath(productionID), sessionCookie)
-	postStatus, _, postBody := this.postForm(renameEnvironmentUiPath(productionID), sessionCookie, csrfToken, url.Values{"name": {"prod"}})
+func (this *IntegrationSuite) renameEnvironmentUiSubmit(path, cookie, newName string) (status int, header http.Header, page string) {
+	_, _, environments := this.getPage("/environments", cookie)
 
-	this.Equal(http.StatusForbidden, getStatus)
-	this.Contains(getBody, renameEnvironmentUiNoAccess)
-	this.Equal(http.StatusForbidden, postStatus)
-	this.Contains(postBody, renameEnvironmentUiNoAccess)
-	this.Equal("production", this.renameEnvironmentUiNameOf(productionID))
+	return this.postForm(path, cookie, this.csrfTokenFrom(environments), url.Values{"name": {newName}})
+}
+
+func (this *IntegrationSuite) renameEnvironmentUiNames() []string {
+	return repository.NewEnvironmentRepository(this.Components.Databases).ListNames(context.Background())
+}
+
+func (this *IntegrationSuite) TestRenameEnvironmentUi_OnlyTheSecondStepRenames() {
+	this.renameEnvironmentUiCreate("production")
+	cookie := this.signInAsAdmin()
+
+	status, header, page := this.getPage(renameEnvironmentUiPath, cookie)
+	this.Require().Equal(http.StatusOK, status, page)
+	this.Equal("no-store", header.Get("Cache-Control"))
+	this.Contains(page, renameEnvironmentUiStepOne)
+	this.Contains(page, `<a href="/environments/1">production</a>`)
+	this.NotContains(page, "aria-invalid")
+	this.Equal([]string{"Rename production", "New name", "Shown exactly as written.", "Continue", "Cancel"}, this.renameEnvironmentUiTexts(page))
+
+	status, _, page = this.renameEnvironmentUiSubmit(renameEnvironmentUiConfirm, cookie, "prod")
+	this.Require().Equal(http.StatusOK, status, page)
+	this.Contains(page, renameEnvironmentUiStepTwo)
+	this.Contains(page, `<input type="hidden" name="name" value="prod">`)
+	this.Contains(page, "<title>Rename production to prod? · Bidirekt</title>")
+	this.Equal([]string{
+		"Rename production to prod?",
+		"Pipelines that use production get environment not found until they are updated.",
+		"Its old deployments and checks keep the name production in the history.",
+		"Rename",
+		"Cancel",
+	}, this.renameEnvironmentUiTexts(page))
+	this.Equal([]string{"production"}, this.renameEnvironmentUiNames())
+	this.Equal(0, this.countRows("registry_changes"))
+
+	status, header, page = this.renameEnvironmentUiSubmit(renameEnvironmentUiPath, cookie, "prod")
+	this.Require().Equal(http.StatusSeeOther, status, page)
+	this.Equal("/environments/1", header.Get("Location"))
+	this.Equal([]string{"prod"}, this.renameEnvironmentUiNames())
+	_, _, page = this.getPage("/environments/1", cookie)
+	this.Contains(page, `<span>environment renamed: prod</span>`)
+	this.Contains(page, `<h1 class="name">prod</h1>`)
+	_, _, page = this.getPage("/activity?type=changes", cookie)
+	this.Contains(page, `<a class="badge env" href="/environments/1">production</a>`)
+	this.Contains(page, `new name: <span class="name">prod</span>`)
+}
+
+func (this *IntegrationSuite) TestRenameEnvironmentUi_ARefusedNameGoesBackToTheFirstStepAtEitherStep() {
+	this.renameEnvironmentUiCreate("production", "staging")
+	cookie := this.signInAsAdmin()
+
+	for _, path := range []string{renameEnvironmentUiConfirm, renameEnvironmentUiPath} {
+		for _, refused := range []struct {
+			newName string
+			status  int
+			message string
+		}{
+			{"", http.StatusBadRequest, "Environment invalid input"},
+			{" prod", http.StatusBadRequest, "Environment invalid input"},
+			{"production", http.StatusBadRequest, "New name is the current name"},
+			{"staging", http.StatusConflict, "Environment already exists"},
+		} {
+			this.Run(path+" "+refused.newName, func() {
+				status, _, page := this.renameEnvironmentUiSubmit(path, cookie, refused.newName)
+
+				this.Equal(refused.status, status)
+				this.Contains(page, renameEnvironmentUiStepOne)
+				this.Contains(page, `value="`+refused.newName+`" required autofocus aria-invalid="true" aria-describedby="name-err">`)
+				this.Equal([]string{"Rename production", "New name", refused.message, "Continue", "Cancel"}, this.renameEnvironmentUiTexts(page))
+			})
+		}
+	}
+
+	this.Equal([]string{"production", "staging"}, this.renameEnvironmentUiNames())
+	this.Equal(0, this.countRows("registry_changes"))
+}
+
+func (this *IntegrationSuite) TestRenameEnvironmentUi_WhileParticipantsRunThereItListsThemAndHasNoForm() {
+	this.renameEnvironmentUiCreate("production")
+	this.renameEnvironmentUiDeploy("pay")
+	this.renameEnvironmentUiDeploy("orders")
+	cookie := this.signInAsAdmin()
+	shown := func(status int, page string, expectedStatus int) {
+		this.Equal(expectedStatus, status)
+		this.NotContains(page, renameEnvironmentUiStepOne)
+		this.NotContains(page, renameEnvironmentUiStepTwo)
+		this.Contains(page, `<li><a class="name" href="/participants/pay">pay</a> <a class="ver" href="/participants/pay/versions/1.0.0">1.0.0</a> <a class="btn sm danger" href="/participants/pay/environments/1/decommission">Decommission</a></li>`)
+		this.Equal([]string{
+			"production can't be renamed",
+			"These participants still run here. Decommission each of them here first:",
+			"orders 1.0.0 Decommission",
+			"pay 1.0.0 Decommission",
+			"Back to production",
+		}, this.renameEnvironmentUiTexts(page))
+	}
+
+	status, _, page := this.getPage(renameEnvironmentUiPath, cookie)
+	shown(status, page, http.StatusOK)
+	for _, path := range []string{renameEnvironmentUiConfirm, renameEnvironmentUiPath} {
+		status, _, page = this.renameEnvironmentUiSubmit(path, cookie, "prod")
+		shown(status, page, http.StatusConflict)
+	}
+	this.Equal([]string{"production"}, this.renameEnvironmentUiNames())
+	this.Equal(0, this.countRows("registry_changes"))
+}
+
+func (this *IntegrationSuite) TestRenameEnvironmentUi_AnUnknownEnvironmentIsNotFoundAtEveryStep() {
+	cookie := this.signInAsAdmin()
+
+	for id, message := range map[string]string{
+		"999999": "<h1>No environment with ID 999999</h1>",
+		"01":     renameEnvironmentUiNotFound,
+		"0":      renameEnvironmentUiNotFound,
+		"abc":    renameEnvironmentUiNotFound,
+	} {
+		path := "/environments/" + id + "/rename"
+		status, _, page := this.getPage(path, cookie)
+		this.Equal(http.StatusNotFound, status, path)
+		this.Contains(page, message, path)
+		for _, submitted := range []string{path + "/confirm", path} {
+			status, _, page = this.renameEnvironmentUiSubmit(submitted, cookie, "prod")
+			this.Equal(http.StatusNotFound, status, submitted)
+			this.Contains(page, message, submitted)
+		}
+	}
+}
+
+func (this *IntegrationSuite) TestRenameEnvironmentUi_OnlyTheAdminSeesTheButtonAndThePages() {
+	this.renameEnvironmentUiCreate("production")
+	this.createActiveUser(renameEnvironmentUiReaderEmail, model.PermissionRead, renameEnvironmentUiReaderPassword)
+	tabs := []string{"/environments/1", "/environments/1/deployments", "/environments/1/checks"}
+
+	for name, cookie := range map[string]string{
+		"a writer": this.signInAsUser(suiteWriterEmail, suiteWriterPassword),
+		"a reader": this.signInAsUser(renameEnvironmentUiReaderEmail, renameEnvironmentUiReaderPassword),
+	} {
+		this.Run(name, func() {
+			for _, tab := range tabs {
+				status, _, page := this.getPage(tab, cookie)
+				this.Equal(http.StatusOK, status, tab)
+				this.NotContains(page, "Rename", tab)
+			}
+
+			status, _, page := this.getPage(renameEnvironmentUiPath, cookie)
+			this.Equal(http.StatusForbidden, status)
+			this.Contains(page, renameEnvironmentUiNoAccess)
+			for _, path := range []string{renameEnvironmentUiConfirm, renameEnvironmentUiPath} {
+				status, _, page = this.renameEnvironmentUiSubmit(path, cookie, "prod")
+				this.Equal(http.StatusForbidden, status, path)
+				this.Contains(page, renameEnvironmentUiNoAccess, path)
+			}
+		})
+	}
+
+	admin := this.signInAsAdmin()
+	for _, tab := range tabs {
+		_, _, page := this.getPage(tab, admin)
+		this.Contains(page, renameEnvironmentUiButton, tab)
+	}
+	this.Equal([]string{"production"}, this.renameEnvironmentUiNames())
 }
 
 func (this *IntegrationSuite) TestRenameEnvironmentUi_SignedOutIsRedirectedToSignIn() {
-	productionID := this.renameEnvironmentUiCreate("production")
+	this.renameEnvironmentUiCreate("production")
 
-	status, header, _ := this.getPage(renameEnvironmentUiPath(productionID), "")
+	status, header, _ := this.getPage(renameEnvironmentUiPath, "")
 
 	this.Equal(http.StatusSeeOther, status)
 	this.Equal("/sign-in?next=%2Fenvironments%2F1%2Frename", header.Get("Location"))
-}
-
-func (this *IntegrationSuite) TestRenameEnvironmentUi_TheEnvironmentPageOffersRenameToAWriter() {
-	productionID := this.renameEnvironmentUiCreate("production")
-	sessionCookie, _ := this.renameEnvironmentUiWriter()
-
-	status, _, body := this.getPage("/environments/"+strconv.FormatInt(productionID, 10), sessionCookie)
-
-	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<div class="acts"><a class="btn" href="`+renameEnvironmentUiPath(productionID)+`">Rename</a></div>`)
-}
-
-func (this *IntegrationSuite) TestRenameEnvironmentUi_TheEnvironmentPageHidesRenameFromAReadUser() {
-	productionID := this.renameEnvironmentUiCreate("production")
-	sessionCookie, _ := this.renameEnvironmentUiReader()
-
-	status, _, body := this.getPage("/environments/"+strconv.FormatInt(productionID, 10), sessionCookie)
-
-	this.Require().Equal(http.StatusOK, status, body)
-	this.NotContains(body, "Rename")
-	this.NotContains(body, renameEnvironmentUiPath(productionID))
 }

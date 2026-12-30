@@ -31,6 +31,9 @@ const (
 			AND strpos(p.name, $2) > 0
 		ORDER BY
 			p.name COLLATE "C"
+	`
+
+	listEnvironmentRunningPageQuery = listEnvironmentRunningQuery + `
 		LIMIT $3 OFFSET $4
 	`
 )
@@ -54,23 +57,39 @@ func (this *EnvironmentPageRepository) ListRunning(
 			panic(fmt.Errorf("error counting environment running participants: %w", err))
 		}
 
-		rows, err := tx.Query(ctx, listEnvironmentRunningQuery, environmentID, name, limit, offset)
+		rows, err := tx.Query(ctx, listEnvironmentRunningPageQuery, environmentID, name, limit, offset)
 		if err != nil {
 			panic(fmt.Errorf("error listing environment running participants: %w", err))
 		}
 
-		running, err = pgx.AppendRows(make([]model.RunningParticipant, 0), rows, func(row pgx.CollectableRow) (model.RunningParticipant, error) {
-			var participant model.RunningParticipant
-			err := row.Scan(&participant.Participant.ID, &participant.Participant.Name, &participant.Version, &participant.DeployedAt)
-
-			return participant, err
-		})
-		if err != nil {
-			panic(fmt.Errorf("error scanning environment running participants: %w", err))
-		}
+		running = collectRunningParticipants(rows)
 
 		return true
 	})
 
 	return running, total
+}
+
+// ListEveryRunning has everything that runs in the environment, without pages.
+func (this *EnvironmentPageRepository) ListEveryRunning(ctx context.Context, environmentID int64) []model.RunningParticipant {
+	rows, err := PoolOf(ctx, this.databases).Query(ctx, listEnvironmentRunningQuery, environmentID, "")
+	if err != nil {
+		panic(fmt.Errorf("error listing every environment running participant: %w", err))
+	}
+
+	return collectRunningParticipants(rows)
+}
+
+func collectRunningParticipants(rows pgx.Rows) []model.RunningParticipant {
+	running, err := pgx.AppendRows(make([]model.RunningParticipant, 0), rows, func(row pgx.CollectableRow) (model.RunningParticipant, error) {
+		var participant model.RunningParticipant
+		err := row.Scan(&participant.Participant.ID, &participant.Participant.Name, &participant.Version, &participant.DeployedAt)
+
+		return participant, err
+	})
+	if err != nil {
+		panic(fmt.Errorf("error scanning environment running participants: %w", err))
+	}
+
+	return running
 }

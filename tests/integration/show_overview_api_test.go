@@ -79,6 +79,7 @@ func (this *IntegrationSuite) TestShowOverviewApi_AnswersWhatThePageShowsToARead
 	this.JSONEq(`{
   "message": "overview shown",
   "empty": false,
+  "hasHistory": true,
   "numbers": {
     "participants": 3,
     "neverPublished": 1,
@@ -217,7 +218,7 @@ func (this *IntegrationSuite) TestShowOverviewApi_AnEmptyBrokerAnswersEmpty() {
 	status, body := this.showOverviewApiRead("/api/show-overview")
 
 	this.Equal(http.StatusOK, status)
-	this.JSONEq(`{"message":"overview shown","empty":true,"numbers":{"participants":0,"neverPublished":0,"environments":0,"versionsPublished":0,"checksThisMonth":0},"published":false,"stuck":0,"blocked":[],"flow":[],"days":[],"wouldBeBroken":0}`, body)
+	this.JSONEq(`{"message":"overview shown","empty":true,"hasHistory":false,"numbers":{"participants":0,"neverPublished":0,"environments":0,"versionsPublished":0,"checksThisMonth":0},"published":false,"stuck":0,"blocked":[],"flow":[],"days":[],"wouldBeBroken":0}`, body)
 }
 
 func (this *IntegrationSuite) TestShowOverviewApi_NeedsAToken() {

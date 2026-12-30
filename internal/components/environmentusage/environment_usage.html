@@ -1,0 +1,10 @@
+{{define "environment_usage"}}{{if .}}
+<section class="sheet formcard confirm">
+  <div class="sheet-head"><p>These participants still run here. Decommission each of them here first:</p></div>
+  <ul class="list">
+    {{range .}}
+    <li><a class="name" href="{{.ParticipantURL}}">{{.Participant}}</a> {{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Version}}</a>{{else}}<span class="ver">{{.Version}}</span>{{end}} <a class="btn sm danger" href="{{.DecommissionURL}}">Decommission</a></li>
+    {{end}}
+  </ul>
+</section>
+{{end}}{{end}}

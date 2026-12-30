@@ -6,5 +6,6 @@ const (
 	DeploymentInserted InsertDeploymentOutcome = iota
 	DeploymentAlreadyCurrent
 	DeploymentDecommissioned
+	DeploymentEnvironmentNotFound
 	DeploymentDecommissionedInEnvironment
 )

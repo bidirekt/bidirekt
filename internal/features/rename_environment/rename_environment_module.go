@@ -6,14 +6,18 @@ import (
 )
 
 func RegisterAPI(kernel *components.Components) {
-	useCase := NewRenameEnvironmentUseCase(repository.NewEnvironmentRepository(kernel.Databases))
-	apiHandler := NewRenameEnvironmentApiHandler(useCase)
+	apiHandler := NewRenameEnvironmentApiHandler(newRenameEnvironmentUseCase(kernel))
+	kernel.Server.Get("/api/show-environment-rename", apiHandler.ShowRename)
 	kernel.Server.Post("/api/environments/rename", apiHandler.Handle)
 }
 
 func RegisterPages(kernel *components.Components) {
-	useCase := NewRenameEnvironmentUseCase(repository.NewEnvironmentRepository(kernel.Databases))
-	uiHandler := NewRenameEnvironmentUiHandler(useCase, kernel.SessionKeeper)
+	uiHandler := NewRenameEnvironmentUiHandler(newRenameEnvironmentUseCase(kernel), kernel.SessionKeeper)
 	kernel.Server.Get("/environments/:id/rename", uiHandler.ShowForm)
-	kernel.Server.Post("/environments/:id/rename", uiHandler.RenameEnvironment)
+	kernel.Server.Post("/environments/:id/rename/confirm", uiHandler.ShowConfirmation)
+	kernel.Server.Post("/environments/:id/rename", uiHandler.Handle)
+}
+
+func newRenameEnvironmentUseCase(kernel *components.Components) *RenameEnvironmentUseCase {
+	return NewRenameEnvironmentUseCase(repository.NewEnvironmentRepository(kernel.Databases), repository.NewEnvironmentPageRepository(kernel.Databases))
 }

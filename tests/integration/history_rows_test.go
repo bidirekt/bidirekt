@@ -69,6 +69,11 @@ func (this *IntegrationSuite) historyRowsPost(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
+func (this *IntegrationSuite) historyRowsPostWithToken(path, token, body string) {
+	status, _, response := this.postWithToken(path, token, body)
+	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
+}
+
 func (this *IntegrationSuite) historyRowsCreate(environments, participants []string) {
 	for _, environment := range environments {
 		this.historyRowsPost("/api/environments", `{"environment":"`+environment+`"}`)
@@ -93,10 +98,8 @@ func (this *IntegrationSuite) historyRowsCheck(participant, version, environment
 // historyRowsDeleteParticipant deletes a participant that runs only in the first environment.
 func (this *IntegrationSuite) historyRowsDeleteParticipant(participant string) {
 	token := this.signInToApi(suiteAdminEmail, suiteAdminSecret)
-	status, _, body := this.postWithToken("/api/decommission-participant", token, `{"participant":"`+participant+`","environmentId":1}`)
-	this.Require().Equal(http.StatusOK, status, body)
-	status, _, body = this.postWithToken("/api/delete-participant", token, `{"participant":"`+participant+`"}`)
-	this.Require().Equal(http.StatusOK, status, body)
+	this.historyRowsPostWithToken("/api/decommission-participant", token, `{"participant":"`+participant+`","environmentId":1}`)
+	this.historyRowsPostWithToken("/api/delete-participant", token, `{"participant":"`+participant+`"}`)
 }
 
 func (this *IntegrationSuite) historyRowsExec(statement string) {
@@ -128,7 +131,9 @@ func (this *IntegrationSuite) historyRowsPayInProd() {
 
 func (this *IntegrationSuite) TestHistoryRows_ARenamedEnvironmentKeepsTheNameOfTheDayAndLinksToItsPage() {
 	this.historyRowsPayInProd()
-	this.historyRowsPost("/api/environments/rename", `{"oldName":"prod","newName":"production"}`)
+	token := this.signInToApi(suiteAdminEmail, suiteAdminSecret)
+	this.historyRowsPostWithToken("/api/decommission-participant", token, `{"participant":"pay","environmentId":1}`)
+	this.historyRowsPostWithToken("/api/environments/rename", token, `{"oldName":"prod","newName":"production"}`)
 
 	cookie := this.signInAsAdmin()
 	for _, path := range []string{"/activity", "/participants/pay/checks", "/participants/pay/deployments"} {
