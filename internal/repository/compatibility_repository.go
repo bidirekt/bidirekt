@@ -91,13 +91,18 @@ func NewCompatibilityRepository(databases Databases) *CompatibilityRepository {
 	return &CompatibilityRepository{databases: databases}
 }
 
+// RecordCheck stores nothing when the environment was deleted or renamed since it was read: the check carries its name.
 func (this *CompatibilityRepository) RecordCheck(
 	ctx context.Context,
 	check *model.CompatibilityCheck,
 	results []model.CompatibilityCheckResult,
 	newVerdicts []model.CompatibilityVerdict,
-) {
+) (environmentFound bool) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		if name, exists := holdEnvironment(ctx, tx, check.Environment.ID.Int64); !exists || name != check.Environment.Name {
+			return false
+		}
+
 		this.insertCheck(ctx, tx, check)
 
 		for i := range newVerdicts {
@@ -109,8 +114,12 @@ func (this *CompatibilityRepository) RecordCheck(
 			this.insertCheckResult(ctx, tx, &results[i])
 		}
 
+		environmentFound = true
+
 		return true
 	})
+
+	return environmentFound
 }
 
 func (this *CompatibilityRepository) FindCheck(ctx context.Context, checkID int64) (*model.CompatibilityCheck, bool) {

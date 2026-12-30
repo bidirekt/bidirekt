@@ -6,7 +6,8 @@
 <div class="head">
   <div>
     <h1>Overview</h1>
-    <p class="sub">This broker has no data yet.</p>
+    {{if .HasHistory}}<p class="sub">This broker has history. <a href="/activity">See it in Activity</a></p>
+    {{- else}}<p class="sub">This broker has no data yet.</p>{{end}}
   </div>
 </div>
 <section class="sheet">

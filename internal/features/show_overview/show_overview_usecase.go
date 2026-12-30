@@ -41,6 +41,7 @@ type BlockedVersion struct {
 type ShowOverviewOutput struct {
 	Status        ShowOverviewStatus
 	Numbers       model.OverviewNumbers
+	HasHistory    bool
 	Published     bool
 	Stuck         int
 	Blocked       []BlockedVersion
@@ -71,7 +72,7 @@ func (this *ShowOverviewUseCase) Execute(ctx context.Context, input ShowOverview
 	firstDay := input.Now.UTC().Truncate(day).Add(-(chartDays - 1) * day)
 	overview := this.overviewRepository.Read(ctx, firstDay)
 	if overview.Numbers.Participants == 0 || overview.Numbers.Environments == 0 {
-		return ShowOverviewOutput{Status: BrokerEmpty, Numbers: overview.Numbers}
+		return ShowOverviewOutput{Status: BrokerEmpty, Numbers: overview.Numbers, HasHistory: overview.HasHistory}
 	}
 
 	states := this.versionStateRepository.ListNewestVersionStates(ctx)
@@ -114,6 +115,7 @@ func (this *ShowOverviewUseCase) Execute(ctx context.Context, input ShowOverview
 	return ShowOverviewOutput{
 		Status:        BrokerFilled,
 		Numbers:       overview.Numbers,
+		HasHistory:    overview.HasHistory,
 		Published:     len(states) > 0,
 		Stuck:         len(stuck),
 		Blocked:       blocked,

@@ -1,0 +1,18 @@
+{{define "title"}}{{template "confirm_rename_title" .Page}}{{end}}
+
+{{define "confirm_rename_title"}}Rename {{.Name}} to {{.NewName}}?{{end}}
+
+{{define "content"}}
+{{with .Page}}
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="/environments">environments</a><span aria-hidden="true">/</span><a href="{{.EnvironmentURL}}">{{.Name}}</a><span aria-hidden="true">/</span><span aria-current="page">rename</span></nav>
+<div class="head"><h1>{{template "confirm_rename_title" .}}</h1></div>
+<form class="sheet formcard confirm" method="post" action="{{.EnvironmentURL}}/rename">
+  <input type="hidden" name="name" value="{{.NewName}}">
+  <div class="form">
+    <p>Pipelines that use <span class="mono">{{.Name}}</span> get <code>environment not found</code> until they are updated.</p>
+    <p>Its old deployments and checks keep the name <span class="mono">{{.Name}}</span> in the history.</p>
+  </div>
+  <div class="form-foot"><button type="submit" class="btn primary">Rename</button><a class="btn" href="{{.EnvironmentURL}}">Cancel</a></div>
+</form>
+{{end}}
+{{end}}

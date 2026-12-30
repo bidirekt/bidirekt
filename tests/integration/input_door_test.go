@@ -121,7 +121,7 @@ func (this *IntegrationSuite) TestInputDoor_RefusesTextThatIsNotUTF8OrCarriesNUL
 			`{"environment":"a\u0000"}`, "environments"},
 		{"environment with NUL after an escaped backslash", "/api/environments", this.writerToken,
 			`{"environment":"a\\\u0000"}`, "environments"},
-		{"rename environment newName with NUL", "/api/environments/rename", this.writerToken,
+		{"rename environment newName with NUL", "/api/environments/rename", this.signInToApi(suiteAdminEmail, suiteAdminSecret),
 			`{"oldName":"production","newName":"a\u0000"}`, "environments"},
 		{"deployment version with NUL", "/api/deployments", this.writerToken,
 			`{"participant":"pets","version":"a\u0000","environment":"production"}`, "deployments"},

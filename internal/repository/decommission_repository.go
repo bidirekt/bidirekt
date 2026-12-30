@@ -27,6 +27,14 @@ const (
 		SELECT name FROM environments WHERE id = $1 FOR KEY SHARE
 	`
 
+	holdEnvironmentOfDecommissionQuery = `
+		SELECT 1
+		FROM environments e
+		JOIN decommissions d ON d.environment_id = e.id
+		WHERE d.id = $1 AND d.participant_id = $2
+		FOR KEY SHARE OF e
+	`
+
 	deleteCurrentDeploymentQuery = `
 		DELETE FROM current_deployments WHERE participant_id = $1 AND environment_id = $2
 	`
@@ -182,6 +190,11 @@ func (this *DecommissionRepository) Reactivate(ctx context.Context, participant 
 		if _, exists := lockParticipant(ctx, tx, participant.ID, participantForNoKeyUpdate); !exists {
 			outcome = ReactivationParticipantNotFound
 			return false
+		}
+
+		// A rename holds the environment and then its decommissions, so the environment goes first here too.
+		if _, err := tx.Exec(ctx, holdEnvironmentOfDecommissionQuery, decommissionID, participant.ID); err != nil {
+			panic(fmt.Errorf("error holding the environment of the decommission: %w", err))
 		}
 
 		change := registryChange{

@@ -56,7 +56,6 @@ func (this *IntegrationSuite) apiPermissionWriteRoutes() []apiPermissionRoute {
 		{http.MethodPost, "/api/deployments", `{"participant":"orders","version":"v1","environment":"production"}`},
 		{http.MethodPost, "/api/participants", `{"participant":"billing"}`},
 		{http.MethodPost, "/api/environments", `{"environment":"staging"}`},
-		{http.MethodPost, "/api/environments/rename", `{"oldName":"production","newName":"prod"}`},
 	}
 }
 

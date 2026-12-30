@@ -35,6 +35,9 @@ var apiAuthenticationRoutes = []apiAuthenticationRoute{
 	{http.MethodPost, "/api/participants"},
 	{http.MethodPost, "/api/environments"},
 	{http.MethodPost, "/api/environments/rename"},
+	{http.MethodGet, "/api/show-environment-rename"},
+	{http.MethodPost, "/api/delete-environment"},
+	{http.MethodGet, "/api/show-environment-deletion"},
 }
 
 func (this *IntegrationSuite) apiAuthenticationRequest(route apiAuthenticationRoute) *http.Request {

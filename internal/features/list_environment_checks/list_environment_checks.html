@@ -9,7 +9,7 @@
     <h1 class="name">{{$name}}</h1>
     <p class="sub">{{template "running" .Header.Running}} · {{if .Header.LastDeployedAt.Valid}}last deployment {{listTime .Header.LastDeployedAt.Time}}{{else}}nothing deployed yet{{end}}{{if .Blocked}} · <a href="{{.BlockedURL}}">{{.Blocked}} blocked from coming in</a>{{end}}</p>
   </div>
-  {{if $.CanWrite}}<div class="acts"><a class="btn" href="{{.EnvironmentURL}}/rename">Rename</a></div>{{end}}
+  {{if $.IsAdmin}}<div class="acts"><a class="btn" href="{{.EnvironmentURL}}/rename">Rename</a><a class="btn danger" href="{{.EnvironmentURL}}/delete">Delete environment</a></div>{{end}}
 </div>
 <div class="mx-bar">
   <nav class="tabs" aria-label="Environment">

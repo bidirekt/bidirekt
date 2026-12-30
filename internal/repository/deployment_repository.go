@@ -76,6 +76,12 @@ func (this *DeploymentRepository) Insert(ctx context.Context, d *model.Deploymen
 			return false
 		}
 
+		// The deployment carries the name, so one to an environment renamed since it was read is not recorded under the old one.
+		if name, exists := holdEnvironment(ctx, tx, d.Environment.ID.Int64); !exists || name != d.Environment.Name {
+			outcome = DeploymentEnvironmentNotFound
+			return false
+		}
+
 		if isDecommissionedIn(ctx, tx, d.Participant.ID.Int64, d.Environment.ID.Int64) {
 			outcome = DeploymentDecommissionedInEnvironment
 			return false

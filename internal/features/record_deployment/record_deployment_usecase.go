@@ -77,6 +77,8 @@ func (this *RecordDeploymentUseCase) Execute(ctx context.Context, input RecordDe
 	switch this.deploymentRepository.Insert(ctx, deployment) {
 	case repository.DeploymentDecommissioned:
 		return RecordDeploymentOutput{Status: ParticipantDecommissioned}
+	case repository.DeploymentEnvironmentNotFound:
+		return RecordDeploymentOutput{Status: EnvironmentNotFound}
 	case repository.DeploymentDecommissionedInEnvironment:
 		return RecordDeploymentOutput{Status: ParticipantDecommissionedInEnvironment}
 	case repository.DeploymentInserted:

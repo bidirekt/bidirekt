@@ -21,6 +21,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/features/create_participant"
 	"github.com/bidirekt/bidirekt/internal/features/deactivate_user"
 	"github.com/bidirekt/bidirekt/internal/features/decommission_participant"
+	"github.com/bidirekt/bidirekt/internal/features/delete_environment"
 	"github.com/bidirekt/bidirekt/internal/features/delete_participant"
 	"github.com/bidirekt/bidirekt/internal/features/edit_user"
 	"github.com/bidirekt/bidirekt/internal/features/generate_link"
@@ -237,6 +238,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 	can_i_deploy.Register(kernel, protocols, hooks)
 	record_deployment.Register(kernel)
 	rename_environment.RegisterAPI(kernel)
+	delete_environment.RegisterAPI(kernel)
 	move_environment.RegisterAPI(kernel)
 	list_participants.Register(kernel)
 	list_environments.Register(kernel)
@@ -295,6 +297,7 @@ func registerPages(
 	// registers /environments/new-environment, which must precede show_environment's /environments/:id
 	create_environment.RegisterPages(kernel)
 	rename_environment.RegisterPages(kernel)
+	delete_environment.RegisterPages(kernel)
 	move_environment.RegisterPages(kernel)
 	sign_in.RegisterPages(kernel, signInLimiter)
 	sign_out.RegisterPages(kernel)

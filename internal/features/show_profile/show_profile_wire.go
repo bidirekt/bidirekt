@@ -21,8 +21,8 @@ const (
 
 var permissionDescriptions = map[model.Permission]string{
 	model.PermissionRead:  "Sees every data screen and their own profile; runs can-i-deploy and validate.",
-	model.PermissionWrite: "Everything read does, plus publishing contracts, recording deployments, and creating participants and environments, and renaming environments.",
-	model.PermissionAdmin: "Everything write can do, plus managing users and deleting participants. The only admin of this broker.",
+	model.PermissionWrite: "Everything read does, plus publishing contracts, recording deployments, and creating participants and environments.",
+	model.PermissionAdmin: "Everything write can do, plus managing users, decommissioning participants, and renaming and deleting participants and environments. The only admin of this broker.",
 }
 
 type ShowProfilePage struct {

@@ -16,7 +16,11 @@ const (
 			(SELECT COUNT(*) FROM participants p LEFT JOIN latest_contract_versions l ON l.participant_id = p.id WHERE l.participant_id IS NULL),
 			(SELECT COUNT(*) FROM environments),
 			(SELECT COUNT(*) FROM contract_versions WHERE participant_id IS NOT NULL),
-			(SELECT COUNT(*) FROM compatibility_checks WHERE created_at >= date_trunc('month', now(), 'UTC'))
+			(SELECT COUNT(*) FROM compatibility_checks WHERE created_at >= date_trunc('month', now(), 'UTC')),
+			EXISTS (SELECT 1 FROM contract_versions)
+				OR EXISTS (SELECT 1 FROM deployments)
+				OR EXISTS (SELECT 1 FROM compatibility_checks)
+				OR EXISTS (SELECT 1 FROM registry_changes)
 	`
 
 	listOverviewEnvironmentsQuery = `
@@ -75,6 +79,7 @@ func (this *OverviewRepository) Read(ctx context.Context, since time.Time) (over
 			&overview.Numbers.Environments,
 			&overview.Numbers.VersionsPublished,
 			&overview.Numbers.ChecksThisMonth,
+			&overview.HasHistory,
 		)
 		if err != nil {
 			panic(fmt.Errorf("error counting overview numbers: %w", err))

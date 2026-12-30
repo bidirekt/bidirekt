@@ -11,7 +11,9 @@ type OverviewNumbers struct {
 }
 
 type Overview struct {
-	Numbers      OverviewNumbers
+	Numbers OverviewNumbers
+	// HasHistory is whether Activity has anything to show.
+	HasHistory   bool
 	Environments []OverviewEnvironment
 	Days         []OverviewDay
 }
