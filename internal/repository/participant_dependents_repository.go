@@ -17,7 +17,7 @@ const listDependentsQuery = `
 		JOIN callers ON callers.contract_id = cd.contract_id
 		UNION ALL
 		SELECT l.participant_id, NULL, true
-		FROM latest_contract_versions l
+		FROM active_contract_versions l
 		JOIN callers ON callers.contract_id = l.contract_id
 	)
 	SELECT
@@ -42,7 +42,8 @@ func NewParticipantDependentsRepository(databases Databases) *ParticipantDepende
 	return &ParticipantDependentsRepository{databases: databases}
 }
 
-// ListDependents lists the other participants that name it as a provider in a running or in their newest version.
+// ListDependents lists the other participants that name it as a provider in a running or in their newest version. The
+// newest version of one decommissioned everywhere does not count.
 func (this *ParticipantDependentsRepository) ListDependents(ctx context.Context, participant *model.Participant) []model.ParticipantDependent {
 	rows, err := PoolOf(ctx, this.databases).Query(ctx, listDependentsQuery, participant.ID, participant.Name)
 	if err != nil {

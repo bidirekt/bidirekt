@@ -127,3 +127,13 @@ func (this *IntegrationSuite) TestListDependents_LeavesOutTheParticipantItself()
 
 	this.Empty(this.listDependents())
 }
+
+func (this *IntegrationSuite) TestListDependents_OneDecommissionedEverywhereDoesNotCountForItsNewestVersion() {
+	this.setUpDependents("petstore_web", "petstore_admin")
+	this.publishForDependents("petstore_web", "1.0.0", dependentsCallerYAML)
+	this.publishForDependents("petstore_admin", "1.0.0", dependentsCallerYAML)
+	_, err := this.Pool.Exec(context.Background(), `UPDATE participants SET decommissioned = true WHERE name = 'petstore_web'`)
+	this.Require().NoError(err)
+
+	this.Equal([]model.ParticipantDependent{{Name: "petstore_admin", Environments: []string{}, NewestPublished: true}}, this.listDependents())
+}

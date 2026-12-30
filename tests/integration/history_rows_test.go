@@ -90,8 +90,12 @@ func (this *IntegrationSuite) historyRowsCheck(participant, version, environment
 	this.historyRowsPost("/api/can-i-deploy", `{"participant":"`+participant+`","version":"`+version+`","environment":"`+environment+`"}`)
 }
 
+// historyRowsDeleteParticipant deletes a participant that runs only in the first environment.
 func (this *IntegrationSuite) historyRowsDeleteParticipant(participant string) {
-	status, _, body := this.postWithToken("/api/delete-participant", this.signInToApi(suiteAdminEmail, suiteAdminSecret), `{"participant":"`+participant+`"}`)
+	token := this.signInToApi(suiteAdminEmail, suiteAdminSecret)
+	status, _, body := this.postWithToken("/api/decommission-participant", token, `{"participant":"`+participant+`","environmentId":1}`)
+	this.Require().Equal(http.StatusOK, status, body)
+	status, _, body = this.postWithToken("/api/delete-participant", token, `{"participant":"`+participant+`"}`)
 	this.Require().Equal(http.StatusOK, status, body)
 }
 

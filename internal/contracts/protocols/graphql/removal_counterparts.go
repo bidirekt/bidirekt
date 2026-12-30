@@ -2,7 +2,6 @@ package graphql
 
 import (
 	"context"
-	"maps"
 	"slices"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
@@ -10,7 +9,8 @@ import (
 	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
 )
 
-// RemovalCounterparts compares each consumer of the participant's graphs with the graph without the participant.
+// RemovalCounterparts compares each consumer of the graph the participant's newest version declares with that graph
+// without the participant. The graph is composed from the newest versions, since the participant may run nowhere.
 func (this CheckerHooks) RemovalCounterparts(
 	ctx context.Context,
 	participant *model.Participant,
@@ -18,33 +18,41 @@ func (this CheckerHooks) RemovalCounterparts(
 ) compatibility_checker.RemovalPairs {
 	var removal compatibility_checker.RemovalPairs
 
-	declaredGraphs := map[string]bool{}
-
-	for _, environment := range environments {
-		graph := this.graphs.DeployedGraph(ctx, environment.ID, participant.ID)
-		if graph == "" {
-			continue
-		}
-
-		declaredGraphs[graph] = true
-		deployed := this.removalFromDeployedGraph(ctx, participant, graph, environment)
-		removal.Pairs = append(removal.Pairs, deployed.Pairs...)
-		removal.BrokenCompositions = append(removal.BrokenCompositions, deployed.BrokenCompositions...)
+	graph := this.graphs.NewestGraph(ctx, participant.ID)
+	if graph == "" {
+		return removal
 	}
 
-	if newest := this.graphs.NewestGraph(ctx, participant.ID); newest != "" {
-		declaredGraphs[newest] = true
+	consumers := this.removalConsumers(ctx, participant, graph, environments)
+	if len(consumers) == 0 {
+		return removal
 	}
 
-	for _, graph := range slices.Sorted(maps.Keys(declaredGraphs)) {
-		if this.graphs.GraphDeclaredByOthers(ctx, graph, participant.ID) {
-			continue
-		}
+	members := this.loadMembers(ctx, this.graphs.NewestMembers(ctx, graph, participant.ID))
+	base, without := toComposedGraph(graph, members), toComposedGraph(graph, membersBut(participant.ID, members))
 
-		gone := composedGraph{name: graph}
-		for _, consumer := range this.removalConsumers(ctx, participant, graph, environments) {
-			removal.Pairs = append(removal.Pairs, consumer.toPair(consumer.brokenBy(gone.notDeployed())))
+	var toExtraPair func(consumer removalConsumer) compatibility_checker.ExtraPair
+
+	switch {
+	case len(without.members) == 0:
+		removal.LostCompositions = []compatibility_checker.LostComposition{{Name: graph}}
+		toExtraPair = func(consumer removalConsumer) compatibility_checker.ExtraPair {
+			return consumer.brokenBy(without.notDeployed())
 		}
+	case without.contract == nil:
+		removal.LostCompositions = []compatibility_checker.LostComposition{{Name: graph, Errors: without.failures}}
+		toExtraPair = func(consumer removalConsumer) compatibility_checker.ExtraPair {
+			return consumer.brokenBy(without.notComposable())
+		}
+	default:
+		// When only the graph without the participant composes, the base has no contract and every break counts.
+		toExtraPair = func(consumer removalConsumer) compatibility_checker.ExtraPair {
+			return consumer.comparedWith(without, base)
+		}
+	}
+
+	for _, consumer := range consumers {
+		removal.Pairs = append(removal.Pairs, consumer.toPair(toExtraPair(consumer)))
 	}
 
 	return removal

@@ -130,7 +130,7 @@ func (this *DecommissionRepository) List(ctx context.Context, participantID int6
 
 func (this *DecommissionRepository) Decommission(ctx context.Context, participant *model.Participant, environmentID int64) (outcome DecommissionOutcome) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
-		if !lockParticipant(ctx, tx, participant.ID, participantForNoKeyUpdate) {
+		if _, exists := lockParticipant(ctx, tx, participant.ID, participantForNoKeyUpdate); !exists {
 			outcome = DecommissionParticipantNotFound
 			return false
 		}
@@ -179,7 +179,7 @@ func (this *DecommissionRepository) Decommission(ctx context.Context, participan
 
 func (this *DecommissionRepository) Reactivate(ctx context.Context, participant *model.Participant, decommissionID int64) (outcome ReactivationOutcome) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
-		if !lockParticipant(ctx, tx, participant.ID, participantForNoKeyUpdate) {
+		if _, exists := lockParticipant(ctx, tx, participant.ID, participantForNoKeyUpdate); !exists {
 			outcome = ReactivationParticipantNotFound
 			return false
 		}

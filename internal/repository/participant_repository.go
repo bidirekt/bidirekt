@@ -29,6 +29,18 @@ const (
 		RETURNING id
 	`
 
+	hasPublishedQuery = `
+		SELECT EXISTS(SELECT 1 FROM contract_versions WHERE participant_id = $1)
+	`
+
+	renameParticipantQuery = `
+		UPDATE participants SET name = $2 WHERE id = $1
+	`
+
+	runsAnywhereQuery = `
+		SELECT EXISTS(SELECT 1 FROM current_deployments WHERE participant_id = $1)
+	`
+
 	deleteParticipantQuery = `
 		DELETE FROM participants WHERE id = $1 RETURNING name
 	`
@@ -73,11 +85,9 @@ func (this *ParticipantRepository) Create(ctx context.Context, p *model.Particip
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		LockParticipantName(ctx, tx, p.Name)
 
-		for _, names := range reserved {
-			if message, isReserved := names.ReservedParticipantName(ctx, tx, p.Name); isReserved {
-				result = CreateParticipantResult{Outcome: ParticipantNameReserved, Message: message}
-				return false
-			}
+		if message, isReserved := reservedNameMessage(ctx, tx, p.Name, reserved); isReserved {
+			result = CreateParticipantResult{Outcome: ParticipantNameReserved, Message: message}
+			return false
 		}
 
 		err := tx.QueryRow(ctx, insertParticipantQuery, p.Name).Scan(&p.ID)
@@ -98,11 +108,67 @@ func (this *ParticipantRepository) Create(ctx context.Context, p *model.Particip
 	return result
 }
 
-// Delete removes the participant and, by the delete rules of the foreign keys, everything it owns but its history:
-// its publications, checks and deployments stay, with its name, and the deletion joins them.
-func (this *ParticipantRepository) Delete(ctx context.Context, participantID int64) (deleted bool) {
+// Rename holds the new name's lock, as Create does, and the participant's, so a publication is never under the old name.
+func (this *ParticipantRepository) Rename(ctx context.Context, p *model.Participant, newName string, reserved []ReservedNames) (result RenameParticipantResult) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
-		if !lockParticipant(ctx, tx, participantID, participantForUpdate) {
+		LockParticipantName(ctx, tx, newName)
+
+		if name, exists := lockParticipant(ctx, tx, p.ID, participantForUpdate); !exists || name != p.Name {
+			result = RenameParticipantResult{Outcome: RenameParticipantNotFound}
+			return false
+		}
+
+		if hasPublished(ctx, tx, p.ID) {
+			result = RenameParticipantResult{Outcome: RenameParticipantPublished}
+			return false
+		}
+
+		if message, isReserved := reservedNameMessage(ctx, tx, newName, reserved); isReserved {
+			result = RenameParticipantResult{Outcome: RenameParticipantNameReserved, Message: message}
+			return false
+		}
+
+		_, err := tx.Exec(ctx, renameParticipantQuery, p.ID, newName)
+		if isUniqueViolation(err) {
+			result = RenameParticipantResult{Outcome: RenameParticipantNameTaken}
+			return false
+		}
+
+		if err != nil {
+			panic(fmt.Errorf("error renaming participant: %w", err))
+		}
+
+		insertRegistryChange(ctx, tx, registryChange{
+			Kind:            model.ActivityParticipantRenamed,
+			ParticipantID:   null.IntFrom(p.ID),
+			ParticipantName: null.StringFrom(p.Name),
+			NewName:         null.StringFrom(newName),
+		})
+
+		result = RenameParticipantResult{Outcome: ParticipantRenamed}
+
+		return true
+	})
+
+	return result
+}
+
+// Delete removes the participant and, by the delete rules of the foreign keys, everything it owns but its history:
+// its publications, checks and deployments stay, with its name, and the deletion joins them. One that runs is kept.
+func (this *ParticipantRepository) Delete(ctx context.Context, participantID int64) (outcome DeleteParticipantOutcome) {
+	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
+		if _, exists := lockParticipant(ctx, tx, participantID, participantForUpdate); !exists {
+			outcome = DeleteParticipantNotFound
+			return false
+		}
+
+		var runs bool
+		if err := tx.QueryRow(ctx, runsAnywhereQuery, participantID).Scan(&runs); err != nil {
+			panic(fmt.Errorf("error checking whether the participant runs: %w", err))
+		}
+
+		if runs {
+			outcome = DeleteParticipantRuns
 			return false
 		}
 
@@ -113,12 +179,12 @@ func (this *ParticipantRepository) Delete(ctx context.Context, participantID int
 
 		insertRegistryChange(ctx, tx, registryChange{Kind: model.ActivityParticipantDeleted, ParticipantName: null.StringFrom(name)})
 
-		deleted = true
+		outcome = ParticipantDeleted
 
 		return true
 	})
 
-	return deleted
+	return outcome
 }
 
 func (this *ParticipantRepository) ListNames(ctx context.Context) []string {
@@ -135,6 +201,15 @@ func (this *ParticipantRepository) ListNames(ctx context.Context) []string {
 	return names
 }
 
+func (this *ParticipantRepository) HasPublished(ctx context.Context, participantID int64) bool {
+	return hasPublished(ctx, PoolOf(ctx, this.databases), participantID)
+}
+
+// ReservedNameMessage says which protocol holds the name, if any.
+func (this *ParticipantRepository) ReservedNameMessage(ctx context.Context, name string, reserved []ReservedNames) (message string, isReserved bool) {
+	return reservedNameMessage(ctx, PoolOf(ctx, this.databases), name, reserved)
+}
+
 func (this *ParticipantRepository) HasContractForVersion(ctx context.Context, participantID int64, version string) bool {
 	var exists bool
 
@@ -143,4 +218,22 @@ func (this *ParticipantRepository) HasContractForVersion(ctx context.Context, pa
 	}
 
 	return exists
+}
+
+func hasPublished(ctx context.Context, q Querier, participantID int64) (published bool) {
+	if err := q.QueryRow(ctx, hasPublishedQuery, participantID).Scan(&published); err != nil {
+		panic(fmt.Errorf("error checking whether the participant published: %w", err))
+	}
+
+	return published
+}
+
+func reservedNameMessage(ctx context.Context, q Querier, name string, reserved []ReservedNames) (message string, isReserved bool) {
+	for _, names := range reserved {
+		if message, isReserved := names.ReservedParticipantName(ctx, q, name); isReserved {
+			return message, true
+		}
+	}
+
+	return "", false
 }

@@ -3,6 +3,7 @@ package integration_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -164,6 +165,15 @@ func (this *IntegrationSuite) mustDeleteParticipant() {
 	this.JSONEq(`{"message":"participant deleted"}`, body)
 }
 
+// Of the environments setUpDeleteParticipant registers, staging is 1 and production 2.
+func (this *IntegrationSuite) decommissionForDeleteParticipant(participant string, environmentIDs ...int64) {
+	for _, environmentID := range environmentIDs {
+		status, _, body := this.postWithToken("/api/decommission-participant", this.deleteParticipantAdminToken(),
+			fmt.Sprintf(`{"participant":%q,"environmentId":%d}`, participant, environmentID))
+		this.Require().Equal(http.StatusOK, status, body)
+	}
+}
+
 func (this *IntegrationSuite) deleteParticipantRowCounts() map[string]int {
 	counts := map[string]int{}
 	for _, table := range deleteParticipantTables {
@@ -223,6 +233,7 @@ func (this *IntegrationSuite) TestDeleteParticipant_LeavesOnlyItsHistoryBehindAn
 		this.Greater(count, before[table], "the participant must have rows in %s for the deletion to be proven there", table)
 	}
 
+	this.decommissionForDeleteParticipant(deleteParticipantName, 1, 2)
 	this.mustDeleteParticipant()
 
 	expected := before
@@ -230,6 +241,7 @@ func (this *IntegrationSuite) TestDeleteParticipant_LeavesOnlyItsHistoryBehindAn
 		expected[table] = published[table]
 	}
 	this.Equal(expected, this.deleteParticipantRowCounts())
+	this.Equal(0, this.countRows("decommissions"))
 	this.Equal([]string{
 		"compatibility_checks 1.0.0 production kept",
 		"compatibility_checks 2.0.0 production kept",
@@ -254,6 +266,7 @@ func (this *IntegrationSuite) TestDeleteParticipant_LeavesOnlyItsHistoryBehindAn
 	}
 	status, _, _ := this.getPage("/graphs/app_graph", cookie)
 	this.Equal(http.StatusNotFound, status)
+	this.mustPostForDeleteParticipant("/api/participants", `{"participant":"app_graph"}`)
 }
 
 // stafit_api 2.0.0 is blocked by the participant, that runs in production and that nobody calls.
@@ -277,6 +290,7 @@ func (this *IntegrationSuite) TestDeleteParticipant_ACheckOfAnotherStillOpensWit
 	this.Require().Contains(pageBefore, `href="/participants/`+deleteParticipantName+`"`)
 	_, before := this.get("/api/show-check?id=" + checkID)
 
+	this.decommissionForDeleteParticipant(deleteParticipantName, 2)
 	this.mustDeleteParticipant()
 
 	status, _, page := this.getPage("/checks/"+checkID, cookie)
@@ -306,6 +320,7 @@ func (this *IntegrationSuite) TestDeleteParticipant_ACheckOfAnotherStillOpensWit
 func (this *IntegrationSuite) TestDeleteParticipant_ABlockedParticipantStaysBlockedUntilItsNextCanIDeploy() {
 	this.blockByTheParticipantToDelete()
 
+	this.decommissionForDeleteParticipant(deleteParticipantName, 2)
 	this.mustDeleteParticipant()
 
 	cookie := this.signInAsAdmin()
@@ -329,6 +344,7 @@ func (this *IntegrationSuite) TestDeleteParticipant_ABlockedParticipantStaysBloc
 func (this *IntegrationSuite) TestDeleteParticipant_PublishingAndDeployingAnswerAsForAnUnknownParticipant() {
 	this.setUpDeleteParticipant(deleteParticipantName)
 	this.publishForDeleteParticipant(deleteParticipantName, "1.0.0", deleteParticipantConsumer, "production")
+	this.decommissionForDeleteParticipant(deleteParticipantName, 2)
 	this.mustDeleteParticipant()
 
 	for name, send := range map[string]func(participant string) (int, string){
@@ -352,6 +368,7 @@ func (this *IntegrationSuite) TestDeleteParticipant_PublishingAndDeployingAnswer
 
 func (this *IntegrationSuite) TestDeleteParticipant_CreatedAgainItStartsAsNeverPublished() {
 	checkID := this.blockByTheParticipantToDelete()
+	this.decommissionForDeleteParticipant(deleteParticipantName, 2)
 	this.mustDeleteParticipant()
 
 	response := this.mustPostForDeleteParticipant("/api/participants", deleteParticipantBody)
@@ -398,14 +415,17 @@ func (this *IntegrationSuite) TestShowParticipantDeletion_AnswersWhatWouldGoAndW
 		"deployments": 4,
 		"checks": 2,
 		"environments": ["staging", "production"],
+		"runningIn": [{"id": 1, "name": "staging", "version": "1.0.0"}, {"id": 2, "name": "production", "version": "1.0.0"}],
 		"dependents": [{"participant": "stafit_site", "environments": ["production"], "newestPublished": true}],
-		"brokenGraphs": []
+		"brokenGraphs": [],
+		"lostGraphs": []
 	}`, body)
 	this.Equal(3, this.countRows("participants"))
 }
 
-func (this *IntegrationSuite) TestShowParticipantDeletion_ANeverPublishedParticipantHasEmptyLists() {
-	this.setUpDeleteParticipant(deleteParticipantName)
+func (this *IntegrationSuite) TestShowParticipantDeletion_ANeverPublishedParticipantHasEmptyListsAndIsDeletedEvenWhenNamed() {
+	this.setUpDeleteParticipant(deleteParticipantName, "stafit_site")
+	this.publishForDeleteParticipant("stafit_site", "1.0.0", deleteParticipantCallsTheDeleted, "production")
 
 	status, _, body := this.getWithToken(deleteParticipantShowPath, this.deleteParticipantAdminToken())
 
@@ -417,11 +437,13 @@ func (this *IntegrationSuite) TestShowParticipantDeletion_ANeverPublishedPartici
 		"deployments": 0,
 		"checks": 0,
 		"environments": [],
+		"runningIn": [],
 		"dependents": [],
-		"brokenGraphs": []
+		"brokenGraphs": [],
+		"lostGraphs": []
 	}`, body)
 	this.mustDeleteParticipant()
-	this.Equal(0, this.countRows("participants"))
+	this.Equal(1, this.countRows("participants"))
 }
 
 func (this *IntegrationSuite) TestDeleteParticipant_IsStoredAsAChangeWithTheNameAndNoParticipant() {
@@ -474,6 +496,7 @@ func (this *IntegrationSuite) TestDeleteParticipant_InUse_IsRefusedAndNothingIsD
 	this.Equal(http.StatusConflict, status)
 	this.JSONEq(`{
 		"message": "participant is in use",
+		"runningIn": [{"id": 2, "name": "production", "version": "1.0.0"}],
 		"dependents": [{"participant": "stafit_app", "environments": [], "newestPublished": true}],
 		"brokenGraphs": []
 	}`, body)
@@ -483,6 +506,7 @@ func (this *IntegrationSuite) TestDeleteParticipant_InUse_IsRefusedAndNothingIsD
 
 func (this *IntegrationSuite) TestDeleteParticipant_WorksTheDependentsOutAgain() {
 	this.setUpDeleteParticipant(deleteParticipantName, "stafit_site")
+	this.publishForDeleteParticipant(deleteParticipantName, "1.0.0", deleteParticipantConsumer)
 	token := this.deleteParticipantAdminToken()
 	_, _, shown := this.getWithToken(deleteParticipantShowPath, token)
 	this.Require().Contains(shown, `"dependents":[]`)
@@ -497,6 +521,7 @@ func (this *IntegrationSuite) TestDeleteParticipant_WorksTheDependentsOutAgain()
 func (this *IntegrationSuite) TestDeleteParticipant_CallingItselfDoesNotBlockIt() {
 	this.setUpDeleteParticipant(deleteParticipantName)
 	this.publishForDeleteParticipant(deleteParticipantName, "1.0.0", deleteParticipantCallsTheDeleted, "production")
+	this.decommissionForDeleteParticipant(deleteParticipantName, 2)
 
 	this.mustDeleteParticipant()
 
@@ -589,11 +614,75 @@ func (this *IntegrationSuite) TestDeleteParticipant_WaitsForAPublishThatHoldsThe
 	_, err = publish.Exec(ctx, `SELECT 1 FROM participants WHERE id = $1 FOR NO KEY UPDATE`, participant.ID)
 	this.Require().NoError(err)
 
-	deleted := make(chan bool, 1)
+	deleted := make(chan repository.DeleteParticipantOutcome, 1)
 	go func() { deleted <- participants.Delete(ctx, participant.ID) }()
 
 	this.Never(func() bool { return len(deleted) > 0 }, 300*time.Millisecond, 20*time.Millisecond)
 	this.Require().NoError(publish.Commit(ctx))
-	this.True(<-deleted)
-	this.False(participants.Delete(ctx, participant.ID), "a participant already deleted is not deleted again")
+	this.Equal(repository.ParticipantDeleted, <-deleted)
+	this.Equal(repository.DeleteParticipantNotFound, participants.Delete(ctx, participant.ID), "a participant already deleted is not deleted again")
+}
+
+func (this *IntegrationSuite) TestDeleteParticipant_ADeploymentRecordedAfterTheQuestionKeepsIt() {
+	ctx := context.Background()
+	this.setUpDeleteParticipant(deleteParticipantName)
+	this.publishForDeleteParticipant(deleteParticipantName, "1.0.0", deleteParticipantConsumer, "production")
+	participants := repository.NewParticipantRepository(this.Components.Databases)
+	participant, found := participants.FindByName(ctx, deleteParticipantName)
+	this.Require().True(found)
+
+	this.Equal(repository.DeleteParticipantRuns, participants.Delete(ctx, participant.ID))
+
+	this.Equal(1, this.countRows("participants"))
+	this.Equal(1, this.countRows("current_deployments"))
+	this.Equal(0, this.countRows("registry_changes"))
+}
+
+func (this *IntegrationSuite) TestDeleteParticipant_OnlyRunningSomewhereIsEnoughToRefuseIt() {
+	this.setUpDeleteParticipant(deleteParticipantName)
+	this.publishForDeleteParticipant(deleteParticipantName, "1.0.0", deleteParticipantConsumer, "production", "staging")
+	this.publishForDeleteParticipant(deleteParticipantName, "2.0.0", deleteParticipantConsumer, "staging")
+
+	status, _, body := this.postWithToken(deleteParticipantPath, this.deleteParticipantAdminToken(), deleteParticipantBody)
+
+	this.Equal(http.StatusConflict, status)
+	this.JSONEq(`{
+		"message": "participant is in use",
+		"runningIn": [{"id": 1, "name": "staging", "version": "2.0.0"}, {"id": 2, "name": "production", "version": "1.0.0"}],
+		"dependents": [],
+		"brokenGraphs": []
+	}`, body)
+	this.Equal(1, this.countRows("participants"))
+}
+
+func (this *IntegrationSuite) TestDeleteParticipant_PublishedAndNeverDeployed_IsDeleted() {
+	this.setUpDeleteParticipant(deleteParticipantName)
+	this.publishForDeleteParticipant(deleteParticipantName, "1.0.0", deleteParticipantConsumer)
+
+	this.mustDeleteParticipant()
+
+	this.Equal(0, this.countRows("participants"))
+}
+
+func (this *IntegrationSuite) TestDeleteParticipant_AConsumerCountsUntilItIsDecommissionedEverywhere() {
+	this.setUpDeleteParticipant(deleteParticipantName, "stafit_site")
+	this.publishForDeleteParticipant(deleteParticipantName, "1.0.0", deleteParticipantConsumer)
+	this.publishForDeleteParticipant("stafit_site", "1.0.0", deleteParticipantCallsTheDeleted, "staging", "production")
+	dependentsOf := func() string {
+		_, _, body := this.getWithToken(deleteParticipantShowPath, this.deleteParticipantAdminToken())
+		var shown struct {
+			Dependents json.RawMessage `json:"dependents"`
+		}
+		this.Require().NoError(json.Unmarshal([]byte(body), &shown))
+
+		return string(shown.Dependents)
+	}
+
+	this.decommissionForDeleteParticipant("stafit_site", 1)
+	this.JSONEq(`[{"participant": "stafit_site", "environments": ["production"], "newestPublished": true}]`, dependentsOf())
+
+	this.decommissionForDeleteParticipant("stafit_site", 2)
+	this.JSONEq(`[]`, dependentsOf())
+	this.mustDeleteParticipant()
+	this.Equal(1, this.countRows("participants"))
 }

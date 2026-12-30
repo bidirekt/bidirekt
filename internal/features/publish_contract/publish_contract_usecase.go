@@ -84,6 +84,8 @@ func (this *PublishContractUseCase) Execute(ctx context.Context, input PublishCo
 		},
 	)
 	switch result.Outcome {
+	case repository.PublishParticipantNotFound:
+		return PublishContractOutput{Status: ContractParticipantNotFound}, nil
 	case repository.PublishDecommissioned:
 		return PublishContractOutput{Status: ContractParticipantDecommissioned}, nil
 	case repository.PublishConflicted:

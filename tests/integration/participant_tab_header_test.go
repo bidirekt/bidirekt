@@ -103,19 +103,24 @@ func participantTabHeaderHead(participant, sub string) string {
 	}, "\n")
 }
 
-func participantTabHeaderDeleteButton(participant string) string {
-	return `  <div class="acts"><a class="btn danger" href="/participants/` + participant + `/delete">Delete participant</a></div>` + "\n"
+func participantTabHeaderButtons(participant string, published bool) string {
+	rename := ""
+	if !published {
+		rename = `<a class="btn" href="/participants/` + participant + `/rename">Rename</a>`
+	}
+
+	return `  <div class="acts">` + rename + `<a class="btn danger" href="/participants/` + participant + `/delete">Delete participant</a></div>` + "\n"
 }
 
-func (this *IntegrationSuite) TestParticipantTabHeader_EveryTabRendersTheSameHeaderAndOnlyTheAdminSeesTheDeleteButton() {
+func (this *IntegrationSuite) TestParticipantTabHeader_EveryTabRendersTheSameHeaderAndOnlyTheAdminSeesRenameWhileItNeverPublishedAndDelete() {
 	this.seedForParticipantTabHeader()
 	this.createActiveUser(participantTabHeaderReaderEmail, model.PermissionRead, participantTabHeaderReaderPassword)
 	adminCookie := this.signInAsAdmin()
 
 	viewers := []struct {
-		name    string
-		cookie  string
-		deletes bool
+		name   string
+		cookie string
+		admin  bool
 	}{
 		{"admin", adminCookie, true},
 		{"writer", this.signInAsUser(suiteWriterEmail, suiteWriterPassword), false},
@@ -143,14 +148,15 @@ func (this *IntegrationSuite) TestParticipantTabHeader_EveryTabRendersTheSameHea
 					at := strings.Index(body, head)
 					this.Require().GreaterOrEqual(at, 0, body)
 					this.Equal(1, strings.Count(body, head), body)
-					button := ""
-					if viewer.deletes {
-						button = participantTabHeaderDeleteButton(participant.name)
+					buttons := ""
+					if viewer.admin {
+						buttons = participantTabHeaderButtons(participant.name, participant.counts[1] > 0)
 					} else {
 						this.NotContains(body, "Delete participant")
 						this.NotContains(body, "/delete")
+						this.NotContains(body, "/rename")
 					}
-					this.Contains(body[at:], "</p>\n  </div>\n"+button+"</div>\n"+participantTabHeaderNav(participant.name, tab.current, participant.counts), body)
+					this.Contains(body[at:], "</p>\n  </div>\n"+buttons+"</div>\n"+participantTabHeaderNav(participant.name, tab.current, participant.counts), body)
 				})
 			}
 		}

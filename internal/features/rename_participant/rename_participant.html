@@ -1,0 +1,31 @@
+{{define "title"}}{{template "rename_title" .Page}}{{end}}
+
+{{define "rename_title"}}{{if .Published}}{{.Name}} can't be renamed{{else}}Rename {{.Name}}{{end}}{{end}}
+
+{{define "content"}}
+{{with .Page}}
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><a href="{{.ParticipantURL}}">{{.Name}}</a><span aria-hidden="true">/</span><span aria-current="page">rename</span></nav>
+<div class="head"><h1>{{template "rename_title" .}}</h1></div>
+{{if .Published}}
+<section class="sheet formcard confirm">
+  <div class="form">
+    <p>{{.Name}} already published, and its consumers name it in their contracts.</p>
+    <p>To change the name, create the new participant, move the consumers to it and delete {{.Name}}.</p>
+  </div>
+</section>
+<div class="actions"><a class="btn" href="{{.ParticipantURL}}">Back to {{.Name}}</a></div>
+{{else}}
+<form class="sheet formcard confirm" method="post" action="{{.ParticipantURL}}/rename/confirm">
+  <div class="form">
+    <div class="field">
+      <label for="name">New name</label>
+      <input class="input mono" id="name" name="name" type="text" autocomplete="off" value="{{.NewName}}" required autofocus{{if .NameError}} aria-invalid="true" aria-describedby="name-err"{{end}}>
+      {{if .NameError}}<p class="err" id="name-err">{{template "icon_error" 14}}<span>{{sentence .NameError}}</span></p>
+      {{- else}}<p class="hint">Lowercase letters and digits, words joined by _ or -, at most 42 characters, like <span class="mono">orders-api</span>.</p>{{end}}
+    </div>
+  </div>
+  <div class="form-foot"><button type="submit" class="btn primary">Continue</button><a class="btn" href="{{.ParticipantURL}}">Cancel</a></div>
+</form>
+{{end}}
+{{end}}
+{{end}}

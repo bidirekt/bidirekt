@@ -44,6 +44,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/features/record_deployment"
 	"github.com/bidirekt/bidirekt/internal/features/refresh_token"
 	"github.com/bidirekt/bidirekt/internal/features/rename_environment"
+	"github.com/bidirekt/bidirekt/internal/features/rename_participant"
 	"github.com/bidirekt/bidirekt/internal/features/request_password_reset"
 	"github.com/bidirekt/bidirekt/internal/features/revoke_api_key"
 	"github.com/bidirekt/bidirekt/internal/features/revoke_user_api_key"
@@ -228,6 +229,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 
 	create_participant.RegisterAPI(kernel, reserved)
 	decommission_participant.RegisterAPI(kernel, hooks)
+	rename_participant.RegisterAPI(kernel, reserved)
 	delete_participant.RegisterAPI(kernel, hooks, links)
 	create_environment.RegisterAPI(kernel)
 	publish_contract.Register(kernel, interpreter, protocols)
@@ -318,6 +320,7 @@ func registerPages(
 	list_participant_deployments.RegisterPages(kernel, links)
 	list_participant_checks.RegisterPages(kernel, links)
 	decommission_participant.RegisterPages(kernel, hooks)
+	rename_participant.RegisterPages(kernel, reserved)
 	delete_participant.RegisterPages(kernel, hooks, links)
 	show_contract_version.RegisterPages(kernel)
 	show_publication.RegisterPages(kernel)

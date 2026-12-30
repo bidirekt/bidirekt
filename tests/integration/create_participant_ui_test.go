@@ -46,7 +46,7 @@ func (this *IntegrationSuite) TestCreateParticipantUi_ShowsTheFormBeforeTheParti
 	this.Contains(body, `<form class="sheet formcard" method="post" action="/participants/new-participant">`)
 	this.Contains(body, `<input class="input" id="name" name="name" type="text" autocomplete="off" value="" required autofocus>`)
 	this.Contains(body, `<button type="submit" class="btn primary">Create participant</button>`)
-	this.Contains(body, `<li>The name can't change later.</li>`)
+	this.Contains(body, `<li>The name can't change after its first contract is published. Until then, the admin can rename it.</li>`)
 	this.Contains(body, `<code class="cmd">bidirekt create-participant</code>`)
 	this.Contains(body, `<a href="/participants" aria-current="page">Participants</a>`)
 	this.NotContains(body, `class="err"`)

@@ -38,7 +38,7 @@ const (
 
 	newestConsumersQuery = `
 		SELECT l.participant_id, l.contract_id, l.version
-		FROM latest_contract_versions l
+		FROM active_contract_versions l
 		WHERE EXISTS (
 			SELECT 1 FROM declared_providers dp
 			WHERE dp.contract_id = l.contract_id AND dp.provider = $1
@@ -55,17 +55,24 @@ const (
 		), '')
 	`
 
-	graphDeclaredByOthersQuery = `
-		SELECT EXISTS (
-			SELECT 1
-			FROM graphql_graph_members gm
-			JOIN (
-				SELECT participant_id, contract_id FROM current_deployments
-				UNION ALL
-				SELECT participant_id, contract_id FROM latest_contract_versions
-			) used ON used.contract_id = gm.contract_id
-			WHERE gm.graph_name = $1 AND used.participant_id <> $2
-		)
+	newestMembersQuery = `
+		SELECT DISTINCT ON (used.participant_id) used.participant_id, used.contract_id, used.version
+		FROM (
+			SELECT participant_id, contract_id, version, true AS newest, NULL::timestamptz AS deployed_at
+			FROM latest_contract_versions
+			WHERE participant_id = $2
+			UNION ALL
+			SELECT participant_id, contract_id, version, true, NULL
+			FROM active_contract_versions
+			WHERE participant_id <> $2
+			UNION ALL
+			SELECT participant_id, contract_id, version, false, deployed_at
+			FROM current_deployments
+			WHERE participant_id <> $2
+		) used
+		JOIN graphql_graph_members gm ON gm.contract_id = used.contract_id
+		WHERE gm.graph_name = $1
+		ORDER BY used.participant_id, used.newest DESC, used.deployed_at DESC
 	`
 )
 
@@ -94,7 +101,8 @@ func (this GraphLoader) DeployedConsumers(ctx context.Context, environmentID int
 	return this.graphContracts(ctx, deployedConsumersQuery, environmentID, provider)
 }
 
-// NewestConsumers are the participants whose newest published version consumes the provider, with that version.
+// NewestConsumers are the participants not decommissioned everywhere whose newest published version consumes the
+// provider, with that version.
 func (this GraphLoader) NewestConsumers(ctx context.Context, provider string) []graphqlmodel.GraphContract {
 	return this.graphContracts(ctx, newestConsumersQuery, provider)
 }
@@ -121,15 +129,10 @@ func (this GraphLoader) NewestGraph(ctx context.Context, participantID int64) st
 	return graph
 }
 
-// GraphDeclaredByOthers is whether a running or the newest version of another participant declares the graph.
-func (this GraphLoader) GraphDeclaredByOthers(ctx context.Context, graph string, participantID int64) bool {
-	var declared bool
-
-	if err := repository.PoolOf(ctx, this.databases).QueryRow(ctx, graphDeclaredByOthersQuery, graph, participantID).Scan(&declared); err != nil {
-		panic(fmt.Errorf("error checking who declares the graph: %w", err))
-	}
-
-	return declared
+// NewestMembers are the versions a graph has outside any environment: the newest of the participant, and of each other
+// one not decommissioned everywhere the newest or, when that left the graph, the last deployed of those that run in it.
+func (this GraphLoader) NewestMembers(ctx context.Context, graph string, participantID int64) []graphqlmodel.GraphContract {
+	return this.graphContracts(ctx, newestMembersQuery, graph, participantID)
 }
 
 func (this GraphLoader) graphContracts(ctx context.Context, query string, arguments ...any) []graphqlmodel.GraphContract {

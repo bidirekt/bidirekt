@@ -99,14 +99,23 @@ func TestFind_JoinsWhoConsumesItByNameAndByGraph_OnceEachByNameWithTheEnvironmen
 	}, usage.Dependents)
 }
 
-func TestFind_AGraphThatWouldStopComposing_IsInUseWithoutAnyDependent(t *testing.T) {
+func TestFind_AGraphThatWouldStopComposing_IsNotInUseWithoutAnyDependent(t *testing.T) {
 	usage := findUsage(nil, compatibility_checker.RemovalPairs{
 		BrokenCompositions: []compatibility_checker.BrokenComposition{{Name: "store", Environment: production, Errors: []string{"cause"}}},
 	})
 
-	assert.True(t, usage.InUse())
+	assert.False(t, usage.InUse())
 	assert.Empty(t, usage.Dependents)
-	assert.Equal(t, []model.BrokenGraph{{Name: "store", Environment: production, Errors: []string{"cause"}}}, usage.BrokenGraphs)
+	assert.Empty(t, usage.BrokenGraphs)
+}
+
+func TestFind_HandsBackTheGraphsThatServeNobodyWithoutIt(t *testing.T) {
+	usage := findUsage(nil, compatibility_checker.RemovalPairs{
+		Pairs:            []compatibility_checker.RemovalPair{brokenConsumer("petstore_web", production)},
+		LostCompositions: []compatibility_checker.LostComposition{{Name: "pets"}, {Name: "store", Errors: []string{"cause"}}},
+	})
+
+	assert.Equal(t, []model.LostGraph{{Name: "pets"}, {Name: "store", Errors: []string{"cause"}}}, usage.LostGraphs)
 }
 
 func TestFindInEnvironment_KeepsOnlyWhoRunsThere(t *testing.T) {

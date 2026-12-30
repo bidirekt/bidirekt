@@ -7,13 +7,43 @@
 <nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><a href="{{.ParticipantURL}}">{{.Name}}</a><span aria-hidden="true">/</span><span aria-current="page">delete</span></nav>
 <div class="head"><h1>{{template "deletion_title" .}}</h1></div>
 {{if .InUse}}
+{{if .RunningIn}}
+<section class="sheet formcard confirm">
+  <div class="sheet-head"><p>It still runs in these environments. Decommission it there first:</p></div>
+  <ul class="list">
+    {{range .RunningIn}}
+    <li><a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}}</a> <span class="ver">{{.Version}}</span> <a class="btn sm danger" href="{{.DecommissionURL}}">Decommission</a></li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
 {{template "participant_usage" .Usage}}
+{{range .LostGraphs}}
+<section class="sheet formcard confirm">
+  {{if .Errors}}
+  <div class="sheet-head"><p>The other subgraphs of the graph {{.Name}} do not compose without it, so every participant that consumes {{.Name}} depends on it:</p></div>
+  <ul class="list errors">
+    {{range .Errors}}<li>{{.}}</li>{{end}}
+  </ul>
+  {{else}}
+  <div class="form"><p>No other subgraph is left in the graph {{.Name}}, so every participant that consumes {{.Name}} depends on it.</p></div>
+  {{end}}
+</section>
+{{end}}
+{{if .MayNameEachOther}}
+<section class="sheet formcard confirm">
+  <div class="form"><p>If {{.Name}} and one that never ran name each other, publish one of them without that <span class="mono">consumes</span>, then delete the other.</p></div>
+</section>
+{{end}}
 <div class="actions"><a class="btn" href="{{.ParticipantURL}}">Back to {{.Name}}</a></div>
 {{else}}
 <form class="sheet formcard confirm" method="post" action="{{.ParticipantURL}}/delete">
   <div class="form">
-    <p>Nobody depends on {{.Name}}. Deleting it frees the name. Its {{.Versions}}, {{.Deployments}} and {{.Checks}} stay in the history.</p>
-    {{with .RunsIn}}<p>It runs in {{.}}. Any provider it calls there will no longer be protected from changes that break it.</p>{{end}}
+    {{if .NeverPublished}}
+    <p>{{.Name}} never published. Deleting it frees the name.</p>
+    {{else}}
+    <p>{{.Name}} runs nowhere, and no active participant depends on it. Deleting it frees the name. Its {{.Versions}}, {{.Deployments}} and {{.Checks}} stay in the history.</p>
+    {{end}}
     <p>Checks of other participants stay. One blocked by {{.Name}} shows as blocked until its next can-i-deploy.</p>
     <p>This can't be undone.</p>
     <div class="field">

@@ -132,7 +132,11 @@ func (this *ContractRepository) Publish(
 	sameContent func(stored []model.ContractFile) bool,
 ) (result PublishResult) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
-		lockParticipant(ctx, tx, contract.ParticipantID, participantForNoKeyUpdate)
+		// The hashes and the publication carry the name, so one renamed since it was read is not published under the old one.
+		if name, exists := lockParticipant(ctx, tx, contract.ParticipantID, participantForNoKeyUpdate); !exists || name != contract.ParticipantName {
+			result = PublishResult{Outcome: PublishParticipantNotFound}
+			return false
+		}
 
 		if isDecommissioned(ctx, tx, contract.ParticipantID) {
 			result = PublishResult{Outcome: PublishDecommissioned}
