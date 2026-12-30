@@ -2,7 +2,6 @@ package delete_participant
 
 import (
 	"slices"
-	"strconv"
 
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/components/participantusage"
@@ -122,9 +121,9 @@ func toDeleteParticipantPage(output DeleteParticipantOutput) DeleteParticipantPa
 		Name:           name,
 		ParticipantURL: pages.ParticipantURL(name),
 		InUse:          output.Status == ParticipantInUse,
-		Versions:       toCounted(output.Header.Versions, "version"),
-		Deployments:    toCounted(output.Header.Deployments, "deployment"),
-		Checks:         toCounted(output.Header.Checks, "check"),
+		Versions:       pages.ToCounted(output.Header.Versions, "version"),
+		Deployments:    pages.ToCounted(output.Header.Deployments, "deployment"),
+		Checks:         pages.ToCounted(output.Header.Checks, "check"),
 		NeverPublished: output.Header.Versions == 0,
 		RunningIn:      toRunningRows(name, output.RunningIn),
 		Usage:          participantusage.ToSection(output.Usage.Dependents, output.Usage.BrokenGraphs),
@@ -177,12 +176,4 @@ func toRunningRows(participant string, running []model.VersionState) []RunningRo
 
 func typeNameToConfirmMessage(name string) string {
 	return "type " + name + " to confirm"
-}
-
-func toCounted(count int, noun string) string {
-	if count == 1 {
-		return "1 " + noun
-	}
-
-	return strconv.Itoa(count) + " " + noun + "s"
 }
