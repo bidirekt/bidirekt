@@ -79,6 +79,7 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
 	this.JSONEq(`{
   "message": "activity listed",
   "type": "all",
+  "types": ["all", "publications", "deployments", "checks", "blocked", "changes"],
   "environments": [
     {
       "id": 1,
@@ -103,6 +104,8 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
         "id": 1,
         "name": "staging"
       },
+      "name": null,
+      "newName": null,
       "deployable": true,
       "rolledBack": false,
       "breaking": {
@@ -122,6 +125,8 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
         "id": 2,
         "name": "production"
       },
+      "name": null,
+      "newName": null,
       "deployable": false,
       "rolledBack": false,
       "breaking": {
@@ -143,6 +148,8 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
         "id": 2,
         "name": "production"
       },
+      "name": null,
+      "newName": null,
       "deployable": false,
       "rolledBack": false,
       "breaking": {
@@ -162,6 +169,62 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
         "id": 2,
         "name": "production"
       },
+      "name": null,
+      "newName": null,
+      "deployable": false,
+      "rolledBack": false,
+      "breaking": {
+        "breaks": [],
+        "needsDeployed": []
+      }
+    },
+    {
+      "kind": "publication",
+      "id": 3,
+      "at": "<time>",
+      "participant": "petstore_web",
+      "currentParticipant": "petstore_web",
+      "version": "1.0.0",
+      "publicationId": 3,
+      "environment": null,
+      "name": null,
+      "newName": null,
+      "deployable": false,
+      "rolledBack": false,
+      "breaking": {
+        "breaks": [],
+        "needsDeployed": []
+      }
+    },
+    {
+      "kind": "publication",
+      "id": 2,
+      "at": "<time>",
+      "participant": "petstore_api",
+      "currentParticipant": "petstore_api",
+      "version": "2.0.0",
+      "publicationId": 2,
+      "environment": null,
+      "name": null,
+      "newName": null,
+      "deployable": false,
+      "rolledBack": false,
+      "breaking": {
+        "breaks": [],
+        "needsDeployed": []
+      }
+    },
+    {
+      "kind": "publication",
+      "id": 1,
+      "at": "<time>",
+      "participant": "petstore_api",
+      "currentParticipant": "petstore_api",
+      "version": "1.0.0",
+      "publicationId": 1,
+      "environment": null,
+      "name": null,
+      "newName": null,
       "deployable": false,
       "rolledBack": false,
       "breaking": {
@@ -172,7 +235,7 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
   ],
   "page": 1,
   "pageCount": 1,
-  "total": 4
+  "total": 7
 }`, body)
 }
 
@@ -185,6 +248,7 @@ func (this *IntegrationSuite) TestListActivityApi_FiltersByTypeAndEnvironment() 
 	this.JSONEq(`{
   "message": "activity listed",
   "type": "blocked",
+  "types": ["all", "publications", "deployments", "checks", "blocked", "changes"],
   "environments": [
     {
       "id": 1,
@@ -212,6 +276,8 @@ func (this *IntegrationSuite) TestListActivityApi_FiltersByTypeAndEnvironment() 
         "id": 2,
         "name": "production"
       },
+      "name": null,
+      "newName": null,
       "deployable": false,
       "rolledBack": false,
       "breaking": {

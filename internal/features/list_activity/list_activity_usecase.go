@@ -21,13 +21,15 @@ const (
 type Type string
 
 const (
-	TypeAll         Type = "all"
-	TypeDeployments Type = "deployments"
-	TypeChecks      Type = "checks"
-	TypeBlocked     Type = "blocked"
+	TypeAll          Type = "all"
+	TypePublications Type = "publications"
+	TypeDeployments  Type = "deployments"
+	TypeChecks       Type = "checks"
+	TypeBlocked      Type = "blocked"
+	TypeChanges      Type = "changes"
 )
 
-var types = []Type{TypeAll, TypeDeployments, TypeChecks, TypeBlocked}
+var types = []Type{TypeAll, TypePublications, TypeDeployments, TypeChecks, TypeBlocked, TypeChanges}
 
 type ListActivityInput struct {
 	Type          Type
@@ -81,11 +83,15 @@ func (this *ListActivityUseCase) Execute(ctx context.Context, input ListActivity
 
 	events, total := this.activityRepository.List(
 		ctx,
-		input.Type == TypeAll || input.Type == TypeDeployments,
-		input.Type != TypeDeployments,
-		input.Type == TypeBlocked,
-		input.EnvironmentID,
-		strings.ToLower(input.Name),
+		repository.ActivityFilter{
+			Publications:    input.Type == TypeAll || input.Type == TypePublications,
+			Deployments:     input.Type == TypeAll || input.Type == TypeDeployments,
+			Checks:          input.Type == TypeAll || input.Type == TypeChecks || input.Type == TypeBlocked,
+			BlockedOnly:     input.Type == TypeBlocked,
+			Changes:         input.Type == TypeAll || input.Type == TypeChanges,
+			EnvironmentID:   input.EnvironmentID,
+			ParticipantName: strings.ToLower(input.Name),
+		},
 		pages.PageSize,
 		pages.Offset(input.Page),
 	)

@@ -53,17 +53,41 @@ func (this *DeleteParticipantUiHandler) Handle(ctx fiber.Ctx) error {
 		return respond.NotFound(ctx)
 	}
 
+	if typedName := ctx.FormValue(typedNameFormField); typedName != name {
+		return this.refuseTypedName(ctx, name, typedName)
+	}
+
 	output := this.useCase.Execute(ctx.Context(), DeleteParticipantInput{Participant: name})
 	switch output.Status {
 	case ParticipantNotFound:
 		return respondParticipantNotFound(ctx, name)
 	case ParticipantInUse:
-		return pages.Render(ctx, fiber.StatusConflict, pageFiles, deleteParticipantTemplate, toDeleteParticipantPage(output), participantusage.Templates)
+		return respondParticipantInUse(ctx, output)
 	}
 
 	this.sessionKeeper.AddMessage(ctx, model.MessageSuccess, ParticipantDeletedMessage+": "+output.Header.Participant.Name)
 
 	return pages.Redirect(ctx, participantsPath)
+}
+
+func (this *DeleteParticipantUiHandler) refuseTypedName(ctx fiber.Ctx, name, typedName string) error {
+	output := this.useCase.FindDeletion(ctx.Context(), DeleteParticipantInput{Participant: name})
+	switch output.Status {
+	case ParticipantNotFound:
+		return respondParticipantNotFound(ctx, name)
+	case ParticipantInUse:
+		return respondParticipantInUse(ctx, output)
+	}
+
+	page := toDeleteParticipantPage(output)
+	page.TypedName = typedName
+	page.NameError = typeNameToConfirmMessage(name)
+
+	return pages.Render(ctx, fiber.StatusBadRequest, pageFiles, deleteParticipantTemplate, page, participantusage.Templates)
+}
+
+func respondParticipantInUse(ctx fiber.Ctx, output DeleteParticipantOutput) error {
+	return pages.Render(ctx, fiber.StatusConflict, pageFiles, deleteParticipantTemplate, toDeleteParticipantPage(output), participantusage.Templates)
 }
 
 func respondParticipantNotFound(ctx fiber.Ctx, name string) error {

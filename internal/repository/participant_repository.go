@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -29,7 +30,7 @@ const (
 	`
 
 	deleteParticipantQuery = `
-		DELETE FROM participants WHERE id = $1
+		DELETE FROM participants WHERE id = $1 RETURNING name
 	`
 
 	hasContractForVersionQuery = `
@@ -98,16 +99,19 @@ func (this *ParticipantRepository) Create(ctx context.Context, p *model.Particip
 }
 
 // Delete removes the participant and, by the delete rules of the foreign keys, everything it owns but its history:
-// its publications, checks and deployments stay, with its name.
+// its publications, checks and deployments stay, with its name, and the deletion joins them.
 func (this *ParticipantRepository) Delete(ctx context.Context, participantID int64) (deleted bool) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		if !lockParticipant(ctx, tx, participantID, participantForUpdate) {
 			return false
 		}
 
-		if _, err := tx.Exec(ctx, deleteParticipantQuery, participantID); err != nil {
+		var name string
+		if err := tx.QueryRow(ctx, deleteParticipantQuery, participantID).Scan(&name); err != nil {
 			panic(fmt.Errorf("error deleting participant: %w", err))
 		}
+
+		insertRegistryChange(ctx, tx, registryChange{Kind: model.ActivityParticipantDeleted, ParticipantName: null.StringFrom(name)})
 
 		deleted = true
 

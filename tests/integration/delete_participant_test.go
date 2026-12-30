@@ -424,6 +424,45 @@ func (this *IntegrationSuite) TestShowParticipantDeletion_ANeverPublishedPartici
 	this.Equal(0, this.countRows("participants"))
 }
 
+func (this *IntegrationSuite) TestDeleteParticipant_IsStoredAsAChangeWithTheNameAndNoParticipant() {
+	this.setUpDeleteParticipant(deleteParticipantName, "stafit_app")
+
+	this.mustDeleteParticipant()
+
+	var kind, name string
+	var participantID, environmentID *int64
+	var environmentName, newName *string
+	var recent bool
+	this.Require().Equal(1, this.countRows("registry_changes"))
+	this.Require().NoError(this.Pool.QueryRow(context.Background(), `
+		SELECT kind, participant_name, participant_id, environment_id, environment_name, new_name, created_at > now() - interval '1 minute'
+		FROM registry_changes`,
+	).Scan(&kind, &name, &participantID, &environmentID, &environmentName, &newName, &recent))
+	this.Equal("participant_deleted", kind)
+	this.Equal(deleteParticipantName, name)
+	this.Nil(participantID)
+	this.Nil(environmentID)
+	this.Nil(environmentName)
+	this.Nil(newName)
+	this.True(recent)
+}
+
+func (this *IntegrationSuite) TestDeleteParticipant_WithoutItsChangeStoredNothingIsDeleted() {
+	ctx := context.Background()
+	this.setUpDeleteParticipant(deleteParticipantName)
+	_, err := this.Pool.Exec(ctx, `ALTER TABLE registry_changes ADD CONSTRAINT refuse_every_change CHECK (false)`)
+	this.Require().NoError(err)
+	defer func() {
+		_, err := this.Pool.Exec(ctx, `ALTER TABLE registry_changes DROP CONSTRAINT refuse_every_change`)
+		this.Require().NoError(err)
+	}()
+
+	status, _, _ := this.postWithToken(deleteParticipantPath, this.deleteParticipantAdminToken(), deleteParticipantBody)
+
+	this.Equal(http.StatusInternalServerError, status)
+	this.Equal(1, this.countRows("participants"))
+}
+
 func (this *IntegrationSuite) TestDeleteParticipant_InUse_IsRefusedAndNothingIsDeleted() {
 	this.setUpDeleteParticipant(deleteParticipantName, "stafit_app")
 	this.publishForDeleteParticipant(deleteParticipantName, "1.0.0", deleteParticipantConsumer, "production")
@@ -439,6 +478,7 @@ func (this *IntegrationSuite) TestDeleteParticipant_InUse_IsRefusedAndNothingIsD
 		"brokenGraphs": []
 	}`, body)
 	this.Equal(before, this.deleteParticipantRowCounts())
+	this.Equal(0, this.countRows("registry_changes"))
 }
 
 func (this *IntegrationSuite) TestDeleteParticipant_WorksTheDependentsOutAgain() {
