@@ -2,7 +2,6 @@ package create_participant
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
@@ -42,8 +41,8 @@ func (this *CreateParticipantUseCase) Execute(ctx context.Context, input CreateP
 		return CreateParticipantOutput{Status: ParticipantNameInvalid, Message: "participant name " + err.Error()}
 	}
 
-	if input.Participant == newParticipantSegment {
-		return CreateParticipantOutput{Status: ParticipantNameReserved, Message: fmt.Sprintf("%q is reserved for the create participant page; pick another participant name", input.Participant)}
+	if err := validations.UnreservedParticipantName(input.Participant); err != nil {
+		return CreateParticipantOutput{Status: ParticipantNameReserved, Message: err.Error()}
 	}
 
 	result := this.participantRepository.Create(ctx, model.NewParticipant(input.Participant), this.reservedNames)
