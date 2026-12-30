@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 )
 
 type Report struct {
@@ -21,8 +22,11 @@ type Counterpart struct {
 	Role       model.CounterpartRole
 	Version    string
 	Registered bool
-	Deployable bool
-	Breaks     int
+	// ParticipantID and CurrentName are who a registered counterpart is today.
+	ParticipantID null.Int
+	CurrentName   null.String
+	Deployable    bool
+	Breaks        int
 	// only the sections it breaks in, ordered by ReportKey
 	Protocols []ProtocolBreaks
 }
@@ -67,10 +71,12 @@ func (this *Reader) FromStoredCheck(check model.CompatibilityCheck, results []mo
 	counterparts := make([]Counterpart, 0, len(results))
 	for _, result := range results {
 		counterpart := Counterpart{
-			Name:       result.CounterpartName,
-			Version:    result.CounterpartVersion.String,
-			Registered: result.CounterpartParticipantID.Valid,
-			Deployable: result.Deployable,
+			Name:          result.CounterpartName,
+			Version:       result.CounterpartVersion.String,
+			Registered:    result.CounterpartParticipantID.Valid,
+			ParticipantID: result.CounterpartParticipantID,
+			CurrentName:   result.CounterpartCurrentName,
+			Deployable:    result.Deployable,
 		}
 		if check.Report != nil {
 			counterpart.Role = result.Role

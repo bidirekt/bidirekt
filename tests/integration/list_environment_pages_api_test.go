@@ -93,6 +93,7 @@ func (this *IntegrationSuite) TestListEnvironmentPagesApi_AnswersWhatThePageShow
       "running": 2,
       "lastDeployment": {
         "participant": "petstore_web",
+        "currentParticipant": "petstore_web",
         "deployedAt": "<time>"
       }
     }

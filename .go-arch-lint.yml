@@ -42,6 +42,7 @@ components:
   feature_show_participant_versions: { in: internal/features/show_participant_versions }
   feature_show_contract_version: { in: internal/features/show_contract_version }
   feature_show_profile:       { in: internal/features/show_profile }
+  feature_show_publication:   { in: internal/features/show_publication }
   feature_sign_in:            { in: internal/features/sign_in }
   feature_sign_out:           { in: internal/features/sign_out }
   feature_update_profile:     { in: internal/features/update_profile }
@@ -172,6 +173,7 @@ deps:
       - feature_show_participant_versions
       - feature_show_contract_version
       - feature_show_profile
+      - feature_show_publication
       - feature_sign_in
       - feature_sign_out
       - feature_update_profile
@@ -277,7 +279,7 @@ deps:
     canUse: [fiber]
   feature_show_check:
     mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model]
-    canUse: [fiber]
+    canUse: [fiber, guregu_null]
   feature_show_participant_overview:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
     canUse: [fiber, guregu_null]
@@ -294,6 +296,9 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, components_tokens, repository, model]
     canUse: [fiber]
   feature_show_profile:
+    mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
+    canUse: [fiber, guregu_null]
+  feature_show_publication:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
     canUse: [fiber, guregu_null]
   feature_update_profile:
@@ -320,7 +325,7 @@ deps:
 
   feature_list_environment_pages:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
-    canUse: [fiber]
+    canUse: [fiber, guregu_null]
   feature_show_compatibility:
     mayDependOn: [components, components_access, components_breakreport, components_pages, components_respond, repository, model]
     canUse: [fiber, guregu_null]
@@ -345,6 +350,7 @@ deps:
     canUse: [fiber, golang_jwt]
   components_breakreport:
     mayDependOn: [model]
+    canUse: [guregu_null]
   components_breakreport_protocols_rest:
     mayDependOn: [components_breakreport, model, model_protocols_rest]
   components_breakreport_protocols_graphql:

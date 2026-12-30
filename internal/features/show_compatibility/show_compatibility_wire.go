@@ -1,6 +1,7 @@
 package show_compatibility
 
 import (
+	"cmp"
 	"net/url"
 	"slices"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 )
 
 const (
@@ -77,10 +79,17 @@ type Cell struct {
 }
 
 type CounterpartRow struct {
+	ParticipantID  null.Int
 	Name           string
 	ParticipantURL string
 	Role           model.CounterpartRole
 	Cells          []CounterpartCell
+}
+
+// counterpartKey keeps a deleted counterpart, known only by its name, apart from a new participant of that name.
+type counterpartKey struct {
+	participantID int64
+	name          string
 }
 
 type CounterpartCell struct {
@@ -173,7 +182,7 @@ func toCell(state model.VersionState, breaking map[int64]model.BlockingCounterpa
 }
 
 func toCounterpartRows(matrixRow MatrixRow, reports map[int64]breakreport.Report) []CounterpartRow {
-	rowsByName := map[string]*CounterpartRow{}
+	rowsByCounterpart := map[counterpartKey]*CounterpartRow{}
 	for i, state := range matrixRow.Cells {
 		if state.LatestCheck == nil {
 			continue
@@ -181,16 +190,17 @@ func toCounterpartRows(matrixRow MatrixRow, reports map[int64]breakreport.Report
 
 		report := reports[state.LatestCheck.ID]
 		for _, counterpart := range report.Counterparts {
-			row, seen := rowsByName[counterpart.Name]
+			key := toCounterpartKey(counterpart)
+			row, seen := rowsByCounterpart[key]
 			if !seen {
-				row = &CounterpartRow{Name: counterpart.Name, Cells: make([]CounterpartCell, len(matrixRow.Cells))}
+				row = &CounterpartRow{ParticipantID: counterpart.ParticipantID, Name: counterpart.Name, Cells: make([]CounterpartCell, len(matrixRow.Cells))}
 				for j, cell := range matrixRow.Cells {
 					row.Cells[j].Environment = cell.Environment
 				}
-				rowsByName[counterpart.Name] = row
+				rowsByCounterpart[key] = row
 			}
 			if counterpart.Registered {
-				row.ParticipantURL = pages.ParticipantURL(counterpart.Name)
+				row.ParticipantURL = pages.ParticipantURL(counterpart.CurrentName.String)
 			}
 			row.Role = row.Role.MergedWith(counterpart.Role)
 			row.Cells[i] = CounterpartCell{
@@ -204,13 +214,36 @@ func toCounterpartRows(matrixRow MatrixRow, reports map[int64]breakreport.Report
 		}
 	}
 
-	rows := make([]CounterpartRow, 0, len(rowsByName))
-	for _, row := range rowsByName {
+	rows := make([]CounterpartRow, 0, len(rowsByCounterpart))
+	for _, row := range rowsByCounterpart {
 		rows = append(rows, *row)
 	}
-	slices.SortFunc(rows, func(a, b CounterpartRow) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(rows, func(a, b CounterpartRow) int {
+		return cmp.Or(strings.Compare(a.Name, b.Name), compareNullLast(a.ParticipantID, b.ParticipantID))
+	})
 
 	return rows
+}
+
+func toCounterpartKey(counterpart breakreport.Counterpart) counterpartKey {
+	if counterpart.ParticipantID.Valid {
+		return counterpartKey{participantID: counterpart.ParticipantID.Int64}
+	}
+
+	return counterpartKey{name: counterpart.Name}
+}
+
+func compareNullLast(a, b null.Int) int {
+	switch {
+	case a.Valid && b.Valid:
+		return cmp.Compare(a.Int64, b.Int64)
+	case a.Valid:
+		return -1
+	case b.Valid:
+		return 1
+	}
+
+	return 0
 }
 
 func uncomparedEnvironments(matrixRow MatrixRow, reports map[int64]breakreport.Report) []string {
@@ -321,12 +354,13 @@ type ReportBody struct {
 }
 
 type CounterpartBody struct {
-	Name       string                `json:"name"`
-	Role       model.CounterpartRole `json:"role"`
-	Version    string                `json:"version"`
-	Registered bool                  `json:"registered"`
-	Deployable bool                  `json:"deployable"`
-	Breaks     int                   `json:"breaks"`
+	Name        string                `json:"name"`
+	CurrentName null.String           `json:"currentName"`
+	Role        model.CounterpartRole `json:"role"`
+	Version     string                `json:"version"`
+	Registered  bool                  `json:"registered"`
+	Deployable  bool                  `json:"deployable"`
+	Breaks      int                   `json:"breaks"`
 }
 
 func toShowCompatibilityResponseBody(tab Tab, page, pageCount int64, output ShowCompatibilityOutput) ShowCompatibilityResponseBody {
@@ -390,12 +424,13 @@ func toReportBody(report breakreport.Report) *ReportBody {
 	body := &ReportBody{Stored: report.Stored, Breaks: report.Breaks, Counterparts: make([]CounterpartBody, 0, len(report.Counterparts))}
 	for _, counterpart := range report.Counterparts {
 		body.Counterparts = append(body.Counterparts, CounterpartBody{
-			Name:       counterpart.Name,
-			Role:       counterpart.Role,
-			Version:    counterpart.Version,
-			Registered: counterpart.Registered,
-			Deployable: counterpart.Deployable,
-			Breaks:     counterpart.Breaks,
+			Name:        counterpart.Name,
+			CurrentName: counterpart.CurrentName,
+			Role:        counterpart.Role,
+			Version:     counterpart.Version,
+			Registered:  counterpart.Registered,
+			Deployable:  counterpart.Deployable,
+			Breaks:      counterpart.Breaks,
 		})
 	}
 

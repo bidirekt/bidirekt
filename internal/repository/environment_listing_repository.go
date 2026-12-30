@@ -22,13 +22,15 @@ const (
 			e.id,
 			e.name,
 			(SELECT COUNT(*) FROM current_deployments c WHERE c.environment_id = e.id),
+			d.participant_id,
+			d.participant_name,
 			p.name,
 			d.deployed_at
 		FROM
 			environments e
 			LEFT JOIN LATERAL (
 				SELECT
-					participant_id, deployed_at
+					participant_id, participant_name, deployed_at
 				FROM
 					deployments
 				WHERE
@@ -66,18 +68,25 @@ func (this *EnvironmentListingRepository) List(ctx context.Context, limit, offse
 		environments, err = pgx.AppendRows(make([]*model.EnvironmentListing, 0), rows, func(row pgx.CollectableRow) (*model.EnvironmentListing, error) {
 			var (
 				environment     = &model.EnvironmentListing{}
+				participant     model.HistoryParticipant
 				participantName null.String
 				deployedAt      null.Time
 			)
-			if err := row.Scan(&environment.ID, &environment.Name, &environment.Running, &participantName, &deployedAt); err != nil {
+			if err := row.Scan(
+				&environment.ID,
+				&environment.Name,
+				&environment.Running,
+				&participant.ID,
+				&participantName,
+				&participant.CurrentName,
+				&deployedAt,
+			); err != nil {
 				return environment, err
 			}
 
 			if deployedAt.Valid {
-				environment.LastDeployment = &model.Deployment{
-					Participant: model.HistoryParticipant{Name: participantName.String},
-					DeployedAt:  deployedAt.Time,
-				}
+				participant.Name = participantName.String
+				environment.LastDeployment = &model.Deployment{Participant: participant, DeployedAt: deployedAt.Time}
 			}
 
 			return environment, nil

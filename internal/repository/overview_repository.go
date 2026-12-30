@@ -15,7 +15,7 @@ const (
 			(SELECT COUNT(*) FROM participants),
 			(SELECT COUNT(*) FROM participants p LEFT JOIN latest_contract_versions l ON l.participant_id = p.id WHERE l.participant_id IS NULL),
 			(SELECT COUNT(*) FROM environments),
-			(SELECT COUNT(*) FROM contract_versions),
+			(SELECT COUNT(*) FROM contract_versions WHERE participant_id IS NOT NULL),
 			(SELECT COUNT(*) FROM compatibility_checks WHERE created_at >= date_trunc('month', now(), 'UTC'))
 	`
 

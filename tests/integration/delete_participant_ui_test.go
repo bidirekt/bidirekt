@@ -149,7 +149,7 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_NobodyDependsOnIt_Confirms
 	texts, page := show()
 	this.Equal([]string{
 		"Delete stafit-app?",
-		"Nobody depends on stafit-app. Deleting it removes its 0 versions, 0 deployments and 0 checks, and frees the name.",
+		"Nobody depends on stafit-app. Deleting it frees the name. Its 0 versions, 0 deployments and 0 checks stay in the history.",
 		deleteParticipantUiOthers,
 		"This can't be undone.",
 		"Delete participant",
@@ -164,7 +164,7 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_NobodyDependsOnIt_Confirms
 	texts, _ = show()
 	this.Equal([]string{
 		"Delete stafit-app?",
-		"Nobody depends on stafit-app. Deleting it removes its 1 version, 1 deployment and 1 check, and frees the name.",
+		"Nobody depends on stafit-app. Deleting it frees the name. Its 1 version, 1 deployment and 1 check stay in the history.",
 		"It runs in production. Any provider it calls there will no longer be protected from changes that break it.",
 		deleteParticipantUiOthers,
 		"This can't be undone.",
@@ -175,7 +175,7 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_NobodyDependsOnIt_Confirms
 	this.publishForDeleteParticipantUi(deleteParticipantUiName, "2.0.0", deleteParticipantUiConsumesNobody, "staging")
 	this.mustPostForDeleteParticipantUi("/api/can-i-deploy", `{"participant":"stafit-app","version":"2.0.0","environment":"production"}`)
 	texts, _ = show()
-	this.Contains(texts, "Nobody depends on stafit-app. Deleting it removes its 2 versions, 2 deployments and 2 checks, and frees the name.")
+	this.Contains(texts, "Nobody depends on stafit-app. Deleting it frees the name. Its 2 versions, 2 deployments and 2 checks stay in the history.")
 	this.Contains(texts, "It runs in production and staging. Any provider it calls there will no longer be protected from changes that break it.")
 
 	this.deployForDeleteParticipantUi(deleteParticipantUiName, "2.0.0", "dev")

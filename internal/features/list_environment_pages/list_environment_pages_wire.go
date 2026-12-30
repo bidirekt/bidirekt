@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components/pages"
+	"github.com/guregu/null"
 )
 
 const (
@@ -48,7 +49,7 @@ func newListEnvironmentPagesPage(output ListEnvironmentPagesOutput, pager pages.
 		if last := environment.LastDeployment; last != nil {
 			row.LastDeployment = &LastDeploymentRow{
 				Participant:    last.Participant.Name,
-				ParticipantURL: pages.ParticipantURL(last.Participant.Name),
+				ParticipantURL: pages.HistoryParticipantURL(last.Participant),
 				DeployedAt:     last.DeployedAt,
 			}
 		}
@@ -81,8 +82,9 @@ type EnvironmentBody struct {
 }
 
 type LastDeploymentBody struct {
-	Participant string    `json:"participant"`
-	DeployedAt  time.Time `json:"deployedAt"`
+	Participant        string      `json:"participant"`
+	CurrentParticipant null.String `json:"currentParticipant"`
+	DeployedAt         time.Time   `json:"deployedAt"`
 }
 
 func toListEnvironmentPagesResponseBody(page, pageCount int64, output ListEnvironmentPagesOutput) ListEnvironmentPagesResponseBody {
@@ -101,7 +103,11 @@ func toListEnvironmentPagesResponseBody(page, pageCount int64, output ListEnviro
 			Running:  environment.Running,
 		}
 		if last := environment.LastDeployment; last != nil {
-			environmentBody.LastDeployment = &LastDeploymentBody{Participant: last.Participant.Name, DeployedAt: last.DeployedAt}
+			environmentBody.LastDeployment = &LastDeploymentBody{
+				Participant:        last.Participant.Name,
+				CurrentParticipant: last.Participant.CurrentName,
+				DeployedAt:         last.DeployedAt,
+			}
 		}
 		body.Environments = append(body.Environments, environmentBody)
 	}

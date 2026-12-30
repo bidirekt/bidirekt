@@ -297,13 +297,13 @@ func TestCheckWithoutAStoredReportListsTheCounterpartsWithoutCounts(t *testing.T
 		Environment: model.HistoryEnvironment{Name: checkEnvironment},
 	}, []model.CompatibilityCheckResult{
 		{CounterpartName: "petstore_reviews", Deployable: true},
-		{CounterpartName: "petstore_api", CounterpartVersion: null.StringFrom("1.4.0"), CounterpartParticipantID: null.IntFrom(1)},
+		{CounterpartName: "petstore_api", CounterpartVersion: null.StringFrom("1.4.0"), CounterpartParticipantID: null.IntFrom(1), CounterpartCurrentName: null.StringFrom("petstore_api")},
 	})
 
 	assert.False(t, report.Stored)
 	assert.Zero(t, report.Breaks)
 	assert.Equal(t, []breakreport.Counterpart{
-		{Name: "petstore_api", Version: "1.4.0", Registered: true},
+		{Name: "petstore_api", Version: "1.4.0", Registered: true, ParticipantID: null.IntFrom(1), CurrentName: null.StringFrom("petstore_api")},
 		{Name: "petstore_reviews", Deployable: true},
 	}, report.Counterparts)
 }

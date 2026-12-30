@@ -12,8 +12,8 @@ import (
 const (
 	activityEventsQuery = `
 		SELECT
-			'deployment' AS kind, d.id, d.deployed_at AS at, d.participant_id, d.version, d.environment_id,
-			false AS deployable, d.rollback AS rolled_back
+			'deployment' AS kind, d.id, d.deployed_at AS at, d.participant_id, d.participant_name, d.version, d.contract_version_id,
+			d.environment_id, d.environment_name, false AS deployable, d.rollback AS rolled_back
 		FROM
 			deployments d
 		WHERE
@@ -21,8 +21,8 @@ const (
 			AND ($4::bigint IS NULL OR d.environment_id = $4)
 		UNION ALL
 		SELECT
-			'check', c.id, c.created_at, c.participant_id, c.version, c.environment_id,
-			c.deployable, false
+			'check', c.id, c.created_at, c.participant_id, c.participant_name, c.version, c.contract_version_id,
+			c.environment_id, c.environment_name, c.deployable, false
 		FROM
 			compatibility_checks c
 		WHERE
@@ -36,20 +36,20 @@ const (
 			COUNT(*)
 		FROM
 			(` + activityEventsQuery + `) a
-			JOIN participants p ON p.id = a.participant_id
 		WHERE
-			strpos(p.name, $5) > 0
+			strpos(a.participant_name, $5) > 0
 	`
 
 	listActivityQuery = `
 		SELECT
-			a.kind, a.id, a.at, p.id, p.name, a.version, e.id, e.name, a.deployable, a.rolled_back
+			a.kind, a.id, a.at, a.participant_id, a.participant_name, p.name, a.version, a.contract_version_id,
+			a.environment_id, a.environment_name, e.name, a.deployable, a.rolled_back
 		FROM
 			(` + activityEventsQuery + `) a
-			JOIN participants p ON p.id = a.participant_id
-			JOIN environments e ON e.id = a.environment_id
+			LEFT JOIN participants p ON p.id = a.participant_id
+			LEFT JOIN environments e ON e.id = a.environment_id
 		WHERE
-			strpos(p.name, $5) > 0
+			strpos(a.participant_name, $5) > 0
 		ORDER BY
 			a.at DESC, a.id DESC, a.kind
 		LIMIT $6 OFFSET $7
@@ -90,9 +90,12 @@ func (this *ActivityRepository) List(
 				&event.At,
 				&event.Participant.ID,
 				&event.Participant.Name,
+				&event.Participant.CurrentName,
 				&event.Version,
+				&event.PublicationID,
 				&event.Environment.ID,
 				&event.Environment.Name,
+				&event.Environment.CurrentName,
 				&event.Deployable,
 				&event.RolledBack,
 			)

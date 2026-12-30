@@ -96,7 +96,9 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
       "id": 2,
       "at": "<time>",
       "participant": "petstore_api",
+      "currentParticipant": "petstore_api",
       "version": "2.0.0",
+      "publicationId": 2,
       "environment": {
         "id": 1,
         "name": "staging"
@@ -113,7 +115,9 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
       "id": 1,
       "at": "<time>",
       "participant": "petstore_api",
+      "currentParticipant": "petstore_api",
       "version": "2.0.0",
+      "publicationId": 2,
       "environment": {
         "id": 2,
         "name": "production"
@@ -132,7 +136,9 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
       "id": 2,
       "at": "<time>",
       "participant": "petstore_web",
+      "currentParticipant": "petstore_web",
       "version": "1.0.0",
+      "publicationId": 3,
       "environment": {
         "id": 2,
         "name": "production"
@@ -149,7 +155,9 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
       "id": 1,
       "at": "<time>",
       "participant": "petstore_api",
+      "currentParticipant": "petstore_api",
       "version": "1.0.0",
+      "publicationId": 1,
       "environment": {
         "id": 2,
         "name": "production"
@@ -197,7 +205,9 @@ func (this *IntegrationSuite) TestListActivityApi_FiltersByTypeAndEnvironment() 
       "id": 1,
       "at": "<time>",
       "participant": "petstore_api",
+      "currentParticipant": "petstore_api",
       "version": "2.0.0",
+      "publicationId": 2,
       "environment": {
         "id": 2,
         "name": "production"

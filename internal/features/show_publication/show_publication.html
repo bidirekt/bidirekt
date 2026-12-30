@@ -1,0 +1,14 @@
+{{define "title"}}{{.Page.Publication.Participant.Name}} {{.Page.Publication.Version}} · Publication{{end}}
+
+{{define "content"}}
+{{with .Page}}
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span>{{if .ParticipantURL}}<a href="{{.ParticipantURL}}">{{.Publication.Participant.Name}}</a>{{else}}<span>{{.Publication.Participant.Name}}</span>{{end}}<span aria-hidden="true">/</span>{{if .VersionURL}}<a href="{{.VersionURL}}">{{.Publication.Version}}</a>{{else}}<span>{{.Publication.Version}}</span>{{end}}<span aria-hidden="true">/</span><span aria-current="page">publication</span></nav>
+<div class="head">
+  <div>
+    <h1><span class="name">{{.Publication.Participant.Name}}</span> <span class="ver">{{.Publication.Version}}</span></h1>
+    <p class="sub">Published {{detailTime .Publication.PublishedAt}}{{if .Deleted}} · <span class="name">{{.Publication.Participant.Name}}</span> was deleted, and this publication stays in the history{{end}}</p>
+  </div>
+</div>
+{{template "contract_files" .Files}}
+{{end}}
+{{end}}

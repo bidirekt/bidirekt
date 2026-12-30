@@ -28,11 +28,12 @@ type ListParticipantDeploymentsPage struct {
 }
 
 type DeploymentRow struct {
-	Environment model.HistoryEnvironment
-	Version     string
-	VersionURL  string
-	Rollback    bool
-	DeployedAt  time.Time
+	EnvironmentName string
+	EnvironmentURL  string
+	Version         string
+	VersionURL      string
+	Rollback        bool
+	DeployedAt      time.Time
 }
 
 func newListParticipantDeploymentsPage(output ListParticipantDeploymentsOutput, pager pages.Pager) ListParticipantDeploymentsPage {
@@ -55,11 +56,12 @@ func newListParticipantDeploymentsPage(output ListParticipantDeploymentsOutput, 
 	}
 	for _, deployment := range output.Deployments {
 		page.Deployments = append(page.Deployments, DeploymentRow{
-			Environment: deployment.Environment,
-			Version:     deployment.Version,
-			VersionURL:  pages.VersionURL(participantName, deployment.Version),
-			Rollback:    deployment.Rollback,
-			DeployedAt:  deployment.DeployedAt,
+			EnvironmentName: deployment.Environment.Name,
+			EnvironmentURL:  pages.HistoryEnvironmentURL(deployment.Environment),
+			Version:         deployment.Version,
+			VersionURL:      pages.HistoryVersionURL(deployment.Participant, deployment.Version, deployment.PublicationID),
+			Rollback:        deployment.Rollback,
+			DeployedAt:      deployment.DeployedAt,
 		})
 	}
 
@@ -104,12 +106,18 @@ type EnvironmentBody struct {
 	Name string `json:"name"`
 }
 
+type HistoryEnvironmentBody struct {
+	ID   null.Int `json:"id"`
+	Name string   `json:"name"`
+}
+
 type DeploymentBody struct {
-	ID          int64           `json:"id"`
-	Version     string          `json:"version"`
-	Environment EnvironmentBody `json:"environment"`
-	Rollback    bool            `json:"rollback"`
-	DeployedAt  time.Time       `json:"deployedAt"`
+	ID            int64                  `json:"id"`
+	Version       string                 `json:"version"`
+	PublicationID null.Int               `json:"publicationId"`
+	Environment   HistoryEnvironmentBody `json:"environment"`
+	Rollback      bool                   `json:"rollback"`
+	DeployedAt    time.Time              `json:"deployedAt"`
 }
 
 func toListParticipantDeploymentsResponseBody(page, pageCount int64, output ListParticipantDeploymentsOutput) ListParticipantDeploymentsResponseBody {
@@ -141,11 +149,12 @@ func toListParticipantDeploymentsResponseBody(page, pageCount int64, output List
 	}
 	for _, deployment := range output.Deployments {
 		body.Deployments = append(body.Deployments, DeploymentBody{
-			ID:          deployment.ID,
-			Version:     deployment.Version,
-			Environment: EnvironmentBody{ID: deployment.Environment.ID.Int64, Name: deployment.Environment.Name},
-			Rollback:    deployment.Rollback,
-			DeployedAt:  deployment.DeployedAt,
+			ID:            deployment.ID,
+			Version:       deployment.Version,
+			PublicationID: deployment.PublicationID,
+			Environment:   HistoryEnvironmentBody{ID: deployment.Environment.ID, Name: deployment.Environment.Name},
+			Rollback:      deployment.Rollback,
+			DeployedAt:    deployment.DeployedAt,
 		})
 	}
 

@@ -92,14 +92,18 @@ func (this *IntegrationSuite) TestListEnvironmentDeploymentsApi_AnswersWhatThePa
     {
       "id": 2,
       "participant": "petstore_web",
+      "currentParticipant": "petstore_web",
       "version": "1.0.0",
+      "publicationId": 3,
       "rollback": false,
       "deployedAt": "<time>"
     },
     {
       "id": 1,
       "participant": "petstore_api",
+      "currentParticipant": "petstore_api",
       "version": "1.0.0",
+      "publicationId": 1,
       "rollback": false,
       "deployedAt": "<time>"
     }
@@ -132,7 +136,9 @@ func (this *IntegrationSuite) TestListEnvironmentDeploymentsApi_FiltersByName() 
     {
       "id": 1,
       "participant": "petstore_api",
+      "currentParticipant": "petstore_api",
       "version": "1.0.0",
+      "publicationId": 1,
       "rollback": false,
       "deployedAt": "<time>"
     }

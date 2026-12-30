@@ -288,7 +288,11 @@ func (this *IntegrationSuite) TestDeleteParticipant_ACheckOfAnotherStillOpensWit
 	status, after := this.get("/api/show-check?id=" + checkID)
 	this.Equal(http.StatusOK, status)
 	this.Require().Contains(before, `"registered":true`)
-	this.JSONEq(strings.Replace(before, `"registered":true`, `"registered":false`, 1), after)
+	this.Require().Contains(before, `"currentName":"`+deleteParticipantName+`"`)
+	this.JSONEq(strings.NewReplacer(
+		`"registered":true`, `"registered":false`,
+		`"currentName":"`+deleteParticipantName+`"`, `"currentName":null`,
+	).Replace(before), after)
 
 	var counterpart, verdictOne, verdictTwo *int64
 	this.Require().NoError(this.Pool.QueryRow(context.Background(),

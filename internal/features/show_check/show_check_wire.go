@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
-	"strconv"
 	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/guregu/null"
 )
 
 const (
@@ -38,9 +38,9 @@ func newShowCheckPage(output ShowCheckOutput) ShowCheckPage {
 	check, report := output.Check, output.Report
 	page := ShowCheckPage{
 		Check:          check,
-		ParticipantURL: pages.ParticipantURL(check.Participant.Name),
-		VersionURL:     pages.VersionURL(check.Participant.Name, check.Version),
-		EnvironmentURL: "/environments/" + strconv.FormatInt(check.Environment.ID.Int64, 10),
+		ParticipantURL: pages.HistoryParticipantURL(check.Participant),
+		VersionURL:     pages.HistoryVersionURL(check.Participant, check.Version, check.PublicationID),
+		EnvironmentURL: pages.HistoryEnvironmentURL(check.Environment),
 		Report:         report,
 	}
 	drawn := map[string]bool{}
@@ -62,8 +62,8 @@ func toCounterpartRow(counterpart breakreport.Counterpart, counterpartURLs map[s
 		return row
 	}
 
-	row.URL = pages.ParticipantURL(counterpart.Name)
-	row.VersionURL = pages.VersionURL(counterpart.Name, counterpart.Version)
+	row.URL = pages.ParticipantURL(counterpart.CurrentName.String)
+	row.VersionURL = pages.VersionURL(counterpart.CurrentName.String, counterpart.Version)
 
 	return row
 }
@@ -82,17 +82,19 @@ type ShowCheckResponseBody struct {
 }
 
 type CheckBody struct {
-	ID          int64           `json:"id"`
-	Participant string          `json:"participant"`
-	Version     string          `json:"version"`
-	Environment EnvironmentBody `json:"environment"`
-	Deployable  bool            `json:"deployable"`
-	CreatedAt   time.Time       `json:"createdAt"`
+	ID                 int64           `json:"id"`
+	Participant        string          `json:"participant"`
+	CurrentParticipant null.String     `json:"currentParticipant"`
+	Version            string          `json:"version"`
+	PublicationID      null.Int        `json:"publicationId"`
+	Environment        EnvironmentBody `json:"environment"`
+	Deployable         bool            `json:"deployable"`
+	CreatedAt          time.Time       `json:"createdAt"`
 }
 
 type EnvironmentBody struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID   null.Int `json:"id"`
+	Name string   `json:"name"`
 }
 
 type ReportBody struct {
@@ -102,13 +104,14 @@ type ReportBody struct {
 }
 
 type CounterpartBody struct {
-	Name       string                `json:"name"`
-	Role       model.CounterpartRole `json:"role"`
-	Version    string                `json:"version"`
-	Registered bool                  `json:"registered"`
-	Deployable bool                  `json:"deployable"`
-	Breaks     int                   `json:"breaks"`
-	Graph      string                `json:"graph,omitempty"`
+	Name        string                `json:"name"`
+	CurrentName null.String           `json:"currentName"`
+	Role        model.CounterpartRole `json:"role"`
+	Version     string                `json:"version"`
+	Registered  bool                  `json:"registered"`
+	Deployable  bool                  `json:"deployable"`
+	Breaks      int                   `json:"breaks"`
+	Graph       string                `json:"graph,omitempty"`
 }
 
 func toShowCheckResponseBody(output ShowCheckOutput) ShowCheckResponseBody {
@@ -116,12 +119,14 @@ func toShowCheckResponseBody(output ShowCheckOutput) ShowCheckResponseBody {
 	body := ShowCheckResponseBody{
 		Message: CheckShownMessage,
 		Check: CheckBody{
-			ID:          check.ID,
-			Participant: check.Participant.Name,
-			Version:     check.Version,
-			Environment: EnvironmentBody{ID: check.Environment.ID.Int64, Name: check.Environment.Name},
-			Deployable:  check.Deployable,
-			CreatedAt:   check.CreatedAt,
+			ID:                 check.ID,
+			Participant:        check.Participant.Name,
+			CurrentParticipant: check.Participant.CurrentName,
+			Version:            check.Version,
+			PublicationID:      check.PublicationID,
+			Environment:        EnvironmentBody{ID: check.Environment.ID, Name: check.Environment.Name},
+			Deployable:         check.Deployable,
+			CreatedAt:          check.CreatedAt,
 		},
 		Report: ReportBody{
 			Stored:       output.Report.Stored,
@@ -132,13 +137,14 @@ func toShowCheckResponseBody(output ShowCheckOutput) ShowCheckResponseBody {
 	}
 	for _, counterpart := range output.Report.Counterparts {
 		body.Report.Counterparts = append(body.Report.Counterparts, CounterpartBody{
-			Name:       counterpart.Name,
-			Role:       counterpart.Role,
-			Version:    counterpart.Version,
-			Registered: counterpart.Registered,
-			Deployable: counterpart.Deployable,
-			Breaks:     counterpart.Breaks,
-			Graph:      graphOf(counterpart.Name, output.CounterpartURLs),
+			Name:        counterpart.Name,
+			CurrentName: counterpart.CurrentName,
+			Role:        counterpart.Role,
+			Version:     counterpart.Version,
+			Registered:  counterpart.Registered,
+			Deployable:  counterpart.Deployable,
+			Breaks:      counterpart.Breaks,
+			Graph:       graphOf(counterpart.Name, output.CounterpartURLs),
 		})
 	}
 

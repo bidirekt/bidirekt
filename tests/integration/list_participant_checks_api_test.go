@@ -94,6 +94,7 @@ func (this *IntegrationSuite) TestListParticipantChecksApi_AnswersWhatThePageSho
     {
       "id": 2,
       "version": "2.0.0",
+      "publicationId": 2,
       "environment": {
         "id": 1,
         "name": "staging"
@@ -108,6 +109,7 @@ func (this *IntegrationSuite) TestListParticipantChecksApi_AnswersWhatThePageSho
     {
       "id": 1,
       "version": "2.0.0",
+      "publicationId": 2,
       "environment": {
         "id": 2,
         "name": "production"
@@ -152,6 +154,7 @@ func (this *IntegrationSuite) TestListParticipantChecksApi_BlockedListsOnlyBlock
     {
       "id": 1,
       "version": "2.0.0",
+      "publicationId": 2,
       "environment": {
         "id": 2,
         "name": "production"

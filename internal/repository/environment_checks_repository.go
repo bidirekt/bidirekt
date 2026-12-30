@@ -13,24 +13,25 @@ const (
 		SELECT
 			COUNT(*)
 		FROM
-			compatibility_checks c
-			JOIN participants p ON p.id = c.participant_id
+			compatibility_checks
 		WHERE
-			c.environment_id = $1
-			AND (NOT $2 OR NOT c.deployable)
-			AND strpos(p.name, $3) > 0
+			environment_id = $1
+			AND (NOT $2 OR NOT deployable)
+			AND strpos(participant_name, $3) > 0
 	`
 
 	listEnvironmentChecksQuery = `
 		SELECT
-			c.id, c.participant_id, p.name, c.version, c.environment_id, c.deployable, c.created_at
+			c.id, c.participant_id, c.participant_name, p.name, c.version, c.contract_version_id, c.environment_id, c.environment_name, e.name,
+			c.deployable, c.created_at
 		FROM
 			compatibility_checks c
-			JOIN participants p ON p.id = c.participant_id
+			LEFT JOIN participants p ON p.id = c.participant_id
+			LEFT JOIN environments e ON e.id = c.environment_id
 		WHERE
 			c.environment_id = $1
 			AND (NOT $2 OR NOT c.deployable)
-			AND strpos(p.name, $3) > 0
+			AND strpos(c.participant_name, $3) > 0
 		ORDER BY
 			c.created_at DESC, c.id DESC
 		LIMIT $4 OFFSET $5
@@ -68,8 +69,12 @@ func (this *EnvironmentChecksRepository) ListChecks(
 				&check.ID,
 				&check.Participant.ID,
 				&check.Participant.Name,
+				&check.Participant.CurrentName,
 				&check.Version,
+				&check.PublicationID,
 				&check.Environment.ID,
+				&check.Environment.Name,
+				&check.Environment.CurrentName,
 				&check.Deployable,
 				&check.CreatedAt,
 			)
