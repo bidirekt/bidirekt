@@ -105,13 +105,6 @@ const (
 	PageNotFoundMessage             = "page not found"
 )
 
-var cellStateValues = map[model.CellState]string{
-	model.CellUpToDate: "up-to-date",
-	model.CellBlocked:  "blocked",
-	model.CellReady:    "ready",
-	model.CellNotAsked: "not-asked",
-}
-
 type ShowParticipantOverviewResponseBody struct {
 	Message           string          `json:"message"`
 	Participant       ParticipantBody `json:"participant"`
@@ -223,7 +216,7 @@ func toProviderBody(provider Provider) ProviderBody {
 func toStateBody(state model.VersionState, breaking map[int64]model.BlockingCounterparts) StateBody {
 	body := StateBody{
 		Environment:    EnvironmentBody{ID: state.Environment.ID, Name: state.Environment.Name},
-		State:          cellStateValues[state.ToCellState()],
+		State:          pages.CellStateValue(state.ToCellState()),
 		RunningVersion: state.RunningVersion,
 		Breaking:       BreakingBody{Breaks: []string{}, NeedsDeployed: []string{}},
 	}
