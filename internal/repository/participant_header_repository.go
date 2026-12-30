@@ -13,6 +13,7 @@ const findParticipantHeaderQuery = `
 	SELECT
 		p.id,
 		p.name,
+		p.decommissioned,
 		l.version,
 		l.created_at,
 		(SELECT COUNT(DISTINCT dp.provider) FROM declared_providers dp WHERE dp.contract_id = l.contract_id),
@@ -42,6 +43,7 @@ func (this *ParticipantHeaderRepository) Find(ctx context.Context, name string) 
 		err := tx.QueryRow(ctx, findParticipantHeaderQuery, name).Scan(
 			&header.Participant.ID,
 			&header.Participant.Name,
+			&header.Participant.Decommissioned,
 			&header.LatestVersion,
 			&header.PublishedAt,
 			&header.Calls,

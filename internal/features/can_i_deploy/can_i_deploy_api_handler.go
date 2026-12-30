@@ -49,6 +49,10 @@ func (this *CanIDeployApiHandler) Handle(ctx fiber.Ctx) error {
 		return this.respondContractNotFound(ctx)
 	case EnvironmentNotFound:
 		return this.respondEnvironmentNotFound(ctx)
+	case ParticipantDecommissioned:
+		return this.respondDecommissioned(ctx, participantDecommissionedMessage(requestBody.Participant))
+	case ParticipantDecommissionedInEnvironment:
+		return this.respondDecommissioned(ctx, participantDecommissionedInMessage(requestBody.Participant, requestBody.Environment))
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(CanIDeployResponseBody{
@@ -94,5 +98,11 @@ func (this *CanIDeployApiHandler) respondContractNotFound(ctx fiber.Ctx) error {
 func (this *CanIDeployApiHandler) respondEnvironmentNotFound(ctx fiber.Ctx) error {
 	return ctx.Status(fiber.StatusNotFound).JSON(CanIDeployErrorResponseBody{
 		Message: EnvironmentNotFoundMessage,
+	})
+}
+
+func (this *CanIDeployApiHandler) respondDecommissioned(ctx fiber.Ctx, message string) error {
+	return ctx.Status(fiber.StatusConflict).JSON(CanIDeployErrorResponseBody{
+		Message: message,
 	})
 }

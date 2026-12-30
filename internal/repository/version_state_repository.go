@@ -18,6 +18,10 @@ func versionStatesQuery(versions, environments string) string {
 		EXISTS (
 			SELECT 1 FROM deployments d
 			WHERE d.participant_id = p.id AND d.environment_id = e.id AND d.version = v.version
+		),
+		p.decommissioned OR dc.id IS NOT NULL,
+		dc.id IS NULL AND EXISTS (
+			SELECT 1 FROM deployments d WHERE d.participant_id = p.id AND d.environment_id = e.id
 		)
 	FROM
 		` + versions + ` v
@@ -25,6 +29,8 @@ func versionStatesQuery(versions, environments string) string {
 		CROSS JOIN ` + environments + ` e
 		LEFT JOIN current_deployments cd
 			ON cd.participant_id = p.id AND cd.environment_id = e.id
+		LEFT JOIN decommissions dc
+			ON dc.participant_id = p.id AND dc.environment_id = e.id
 		LEFT JOIN LATERAL (
 			SELECT c.id, c.deployable, c.created_at
 			FROM compatibility_checks c
@@ -92,6 +98,8 @@ func (this *VersionStateRepository) listVersionStates(ctx context.Context, query
 			&checkDeployable,
 			&checkCreatedAt,
 			&state.RanBefore,
+			&state.Decommissioned,
+			&state.CanDecommission,
 		)
 		state.RunningVersion = runningVersion.String
 		state.Running = runningVersion.Valid && runningVersion.String == state.Version

@@ -8,6 +8,7 @@ const (
 	Published PublishOutcome = iota
 	PublishConflicted
 	PublishRefused
+	PublishDecommissioned
 )
 
 // PublishResult carries the Refusal when the Outcome is PublishRefused.

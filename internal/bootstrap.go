@@ -20,6 +20,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/features/create_environment"
 	"github.com/bidirekt/bidirekt/internal/features/create_participant"
 	"github.com/bidirekt/bidirekt/internal/features/deactivate_user"
+	"github.com/bidirekt/bidirekt/internal/features/decommission_participant"
 	"github.com/bidirekt/bidirekt/internal/features/delete_participant"
 	"github.com/bidirekt/bidirekt/internal/features/edit_user"
 	"github.com/bidirekt/bidirekt/internal/features/generate_link"
@@ -226,6 +227,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 	}
 
 	create_participant.RegisterAPI(kernel, reserved)
+	decommission_participant.RegisterAPI(kernel, hooks)
 	delete_participant.RegisterAPI(kernel, hooks, links)
 	create_environment.RegisterAPI(kernel)
 	publish_contract.Register(kernel, interpreter, protocols)
@@ -315,6 +317,7 @@ func registerPages(
 	show_participant_versions.RegisterPages(kernel, links)
 	list_participant_deployments.RegisterPages(kernel, links)
 	list_participant_checks.RegisterPages(kernel, links)
+	decommission_participant.RegisterPages(kernel, hooks)
 	delete_participant.RegisterPages(kernel, hooks, links)
 	show_contract_version.RegisterPages(kernel)
 	show_publication.RegisterPages(kernel)

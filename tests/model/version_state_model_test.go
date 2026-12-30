@@ -54,3 +54,15 @@ func TestToVersionPageState_RanBeforeWithoutACheckIsNotDeployed(t *testing.T) {
 func TestToVersionPageState_NothingHeldIsNotAsked(t *testing.T) {
 	assert.Equal(t, model.VersionNotAsked, model.VersionState{}.ToVersionPageState())
 }
+
+func TestDecommissioned_WinsOverTheLatestCheckAndOverHavingRunThere(t *testing.T) {
+	for _, state := range []model.VersionState{
+		{Decommissioned: true},
+		{Decommissioned: true, RanBefore: true},
+		{Decommissioned: true, LatestCheck: versionStateSaidNo},
+		{Decommissioned: true, LatestCheck: versionStateSaidYes},
+	} {
+		assert.Equal(t, model.CellDecommissioned, state.ToCellState())
+		assert.Equal(t, model.VersionDecommissioned, state.ToVersionPageState())
+	}
+}

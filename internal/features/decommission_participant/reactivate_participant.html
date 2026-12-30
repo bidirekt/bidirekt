@@ -1,0 +1,21 @@
+{{define "title"}}{{template "reactivate_title" .Page}}{{end}}
+
+{{define "reactivate_title"}}Reactivate {{.Participant}} in {{.Environment}}?{{end}}
+
+{{define "content"}}
+{{with .Page}}
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><a href="{{.ParticipantURL}}">{{.Participant}}</a><span aria-hidden="true">/</span><span aria-current="page">reactivate</span></nav>
+<div class="head"><h1>{{template "reactivate_title" .}}</h1></div>
+<form class="sheet formcard confirm" method="post" action="{{.ReactivationURL}}">
+  <div class="form">
+    {{if .EnvironmentDeleted}}
+    <p>{{.Environment}} was deleted, so {{.Participant}} can't be deployed there again. The broker accepts {{.Participant}} in the other environments, except where it is still decommissioned. If that is every other environment where it ran, the broker refuses it everywhere.</p>
+    {{else}}
+    <p>The broker accepts can-i-deploy and record-deployment of {{.Participant}} to {{.Environment}} again, and publish too if it was refused.</p>
+    <p>{{.Participant}} does not run in {{.Environment}} until its next deployment.</p>
+    {{end}}
+  </div>
+  <div class="form-foot"><button type="submit" class="btn primary">Reactivate</button><a class="btn" href="{{.ParticipantURL}}">Cancel</a></div>
+</form>
+{{end}}
+{{end}}

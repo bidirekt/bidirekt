@@ -50,6 +50,20 @@ func (this CheckerHooks) RemovalCounterparts(
 	return removal
 }
 
+// RemovalCounterpartsFromEnvironment compares each consumer of the graph deployed there with it without the participant.
+func (this CheckerHooks) RemovalCounterpartsFromEnvironment(
+	ctx context.Context,
+	participant *model.Participant,
+	environment model.Environment,
+) compatibility_checker.RemovalPairs {
+	graph := this.graphs.DeployedGraph(ctx, environment.ID, participant.ID)
+	if graph == "" {
+		return compatibility_checker.RemovalPairs{}
+	}
+
+	return this.removalFromDeployedGraph(ctx, participant, graph, environment)
+}
+
 // When the deployed graph does not compose, or has no other member, every consumer depends on the participant:
 // comparing would drop the breaks the deployed graph already has.
 func (this CheckerHooks) removalFromDeployedGraph(

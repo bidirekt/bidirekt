@@ -82,6 +82,7 @@
     <div><dt><span class="mx-st ready">{{template "icon_ready" 14}}Can deploy</span></dt><dd>its latest check passed</dd></div>
     <div><dt><span class="mx-st bad">{{template "icon_x" 14}}Blocked</span></dt><dd>its latest check found breaks</dd></div>
     <div><dt><span class="mx-st none">{{template "icon_deactivated" 14}}Not checked yet</span></dt><dd>never checked there</dd></div>
+    <div><dt>{{template "cell_decommissioned"}}</dt><dd>turned off there</dd></div>
   </dl>
   {{template "pager" .Pager}}
   {{else}}

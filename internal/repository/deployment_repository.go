@@ -23,6 +23,10 @@ const (
 			EXISTS (
 				SELECT 1 FROM deployments
 				WHERE participant_id = $1 AND environment_id = $4 AND version = $3
+				  AND deployed_at > COALESCE((
+					SELECT MAX(created_at) FROM registry_changes
+					WHERE participant_id = $1 AND environment_id = $4 AND kind = 'participant_decommissioned'
+				  ), '-infinity')
 			),
 			clock_timestamp()
 		WHERE NOT EXISTS (
@@ -63,9 +67,19 @@ func NewDeploymentRepository(databases Databases) *DeploymentRepository {
 	return &DeploymentRepository{databases: databases}
 }
 
-func (this *DeploymentRepository) Insert(ctx context.Context, d *model.Deployment) (recorded bool) {
+func (this *DeploymentRepository) Insert(ctx context.Context, d *model.Deployment) (outcome InsertDeploymentOutcome) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		lockParticipant(ctx, tx, d.Participant.ID.Int64, participantForNoKeyUpdate)
+
+		if isDecommissioned(ctx, tx, d.Participant.ID.Int64) {
+			outcome = DeploymentDecommissioned
+			return false
+		}
+
+		if isDecommissionedIn(ctx, tx, d.Participant.ID.Int64, d.Environment.ID.Int64) {
+			outcome = DeploymentDecommissionedInEnvironment
+			return false
+		}
 
 		err := tx.QueryRow(
 			ctx,
@@ -77,6 +91,7 @@ func (this *DeploymentRepository) Insert(ctx context.Context, d *model.Deploymen
 			d.Environment.Name,
 		).Scan(&d.ID, &d.Rollback, &d.DeployedAt)
 		if errors.Is(err, pgx.ErrNoRows) {
+			outcome = DeploymentAlreadyCurrent
 			return false
 		}
 
@@ -95,12 +110,12 @@ func (this *DeploymentRepository) Insert(ctx context.Context, d *model.Deploymen
 			panic(fmt.Errorf("error upserting current deployment: %w", err))
 		}
 
-		recorded = true
+		outcome = DeploymentInserted
 
 		return true
 	})
 
-	return recorded
+	return outcome
 }
 
 func (this *DeploymentRepository) CurrentDeploymentInEnv(

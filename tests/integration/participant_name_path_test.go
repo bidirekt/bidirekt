@@ -47,6 +47,8 @@ func (this *IntegrationSuite) TestParticipantNamePath_AnInvalidUTF8ByteInTheName
 		{"checks", "GET /participants/pets\xff/checks HTTP/1.1\r\n" + signedIn + "\r\n"},
 		{"version", "GET /participants/pets\xff/versions/1.0.0 HTTP/1.1\r\n" + signedIn + "\r\n"},
 		{"delete", "GET /participants/pets\xff/delete HTTP/1.1\r\n" + signedInAsAdmin + "\r\n"},
+		{"decommission", "GET /participants/pets\xff/environments/1/decommission HTTP/1.1\r\n" + signedInAsAdmin + "\r\n"},
+		{"reactivate", "GET /participants/pets\xff/decommissions/1/reactivate HTTP/1.1\r\n" + signedInAsAdmin + "\r\n"},
 	}
 
 	for _, route := range routes {

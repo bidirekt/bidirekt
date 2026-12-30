@@ -13,7 +13,7 @@ import (
 const (
 	findParticipantByNameQuery = `
 		SELECT
-			id, name
+			id, name, decommissioned
 		FROM
 			participants
 		WHERE
@@ -57,7 +57,7 @@ func NewParticipantRepository(databases Databases) *ParticipantRepository {
 
 func (this *ParticipantRepository) FindByName(ctx context.Context, name string) (*model.Participant, bool) {
 	p := &model.Participant{}
-	err := PoolOf(ctx, this.databases).QueryRow(ctx, findParticipantByNameQuery, name).Scan(&p.ID, &p.Name)
+	err := PoolOf(ctx, this.databases).QueryRow(ctx, findParticipantByNameQuery, name).Scan(&p.ID, &p.Name, &p.Decommissioned)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false
 	}

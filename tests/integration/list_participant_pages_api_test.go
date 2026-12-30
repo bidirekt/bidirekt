@@ -86,6 +86,7 @@ func (this *IntegrationSuite) TestListParticipantPagesApi_AnswersWhatThePageShow
   "participants": [
     {
       "name": "petstore_admin",
+      "decommissioned": false,
       "latestVersion": null,
       "publishedAt": null,
       "calls": 0,
@@ -93,6 +94,7 @@ func (this *IntegrationSuite) TestListParticipantPagesApi_AnswersWhatThePageShow
     },
     {
       "name": "petstore_api",
+      "decommissioned": false,
       "latestVersion": "2.0.0",
       "publishedAt": "<time>",
       "calls": 0,
@@ -100,6 +102,7 @@ func (this *IntegrationSuite) TestListParticipantPagesApi_AnswersWhatThePageShow
     },
     {
       "name": "petstore_web",
+      "decommissioned": false,
       "latestVersion": "1.0.0",
       "publishedAt": "<time>",
       "calls": 1,
@@ -128,6 +131,7 @@ func (this *IntegrationSuite) TestListParticipantPagesApi_NeverPublishedListsOnl
   "participants": [
     {
       "name": "petstore_admin",
+      "decommissioned": false,
       "latestVersion": null,
       "publishedAt": null,
       "calls": 0,

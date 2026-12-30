@@ -70,6 +70,10 @@ func (this *IntegrationSuite) TestAdminRoutes_RefuseAWriteOrReadUserSession() {
 			{http.MethodPost, fmt.Sprintf("/users/%d/api-keys/1/revoke", userID), url.Values{}},
 			{http.MethodGet, "/participants/stafit-app/delete", nil},
 			{http.MethodPost, "/participants/stafit-app/delete", url.Values{}},
+			{http.MethodGet, "/participants/stafit-app/environments/1/decommission", nil},
+			{http.MethodPost, "/participants/stafit-app/environments/1/decommission", url.Values{}},
+			{http.MethodGet, "/participants/stafit-app/decommissions/1/reactivate", nil},
+			{http.MethodPost, "/participants/stafit-app/decommissions/1/reactivate", url.Values{}},
 		} {
 			status, body := this.adminRoutesSend(request, cookie, csrfToken)
 

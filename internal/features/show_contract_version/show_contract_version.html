@@ -5,7 +5,7 @@
 <nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><a href="{{.ParticipantURL}}">{{.ContractVersion.ParticipantName}}</a><span aria-hidden="true">/</span><span aria-current="page">{{.ContractVersion.Version}}</span></nav>
 <div class="head">
   <div>
-    <h1><span class="name">{{.ContractVersion.ParticipantName}}</span> <span class="ver">{{.ContractVersion.Version}}</span>{{if .ContractVersion.Newest}} <span class="latest">newest</span>{{end}}</h1>
+    <h1><span class="name">{{.ContractVersion.ParticipantName}}</span> <span class="ver">{{.ContractVersion.Version}}</span>{{if .ContractVersion.Newest}} <span class="latest">newest</span>{{end}}{{if .ContractVersion.Decommissioned}} <span class="badge quiet">Decommissioned</span>{{end}}</h1>
     <p class="sub">Published {{detailTime .ContractVersion.CreatedAt}}</p>
   </div>
 </div>
@@ -41,5 +41,6 @@
 {{define "state"}}{{if eq .State "ok"}}{{if .CheckURL}}<a class="mx-st ok" href="{{.CheckURL}}">{{template "icon_check" 14}}Deployed</a>{{else}}<span class="mx-st ok">{{template "icon_check" 14}}Deployed</span>{{end}}<span class="mx-why">deployed {{listTime .DeployedAt}}</span>
 {{- else if eq .State "bad"}}{{template "cell_blocked" .}}
 {{- else if eq .State "ready"}}{{template "cell_ready" .}}
+{{- else if eq .State "decommissioned"}}{{template "cell_decommissioned"}}
 {{- else if eq .State "was"}}<span class="mx-st none">{{template "icon_rollback" 14}}Not deployed</span><span class="mx-why">ran here before{{with .RunningVersion}} · running <span class="ver">{{.}}</span>{{end}}</span>
 {{- else}}{{template "cell_not_checked" .}}{{end}}{{end}}

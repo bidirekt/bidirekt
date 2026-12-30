@@ -20,6 +20,7 @@ func newShowParticipantOverviewUseCase(kernel *components.Components, links []re
 		repository.NewParticipantHeaderRepository(kernel.Databases, links),
 		repository.NewParticipantOverviewRepository(kernel.Databases, links),
 		repository.NewVersionStateRepository(kernel.Databases),
+		repository.NewDecommissionRepository(kernel.Databases),
 		repository.NewCompatibilityRepository(kernel.Databases),
 		repository.NewProtocolLinks(kernel.Databases, links),
 	)

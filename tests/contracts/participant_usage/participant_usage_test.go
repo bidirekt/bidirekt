@@ -39,6 +39,10 @@ func (this graphHooks) RemovalCounterparts(context.Context, *model.Participant, 
 	return this.pairs
 }
 
+func (this graphHooks) RemovalCounterpartsFromEnvironment(context.Context, *model.Participant, model.Environment) compatibility_checker.RemovalPairs {
+	return this.pairs
+}
+
 func findUsage(byName dependentsByName, byGraph compatibility_checker.RemovalPairs) participant_usage.Usage {
 	checker := compatibility_checker.NewCompatibilityChecker(noVerdict{}, []compatibility_checker.ProtocolHooks{graphHooks{pairs: byGraph}})
 
@@ -102,5 +106,26 @@ func TestFind_AGraphThatWouldStopComposing_IsInUseWithoutAnyDependent(t *testing
 
 	assert.True(t, usage.InUse())
 	assert.Empty(t, usage.Dependents)
+	assert.Equal(t, []model.BrokenGraph{{Name: "store", Environment: production, Errors: []string{"cause"}}}, usage.BrokenGraphs)
+}
+
+func TestFindInEnvironment_KeepsOnlyWhoRunsThere(t *testing.T) {
+	newestThatRunsNowhere := brokenConsumer("petstore_kiosk", production)
+	newestThatRunsNowhere.Running, newestThatRunsNowhere.NewestPublished = false, true
+	checker := compatibility_checker.NewCompatibilityChecker(noVerdict{}, []compatibility_checker.ProtocolHooks{graphHooks{pairs: compatibility_checker.RemovalPairs{
+		Pairs:              []compatibility_checker.RemovalPair{brokenConsumer("petstore_admin", production), newestThatRunsNowhere},
+		BrokenCompositions: []compatibility_checker.BrokenComposition{{Name: "store", Environment: production, Errors: []string{"cause"}}},
+	}}})
+
+	usage := participant_usage.NewParticipantUsage(dependentsByName{
+		{Name: "petstore_mobile", NewestPublished: true},
+		{Name: "petstore_site", Environments: []string{"staging"}},
+		{Name: "petstore_web", Environments: []string{"staging", "production"}, NewestPublished: true},
+	}, checker).FindInEnvironment(context.Background(), &model.Participant{ID: 1, Name: "petstore_api"}, production)
+
+	assert.Equal(t, []model.ParticipantDependent{
+		{Name: "petstore_admin", Environments: []string{"production"}},
+		{Name: "petstore_web", Environments: []string{"production"}, NewestPublished: true},
+	}, usage.Dependents)
 	assert.Equal(t, []model.BrokenGraph{{Name: "store", Environment: production, Errors: []string{"cause"}}}, usage.BrokenGraphs)
 }

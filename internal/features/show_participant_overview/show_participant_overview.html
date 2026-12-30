@@ -9,7 +9,7 @@
   <div class="sheet">
     {{if not .Header.LatestVersion.Valid}}
     <p class="pad muted">never published — nothing to show yet</p>
-    {{else if not .Rows}}
+    {{else if not (or .Rows .DeletedEnvironments)}}
     <p class="pad muted">No environments yet.</p>
     {{else}}
     <table class="mx">
@@ -17,6 +17,7 @@
         <tr>
           <th scope="col">Environment</th>
           <th scope="col">State</th>
+          {{if $.IsAdmin}}<th scope="col"><span class="sr">Actions</span></th>{{end}}
         </tr>
       </thead>
       <tbody>
@@ -24,6 +25,14 @@
         <tr>
           <th scope="row"><a class="badge env" href="/environments/{{.Environment.ID}}">{{.Environment.Name}}</a></th>
           <td>{{template "cell" .}}{{with .Links}}<span class="badges">{{range .}}<a class="badge wrap" href="{{.URL}}">{{.Label}}</a>{{end}}</span>{{end}}</td>
+          {{if $.IsAdmin}}<td class="acts">{{if .DecommissionURL}}<a class="btn sm danger" href="{{.DecommissionURL}}">Decommission</a>{{else if .ReactivationURL}}<a class="btn sm" href="{{.ReactivationURL}}">Reactivate</a>{{end}}</td>{{end}}
+        </tr>
+        {{end}}
+        {{range .DeletedEnvironments}}
+        <tr>
+          <th scope="row"><span class="badge env">{{.Name}}</span></th>
+          <td>{{template "cell_decommissioned"}}<span class="mx-why">environment deleted</span></td>
+          {{if $.IsAdmin}}<td class="acts"><a class="btn sm" href="{{.ReactivationURL}}">Reactivate</a></td>{{end}}
         </tr>
         {{end}}
       </tbody>

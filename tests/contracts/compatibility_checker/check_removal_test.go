@@ -21,11 +21,16 @@ func (this removalWithoutVerdict) GetVerdict(context.Context, int64, int64) (*mo
 
 type removalHooks struct {
 	restcontracts.Plugin
-	pairs compatibility_checker.RemovalPairs
+	pairs            compatibility_checker.RemovalPairs
+	environmentPairs compatibility_checker.RemovalPairs
 }
 
 func (this removalHooks) RemovalCounterparts(context.Context, *model.Participant, []model.Environment) compatibility_checker.RemovalPairs {
 	return this.pairs
+}
+
+func (this removalHooks) RemovalCounterpartsFromEnvironment(context.Context, *model.Participant, model.Environment) compatibility_checker.RemovalPairs {
+	return this.environmentPairs
 }
 
 func checkRemoval(hooks compatibility_checker.ProtocolHooks) compatibility_checker.RemovalReport {
@@ -97,4 +102,30 @@ func TestCheckRemoval_HandsBackTheCompositionsThatWouldBreak(t *testing.T) {
 
 	assert.Equal(t, broken, report.BrokenCompositions)
 	assert.Empty(t, report.Dependents)
+}
+
+func TestCheckRemovalFromEnvironment_AsksOnlyForTheEnvironmentAndKeepsThePairsWithABreak(t *testing.T) {
+	production := model.Environment{ID: 7, Name: "production"}
+	empty := &model.PersistedContract{Resources: map[string]model.PersistedResource{}}
+	broken := []compatibility_checker.BrokenComposition{{Name: "store", Environment: production, Errors: []string{"cause"}}}
+	hooks := removalHooks{
+		pairs: compatibility_checker.RemovalPairs{Pairs: []compatibility_checker.RemovalPair{
+			{ExtraPair: removalPair("elsewhere", empty, removalProviderWithPets()), Environment: model.Environment{ID: 8, Name: "staging"}, Running: true},
+		}},
+		environmentPairs: compatibility_checker.RemovalPairs{
+			Pairs: []compatibility_checker.RemovalPair{
+				{ExtraPair: removalPair("loses_it", empty, removalProviderWithPets()), Environment: production, Running: true},
+				{ExtraPair: removalPair("keeps_it", removalProviderWithPets(), removalProviderWithPets()), Environment: production, Running: true},
+			},
+			BrokenCompositions: broken,
+		},
+	}
+
+	report := compatibility_checker.NewCompatibilityChecker(removalWithoutVerdict{}, []compatibility_checker.ProtocolHooks{hooks}).
+		CheckRemovalFromEnvironment(context.Background(), &model.Participant{ID: 1, Name: "petstore_api"}, production)
+
+	assert.Equal(t, compatibility_checker.RemovalReport{
+		Dependents:         []model.ParticipantDependent{{Name: "loses_it", Environments: []string{"production"}}},
+		BrokenCompositions: broken,
+	}, report)
 }
