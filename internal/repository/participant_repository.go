@@ -97,7 +97,8 @@ func (this *ParticipantRepository) Create(ctx context.Context, p *model.Particip
 	return result
 }
 
-// Delete removes the participant and, by the delete rules of the foreign keys, everything it owns.
+// Delete removes the participant and, by the delete rules of the foreign keys, everything it owns but its history:
+// its publications, checks and deployments stay, with its name.
 func (this *ParticipantRepository) Delete(ctx context.Context, participantID int64) (deleted bool) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
 		if !lockParticipant(ctx, tx, participantID, participantForUpdate) {

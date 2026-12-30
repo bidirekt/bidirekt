@@ -178,8 +178,8 @@ func (this *IntegrationSuite) TestShowContractVersion_EachEnvironmentShowsTheFir
 	this.deployForContractVersion("version_web", "3.0.0", "development")
 	blockedID := this.checkForContractVersion("version_web", "release/2.0", "production")
 	_, err := this.Pool.Exec(context.Background(), `
-		INSERT INTO compatibility_checks (participant_id, contract_id, version, environment_id, deployable)
-		SELECT cv.participant_id, cv.contract_id, cv.version, e.id, true
+		INSERT INTO compatibility_checks (participant_id, participant_name, contract_id, version, environment_id, environment_name, deployable)
+		SELECT cv.participant_id, cv.participant_name, cv.contract_id, cv.version, e.id, e.name, true
 		FROM contract_versions cv, environments e
 		WHERE cv.version = 'release/2.0' AND e.name = 'qa'`)
 	this.Require().NoError(err)

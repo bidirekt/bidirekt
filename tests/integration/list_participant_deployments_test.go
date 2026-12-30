@@ -225,14 +225,14 @@ func (this *IntegrationSuite) TestListParticipantDeployments_PaginatesAndKeepsTh
 	productionID := this.environmentIDForParticipantDeployments("production")
 	stagingID := this.environmentIDForParticipantDeployments("staging")
 	_, err := this.Pool.Exec(context.Background(), `
-		INSERT INTO deployments (participant_id, version, environment_id, rollback, deployed_at)
-		SELECT p.id, '1.3.0', $1::bigint, false, now() - make_interval(mins => n)
+		INSERT INTO deployments (participant_id, participant_name, version, environment_id, environment_name, rollback, deployed_at)
+		SELECT p.id, p.name, '1.3.0', $1::bigint, 'production', false, now() - make_interval(mins => n)
 		FROM participants p, generate_series(1, 26) n
 		WHERE p.name = 'petstore_api'`, productionID)
 	this.Require().NoError(err)
 	_, err = this.Pool.Exec(context.Background(), `
-		INSERT INTO deployments (participant_id, version, environment_id, rollback, deployed_at)
-		SELECT id, '1.3.0', $1::bigint, false, now() FROM participants WHERE name = 'petstore_api'`, stagingID)
+		INSERT INTO deployments (participant_id, participant_name, version, environment_id, environment_name, rollback, deployed_at)
+		SELECT id, name, '1.3.0', $1::bigint, 'staging', false, now() FROM participants WHERE name = 'petstore_api'`, stagingID)
 	this.Require().NoError(err)
 	cookie := this.signInAsAdmin()
 	filtered := participantDeploymentsPath + "?environment=" + productionID

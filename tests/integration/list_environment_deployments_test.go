@@ -149,8 +149,8 @@ func (this *IntegrationSuite) TestListEnvironmentDeployments_PaginatesNewestFirs
 	this.publishForEnvironmentDeployments("petstore_api", "1.0.0")
 	this.deployForEnvironmentDeployments("petstore_api", "1.0.0", "production")
 	_, err := this.Pool.Exec(context.Background(), `
-		INSERT INTO deployments (participant_id, version, environment_id, rollback, deployed_at)
-		SELECT p.id, '1.0.' || n, e.id, false, '2026-01-01T00:00:00Z'::timestamptz + n * interval '1 minute'
+		INSERT INTO deployments (participant_id, participant_name, version, environment_id, environment_name, rollback, deployed_at)
+		SELECT p.id, p.name, '1.0.' || n, e.id, e.name, false, '2026-01-01T00:00:00Z'::timestamptz + n * interval '1 minute'
 		FROM participants p CROSS JOIN environments e CROSS JOIN generate_series(1, 25) n`)
 	this.Require().NoError(err)
 	path := this.pathForEnvironmentDeployments("production") + "/deployments"

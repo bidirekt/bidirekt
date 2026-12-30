@@ -30,15 +30,15 @@ const (
 
 	insertContractVersionQuery = `
 		INSERT INTO contract_versions
-			(participant_id, version, contract_id, contract_content)
+			(participant_id, participant_name, version, contract_id, contract_content)
 		VALUES
-			($1, $2, $3, $4)
+			($1, $2, $3, $4, $5)
 	`
 
 	aliasVersionToSnapshotQuery = `
 		INSERT INTO contract_versions
-			(participant_id, version, contract_id, contract_content)
-		SELECT $1, $2, id, $4 FROM contracts WHERE participant_id = $1 AND checksum = $3
+			(participant_id, participant_name, version, contract_id, contract_content)
+		SELECT $1, $2, $3, id, $5 FROM contracts WHERE participant_id = $1 AND checksum = $4
 	`
 
 	insertResourceQuery = `
@@ -220,6 +220,7 @@ func (this *ContractRepository) aliasVersionToSnapshot(
 		ctx,
 		aliasVersionToSnapshotQuery,
 		contract.ParticipantID,
+		contract.ParticipantName,
 		contract.Version,
 		contract.Checksum(),
 		toContractContent(contract.Files),
@@ -240,6 +241,7 @@ func (this *ContractRepository) insertContractVersion(
 		ctx,
 		insertContractVersionQuery,
 		contract.ParticipantID,
+		contract.ParticipantName,
 		contract.Version,
 		contract.ID,
 		toContractContent(contract.Files),

@@ -101,6 +101,7 @@ func (this *CanIDeployUseCase) recordCheck(
 
 	check := &model.CompatibilityCheck{
 		ParticipantID:   contract.ParticipantID,
+		ParticipantName: contract.ParticipantName,
 		ContractID:      contract.ID,
 		Version:         contract.Version,
 		EnvironmentID:   environment.ID,

@@ -26,10 +26,10 @@ func (this *IntegrationSuite) mustPostForBreakingCounterparts(path, body string)
 func (this *IntegrationSuite) recordCheckForBreakingCounterparts(deployable bool, results []model.CompatibilityCheckResult) int64 {
 	var check model.CompatibilityCheck
 	this.Require().NoError(this.Pool.QueryRow(context.Background(), `
-		SELECT p.id, v.contract_id, v.version, e.id, e.name
+		SELECT p.id, p.name, v.contract_id, v.version, e.id, e.name
 		FROM participants p JOIN contract_versions v ON v.participant_id = p.id, environments e
 		WHERE p.name = 'petstore_api' AND e.name = 'production'`,
-	).Scan(&check.ParticipantID, &check.ContractID, &check.Version, &check.EnvironmentID, &check.EnvironmentName))
+	).Scan(&check.ParticipantID, &check.ParticipantName, &check.ContractID, &check.Version, &check.EnvironmentID, &check.EnvironmentName))
 	check.Deployable = deployable
 
 	repository.NewCompatibilityRepository(this.Components.Databases).RecordCheck(context.Background(), &check, results, nil)

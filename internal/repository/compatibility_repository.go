@@ -13,9 +13,18 @@ import (
 const (
 	insertCompatibilityCheckQuery = `
 		INSERT INTO compatibility_checks
-			(participant_id, contract_id, version, environment_id, environment_name, deployable, report)
-		VALUES
-			($1, $2, $3, $4, $5, $6, $7)
+			(participant_id, participant_name, contract_id, version, contract_version_id, environment_id, environment_name, deployable, report)
+		VALUES (
+			$1,
+			$2,
+			$3,
+			$4,
+			(SELECT id FROM contract_versions WHERE participant_id = $1 AND version = $4),
+			$5,
+			$6,
+			$7,
+			$8
+		)
 		RETURNING id, created_at
 	`
 
@@ -227,6 +236,7 @@ func (this *CompatibilityRepository) insertCheck(
 		ctx,
 		insertCompatibilityCheckQuery,
 		check.ParticipantID,
+		check.ParticipantName,
 		check.ContractID,
 		check.Version,
 		check.EnvironmentID,

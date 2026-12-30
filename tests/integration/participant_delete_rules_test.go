@@ -28,13 +28,9 @@ func (this *IntegrationSuite) listForParticipantDeleteRules(query string) []stri
 
 func (this *IntegrationSuite) TestParticipantDeleteRules_ReachEveryTableThatHoldsAParticipantsData() {
 	this.Subset(this.listForParticipantDeleteRules(participantDeleteRulesReachedCTE+`SELECT table_id::regclass::text FROM reached`), []string{
-		"compatibility_check_results",
-		"compatibility_checks",
 		"compatibility_verdicts",
-		"contract_versions",
 		"contracts",
 		"current_deployments",
-		"deployments",
 		"field_versions",
 		"fields",
 		"graphql_federation_directives",
@@ -62,10 +58,34 @@ func (this *IntegrationSuite) TestParticipantDeleteRules_NoForeignKeyToTheseTabl
 	`))
 }
 
-func (this *IntegrationSuite) TestParticipantDeleteRules_OnlyTheCounterpartAndTheVerdictOfACheckAreSetToNull() {
+func (this *IntegrationSuite) TestParticipantDeleteRules_NoCascadeReachesTheHistory() {
+	this.Empty(this.listForParticipantDeleteRules(`
+		SELECT conrelid::regclass || ': ' || pg_get_constraintdef(oid)
+		FROM pg_constraint
+		WHERE contype = 'f' AND confdeltype = 'c'
+			AND conrelid IN ('contract_versions'::regclass, 'deployments'::regclass, 'compatibility_checks'::regclass)
+	`))
+}
+
+func (this *IntegrationSuite) TestParticipantDeleteRules_TheDatabaseRefusesToDeleteAnEnvironmentWhereSomethingRuns() {
+	this.Equal([]string{"FOREIGN KEY (environment_id) REFERENCES environments(id)"}, this.listForParticipantDeleteRules(`
+		SELECT pg_get_constraintdef(oid)
+		FROM pg_constraint
+		WHERE contype = 'f' AND conrelid = 'current_deployments'::regclass AND confrelid = 'environments'::regclass
+	`))
+}
+
+func (this *IntegrationSuite) TestParticipantDeleteRules_OnlyTheHistoryIsSetToNull() {
 	this.Equal([]string{
 		"compatibility_check_results: FOREIGN KEY (counterpart_participant_id) REFERENCES participants(id) ON DELETE SET NULL",
 		"compatibility_check_results: FOREIGN KEY (verdict_contract_id_one, verdict_contract_id_two) REFERENCES compatibility_verdicts(contract_id_one, contract_id_two) ON DELETE SET NULL",
+		"compatibility_checks: FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE SET NULL",
+		"compatibility_checks: FOREIGN KEY (environment_id) REFERENCES environments(id) ON DELETE SET NULL",
+		"compatibility_checks: FOREIGN KEY (participant_id) REFERENCES participants(id) ON DELETE SET NULL",
+		"contract_versions: FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE SET NULL",
+		"contract_versions: FOREIGN KEY (participant_id) REFERENCES participants(id) ON DELETE SET NULL",
+		"deployments: FOREIGN KEY (environment_id) REFERENCES environments(id) ON DELETE SET NULL",
+		"deployments: FOREIGN KEY (participant_id) REFERENCES participants(id) ON DELETE SET NULL",
 	}, this.listForParticipantDeleteRules(`
 		SELECT conrelid::regclass || ': ' || pg_get_constraintdef(oid)
 		FROM pg_constraint
@@ -80,6 +100,17 @@ func (this *IntegrationSuite) TestParticipantDeleteRules_EveryForeignKeyTheDelet
 		FROM reached
 		JOIN pg_constraint fk ON fk.contype = 'f' AND fk.confrelid = reached.table_id
 		WHERE NOT EXISTS (
+			SELECT 1 FROM pg_index i
+			WHERE i.indrelid = fk.conrelid AND i.indpred IS NULL AND i.indkey[0] = fk.conkey[1]
+		)
+	`))
+}
+
+func (this *IntegrationSuite) TestParticipantDeleteRules_EveryForeignKeySetToNullHasAnIndex() {
+	this.Empty(this.listForParticipantDeleteRules(`
+		SELECT fk.conrelid::regclass || '.' || fk.conname
+		FROM pg_constraint fk
+		WHERE fk.contype = 'f' AND fk.confdeltype = 'n' AND NOT EXISTS (
 			SELECT 1 FROM pg_index i
 			WHERE i.indrelid = fk.conrelid AND i.indpred IS NULL AND i.indkey[0] = fk.conkey[1]
 		)

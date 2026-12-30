@@ -133,7 +133,7 @@ func (this *IntegrationSuite) TestRenameEnvironment_ReadTokenIsForbidden() {
 	this.Equal(productionID, this.renameEnvironmentID("production"))
 }
 
-func (this *IntegrationSuite) TestRenameEnvironment_DeploymentsAndChecksStayAttached() {
+func (this *IntegrationSuite) TestRenameEnvironment_DeploymentsAndChecksStayAttachedWithTheNameOfTheDay() {
 	productionID := this.renameEnvironmentCreate("production")
 	for _, request := range []struct{ path, body string }{
 		{"/api/participants", `{"participant":"` + renameEnvironmentParticipant + `"}`},
@@ -152,15 +152,24 @@ func (this *IntegrationSuite) TestRenameEnvironment_DeploymentsAndChecksStayAtta
 
 	ctx := context.Background()
 	var deploymentEnvironmentID, currentDeploymentEnvironmentID, checkEnvironmentID int64
-	var checkEnvironmentName string
-	this.Require().NoError(this.Pool.QueryRow(ctx, `SELECT environment_id FROM deployments`).Scan(&deploymentEnvironmentID))
+	var deploymentEnvironmentName, checkEnvironmentName string
+	this.Require().NoError(this.Pool.QueryRow(ctx, `SELECT environment_id, environment_name FROM deployments`).Scan(&deploymentEnvironmentID, &deploymentEnvironmentName))
 	this.Require().NoError(this.Pool.QueryRow(ctx, `SELECT environment_id FROM current_deployments`).Scan(&currentDeploymentEnvironmentID))
 	this.Require().NoError(this.Pool.QueryRow(ctx, `SELECT environment_id, environment_name FROM compatibility_checks`).Scan(&checkEnvironmentID, &checkEnvironmentName))
 	this.Equal(productionID, deploymentEnvironmentID)
 	this.Equal(productionID, currentDeploymentEnvironmentID)
 	this.Equal(productionID, checkEnvironmentID)
+	this.Equal("production", deploymentEnvironmentName)
 	this.Equal("production", checkEnvironmentName)
 
 	status, body = this.post("/api/can-i-deploy", `{"participant":"`+renameEnvironmentParticipant+`","version":"v1","environment":"prod"}`)
 	this.Equal(http.StatusOK, status, body)
+	status, body = this.post("/api/contracts", this.publishBody(renameEnvironmentParticipant, "v2", contractFragment{"api.yaml", renameEnvironmentYAML}))
+	this.Require().Equal(http.StatusOK, status, body)
+	status, body = this.post("/api/deployments", `{"participant":"`+renameEnvironmentParticipant+`","version":"v2","environment":"prod"}`)
+	this.Require().Equal(http.StatusOK, status, body)
+	this.Require().NoError(this.Pool.QueryRow(ctx, `SELECT environment_name FROM deployments ORDER BY id DESC LIMIT 1`).Scan(&deploymentEnvironmentName))
+	this.Require().NoError(this.Pool.QueryRow(ctx, `SELECT environment_name FROM compatibility_checks ORDER BY id DESC LIMIT 1`).Scan(&checkEnvironmentName))
+	this.Equal("prod", deploymentEnvironmentName)
+	this.Equal("prod", checkEnvironmentName)
 }

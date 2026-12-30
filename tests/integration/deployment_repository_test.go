@@ -56,8 +56,8 @@ func (this *IntegrationSuite) insertDeploymentAt(participantID int64, version st
 		     SELECT version FROM deployments
 		     WHERE participant_id = $1 AND environment_id = $3
 		 )
-		 INSERT INTO deployments (participant_id, version, environment_id, rollback, deployed_at)
-		 SELECT $1, $2, $3,
+		 INSERT INTO deployments (participant_id, participant_name, version, environment_id, environment_name, rollback, deployed_at)
+		 SELECT $1, (SELECT name FROM participants WHERE id = $1), $2, $3, (SELECT name FROM environments WHERE id = $3),
 		        EXISTS (SELECT 1 FROM prior WHERE version = $2),
 		        $4::timestamptz`,
 		participantID, version, environmentID, deployedAt,

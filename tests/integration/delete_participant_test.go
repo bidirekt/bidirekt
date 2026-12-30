@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/bidirekt/bidirekt/internal/repository"
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -113,6 +114,7 @@ var (
 		"graphql_type_info", "participants", "resource_bodies", "resource_versions", "resources", "rest_resources",
 		"schema_versions", "schemas",
 	}
+	deleteParticipantHistoryTables = []string{"compatibility_check_results", "compatibility_checks", "contract_versions", "deployments"}
 )
 
 func (this *IntegrationSuite) mustPostForDeleteParticipant(path, body string) string {
@@ -171,6 +173,28 @@ func (this *IntegrationSuite) deleteParticipantRowCounts() map[string]int {
 	return counts
 }
 
+// A row is kept when it has the files of its publication and no longer points to a participant.
+func (this *IntegrationSuite) historyOfTheDeletedParticipant() []string {
+	rows, err := this.Pool.Query(context.Background(), `
+		SELECT concat_ws(' ', h.origin, h.version, h.environment_name, CASE WHEN v.contract_content LIKE '%app_graph%' THEN 'kept' END)
+		FROM (
+			SELECT 'contract_versions' AS origin, participant_id, participant_name, version, NULL AS environment_name, id AS publication_id
+			FROM contract_versions
+			UNION ALL
+			SELECT 'deployments', participant_id, participant_name, version, environment_name, contract_version_id FROM deployments
+			UNION ALL
+			SELECT 'compatibility_checks', participant_id, participant_name, version, environment_name, contract_version_id FROM compatibility_checks
+		) h
+		JOIN contract_versions v ON v.id = h.publication_id AND v.version = h.version
+		WHERE h.participant_id IS NULL AND h.participant_name = $1
+		ORDER BY 1`, deleteParticipantName)
+	this.Require().NoError(err)
+	history, err := pgx.AppendRows([]string{}, rows, pgx.RowTo[string])
+	this.Require().NoError(err)
+
+	return history
+}
+
 // The participant is a REST and GraphQL provider and consumer, with two versions, a rollback and two checks.
 func (this *IntegrationSuite) publishTheParticipantToDelete() {
 	this.mustPostForDeleteParticipant("/api/participants", deleteParticipantBody)
@@ -189,23 +213,36 @@ func (this *IntegrationSuite) publishTheParticipantToDelete() {
 	this.checkForDeleteParticipant(deleteParticipantName, "2.0.0")
 }
 
-func (this *IntegrationSuite) TestDeleteParticipant_LeavesNoRowBehindAndNoPageListsIt() {
+func (this *IntegrationSuite) TestDeleteParticipant_LeavesOnlyItsHistoryBehindAndNoPageOfWhatExistsListsIt() {
 	this.setUpDeleteParticipant("stafit_api")
 	this.publishForDeleteParticipant("stafit_api", "1.0.0", deleteParticipantProviderV1, "production")
 	before := this.deleteParticipantRowCounts()
 	this.publishTheParticipantToDelete()
-	for table, count := range this.deleteParticipantRowCounts() {
+	published := this.deleteParticipantRowCounts()
+	for table, count := range published {
 		this.Greater(count, before[table], "the participant must have rows in %s for the deletion to be proven there", table)
 	}
 
 	this.mustDeleteParticipant()
 
-	this.Equal(before, this.deleteParticipantRowCounts())
+	expected := before
+	for _, table := range deleteParticipantHistoryTables {
+		expected[table] = published[table]
+	}
+	this.Equal(expected, this.deleteParticipantRowCounts())
+	this.Equal([]string{
+		"compatibility_checks 1.0.0 production kept",
+		"compatibility_checks 2.0.0 production kept",
+		"contract_versions 1.0.0 kept",
+		"contract_versions 2.0.0 kept",
+		"deployments 1.0.0 production kept",
+		"deployments 1.0.0 production kept",
+		"deployments 1.0.0 staging kept",
+		"deployments 2.0.0 production kept",
+	}, this.historyOfTheDeletedParticipant())
 	cookie := this.signInAsAdmin()
 	for _, path := range []string{
-		"/", "/participants", "/participants/stafit_api", "/activity", "/compatibility?tab=all", "/environments",
-		"/environments/1", "/environments/1/deployments", "/environments/1/checks",
-		"/environments/2", "/environments/2/deployments", "/environments/2/checks",
+		"/", "/participants", "/participants/stafit_api", "/compatibility?tab=all", "/environments/1", "/environments/2",
 	} {
 		status, _, page := this.getPage(path, cookie)
 		this.Equal(http.StatusOK, status, path)
