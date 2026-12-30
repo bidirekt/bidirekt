@@ -77,7 +77,7 @@ func (this *IntegrationSuite) listDependents() []model.ParticipantDependent {
 	participant, found := repository.NewParticipantRepository(this.Components.Databases).FindByName(context.Background(), "petstore_api")
 	this.Require().True(found)
 
-	return repository.NewParticipantDeletionRepository(this.Components.Databases).ListDependents(context.Background(), participant)
+	return repository.NewParticipantDependentsRepository(this.Components.Databases).ListDependents(context.Background(), participant)
 }
 
 func (this *IntegrationSuite) TestListDependents_AConsumerPublishedAndNeverDeployedCounts() {

@@ -3,6 +3,7 @@ package delete_participant
 import (
 	"github.com/bidirekt/bidirekt/internal/components"
 	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
+	"github.com/bidirekt/bidirekt/internal/contracts/participant_usage"
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
@@ -25,10 +26,12 @@ func newDeleteParticipantUseCase(
 ) *DeleteParticipantUseCase {
 	return NewDeleteParticipantUseCase(
 		repository.NewParticipantRepository(kernel.Databases),
-		repository.NewParticipantOverviewRepository(kernel.Databases, links),
-		repository.NewParticipantDeletionRepository(kernel.Databases),
+		repository.NewParticipantHeaderRepository(kernel.Databases, links),
+		participant_usage.NewParticipantUsage(
+			repository.NewParticipantDependentsRepository(kernel.Databases),
+			compatibility_checker.NewCompatibilityChecker(repository.NewCompatibilityRepository(kernel.Databases), hooks),
+		),
 		repository.NewVersionStateRepository(kernel.Databases),
 		repository.NewEnvironmentRepository(kernel.Databases),
-		compatibility_checker.NewCompatibilityChecker(repository.NewCompatibilityRepository(kernel.Databases), hooks),
 	)
 }

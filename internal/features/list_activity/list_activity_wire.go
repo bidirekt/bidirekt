@@ -100,8 +100,8 @@ func newListActivityPage(input ListActivityInput, output ListActivityOutput, pag
 		last.Events = append(last.Events, EventRow{
 			ListedEvent:    listed,
 			Check:          listed.Event.Kind == model.ActivityCheck,
-			ParticipantURL: participantURL(participantName),
-			VersionURL:     versionURL(participantName, listed.Event.Version),
+			ParticipantURL: pages.ParticipantURL(participantName),
+			VersionURL:     pages.VersionURL(participantName, listed.Event.Version),
 		})
 	}
 
@@ -129,18 +129,6 @@ func activityURL(activityType Type, environment *model.Environment, name string)
 	}
 
 	return activityPath + "?" + query.Encode()
-}
-
-func participantURL(participantName string) string {
-	return "/participants/" + url.PathEscape(participantName)
-}
-
-func versionURL(participantName, version string) string {
-	if version == "" || version == "." || version == ".." {
-		return ""
-	}
-
-	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
 }
 
 const (

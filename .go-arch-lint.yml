@@ -68,6 +68,7 @@ components:
   components_breakreport_protocols_rest: { in: internal/components/breakreport/protocols/rest }
   components_breakreport_protocols_graphql: { in: internal/components/breakreport/protocols/graphql }
   components_pages:         { in: internal/components/pages }
+  components_participantusage: { in: internal/components/participantusage }
   components_respond:       { in: internal/components/respond }
   components_bearer:        { in: internal/components/bearer }
   components_sessions:      { in: internal/components/sessions }
@@ -86,6 +87,7 @@ components:
       - internal/contracts/mapper/declarationmapper
       - internal/contracts/mapper/fragmentmapper
       - internal/contracts/mapper/schemamapper
+      - internal/contracts/participant_usage
       - internal/contracts/protocol
       - internal/contracts/schemagraph
       - internal/contracts/validator
@@ -202,7 +204,7 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]
     canUse: [fiber]
   feature_delete_participant:
-    mayDependOn: [contracts, components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]
+    mayDependOn: [contracts, components, components_access, components_pages, components_participantusage, components_respond, components_sessions, repository, model, validations]
     canUse: [fiber]
   feature_edit_user:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
@@ -367,6 +369,8 @@ deps:
     canUse: [pgx, openbao]
   components_onetimelinks:
     mayDependOn: [components_tokens, model]
+  components_participantusage:
+    mayDependOn: [components_pages, model]
   components_passwords:
     canUse: [x_crypto]
   components_respond:
@@ -422,6 +426,7 @@ deps:
       - components_database
       - components_onetimelinks
       - components_pages
+      - components_participantusage
       - components_passwords
       - components_tenant
       - components_tenancy

@@ -1,7 +1,6 @@
 package list_environment_deployments
 
 import (
-	"net/url"
 	"strconv"
 	"time"
 
@@ -55,27 +54,15 @@ func newListEnvironmentDeploymentsPage(
 	for _, deployment := range output.Deployments {
 		page.Deployments = append(page.Deployments, DeploymentRow{
 			ParticipantName: deployment.Participant.Name,
-			ParticipantURL:  participantURL(deployment.Participant.Name),
+			ParticipantURL:  pages.ParticipantURL(deployment.Participant.Name),
 			Version:         deployment.Version,
-			VersionURL:      versionURL(deployment.Participant.Name, deployment.Version),
+			VersionURL:      pages.VersionURL(deployment.Participant.Name, deployment.Version),
 			Rollback:        deployment.Rollback,
 			DeployedAt:      deployment.DeployedAt,
 		})
 	}
 
 	return page
-}
-
-func participantURL(participantName string) string {
-	return "/participants/" + url.PathEscape(participantName)
-}
-
-func versionURL(participantName, version string) string {
-	if version == "" || version == "." || version == ".." {
-		return ""
-	}
-
-	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
 }
 
 const (

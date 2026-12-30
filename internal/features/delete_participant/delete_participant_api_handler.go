@@ -16,7 +16,7 @@ func NewDeleteParticipantApiHandler(useCase *DeleteParticipantUseCase) *DeletePa
 }
 
 func (this *DeleteParticipantApiHandler) ShowDeletion(ctx fiber.Ctx) error {
-	if !isSignedInAdmin(ctx) {
+	if !access.IsSignedInAdmin(ctx) {
 		return respond.Problem(ctx, fiber.StatusForbidden, access.ForbiddenMessage)
 	}
 
@@ -34,7 +34,7 @@ func (this *DeleteParticipantApiHandler) ShowDeletion(ctx fiber.Ctx) error {
 }
 
 func (this *DeleteParticipantApiHandler) Handle(ctx fiber.Ctx) error {
-	if !isSignedInAdmin(ctx) {
+	if !access.IsSignedInAdmin(ctx) {
 		return respond.Problem(ctx, fiber.StatusForbidden, access.ForbiddenMessage)
 	}
 
@@ -52,11 +52,4 @@ func (this *DeleteParticipantApiHandler) Handle(ctx fiber.Ctx) error {
 	}
 
 	return ctx.Status(fiber.StatusOK).JSON(DeleteParticipantResponseBody{Message: ParticipantDeletedMessage})
-}
-
-// An API key has no session, so it never deletes a participant, whatever its permission.
-func isSignedInAdmin(ctx fiber.Ctx) bool {
-	_, signedIn := access.SessionFrom(ctx)
-
-	return signedIn && access.IsAdmin(ctx)
 }

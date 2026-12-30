@@ -46,13 +46,16 @@ func NewRenameEnvironmentUseCase(environmentRepository *repository.EnvironmentRe
 }
 
 func (this *RenameEnvironmentUseCase) RenameByName(ctx context.Context, input RenameEnvironmentByNameInput) RenameEnvironmentOutput {
-	if validations.UnpaddedValue(input.OldName) != nil {
+	if validations.UnpaddedValue(input.OldName) != nil || validations.UnpaddedValue(input.NewName) != nil {
 		return RenameEnvironmentOutput{Status: EnvironmentInvalidInput}
 	}
 
-	return this.rename(input.NewName, func() (found, conflict bool) {
-		return this.environmentRepository.RenameByName(ctx, input.OldName, input.NewName)
-	})
+	environment, found := this.environmentRepository.FindByName(ctx, input.OldName)
+	if !found {
+		return RenameEnvironmentOutput{Status: EnvironmentNotFound}
+	}
+
+	return this.RenameByID(ctx, RenameEnvironmentByIDInput{ID: environment.ID, NewName: input.NewName})
 }
 
 func (this *RenameEnvironmentUseCase) FindEnvironment(ctx context.Context, id int64) FindEnvironmentOutput {
@@ -65,17 +68,11 @@ func (this *RenameEnvironmentUseCase) FindEnvironment(ctx context.Context, id in
 }
 
 func (this *RenameEnvironmentUseCase) RenameByID(ctx context.Context, input RenameEnvironmentByIDInput) RenameEnvironmentOutput {
-	return this.rename(input.NewName, func() (found, conflict bool) {
-		return this.environmentRepository.RenameByID(ctx, input.ID, input.NewName)
-	})
-}
-
-func (this *RenameEnvironmentUseCase) rename(newName string, write func() (found, conflict bool)) RenameEnvironmentOutput {
-	if validations.UnpaddedValue(newName) != nil {
+	if validations.UnpaddedValue(input.NewName) != nil {
 		return RenameEnvironmentOutput{Status: EnvironmentInvalidInput}
 	}
 
-	found, conflict := write()
+	found, conflict := this.environmentRepository.RenameByID(ctx, input.ID, input.NewName)
 	if conflict {
 		return RenameEnvironmentOutput{Status: EnvironmentAlreadyExists}
 	}

@@ -34,15 +34,18 @@ type ListParticipantDeploymentsOutput struct {
 }
 
 type ListParticipantDeploymentsUseCase struct {
+	participantHeaderRepository      *repository.ParticipantHeaderRepository
 	participantDeploymentsRepository *repository.ParticipantDeploymentsRepository
 	environmentRepository            *repository.EnvironmentRepository
 }
 
 func NewListParticipantDeploymentsUseCase(
+	participantHeaderRepository *repository.ParticipantHeaderRepository,
 	participantDeploymentsRepository *repository.ParticipantDeploymentsRepository,
 	environmentRepository *repository.EnvironmentRepository,
 ) *ListParticipantDeploymentsUseCase {
 	return &ListParticipantDeploymentsUseCase{
+		participantHeaderRepository:      participantHeaderRepository,
 		participantDeploymentsRepository: participantDeploymentsRepository,
 		environmentRepository:            environmentRepository,
 	}
@@ -52,7 +55,7 @@ func (this *ListParticipantDeploymentsUseCase) Execute(
 	ctx context.Context,
 	input ListParticipantDeploymentsInput,
 ) ListParticipantDeploymentsOutput {
-	header, found := this.participantDeploymentsRepository.FindHeader(ctx, input.ParticipantName)
+	header, found := this.participantHeaderRepository.Find(ctx, input.ParticipantName)
 	if !found {
 		return ListParticipantDeploymentsOutput{Status: ParticipantNotFound}
 	}

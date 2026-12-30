@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/bidirekt/bidirekt/internal/model"
@@ -10,24 +9,6 @@ import (
 )
 
 const (
-	findParticipantChecksHeaderQuery = `
-		SELECT
-			p.id,
-			p.name,
-			l.version,
-			l.created_at,
-			(SELECT COUNT(DISTINCT dp.provider) FROM declared_providers dp WHERE dp.contract_id = l.contract_id),
-			(SELECT COUNT(*) FROM environments),
-			(SELECT COUNT(*) FROM contract_versions WHERE participant_id = p.id),
-			(SELECT COUNT(*) FROM deployments WHERE participant_id = p.id),
-			(SELECT COUNT(*) FROM compatibility_checks WHERE participant_id = p.id)
-		FROM
-			participants p
-			LEFT JOIN latest_contract_versions l ON l.participant_id = p.id
-		WHERE
-			p.name = $1
-	`
-
 	countParticipantChecksQuery = `
 		SELECT
 			COUNT(*)
@@ -57,42 +38,10 @@ const (
 
 type ParticipantChecksRepository struct {
 	databases Databases
-	links     []Links
 }
 
-func NewParticipantChecksRepository(databases Databases, links []Links) *ParticipantChecksRepository {
-	return &ParticipantChecksRepository{databases: databases, links: links}
-}
-
-func (this *ParticipantChecksRepository) FindHeader(ctx context.Context, name string) (header *model.ParticipantHeader, found bool) {
-	inTransaction(ctx, this.databases, readOnlySnapshot, func(tx pgx.Tx) bool {
-		header = &model.ParticipantHeader{}
-		err := tx.QueryRow(ctx, findParticipantChecksHeaderQuery, name).Scan(
-			&header.Participant.ID,
-			&header.Participant.Name,
-			&header.LatestVersion,
-			&header.PublishedAt,
-			&header.Calls,
-			&header.Environments,
-			&header.Versions,
-			&header.Deployments,
-			&header.Checks,
-		)
-		if errors.Is(err, pgx.ErrNoRows) {
-			header = nil
-			return true
-		}
-		if err != nil {
-			panic(fmt.Errorf("error finding participant checks header: %w", err))
-		}
-
-		header.CalledBy = countCalledBy(ctx, tx, calledByOf(ctx, tx, this.links, []int64{header.Participant.ID}))[header.Participant.ID]
-		found = true
-
-		return true
-	})
-
-	return header, found
+func NewParticipantChecksRepository(databases Databases) *ParticipantChecksRepository {
+	return &ParticipantChecksRepository{databases: databases}
 }
 
 func (this *ParticipantChecksRepository) ListChecks(
@@ -111,25 +60,7 @@ func (this *ParticipantChecksRepository) ListChecks(
 			panic(fmt.Errorf("error listing participant checks: %w", err))
 		}
 
-		checks, err = pgx.AppendRows(make([]model.CompatibilityCheck, 0), rows, func(row pgx.CollectableRow) (model.CompatibilityCheck, error) {
-			var check model.CompatibilityCheck
-			err := row.Scan(
-				&check.ID,
-				&check.ParticipantID,
-				&check.ParticipantName,
-				&check.ContractID,
-				&check.Version,
-				&check.EnvironmentID,
-				&check.EnvironmentName,
-				&check.Deployable,
-				&check.Report,
-				&check.CreatedAt,
-			)
-			return check, err
-		})
-		if err != nil {
-			panic(fmt.Errorf("error scanning participant checks: %w", err))
-		}
+		checks = collectCompatibilityChecks(rows)
 
 		return true
 	})

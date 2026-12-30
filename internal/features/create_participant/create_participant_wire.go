@@ -8,7 +8,6 @@ const (
 	nameFormField = "name"
 
 	participantPathPrefix = "/participants/"
-	newParticipantSegment = "new-participant"
 
 	createParticipantTemplate = "create_participant.html"
 )

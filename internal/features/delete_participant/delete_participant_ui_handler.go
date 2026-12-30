@@ -5,6 +5,7 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/components/access"
 	"github.com/bidirekt/bidirekt/internal/components/pages"
+	"github.com/bidirekt/bidirekt/internal/components/participantusage"
 	"github.com/bidirekt/bidirekt/internal/components/respond"
 	"github.com/bidirekt/bidirekt/internal/components/sessions"
 	"github.com/bidirekt/bidirekt/internal/model"
@@ -39,7 +40,7 @@ func (this *DeleteParticipantUiHandler) ShowConfirmation(ctx fiber.Ctx) error {
 		return respondParticipantNotFound(ctx, name)
 	}
 
-	return pages.Render(ctx, fiber.StatusOK, pageFiles, deleteParticipantTemplate, toDeleteParticipantPage(output))
+	return pages.Render(ctx, fiber.StatusOK, pageFiles, deleteParticipantTemplate, toDeleteParticipantPage(output), participantusage.Templates)
 }
 
 func (this *DeleteParticipantUiHandler) Handle(ctx fiber.Ctx) error {
@@ -57,7 +58,7 @@ func (this *DeleteParticipantUiHandler) Handle(ctx fiber.Ctx) error {
 	case ParticipantNotFound:
 		return respondParticipantNotFound(ctx, name)
 	case ParticipantInUse:
-		return pages.Render(ctx, fiber.StatusConflict, pageFiles, deleteParticipantTemplate, toDeleteParticipantPage(output))
+		return pages.Render(ctx, fiber.StatusConflict, pageFiles, deleteParticipantTemplate, toDeleteParticipantPage(output), participantusage.Templates)
 	}
 
 	this.sessionKeeper.AddMessage(ctx, model.MessageSuccess, ParticipantDeletedMessage+": "+output.Header.Participant.Name)

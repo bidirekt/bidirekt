@@ -20,16 +20,6 @@ const (
 		WHERE participant_id = $1 AND version = $2
 	`
 
-	lockContractParticipantQuery = `
-		SELECT
-			1
-		FROM
-			participants
-		WHERE
-			id = $1
-		FOR NO KEY UPDATE
-	`
-
 	insertContractQuery = `
 		INSERT INTO contracts
 			(participant_id, checksum)
@@ -142,9 +132,7 @@ func (this *ContractRepository) Publish(
 	sameContent func(stored []model.ContractFile) bool,
 ) (result PublishResult) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
-		if _, err := tx.Exec(ctx, lockContractParticipantQuery, contract.ParticipantID); err != nil {
-			panic(fmt.Errorf("error locking contract participant: %w", err))
-		}
+		lockParticipant(ctx, tx, contract.ParticipantID, participantForNoKeyUpdate)
 
 		if refusal, refused := this.refuseExtensions(ctx, tx, contract.Extensions); refused {
 			result = PublishResult{Outcome: PublishRefused, Refusal: refusal}

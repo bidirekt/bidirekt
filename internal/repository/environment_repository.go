@@ -116,24 +116,13 @@ const (
 			position
 	`
 
-	renameEnvironmentByNameQuery = `
-		UPDATE
-			environments
-		SET
-			name = $2
-		WHERE
-			name = $1
-		RETURNING id
-	`
-
-	renameEnvironmentByIDQuery = `
+	renameEnvironmentQuery = `
 		UPDATE
 			environments
 		SET
 			name = $2
 		WHERE
 			id = $1
-		RETURNING id
 	`
 )
 
@@ -313,28 +302,15 @@ func (this *EnvironmentRepository) ListNames(ctx context.Context) []string {
 	return names
 }
 
-func (this *EnvironmentRepository) RenameByName(ctx context.Context, oldName, newName string) (found, conflict bool) {
-	return this.rename(ctx, renameEnvironmentByNameQuery, oldName, newName)
-}
-
 func (this *EnvironmentRepository) RenameByID(ctx context.Context, id int64, newName string) (found, conflict bool) {
-	return this.rename(ctx, renameEnvironmentByIDQuery, id, newName)
-}
-
-func (this *EnvironmentRepository) rename(ctx context.Context, query string, key any, newName string) (found, conflict bool) {
-	var id int64
-	err := PoolOf(ctx, this.databases).QueryRow(ctx, query, key, newName).Scan(&id)
+	tag, err := PoolOf(ctx, this.databases).Exec(ctx, renameEnvironmentQuery, id, newName)
 	if isUniqueViolation(err) {
 		return true, true
-	}
-
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, false
 	}
 
 	if err != nil {
 		panic(fmt.Errorf("error renaming environment: %w", err))
 	}
 
-	return true, false
+	return tag.RowsAffected() > 0, false
 }

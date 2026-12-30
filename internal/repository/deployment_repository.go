@@ -10,10 +10,6 @@ import (
 )
 
 const (
-	lockParticipantForDeploymentQuery = `
-		SELECT 1 FROM participants WHERE id = $1 FOR NO KEY UPDATE
-	`
-
 	insertDeploymentQuery = `
 		INSERT INTO deployments
 			(participant_id, version, environment_id, rollback, deployed_at)
@@ -66,9 +62,7 @@ func NewDeploymentRepository(databases Databases) *DeploymentRepository {
 
 func (this *DeploymentRepository) Insert(ctx context.Context, d *model.Deployment) (recorded bool) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
-		if _, err := tx.Exec(ctx, lockParticipantForDeploymentQuery, d.Participant.ID); err != nil {
-			panic(fmt.Errorf("error locking participant for deployment: %w", err))
-		}
+		lockParticipant(ctx, tx, d.Participant.ID, participantForNoKeyUpdate)
 
 		err := tx.QueryRow(
 			ctx,

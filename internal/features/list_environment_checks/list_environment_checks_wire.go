@@ -67,24 +67,12 @@ func newListEnvironmentChecksPage(input ListEnvironmentChecksInput, output ListE
 	for _, listed := range output.Checks {
 		page.Checks = append(page.Checks, CheckRow{
 			ListedCheck:    listed,
-			ParticipantURL: participantURL(listed.Check.ParticipantName),
-			VersionURL:     versionURL(listed.Check.ParticipantName, listed.Check.Version),
+			ParticipantURL: pages.ParticipantURL(listed.Check.ParticipantName),
+			VersionURL:     pages.VersionURL(listed.Check.ParticipantName, listed.Check.Version),
 		})
 	}
 
 	return page
-}
-
-func participantURL(participantName string) string {
-	return "/participants/" + url.PathEscape(participantName)
-}
-
-func versionURL(participantName, version string) string {
-	if version == "" || version == "." || version == ".." {
-		return ""
-	}
-
-	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
 }
 
 const (
