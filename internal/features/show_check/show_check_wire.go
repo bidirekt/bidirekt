@@ -3,12 +3,12 @@ package show_check
 import (
 	"encoding/json"
 	"maps"
-	"net/url"
 	"slices"
 	"strconv"
 	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components/breakreport"
+	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
 )
 
@@ -38,8 +38,8 @@ func newShowCheckPage(output ShowCheckOutput) ShowCheckPage {
 	check, report := output.Check, output.Report
 	page := ShowCheckPage{
 		Check:          check,
-		ParticipantURL: participantURL(check.ParticipantName),
-		VersionURL:     versionURL(check.ParticipantName, check.Version),
+		ParticipantURL: pages.ParticipantURL(check.ParticipantName),
+		VersionURL:     pages.VersionURL(check.ParticipantName, check.Version),
 		EnvironmentURL: "/environments/" + strconv.FormatInt(check.EnvironmentID, 10),
 		Report:         report,
 	}
@@ -62,22 +62,10 @@ func toCounterpartRow(counterpart breakreport.Counterpart, counterpartURLs map[s
 		return row
 	}
 
-	row.URL = participantURL(counterpart.Name)
-	row.VersionURL = versionURL(counterpart.Name, counterpart.Version)
+	row.URL = pages.ParticipantURL(counterpart.Name)
+	row.VersionURL = pages.VersionURL(counterpart.Name, counterpart.Version)
 
 	return row
-}
-
-func participantURL(participantName string) string {
-	return "/participants/" + url.PathEscape(participantName)
-}
-
-func versionURL(participantName, version string) string {
-	if version == "" || version == "." || version == ".." {
-		return ""
-	}
-
-	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
 }
 
 const (

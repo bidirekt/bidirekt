@@ -41,7 +41,7 @@ func newListParticipantChecksPage(tab Tab, output ListParticipantChecksOutput, p
 	participantName := output.Header.Participant.Name
 	page := ListParticipantChecksPage{
 		Header:         output.Header,
-		ParticipantURL: participantURL(participantName),
+		ParticipantURL: pages.ParticipantURL(participantName),
 		ParticipantTab: "checks",
 		Tab:            tab,
 		Pager:          pager,
@@ -49,27 +49,15 @@ func newListParticipantChecksPage(tab Tab, output ListParticipantChecksOutput, p
 	for _, each := range tabs {
 		page.Tabs = append(page.Tabs, pages.TabLink{
 			Label:   tabLabels[each],
-			URL:     participantURL(participantName) + "/checks?" + url.Values{tabParam: {string(each)}}.Encode(),
+			URL:     pages.ParticipantURL(participantName) + "/checks?" + url.Values{tabParam: {string(each)}}.Encode(),
 			Current: each == tab,
 		})
 	}
 	for _, listed := range output.Checks {
-		page.Checks = append(page.Checks, CheckRow{ListedCheck: listed, VersionURL: versionURL(participantName, listed.Check.Version)})
+		page.Checks = append(page.Checks, CheckRow{ListedCheck: listed, VersionURL: pages.VersionURL(participantName, listed.Check.Version)})
 	}
 
 	return page
-}
-
-func participantURL(participantName string) string {
-	return "/participants/" + url.PathEscape(participantName)
-}
-
-func versionURL(participantName, version string) string {
-	if version == "" || version == "." || version == ".." {
-		return ""
-	}
-
-	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
 }
 
 const (

@@ -1,11 +1,10 @@
 package show_contract_version
 
 import (
-	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
+	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
 )
 
@@ -28,7 +27,7 @@ type ShowContractVersionPage struct {
 	ContractVersion *model.ContractVersion
 	ParticipantURL  string
 	Rows            []EnvironmentRow
-	Files           []ShownFile
+	Files           []pages.ShownFile
 }
 
 type EnvironmentRow struct {
@@ -41,16 +40,11 @@ type EnvironmentRow struct {
 	Breaking       model.BlockingCounterparts
 }
 
-type ShownFile struct {
-	Source string
-	Lines  []string
-}
-
 func newShowContractVersionPage(output ShowContractVersionOutput) ShowContractVersionPage {
 	page := ShowContractVersionPage{
 		ContractVersion: output.ContractVersion,
-		ParticipantURL:  participantURL(output.ContractVersion.ParticipantName),
-		Files:           make([]ShownFile, 0, len(output.ContractVersion.Files)),
+		ParticipantURL:  pages.ParticipantURL(output.ContractVersion.ParticipantName),
+		Files:           pages.ToShownFiles(output.ContractVersion.Files),
 	}
 
 	for _, state := range output.States {
@@ -63,28 +57,11 @@ func newShowContractVersionPage(output ShowContractVersionOutput) ShowContractVe
 		page.Rows = append(page.Rows, row)
 	}
 
-	for _, file := range output.ContractVersion.Files {
-		page.Files = append(page.Files, ShownFile{Source: file.Source, Lines: toLines(file.Content)})
-	}
-
 	return page
 }
 
 func checkURL(checkID int64) string {
 	return "/checks/" + strconv.FormatInt(checkID, 10)
-}
-
-func participantURL(participantName string) string {
-	return "/participants/" + url.PathEscape(participantName)
-}
-
-func toLines(content string) []string {
-	lines := strings.SplitAfter(content, "\n")
-	if lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
-	}
-
-	return lines
 }
 
 const (

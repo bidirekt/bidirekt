@@ -118,9 +118,9 @@ func newShowCompatibilityPage(input ShowCompatibilityInput, output ShowCompatibi
 		name := matrixRow.Participant.Name
 		row := Row{
 			Name:           name,
-			ParticipantURL: participantURL(name),
+			ParticipantURL: pages.ParticipantURL(name),
 			Version:        matrixRow.Version,
-			VersionURL:     versionURL(name, matrixRow.Version),
+			VersionURL:     pages.VersionURL(name, matrixRow.Version),
 			ToggleURL:      compatibilityURL(input.Tab, output.Environment, input.Name, name, input.Page),
 			Open:           name == input.Open,
 		}
@@ -190,7 +190,7 @@ func toCounterpartRows(matrixRow MatrixRow, reports map[int64]breakreport.Report
 				rowsByName[counterpart.Name] = row
 			}
 			if counterpart.Registered {
-				row.ParticipantURL = participantURL(counterpart.Name)
+				row.ParticipantURL = pages.ParticipantURL(counterpart.Name)
 			}
 			row.Role = row.Role.MergedWith(counterpart.Role)
 			row.Cells[i] = CounterpartCell{
@@ -244,18 +244,6 @@ func compatibilityURL(tab Tab, environment *model.Environment, name, open string
 
 func checkURL(checkID int64) string {
 	return "/checks/" + strconv.FormatInt(checkID, 10)
-}
-
-func participantURL(participantName string) string {
-	return "/participants/" + url.PathEscape(participantName)
-}
-
-func versionURL(participantName, version string) string {
-	if version == "" || version == "." || version == ".." {
-		return ""
-	}
-
-	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
 }
 
 const (

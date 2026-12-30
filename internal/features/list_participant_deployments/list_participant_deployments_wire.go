@@ -1,7 +1,6 @@
 package list_participant_deployments
 
 import (
-	"net/url"
 	"strconv"
 	"time"
 
@@ -40,9 +39,9 @@ func newListParticipantDeploymentsPage(output ListParticipantDeploymentsOutput, 
 	participantName := output.Header.Participant.Name
 	page := ListParticipantDeploymentsPage{
 		Header:         output.Header,
-		ParticipantURL: participantURL(participantName),
+		ParticipantURL: pages.ParticipantURL(participantName),
 		ParticipantTab: "deployments",
-		Tabs:           []pages.TabLink{{Label: "All", URL: participantURL(participantName) + "/deployments", Current: output.Environment == nil}},
+		Tabs:           []pages.TabLink{{Label: "All", URL: pages.ParticipantURL(participantName) + "/deployments", Current: output.Environment == nil}},
 		Environment:    output.Environment,
 		Deployments:    make([]DeploymentRow, 0, len(output.Deployments)),
 		Pager:          pager,
@@ -50,7 +49,7 @@ func newListParticipantDeploymentsPage(output ListParticipantDeploymentsOutput, 
 	for _, environment := range output.Environments {
 		page.Tabs = append(page.Tabs, pages.TabLink{
 			Label:   environment.Name,
-			URL:     participantURL(participantName) + "/deployments?" + environmentParam + "=" + strconv.FormatInt(environment.ID, 10),
+			URL:     pages.ParticipantURL(participantName) + "/deployments?" + environmentParam + "=" + strconv.FormatInt(environment.ID, 10),
 			Current: output.Environment != nil && output.Environment.ID == environment.ID,
 		})
 	}
@@ -58,25 +57,13 @@ func newListParticipantDeploymentsPage(output ListParticipantDeploymentsOutput, 
 		page.Deployments = append(page.Deployments, DeploymentRow{
 			Environment: deployment.Environment,
 			Version:     deployment.Version,
-			VersionURL:  versionURL(participantName, deployment.Version),
+			VersionURL:  pages.VersionURL(participantName, deployment.Version),
 			Rollback:    deployment.Rollback,
 			DeployedAt:  deployment.DeployedAt,
 		})
 	}
 
 	return page
-}
-
-func participantURL(participantName string) string {
-	return "/participants/" + url.PathEscape(participantName)
-}
-
-func versionURL(participantName, version string) string {
-	if version == "" || version == "." || version == ".." {
-		return ""
-	}
-
-	return participantURL(participantName) + "/versions/" + url.PathEscape(version)
 }
 
 const (

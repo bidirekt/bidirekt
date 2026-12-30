@@ -1,7 +1,6 @@
 package list_environment_pages
 
 import (
-	"net/url"
 	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components/pages"
@@ -49,7 +48,7 @@ func newListEnvironmentPagesPage(output ListEnvironmentPagesOutput, pager pages.
 		if last := environment.LastDeployment; last != nil {
 			row.LastDeployment = &LastDeploymentRow{
 				Participant:    last.Participant.Name,
-				ParticipantURL: participantURL(last.Participant.Name),
+				ParticipantURL: pages.ParticipantURL(last.Participant.Name),
 				DeployedAt:     last.DeployedAt,
 			}
 		}
@@ -57,10 +56,6 @@ func newListEnvironmentPagesPage(output ListEnvironmentPagesOutput, pager pages.
 	}
 
 	return page
-}
-
-func participantURL(participantName string) string {
-	return "/participants/" + url.PathEscape(participantName)
 }
 
 const (
