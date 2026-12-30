@@ -28,15 +28,22 @@ type ShowParticipantVersionsOutput struct {
 }
 
 type ShowParticipantVersionsUseCase struct {
+	participantHeaderRepository   *repository.ParticipantHeaderRepository
 	participantVersionsRepository *repository.ParticipantVersionsRepository
 }
 
-func NewShowParticipantVersionsUseCase(participantVersionsRepository *repository.ParticipantVersionsRepository) *ShowParticipantVersionsUseCase {
-	return &ShowParticipantVersionsUseCase{participantVersionsRepository: participantVersionsRepository}
+func NewShowParticipantVersionsUseCase(
+	participantHeaderRepository *repository.ParticipantHeaderRepository,
+	participantVersionsRepository *repository.ParticipantVersionsRepository,
+) *ShowParticipantVersionsUseCase {
+	return &ShowParticipantVersionsUseCase{
+		participantHeaderRepository:   participantHeaderRepository,
+		participantVersionsRepository: participantVersionsRepository,
+	}
 }
 
 func (this *ShowParticipantVersionsUseCase) Execute(ctx context.Context, input ShowParticipantVersionsInput) ShowParticipantVersionsOutput {
-	header, found := this.participantVersionsRepository.FindHeader(ctx, input.Name)
+	header, found := this.participantHeaderRepository.Find(ctx, input.Name)
 	if !found {
 		return ShowParticipantVersionsOutput{Status: ParticipantVersionsParticipantNotFound}
 	}

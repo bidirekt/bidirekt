@@ -43,22 +43,25 @@ type ListedCheck struct {
 }
 
 type ListParticipantChecksUseCase struct {
+	participantHeaderRepository *repository.ParticipantHeaderRepository
 	participantChecksRepository *repository.ParticipantChecksRepository
 	compatibilityRepository     *repository.CompatibilityRepository
 }
 
 func NewListParticipantChecksUseCase(
+	participantHeaderRepository *repository.ParticipantHeaderRepository,
 	participantChecksRepository *repository.ParticipantChecksRepository,
 	compatibilityRepository *repository.CompatibilityRepository,
 ) *ListParticipantChecksUseCase {
 	return &ListParticipantChecksUseCase{
+		participantHeaderRepository: participantHeaderRepository,
 		participantChecksRepository: participantChecksRepository,
 		compatibilityRepository:     compatibilityRepository,
 	}
 }
 
 func (this *ListParticipantChecksUseCase) Execute(ctx context.Context, input ListParticipantChecksInput) ListParticipantChecksOutput {
-	header, found := this.participantChecksRepository.FindHeader(ctx, input.Name)
+	header, found := this.participantHeaderRepository.Find(ctx, input.Name)
 	if !found {
 		return ListParticipantChecksOutput{Status: ParticipantNotFound}
 	}

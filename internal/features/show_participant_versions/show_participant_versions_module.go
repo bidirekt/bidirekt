@@ -16,5 +16,8 @@ func RegisterPages(kernel *components.Components, links []repository.Links) {
 }
 
 func newShowParticipantVersionsUseCase(kernel *components.Components, links []repository.Links) *ShowParticipantVersionsUseCase {
-	return NewShowParticipantVersionsUseCase(repository.NewParticipantVersionsRepository(kernel.Databases, links))
+	return NewShowParticipantVersionsUseCase(
+		repository.NewParticipantHeaderRepository(kernel.Databases, links),
+		repository.NewParticipantVersionsRepository(kernel.Databases),
+	)
 }

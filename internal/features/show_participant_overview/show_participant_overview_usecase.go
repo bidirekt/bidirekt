@@ -39,6 +39,7 @@ type ShowParticipantOverviewOutput struct {
 }
 
 type ShowParticipantOverviewUseCase struct {
+	participantHeaderRepository   *repository.ParticipantHeaderRepository
 	participantOverviewRepository *repository.ParticipantOverviewRepository
 	versionStateRepository        *repository.VersionStateRepository
 	compatibilityRepository       *repository.CompatibilityRepository
@@ -46,12 +47,14 @@ type ShowParticipantOverviewUseCase struct {
 }
 
 func NewShowParticipantOverviewUseCase(
+	participantHeaderRepository *repository.ParticipantHeaderRepository,
 	participantOverviewRepository *repository.ParticipantOverviewRepository,
 	versionStateRepository *repository.VersionStateRepository,
 	compatibilityRepository *repository.CompatibilityRepository,
 	protocolLinks *repository.ProtocolLinks,
 ) *ShowParticipantOverviewUseCase {
 	return &ShowParticipantOverviewUseCase{
+		participantHeaderRepository:   participantHeaderRepository,
 		participantOverviewRepository: participantOverviewRepository,
 		versionStateRepository:        versionStateRepository,
 		compatibilityRepository:       compatibilityRepository,
@@ -60,7 +63,7 @@ func NewShowParticipantOverviewUseCase(
 }
 
 func (this *ShowParticipantOverviewUseCase) Execute(ctx context.Context, input ShowParticipantOverviewInput) ShowParticipantOverviewOutput {
-	header, found := this.participantOverviewRepository.FindHeader(ctx, input.Name)
+	header, found := this.participantHeaderRepository.Find(ctx, input.Name)
 	if !found {
 		return ShowParticipantOverviewOutput{Status: ParticipantNotFound}
 	}

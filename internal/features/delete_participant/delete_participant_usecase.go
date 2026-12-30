@@ -34,7 +34,7 @@ type DeleteParticipantOutput struct {
 
 type DeleteParticipantUseCase struct {
 	participantRepository         *repository.ParticipantRepository
-	participantOverviewRepository *repository.ParticipantOverviewRepository
+	participantHeaderRepository   *repository.ParticipantHeaderRepository
 	participantDeletionRepository *repository.ParticipantDeletionRepository
 	versionStateRepository        *repository.VersionStateRepository
 	environmentRepository         *repository.EnvironmentRepository
@@ -43,7 +43,7 @@ type DeleteParticipantUseCase struct {
 
 func NewDeleteParticipantUseCase(
 	participantRepository *repository.ParticipantRepository,
-	participantOverviewRepository *repository.ParticipantOverviewRepository,
+	participantHeaderRepository *repository.ParticipantHeaderRepository,
 	participantDeletionRepository *repository.ParticipantDeletionRepository,
 	versionStateRepository *repository.VersionStateRepository,
 	environmentRepository *repository.EnvironmentRepository,
@@ -51,7 +51,7 @@ func NewDeleteParticipantUseCase(
 ) *DeleteParticipantUseCase {
 	return &DeleteParticipantUseCase{
 		participantRepository:         participantRepository,
-		participantOverviewRepository: participantOverviewRepository,
+		participantHeaderRepository:   participantHeaderRepository,
 		participantDeletionRepository: participantDeletionRepository,
 		versionStateRepository:        versionStateRepository,
 		environmentRepository:         environmentRepository,
@@ -61,7 +61,7 @@ func NewDeleteParticipantUseCase(
 
 // FindDeletion answers what deleting the participant would remove and who depends on it, and deletes nothing.
 func (this *DeleteParticipantUseCase) FindDeletion(ctx context.Context, input DeleteParticipantInput) DeleteParticipantOutput {
-	header, found := this.participantOverviewRepository.FindHeader(ctx, input.Participant)
+	header, found := this.participantHeaderRepository.Find(ctx, input.Participant)
 	if !found {
 		return DeleteParticipantOutput{Status: ParticipantNotFound}
 	}

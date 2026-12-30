@@ -25,7 +25,7 @@ func newDeleteParticipantUseCase(
 ) *DeleteParticipantUseCase {
 	return NewDeleteParticipantUseCase(
 		repository.NewParticipantRepository(kernel.Databases),
-		repository.NewParticipantOverviewRepository(kernel.Databases, links),
+		repository.NewParticipantHeaderRepository(kernel.Databases, links),
 		repository.NewParticipantDeletionRepository(kernel.Databases),
 		repository.NewVersionStateRepository(kernel.Databases),
 		repository.NewEnvironmentRepository(kernel.Databases),
