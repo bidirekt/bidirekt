@@ -67,8 +67,8 @@ func newListEnvironmentChecksPage(input ListEnvironmentChecksInput, output ListE
 	for _, listed := range output.Checks {
 		page.Checks = append(page.Checks, CheckRow{
 			ListedCheck:    listed,
-			ParticipantURL: pages.ParticipantURL(listed.Check.ParticipantName),
-			VersionURL:     pages.VersionURL(listed.Check.ParticipantName, listed.Check.Version),
+			ParticipantURL: pages.ParticipantURL(listed.Check.Participant.Name),
+			VersionURL:     pages.VersionURL(listed.Check.Participant.Name, listed.Check.Version),
 		})
 	}
 
@@ -134,7 +134,7 @@ func toListEnvironmentChecksResponseBody(input ListEnvironmentChecksInput, pageC
 	for _, listed := range output.Checks {
 		body.Checks = append(body.Checks, CheckBody{
 			ID:          listed.Check.ID,
-			Participant: listed.Check.ParticipantName,
+			Participant: listed.Check.Participant.Name,
 			Version:     listed.Check.Version,
 			Deployable:  listed.Check.Deployable,
 			CreatedAt:   listed.Check.CreatedAt,

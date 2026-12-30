@@ -66,10 +66,10 @@ func (this *EnvironmentChecksRepository) ListChecks(
 			var check model.CompatibilityCheck
 			err := row.Scan(
 				&check.ID,
-				&check.ParticipantID,
-				&check.ParticipantName,
+				&check.Participant.ID,
+				&check.Participant.Name,
 				&check.Version,
-				&check.EnvironmentID,
+				&check.Environment.ID,
 				&check.Deployable,
 				&check.CreatedAt,
 			)

@@ -13,9 +13,9 @@ type ActivityEvent struct {
 	Kind        ActivityKind
 	ID          int64
 	At          time.Time
-	Participant Participant
+	Participant HistoryParticipant
 	Version     string
-	Environment Environment
+	Environment HistoryEnvironment
 	Deployable  bool
 	RolledBack  bool
 }

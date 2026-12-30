@@ -26,7 +26,7 @@ type ShowEnvironmentOutput struct {
 	Status  ShowEnvironmentStatus
 	Header  *model.EnvironmentHeader
 	Blocked int
-	Running []model.Deployment
+	Running []model.RunningParticipant
 	Total   int
 }
 

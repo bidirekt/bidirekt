@@ -38,9 +38,9 @@ func newShowCheckPage(output ShowCheckOutput) ShowCheckPage {
 	check, report := output.Check, output.Report
 	page := ShowCheckPage{
 		Check:          check,
-		ParticipantURL: pages.ParticipantURL(check.ParticipantName),
-		VersionURL:     pages.VersionURL(check.ParticipantName, check.Version),
-		EnvironmentURL: "/environments/" + strconv.FormatInt(check.EnvironmentID, 10),
+		ParticipantURL: pages.ParticipantURL(check.Participant.Name),
+		VersionURL:     pages.VersionURL(check.Participant.Name, check.Version),
+		EnvironmentURL: "/environments/" + strconv.FormatInt(check.Environment.ID.Int64, 10),
 		Report:         report,
 	}
 	drawn := map[string]bool{}
@@ -117,9 +117,9 @@ func toShowCheckResponseBody(output ShowCheckOutput) ShowCheckResponseBody {
 		Message: CheckShownMessage,
 		Check: CheckBody{
 			ID:          check.ID,
-			Participant: check.ParticipantName,
+			Participant: check.Participant.Name,
 			Version:     check.Version,
-			Environment: EnvironmentBody{ID: check.EnvironmentID, Name: check.EnvironmentName},
+			Environment: EnvironmentBody{ID: check.Environment.ID.Int64, Name: check.Environment.Name},
 			Deployable:  check.Deployable,
 			CreatedAt:   check.CreatedAt,
 		},

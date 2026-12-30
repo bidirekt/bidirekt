@@ -75,7 +75,7 @@ func (this *EnvironmentListingRepository) List(ctx context.Context, limit, offse
 
 			if deployedAt.Valid {
 				environment.LastDeployment = &model.Deployment{
-					Participant: &model.Participant{Name: participantName.String},
+					Participant: model.HistoryParticipant{Name: participantName.String},
 					DeployedAt:  deployedAt.Time,
 				}
 			}

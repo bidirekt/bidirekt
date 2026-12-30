@@ -9,16 +9,14 @@ import (
 )
 
 type CompatibilityCheck struct {
-	ID              int64
-	ParticipantID   int64
-	ParticipantName string
-	ContractID      int64
-	Version         string
-	EnvironmentID   int64
-	EnvironmentName string
-	Deployable      bool
-	Report          json.RawMessage
-	CreatedAt       time.Time
+	ID          int64
+	Participant HistoryParticipant
+	ContractID  null.Int
+	Version     string
+	Environment HistoryEnvironment
+	Deployable  bool
+	Report      json.RawMessage
+	CreatedAt   time.Time
 }
 
 type CompatibilityCheckResult struct {

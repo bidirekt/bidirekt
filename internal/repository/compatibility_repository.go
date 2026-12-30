@@ -132,12 +132,12 @@ func collectCompatibilityChecks(rows pgx.Rows) []model.CompatibilityCheck {
 		var check model.CompatibilityCheck
 		err := row.Scan(
 			&check.ID,
-			&check.ParticipantID,
-			&check.ParticipantName,
+			&check.Participant.ID,
+			&check.Participant.Name,
 			&check.ContractID,
 			&check.Version,
-			&check.EnvironmentID,
-			&check.EnvironmentName,
+			&check.Environment.ID,
+			&check.Environment.Name,
 			&check.Deployable,
 			&check.Report,
 			&check.CreatedAt,
@@ -235,12 +235,12 @@ func (this *CompatibilityRepository) insertCheck(
 	if err := tx.QueryRow(
 		ctx,
 		insertCompatibilityCheckQuery,
-		check.ParticipantID,
-		check.ParticipantName,
+		check.Participant.ID,
+		check.Participant.Name,
 		check.ContractID,
 		check.Version,
-		check.EnvironmentID,
-		check.EnvironmentName,
+		check.Environment.ID,
+		check.Environment.Name,
 		check.Deployable,
 		check.Report,
 	).Scan(&check.ID, &check.CreatedAt); err != nil {

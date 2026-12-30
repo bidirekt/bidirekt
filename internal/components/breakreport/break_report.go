@@ -92,7 +92,7 @@ func (this *Reader) FromStoredCheck(check model.CompatibilityCheck, results []mo
 
 	report := Report{Stored: true, Counterparts: make([]Counterpart, 0, len(counterparts))}
 	for _, counterpart := range counterparts {
-		checked := CheckedCounterpart{Participant: check.ParticipantName, Environment: check.EnvironmentName, Counterpart: counterpart}
+		checked := CheckedCounterpart{Participant: check.Participant.Name, Environment: check.Environment.Name, Counterpart: counterpart}
 		for _, section := range this.sections {
 			reported, err := section.ToSection(checked, stored[counterpart.Name][section.ReportKey()])
 			if err != nil {

@@ -28,7 +28,7 @@ type ListParticipantDeploymentsPage struct {
 }
 
 type DeploymentRow struct {
-	Environment *model.Environment
+	Environment model.HistoryEnvironment
 	Version     string
 	VersionURL  string
 	Rollback    bool
@@ -143,7 +143,7 @@ func toListParticipantDeploymentsResponseBody(page, pageCount int64, output List
 		body.Deployments = append(body.Deployments, DeploymentBody{
 			ID:          deployment.ID,
 			Version:     deployment.Version,
-			Environment: EnvironmentBody{ID: deployment.Environment.ID, Name: deployment.Environment.Name},
+			Environment: EnvironmentBody{ID: deployment.Environment.ID.Int64, Name: deployment.Environment.Name},
 			Rollback:    deployment.Rollback,
 			DeployedAt:  deployment.DeployedAt,
 		})

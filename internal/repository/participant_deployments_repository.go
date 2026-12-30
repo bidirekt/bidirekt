@@ -51,7 +51,7 @@ func (this *ParticipantDeploymentsRepository) List(
 		}
 
 		deployments, err = pgx.AppendRows(make([]model.Deployment, 0), rows, func(row pgx.CollectableRow) (model.Deployment, error) {
-			deployment := model.Deployment{Environment: &model.Environment{}}
+			var deployment model.Deployment
 			err := row.Scan(
 				&deployment.ID,
 				&deployment.Version,

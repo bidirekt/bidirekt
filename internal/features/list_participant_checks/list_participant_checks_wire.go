@@ -135,7 +135,7 @@ func toListParticipantChecksResponseBody(tab Tab, page, pageCount int64, output 
 		body.Checks = append(body.Checks, CheckBody{
 			ID:          listed.Check.ID,
 			Version:     listed.Check.Version,
-			Environment: EnvironmentBody{ID: listed.Check.EnvironmentID, Name: listed.Check.EnvironmentName},
+			Environment: EnvironmentBody{ID: listed.Check.Environment.ID.Int64, Name: listed.Check.Environment.Name},
 			Deployable:  listed.Check.Deployable,
 			CreatedAt:   listed.Check.CreatedAt,
 			Breaking: BreakingBody{

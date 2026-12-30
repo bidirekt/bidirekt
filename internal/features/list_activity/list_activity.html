@@ -42,7 +42,7 @@
         <td>{{listTime .Event.At}}</td>
         <td>{{if .Check}}{{if .Event.Deployable}}<a class="mx-st ok" href="/checks/{{.Event.ID}}">{{template "icon_check" 14}}Can deploy</a>{{else}}<a class="mx-st bad" href="/checks/{{.Event.ID}}">{{template "icon_x" 14}}Blocked</a>{{end}}{{else}}<span class="mx-st dep">{{template "icon_deploy" 14}}Deployed</span>{{end}}</td>
         <td><a class="name" href="{{.ParticipantURL}}">{{.Event.Participant.Name}}</a> {{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Event.Version}}</a>{{else}}<span class="ver">{{.Event.Version}}</span>{{end}}</td>
-        <td><a class="badge env" href="/environments/{{.Event.Environment.ID}}">{{.Event.Environment.Name}}</a></td>
+        <td><a class="badge env" href="/environments/{{.Event.Environment.ID.Int64}}">{{.Event.Environment.Name}}</a></td>
         <td class="muted">{{if .Breaking.Any}}{{template "blocking" .Breaking}}{{end}}{{if .Event.RolledBack}}{{template "icon_rollback" 12}} rolled back: this version already ran here before{{end}}</td>
       </tr>
       {{end}}

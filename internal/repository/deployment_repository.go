@@ -65,7 +65,7 @@ func NewDeploymentRepository(databases Databases) *DeploymentRepository {
 
 func (this *DeploymentRepository) Insert(ctx context.Context, d *model.Deployment) (recorded bool) {
 	inTransaction(ctx, this.databases, pgx.TxOptions{}, func(tx pgx.Tx) bool {
-		lockParticipant(ctx, tx, d.Participant.ID, participantForNoKeyUpdate)
+		lockParticipant(ctx, tx, d.Participant.ID.Int64, participantForNoKeyUpdate)
 
 		err := tx.QueryRow(
 			ctx,

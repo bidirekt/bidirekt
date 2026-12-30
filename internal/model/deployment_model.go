@@ -4,17 +4,17 @@ import "time"
 
 type Deployment struct {
 	ID          int64
-	Participant *Participant
+	Participant HistoryParticipant
 	Version     string
-	Environment *Environment
+	Environment HistoryEnvironment
 	Rollback    bool
 	DeployedAt  time.Time
 }
 
 func NewDeployment(participant *Participant, version string, environment *Environment) *Deployment {
 	return &Deployment{
-		Participant: participant,
+		Participant: NewHistoryParticipant(participant.ID, participant.Name),
 		Version:     version,
-		Environment: environment,
+		Environment: NewHistoryEnvironment(environment.ID, environment.Name),
 	}
 }

@@ -25,7 +25,7 @@
       <tr>
         <td>{{if .Check.Deployable}}<a class="mx-st ok" href="/checks/{{.Check.ID}}">{{template "icon_check" 14}}Can deploy</a>{{else}}<a class="mx-st bad" href="/checks/{{.Check.ID}}">{{template "icon_x" 14}}Blocked</a>{{if .Breaking.Any}}<span class="mx-why">{{template "blocking" .Breaking}}</span>{{end}}{{end}}</td>
         <td>{{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Check.Version}}</a>{{else}}<span class="ver">{{.Check.Version}}</span>{{end}}</td>
-        <td><a class="badge env" href="/environments/{{.Check.EnvironmentID}}">{{.Check.EnvironmentName}}</a></td>
+        <td><a class="badge env" href="/environments/{{.Check.Environment.ID.Int64}}">{{.Check.Environment.Name}}</a></td>
         <td>{{listTime .Check.CreatedAt}}</td>
       </tr>
       {{end}}

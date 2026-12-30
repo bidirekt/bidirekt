@@ -197,7 +197,7 @@ func toListActivityResponseBody(activityType Type, page, pageCount int64, output
 			At:          listed.Event.At,
 			Participant: listed.Event.Participant.Name,
 			Version:     listed.Event.Version,
-			Environment: toEnvironmentBody(listed.Event.Environment),
+			Environment: EnvironmentBody{ID: listed.Event.Environment.ID.Int64, Name: listed.Event.Environment.Name},
 			Deployable:  listed.Event.Deployable,
 			RolledBack:  listed.Event.RolledBack,
 			Breaking: BreakingBody{
