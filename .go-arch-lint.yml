@@ -30,6 +30,7 @@ components:
   feature_reactivate_user:    { in: internal/features/reactivate_user }
   feature_record_deployment:  { in: internal/features/record_deployment }
   feature_refresh_token:      { in: internal/features/refresh_token }
+  feature_rename_participant: { in: internal/features/rename_participant }
   feature_rename_environment: { in: internal/features/rename_environment }
   feature_request_password_reset: { in: internal/features/request_password_reset }
   feature_revoke_api_key:     { in: internal/features/revoke_api_key }
@@ -163,6 +164,7 @@ deps:
       - feature_record_deployment
       - feature_refresh_token
       - feature_rename_environment
+      - feature_rename_participant
       - feature_request_password_reset
       - feature_revoke_api_key
       - feature_revoke_user_api_key
@@ -260,6 +262,9 @@ deps:
     canUse: [fiber]
   feature_request_password_reset:
     mayDependOn: [components, components_onetimelinks, components_respond, repository, model]
+    canUse: [fiber]
+  feature_rename_participant:
+    mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]
     canUse: [fiber]
   feature_rename_environment:
     mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]

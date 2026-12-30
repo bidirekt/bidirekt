@@ -25,13 +25,15 @@ func NewParticipantUsage(dependents DependentsReader, compatibilityChecker *comp
 type Usage struct {
 	Dependents   []model.ParticipantDependent
 	BrokenGraphs []model.BrokenGraph
+	// LostGraphs are why a consumer of theirs is among the dependents, whatever it uses.
+	LostGraphs []model.LostGraph
 }
 
 func (this Usage) InUse() bool {
 	return len(this.Dependents) > 0 || len(this.BrokenGraphs) > 0
 }
 
-// Find answers who consumes the participant, by its own name or by a graph's, and which graphs need it to compose.
+// Find answers who consumes the participant, by its own name or by a graph's, anywhere in the broker.
 func (this *ParticipantUsage) Find(ctx context.Context, participant *model.Participant, environments []model.Environment) Usage {
 	removal := this.compatibilityChecker.CheckRemoval(ctx, participant, environments)
 
@@ -40,7 +42,7 @@ func (this *ParticipantUsage) Find(ctx context.Context, participant *model.Parti
 			slices.Concat(this.dependents.ListDependents(ctx, participant), removal.Dependents),
 			environments,
 		),
-		BrokenGraphs: toBrokenGraphs(removal.BrokenCompositions),
+		LostGraphs: toLostGraphs(removal.LostCompositions),
 	}
 }
 
@@ -65,6 +67,15 @@ func toBrokenGraphs(compositions []compatibility_checker.BrokenComposition) []mo
 	graphs := make([]model.BrokenGraph, 0, len(compositions))
 	for _, composition := range compositions {
 		graphs = append(graphs, model.BrokenGraph(composition))
+	}
+
+	return graphs
+}
+
+func toLostGraphs(compositions []compatibility_checker.LostComposition) []model.LostGraph {
+	graphs := make([]model.LostGraph, 0, len(compositions))
+	for _, composition := range compositions {
+		graphs = append(graphs, model.LostGraph(composition))
 	}
 
 	return graphs

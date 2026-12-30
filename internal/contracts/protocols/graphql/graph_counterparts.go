@@ -20,7 +20,7 @@ type GraphLoader interface {
 	DeployedGraph(ctx context.Context, environmentID, participantID int64) string
 	NewestConsumers(ctx context.Context, provider string) []graphqlmodel.GraphContract
 	NewestGraph(ctx context.Context, participantID int64) string
-	GraphDeclaredByOthers(ctx context.Context, graph string, participantID int64) bool
+	NewestMembers(ctx context.Context, graph string, participantID int64) []graphqlmodel.GraphContract
 }
 
 type ContractLoader interface {
@@ -251,8 +251,12 @@ func (this *graphsInCheck) withoutParticipant(ctx context.Context, graph string)
 }
 
 func (this *graphsInCheck) deployedOthers(ctx context.Context, graph string) []*model.PersistedContract {
-	return slices.DeleteFunc(slices.Clone(this.deployedMembers(ctx, graph)), func(member *model.PersistedContract) bool {
-		return member.ParticipantID == this.participantID
+	return membersBut(this.participantID, this.deployedMembers(ctx, graph))
+}
+
+func membersBut(participantID int64, members []*model.PersistedContract) []*model.PersistedContract {
+	return slices.DeleteFunc(slices.Clone(members), func(member *model.PersistedContract) bool {
+		return member.ParticipantID == participantID
 	})
 }
 
@@ -261,12 +265,16 @@ func (this *graphsInCheck) deployedMembers(ctx context.Context, graph string) []
 		return members
 	}
 
-	members := []*model.PersistedContract{}
-	for _, deployed := range this.hooks.graphs.DeployedMembers(ctx, this.environment.ID, graph) {
-		members = append(members, this.hooks.contracts.GetContractByIDAndVersion(ctx, deployed.ContractID, deployed.Version))
-	}
+	this.deployed[graph] = this.hooks.loadMembers(ctx, this.hooks.graphs.DeployedMembers(ctx, this.environment.ID, graph))
 
-	this.deployed[graph] = members
+	return this.deployed[graph]
+}
+
+func (this CheckerHooks) loadMembers(ctx context.Context, versions []graphqlmodel.GraphContract) []*model.PersistedContract {
+	members := make([]*model.PersistedContract, 0, len(versions))
+	for _, version := range versions {
+		members = append(members, this.contracts.GetContractByIDAndVersion(ctx, version.ContractID, version.Version))
+	}
 
 	return members
 }

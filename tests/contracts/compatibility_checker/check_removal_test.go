@@ -104,6 +104,14 @@ func TestCheckRemoval_HandsBackTheCompositionsThatWouldBreak(t *testing.T) {
 	assert.Empty(t, report.Dependents)
 }
 
+func TestCheckRemoval_HandsBackTheCompositionsThatServeNobodyWithoutTheParticipant(t *testing.T) {
+	lost := []compatibility_checker.LostComposition{{Name: "store", Errors: []string{"cause"}}}
+
+	report := checkRemoval(removalHooks{pairs: compatibility_checker.RemovalPairs{LostCompositions: lost}})
+
+	assert.Equal(t, compatibility_checker.RemovalReport{LostCompositions: lost}, report)
+}
+
 func TestCheckRemovalFromEnvironment_AsksOnlyForTheEnvironmentAndKeepsThePairsWithABreak(t *testing.T) {
 	production := model.Environment{ID: 7, Name: "production"}
 	empty := &model.PersistedContract{Resources: map[string]model.PersistedResource{}}

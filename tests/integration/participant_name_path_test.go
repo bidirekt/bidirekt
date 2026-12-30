@@ -5,7 +5,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 )
 
 const participantNamePathNotFound = "<h1>Not Found</h1>"
@@ -47,6 +46,7 @@ func (this *IntegrationSuite) TestParticipantNamePath_AnInvalidUTF8ByteInTheName
 		{"checks", "GET /participants/pets\xff/checks HTTP/1.1\r\n" + signedIn + "\r\n"},
 		{"version", "GET /participants/pets\xff/versions/1.0.0 HTTP/1.1\r\n" + signedIn + "\r\n"},
 		{"delete", "GET /participants/pets\xff/delete HTTP/1.1\r\n" + signedInAsAdmin + "\r\n"},
+		{"rename", "GET /participants/pets\xff/rename HTTP/1.1\r\n" + signedInAsAdmin + "\r\n"},
 		{"decommission", "GET /participants/pets\xff/environments/1/decommission HTTP/1.1\r\n" + signedInAsAdmin + "\r\n"},
 		{"reactivate", "GET /participants/pets\xff/decommissions/1/reactivate HTTP/1.1\r\n" + signedInAsAdmin + "\r\n"},
 	}
@@ -60,23 +60,4 @@ func (this *IntegrationSuite) TestParticipantNamePath_AnInvalidUTF8ByteInTheName
 			this.Contains(body, participantNamePathNotFound)
 		})
 	}
-}
-
-func (this *IntegrationSuite) TestParticipantNamePath_TheRenameRouteIsNotFound() {
-	status, response := this.post("/api/participants", `{"participant":"pets"}`)
-	this.Require().Equal(http.StatusOK, status, response)
-	sessionCookie := this.signInAsUser(suiteWriterEmail, suiteWriterPassword)
-
-	status, header, body := this.getPage("/participants/pets/rename", sessionCookie)
-
-	this.Equal(http.StatusNotFound, status)
-	this.Equal("text/html; charset=utf-8", header.Get("Content-Type"))
-	this.Contains(body, participantNamePathNotFound)
-
-	_, _, participantsPage := this.getPage("/participants", sessionCookie)
-	status, header, body = this.postForm("/participants/pets/rename", sessionCookie, this.csrfTokenFrom(participantsPage), url.Values{"name": {"spirit"}})
-
-	this.Equal(http.StatusNotFound, status)
-	this.Equal("text/html; charset=utf-8", header.Get("Content-Type"))
-	this.Contains(body, participantNamePathNotFound)
 }

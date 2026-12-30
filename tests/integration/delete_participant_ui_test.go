@@ -1,6 +1,7 @@
 package integration_test
 
 import (
+	"fmt"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -39,41 +40,6 @@ provides:
       get:
         responses:
           200: ~
-`
-
-	deleteParticipantUiFederation = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable", "@override"])
-`
-	deleteParticipantUiPetSDL = deleteParticipantUiFederation + `
-type Query {
-  pet(id: ID!): Pet
-}
-
-type Pet @key(fields: "id") {
-  id: ID!
-  price: Int! @shareable
-}
-`
-	deleteParticipantUiConflictingPriceSDL = deleteParticipantUiFederation + `
-type Pet @key(fields: "id") {
-  id: ID!
-  price: String! @shareable
-}
-`
-	deleteParticipantUiOverridingPriceSDL = deleteParticipantUiFederation + `
-type Pet @key(fields: "id") {
-  id: ID!
-  price: Int! @shareable @override(from: "petstore_legacy")
-}
-`
-	deleteParticipantUiGraphConsumer = `contract: bidirekt
-consumes:
-  store:
-    graphql:
-      query:
-        pet: {arguments: PetArgs, returns: MaybePet}
-schemas:
-  PetArgs: {type: object, properties: {id: {type: string}}}
-  MaybePet: {type: object, nullable: true, properties: {price: {type: integer}}}
 `
 )
 
@@ -122,18 +88,10 @@ func (this *IntegrationSuite) deployForDeleteParticipantUi(participant, version 
 	}
 }
 
-func (this *IntegrationSuite) deployBrokenGraphForDeleteParticipantUi() {
-	this.setUpDeleteParticipantUi("petstore_api", "petstore_legacy", "petstore_prices", "petstore_web")
-	for _, subgraph := range []struct{ name, sdl string }{
-		{"petstore_api", deleteParticipantUiPetSDL},
-		{"petstore_legacy", deleteParticipantUiConflictingPriceSDL},
-		{"petstore_prices", deleteParticipantUiOverridingPriceSDL},
-	} {
-		this.mustPostForDeleteParticipantUi("/api/contracts", this.publishBody(subgraph.name, "1.0.0",
-			contractFragment{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: store\n"},
-			contractFragment{"schema.graphqls", subgraph.sdl}))
-		this.deployForDeleteParticipantUi(subgraph.name, "1.0.0", "production", "staging")
-	}
+func (this *IntegrationSuite) decommissionForDeleteParticipantUi(participant string, environmentID int64) {
+	status, _, body := this.postWithToken("/api/decommission-participant", this.signInToApi(suiteAdminEmail, suiteAdminSecret),
+		fmt.Sprintf(`{"participant":%q,"environmentId":%d}`, participant, environmentID))
+	this.Require().Equal(http.StatusOK, status, body)
 }
 
 func (this *IntegrationSuite) TestDeleteParticipantUi_NobodyDependsOnIt_ConfirmsWithTheCounts() {
@@ -149,7 +107,7 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_NobodyDependsOnIt_Confirms
 	texts, page := show()
 	this.Equal([]string{
 		"Delete stafit-app?",
-		"Nobody depends on stafit-app. Deleting it frees the name. Its 0 versions, 0 deployments and 0 checks stay in the history.",
+		"stafit-app never published. Deleting it frees the name.",
 		deleteParticipantUiOthers,
 		"This can't be undone.",
 		"Type stafit-app to confirm",
@@ -162,32 +120,53 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_NobodyDependsOnIt_Confirms
 
 	this.publishForDeleteParticipantUi(deleteParticipantUiName, "1.0.0", deleteParticipantUiProvider, "production")
 	this.mustPostForDeleteParticipantUi("/api/can-i-deploy", `{"participant":"stafit-app","version":"1.0.0","environment":"production"}`)
+	this.decommissionForDeleteParticipantUi(deleteParticipantUiName, 1)
 	texts, _ = show()
 	this.Equal([]string{
 		"Delete stafit-app?",
-		"Nobody depends on stafit-app. Deleting it frees the name. Its 1 version, 1 deployment and 1 check stay in the history.",
-		"It runs in production. Any provider it calls there will no longer be protected from changes that break it.",
+		"stafit-app runs nowhere, and no active participant depends on it. Deleting it frees the name. Its 1 version, 1 deployment and 1 check stay in the history.",
 		deleteParticipantUiOthers,
 		"This can't be undone.",
 		"Type stafit-app to confirm",
 		"Delete participant",
 		"Cancel",
 	}, texts)
-
-	this.publishForDeleteParticipantUi(deleteParticipantUiName, "2.0.0", deleteParticipantUiConsumesNobody, "staging")
-	this.mustPostForDeleteParticipantUi("/api/can-i-deploy", `{"participant":"stafit-app","version":"2.0.0","environment":"production"}`)
-	texts, _ = show()
-	this.Contains(texts, "Nobody depends on stafit-app. Deleting it frees the name. Its 2 versions, 2 deployments and 2 checks stay in the history.")
-	this.Contains(texts, "It runs in production and staging. Any provider it calls there will no longer be protected from changes that break it.")
-
-	this.deployForDeleteParticipantUi(deleteParticipantUiName, "2.0.0", "dev")
-	texts, _ = show()
-	this.Contains(texts, "It runs in production, staging and dev. Any provider it calls there will no longer be protected from changes that break it.")
 	this.Equal(1, this.countRows("participants"))
+}
+
+func (this *IntegrationSuite) TestDeleteParticipantUi_ItRuns_ListsWhereWithDecommissionAndHasNoForm() {
+	this.setUpDeleteParticipantUi(deleteParticipantUiName, "stafit_site")
+	this.publishForDeleteParticipantUi(deleteParticipantUiName, "1.0.0", deleteParticipantUiProvider, "dev", "production")
+	this.publishForDeleteParticipantUi(deleteParticipantUiName, "2.0.0", deleteParticipantUiProvider, "production")
+	this.publishForDeleteParticipantUi("stafit_site", "1.0.0", deleteParticipantUiConsumer, "staging")
+	cookie := this.signInAsAdmin()
+
+	status, _, page := this.getPage(deleteParticipantUiPath, cookie)
+
+	this.Equal(http.StatusOK, status)
+	this.Equal([]string{
+		"stafit-app can't be deleted",
+		"It still runs in these environments. Decommission it there first:",
+		"production 2.0.0 Decommission",
+		"dev 1.0.0 Decommission",
+		"These participants depend on it:",
+		"stafit_site running in staging · newest published",
+		"Back to stafit-app",
+	}, this.deleteParticipantUiTexts(page))
+	this.Contains(page, `href="/participants/stafit-app/environments/1/decommission">Decommission</a>`)
+	this.Contains(page, `href="/participants/stafit-app/environments/3/decommission">Decommission</a>`)
+	this.NotContains(page, deleteParticipantUiForm)
+
+	status, _, page = this.postForm(deleteParticipantUiPath, cookie, this.csrfTokenFrom(page), url.Values{"name": {deleteParticipantUiName}})
+	this.Equal(http.StatusConflict, status)
+	this.Contains(page, "It still runs in these environments.")
+	this.Equal(2, this.countRows("participants"))
 }
 
 func (this *IntegrationSuite) TestDeleteParticipantUi_InUse_ListsWhoDependsOnItAndWhy() {
 	this.setUpDeleteParticipantUi(deleteParticipantUiName, "stafit_admin", "stafit_site", "stafit_web")
+	this.publishForDeleteParticipantUi(deleteParticipantUiName, "1.0.0", deleteParticipantUiProvider, "dev")
+	this.decommissionForDeleteParticipantUi(deleteParticipantUiName, 3)
 	this.publishForDeleteParticipantUi("stafit_admin", "1.0.0", deleteParticipantUiConsumer)
 	this.publishForDeleteParticipantUi("stafit_site", "1.0.0", deleteParticipantUiConsumer, "production", "staging")
 	this.publishForDeleteParticipantUi("stafit_site", "2.0.0", deleteParticipantUiConsumesNobody)
@@ -212,34 +191,35 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_InUse_ListsWhoDependsOnItA
 	this.NotContains(page, "btn danger")
 }
 
-func (this *IntegrationSuite) TestDeleteParticipantUi_BrokenGraphs_AreListedOneBlockEachWithTheirErrors() {
-	this.deployBrokenGraphForDeleteParticipantUi()
+func (this *IntegrationSuite) TestDeleteParticipantUi_TwoThatNeverRanNameEachOther_SaysHowToGetOut() {
+	this.setUpDeleteParticipantUi(deleteParticipantUiName, "stafit_site")
+	this.publishForDeleteParticipantUi(deleteParticipantUiName, "1.0.0", strings.ReplaceAll(deleteParticipantUiConsumer, "stafit-app", "stafit_site"))
+	this.publishForDeleteParticipantUi("stafit_site", "1.0.0", deleteParticipantUiConsumer)
 	cookie := this.signInAsAdmin()
-	graphs := []string{
-		"The graph store would stop composing in production:",
-		"petstore_api 1.0.0 resolves Pet.price as Int!, but petstore_legacy 1.0.0 as String!",
-		"The graph store would stop composing in staging:",
-		"petstore_api 1.0.0 resolves Pet.price as Int!, but petstore_legacy 1.0.0 as String!",
-	}
+	hint := "If stafit-app and one that never ran name each other, publish one of them without that consumes, then delete the other."
 
-	status, _, page := this.getPage("/participants/petstore_prices/delete", cookie)
-
-	this.Equal(http.StatusOK, status)
-	this.Equal(append(append([]string{"petstore_prices can't be deleted"}, graphs...), "Back to petstore_prices"), this.deleteParticipantUiTexts(page))
-	this.NotContains(page, "btn danger")
-
-	this.publishForDeleteParticipantUi("petstore_web", "1.0.0", deleteParticipantUiGraphConsumer)
-	_, _, page = this.getPage("/participants/petstore_prices/delete", cookie)
-	this.Equal(append(append([]string{
-		"petstore_prices can't be deleted",
+	_, _, page := this.getPage(deleteParticipantUiPath, cookie)
+	this.Equal([]string{
+		"stafit-app can't be deleted",
 		"These participants depend on it:",
-		"petstore_web newest published",
-	}, graphs...), "Back to petstore_prices"), this.deleteParticipantUiTexts(page))
+		"stafit_site newest published",
+		hint,
+		"Back to stafit-app",
+	}, this.deleteParticipantUiTexts(page))
+
+	this.deployForDeleteParticipantUi("stafit_site", "1.0.0", "production")
+	_, _, page = this.getPage(deleteParticipantUiPath, cookie)
+	this.NotContains(this.deleteParticipantUiTexts(page), hint)
+
+	this.publishForDeleteParticipantUi("stafit_site", "2.0.0", deleteParticipantUiConsumesNobody, "production")
+	_, _, page = this.getPage(deleteParticipantUiPath, cookie)
+	this.Contains(page, deleteParticipantUiForm)
 }
 
 func (this *IntegrationSuite) TestDeleteParticipantUi_Deletes_AndTheListSaysSo() {
 	this.setUpDeleteParticipantUi(deleteParticipantUiName, "stafit_app")
 	this.publishForDeleteParticipantUi(deleteParticipantUiName, "1.0.0", deleteParticipantUiProvider, "production")
+	this.decommissionForDeleteParticipantUi(deleteParticipantUiName, 1)
 	cookie := this.signInAsAdmin()
 	_, _, confirmation := this.getPage(deleteParticipantUiPath, cookie)
 
@@ -285,6 +265,7 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_AnotherTypedNameIsRefusedA
 
 func (this *IntegrationSuite) TestDeleteParticipantUi_InUseAndAnotherTypedName_ShowsTheInUsePage() {
 	this.setUpDeleteParticipantUi(deleteParticipantUiName, "stafit_site")
+	this.publishForDeleteParticipantUi(deleteParticipantUiName, "1.0.0", deleteParticipantUiProvider)
 	cookie := this.signInAsAdmin()
 	_, _, confirmation := this.getPage(deleteParticipantUiPath, cookie)
 	this.publishForDeleteParticipantUi("stafit_site", "1.0.0", deleteParticipantUiConsumer)
@@ -298,6 +279,7 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_InUseAndAnotherTypedName_S
 
 func (this *IntegrationSuite) TestDeleteParticipantUi_SomebodyStartedToDependOnIt_IsRefusedWithTheInUsePage() {
 	this.setUpDeleteParticipantUi(deleteParticipantUiName, "stafit_site")
+	this.publishForDeleteParticipantUi(deleteParticipantUiName, "1.0.0", deleteParticipantUiProvider)
 	cookie := this.signInAsAdmin()
 	_, _, confirmation := this.getPage(deleteParticipantUiPath, cookie)
 	this.Require().Contains(confirmation, deleteParticipantUiForm)
@@ -310,6 +292,7 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_SomebodyStartedToDependOnI
 		"stafit-app can't be deleted",
 		"These participants depend on it:",
 		"stafit_site newest published",
+		"If stafit-app and one that never ran name each other, publish one of them without that consumes, then delete the other.",
 		"Back to stafit-app",
 	}, this.deleteParticipantUiTexts(page))
 	this.Equal(2, this.countRows("participants"))

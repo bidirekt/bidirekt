@@ -9,6 +9,7 @@ const (
 	PublishConflicted
 	PublishRefused
 	PublishDecommissioned
+	PublishParticipantNotFound
 )
 
 // PublishResult carries the Refusal when the Outcome is PublishRefused.

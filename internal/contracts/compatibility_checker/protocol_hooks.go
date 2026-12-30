@@ -71,6 +71,7 @@ type ReadyBreak struct {
 
 // RemovalCounterparts is the port of a protocol where a participant can be used under a name other than its own.
 type RemovalCounterparts interface {
+	// RemovalCounterparts is for a participant that leaves the broker.
 	RemovalCounterparts(ctx context.Context, participant *model.Participant, environments []model.Environment) RemovalPairs
 	// RemovalCounterpartsFromEnvironment is for a participant that leaves one environment and stays in the others.
 	RemovalCounterpartsFromEnvironment(ctx context.Context, participant *model.Participant, environment model.Environment) RemovalPairs
@@ -78,8 +79,10 @@ type RemovalCounterparts interface {
 
 type RemovalPairs struct {
 	Pairs []RemovalPair
-	// BrokenCompositions compose today and would not without the participant.
+	// BrokenCompositions compose today in an environment and would not without the participant.
 	BrokenCompositions []BrokenComposition
+	// LostCompositions serve nobody without the participant, so every consumer of theirs depends on it.
+	LostCompositions []LostComposition
 }
 
 // RemovalPair is one version of a consumer, compared in one environment.
@@ -95,4 +98,10 @@ type BrokenComposition struct {
 	Name        string
 	Environment model.Environment
 	Errors      []string
+}
+
+type LostComposition struct {
+	Name string
+	// Errors say why the other members do not compose, and are empty when there is no other member.
+	Errors []string
 }

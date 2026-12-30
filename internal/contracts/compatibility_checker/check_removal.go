@@ -10,6 +10,7 @@ type RemovalReport struct {
 	// Dependents has one entry per consumer version and environment that breaks: a participant can be in several.
 	Dependents         []model.ParticipantDependent
 	BrokenCompositions []BrokenComposition
+	LostCompositions   []LostComposition
 }
 
 // CheckRemoval answers who loses something it uses from the participant under a name other than its own.
@@ -45,6 +46,7 @@ func (this *CompatibilityChecker) checkRemoval(pairsOf func(port RemovalCounterp
 
 		pairs := pairsOf(port)
 		report.BrokenCompositions = append(report.BrokenCompositions, pairs.BrokenCompositions...)
+		report.LostCompositions = append(report.LostCompositions, pairs.LostCompositions...)
 
 		for _, pair := range pairs.Pairs {
 			if len(this.checkExtraPair(pair.ExtraPair).LiveBreaks) == 0 {

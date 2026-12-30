@@ -2,6 +2,7 @@ package delete_participant
 
 import (
 	"context"
+	"slices"
 
 	"github.com/bidirekt/bidirekt/internal/contracts/participant_usage"
 	"github.com/bidirekt/bidirekt/internal/model"
@@ -24,9 +25,9 @@ type DeleteParticipantInput struct {
 type DeleteParticipantOutput struct {
 	Status DeleteParticipantStatus
 	Header *model.ParticipantHeader
-	// Environments are those where the participant runs.
-	Environments []string
-	Usage        participant_usage.Usage
+	// RunningIn has the state of each environment where the participant runs.
+	RunningIn []model.VersionState
+	Usage     participant_usage.Usage
 }
 
 type DeleteParticipantUseCase struct {
@@ -53,20 +54,23 @@ func NewDeleteParticipantUseCase(
 	}
 }
 
-// FindDeletion answers what the participant has and who depends on it, and deletes nothing.
+// FindDeletion answers what the participant has, where it runs and who depends on it, and deletes nothing. One that
+// never published has nothing to lose, whoever names it.
 func (this *DeleteParticipantUseCase) FindDeletion(ctx context.Context, input DeleteParticipantInput) DeleteParticipantOutput {
 	header, found := this.participantHeaderRepository.Find(ctx, input.Participant)
 	if !found {
 		return DeleteParticipantOutput{Status: ParticipantNotFound}
 	}
 
-	output := DeleteParticipantOutput{
-		Status:       ParticipantUnused,
-		Header:       header,
-		Environments: this.runningEnvironments(ctx, header),
-		Usage:        this.participantUsage.Find(ctx, &header.Participant, this.environmentRepository.List(ctx)),
+	output := DeleteParticipantOutput{Status: ParticipantUnused, Header: header}
+	if header.Versions == 0 {
+		return output
 	}
-	if output.Usage.InUse() {
+
+	output.RunningIn = this.runningIn(ctx, header)
+	output.Usage = this.participantUsage.Find(ctx, &header.Participant, this.environmentRepository.List(ctx))
+
+	if len(output.RunningIn) > 0 || output.Usage.InUse() {
 		output.Status = ParticipantInUse
 	}
 
@@ -79,8 +83,12 @@ func (this *DeleteParticipantUseCase) Execute(ctx context.Context, input DeleteP
 		return output
 	}
 
-	if !this.participantRepository.Delete(ctx, output.Header.Participant.ID) {
+	switch this.participantRepository.Delete(ctx, output.Header.Participant.ID) {
+	case repository.DeleteParticipantNotFound:
 		return DeleteParticipantOutput{Status: ParticipantNotFound}
+	case repository.DeleteParticipantRuns:
+		// It was deployed after the question, so the question is asked again.
+		return this.Execute(ctx, input)
 	}
 
 	output.Status = ParticipantDeleted
@@ -88,14 +96,8 @@ func (this *DeleteParticipantUseCase) Execute(ctx context.Context, input DeleteP
 	return output
 }
 
-func (this *DeleteParticipantUseCase) runningEnvironments(ctx context.Context, header *model.ParticipantHeader) []string {
-	var running []string
+func (this *DeleteParticipantUseCase) runningIn(ctx context.Context, header *model.ParticipantHeader) []model.VersionState {
+	states := this.versionStateRepository.ListVersionStates(ctx, header.Participant.ID, header.LatestVersion.String)
 
-	for _, state := range this.versionStateRepository.ListVersionStates(ctx, header.Participant.ID, header.LatestVersion.String) {
-		if state.RunningVersion != "" {
-			running = append(running, state.Environment.Name)
-		}
-	}
-
-	return running
+	return slices.DeleteFunc(states, func(state model.VersionState) bool { return state.RunningVersion == "" })
 }

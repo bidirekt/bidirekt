@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 )
 
@@ -104,15 +105,16 @@ type deleteSubgraphDependent struct {
 	NewestPublished bool     `json:"newestPublished"`
 }
 
-type deleteSubgraphBrokenGraph struct {
-	Graph       string   `json:"graph"`
-	Environment string   `json:"environment"`
-	Errors      []string `json:"errors"`
+type deleteSubgraphRunning struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	Version string `json:"version"`
 }
 
 type deleteSubgraphBlockers struct {
-	Dependents   []deleteSubgraphDependent   `json:"dependents"`
-	BrokenGraphs []deleteSubgraphBrokenGraph `json:"brokenGraphs"`
+	RunningIn    []deleteSubgraphRunning   `json:"runningIn"`
+	Dependents   []deleteSubgraphDependent `json:"dependents"`
+	BrokenGraphs []any                     `json:"brokenGraphs"`
 }
 
 func (this *IntegrationSuite) mustPostForDeleteSubgraph(path, body string) {
@@ -120,6 +122,7 @@ func (this *IntegrationSuite) mustPostForDeleteSubgraph(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
+// setUpDeleteSubgraph registers staging (1), production (2) and the participants.
 func (this *IntegrationSuite) setUpDeleteSubgraph(participants ...string) {
 	for _, environment := range []string{"staging", "production"} {
 		this.mustPostForDeleteSubgraph("/api/environments", `{"environment":"`+environment+`"}`)
@@ -149,24 +152,66 @@ func (this *IntegrationSuite) deployForDeleteSubgraph(participant, version strin
 	}
 }
 
-// Both routes work the blockers out, so both are asked; a refused participant is still there.
-func (this *IntegrationSuite) assertSubgraphRefused(participant string, expected deleteSubgraphBlockers) {
+// decommissionForDeleteSubgraph also asserts that the participant is refused while it runs there.
+func (this *IntegrationSuite) decommissionForDeleteSubgraph(participant string, environmentIDs ...int64) {
+	var running []int64
+	for _, each := range this.subgraphBlockers(participant).RunningIn {
+		running = append(running, each.ID)
+	}
+	this.Require().ElementsMatch(environmentIDs, running)
+
+	token := this.signInToApi(suiteAdminEmail, suiteAdminSecret)
+	for _, environmentID := range environmentIDs {
+		status, _, body := this.postWithToken("/api/decommission-participant", token, fmt.Sprintf(`{"participant":%q,"environmentId":%d}`, participant, environmentID))
+		this.Require().Equal(http.StatusOK, status, body)
+	}
+}
+
+// subgraphBlockers asks both routes, that work the blockers out alike; a refused participant is still there.
+func (this *IntegrationSuite) subgraphBlockers(participant string) (refused deleteSubgraphBlockers) {
 	token := this.signInToApi(suiteAdminEmail, suiteAdminSecret)
 
 	status, _, body := this.getWithToken("/api/show-participant-deletion?participant="+participant, token)
 	this.Require().Equal(http.StatusOK, status, body)
 	var shown deleteSubgraphBlockers
 	this.Require().NoError(json.Unmarshal([]byte(body), &shown))
-	this.Equal(expected, shown)
 
 	status, _, body = this.postWithToken("/api/delete-participant", token, `{"participant":"`+participant+`"}`)
 	this.Require().Equal(http.StatusConflict, status, body)
-	var refused deleteSubgraphBlockers
 	this.Require().NoError(json.Unmarshal([]byte(body), &refused))
-	this.Equal(expected, refused)
+	this.Equal(shown, refused)
 
 	_, participants := this.get("/api/participants")
 	this.Contains(participants, `"`+participant+`"`)
+
+	return refused
+}
+
+// assertSubgraphRefused is for a subgraph that runs nowhere.
+func (this *IntegrationSuite) assertSubgraphRefused(participant string, dependents ...deleteSubgraphDependent) {
+	this.Equal(deleteSubgraphBlockers{
+		RunningIn:    []deleteSubgraphRunning{},
+		Dependents:   dependents,
+		BrokenGraphs: []any{},
+	}, this.subgraphBlockers(participant))
+}
+
+func (this *IntegrationSuite) assertLostGraphs(participant, lostGraphs string) {
+	status, _, body := this.getWithToken("/api/show-participant-deletion?participant="+participant, this.signInToApi(suiteAdminEmail, suiteAdminSecret))
+	this.Require().Equal(http.StatusOK, status, body)
+
+	var shown struct {
+		LostGraphs json.RawMessage `json:"lostGraphs"`
+	}
+	this.Require().NoError(json.Unmarshal([]byte(body), &shown))
+	this.JSONEq(lostGraphs, string(shown.LostGraphs))
+}
+
+func (this *IntegrationSuite) deleteSubgraphPage(participant string) string {
+	status, _, page := this.getPage("/participants/"+participant+"/delete", this.signInAsAdmin())
+	this.Require().Equal(http.StatusOK, status)
+
+	return page
 }
 
 func (this *IntegrationSuite) assertSubgraphDeleted(participant string) {
@@ -186,10 +231,8 @@ func (this *IntegrationSuite) TestDeleteSubgraph_ARunningConsumerUsesAFieldOnlyI
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsReviews, "production")
 	this.publishForDeleteSubgraph("petstore_web", "2.0.0", deleteSubgraphReadsName)
 
-	this.assertSubgraphRefused("petstore_reviews", deleteSubgraphBlockers{
-		Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{"production"}, false}},
-		BrokenGraphs: []deleteSubgraphBrokenGraph{},
-	})
+	this.decommissionForDeleteSubgraph("petstore_reviews", 2)
+	this.assertSubgraphRefused("petstore_reviews", deleteSubgraphDependent{"petstore_web", []string{"production"}, false})
 }
 
 func (this *IntegrationSuite) TestDeleteSubgraph_ANewestVersionThatRunsNowhereUsesAFieldOnlyItServes_IsRefusedAndNotReportedAsRunning() {
@@ -199,10 +242,8 @@ func (this *IntegrationSuite) TestDeleteSubgraph_ANewestVersionThatRunsNowhereUs
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName, "staging", "production")
 	this.publishForDeleteSubgraph("petstore_web", "2.0.0", deleteSubgraphReadsReviews)
 
-	this.assertSubgraphRefused("petstore_reviews", deleteSubgraphBlockers{
-		Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{}, true}},
-		BrokenGraphs: []deleteSubgraphBrokenGraph{},
-	})
+	this.decommissionForDeleteSubgraph("petstore_reviews", 1, 2)
+	this.assertSubgraphRefused("petstore_reviews", deleteSubgraphDependent{"petstore_web", []string{}, true})
 }
 
 func (this *IntegrationSuite) TestDeleteSubgraph_AVersionBothRunningAndNewest_IsReportedAsBothInTheOrderOfTheEnvironments() {
@@ -211,10 +252,8 @@ func (this *IntegrationSuite) TestDeleteSubgraph_AVersionBothRunningAndNewest_Is
 	this.publishSubgraphForDeleteSubgraph("petstore_reviews", "1.0.0", deleteSubgraphReviewsSDL, "production", "staging")
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsReviews, "production", "staging")
 
-	this.assertSubgraphRefused("petstore_reviews", deleteSubgraphBlockers{
-		Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{"staging", "production"}, true}},
-		BrokenGraphs: []deleteSubgraphBrokenGraph{},
-	})
+	this.decommissionForDeleteSubgraph("petstore_reviews", 1, 2)
+	this.assertSubgraphRefused("petstore_reviews", deleteSubgraphDependent{"petstore_web", []string{"staging", "production"}, true})
 }
 
 func (this *IntegrationSuite) TestDeleteSubgraph_ConsumersUseOnlyFieldsTheOthersServe_IsDeleted() {
@@ -224,6 +263,7 @@ func (this *IntegrationSuite) TestDeleteSubgraph_ConsumersUseOnlyFieldsTheOthers
 	this.publishForDeleteSubgraph("petstore_web", "0.9.0", deleteSubgraphReadsReviews)
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName, "production")
 
+	this.decommissionForDeleteSubgraph("petstore_reviews", 2)
 	this.assertSubgraphDeleted("petstore_reviews")
 }
 
@@ -234,29 +274,24 @@ func (this *IntegrationSuite) deployGraphThatNeedsTheOverrideForDeleteSubgraph()
 	this.publishSubgraphForDeleteSubgraph("petstore_prices", "1.0.0", deleteSubgraphOverridingPriceSDL, "production")
 }
 
-var deleteSubgraphBrokenByThePrice = []deleteSubgraphBrokenGraph{{
-	Graph:       deleteSubgraphGraph,
-	Environment: "production",
-	Errors:      []string{"petstore_api 1.0.0 resolves Pet.price as Int!, but petstore_legacy 1.0.0 as String!"},
-}}
-
-func (this *IntegrationSuite) TestDeleteSubgraph_TheGraphWouldStopComposingAndHasNoConsumer_IsRefusedWithTheGraph() {
+func (this *IntegrationSuite) TestDeleteSubgraph_TheGraphWouldStopComposingAndHasNoConsumer_IsDeleted() {
 	this.deployGraphThatNeedsTheOverrideForDeleteSubgraph()
+	this.decommissionForDeleteSubgraph("petstore_prices", 2)
 
-	this.assertSubgraphRefused("petstore_prices", deleteSubgraphBlockers{
-		Dependents:   []deleteSubgraphDependent{},
-		BrokenGraphs: deleteSubgraphBrokenByThePrice,
-	})
+	this.assertSubgraphDeleted("petstore_prices")
 }
 
-func (this *IntegrationSuite) TestDeleteSubgraph_TheGraphWouldStopComposing_EachConsumerDependsOnItToo() {
+func (this *IntegrationSuite) TestDeleteSubgraph_TheOthersDoNotComposeWithoutIt_EveryConsumerDependsOnItAndThePageSaysWhy() {
 	this.deployGraphThatNeedsTheOverrideForDeleteSubgraph()
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName, "production")
+	this.decommissionForDeleteSubgraph("petstore_prices", 2)
 
-	this.assertSubgraphRefused("petstore_prices", deleteSubgraphBlockers{
-		Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{"production"}, true}},
-		BrokenGraphs: deleteSubgraphBrokenByThePrice,
-	})
+	this.assertSubgraphRefused("petstore_prices", deleteSubgraphDependent{"petstore_web", []string{"production"}, true})
+	this.assertLostGraphs("petstore_prices", `[{"graph":"store","errors":["petstore_api 1.0.0 resolves Pet.price as Int!, but petstore_legacy 1.0.0 as String!"]}]`)
+	page := this.deleteSubgraphPage("petstore_prices")
+	this.Contains(page, "The other subgraphs of the graph store do not compose without it, so every participant that consumes store depends on it:")
+	this.Contains(page, "<li>petstore_api 1.0.0 resolves Pet.price as Int!, but petstore_legacy 1.0.0 as String!</li>")
+	this.NotContains(page, "No other subgraph is left")
 }
 
 func (this *IntegrationSuite) deployGraphThatDoesNotComposeForDeleteSubgraph() {
@@ -266,37 +301,53 @@ func (this *IntegrationSuite) deployGraphThatDoesNotComposeForDeleteSubgraph() {
 	this.publishSubgraphForDeleteSubgraph("petstore_reviews", "1.0.0", deleteSubgraphReviewsSDL, "production")
 }
 
-func (this *IntegrationSuite) TestDeleteSubgraph_TheGraphDoesNotComposeToday_EveryConsumerDependsOnIt() {
+func (this *IntegrationSuite) TestDeleteSubgraph_TheGraphComposesNeitherWithNorWithoutIt_EveryConsumerDependsOnIt() {
 	this.deployGraphThatDoesNotComposeForDeleteSubgraph()
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName, "production")
+	this.decommissionForDeleteSubgraph("petstore_reviews", 2)
 
-	for _, subgraph := range []string{"petstore_reviews", "petstore_legacy"} {
-		this.assertSubgraphRefused(subgraph, deleteSubgraphBlockers{
-			Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{"production"}, true}},
-			BrokenGraphs: []deleteSubgraphBrokenGraph{},
-		})
-	}
+	this.assertSubgraphRefused("petstore_reviews", deleteSubgraphDependent{"petstore_web", []string{"production"}, true})
+}
+
+func (this *IntegrationSuite) TestDeleteSubgraph_TheGraphComposesOnlyWithoutIt_OnlyAConsumerThatGraphDoesNotServeDependsOnIt() {
+	this.deployGraphThatDoesNotComposeForDeleteSubgraph()
+	this.mustPostForDeleteSubgraph("/api/participants", `{"participant":"petstore_admin"}`)
+	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName, "production")
+	this.publishForDeleteSubgraph("petstore_admin", "1.0.0", deleteSubgraphReadsUnserved)
+	this.decommissionForDeleteSubgraph("petstore_legacy", 2)
+
+	this.assertSubgraphRefused("petstore_legacy", deleteSubgraphDependent{"petstore_admin", []string{}, true})
+	this.assertLostGraphs("petstore_legacy", `[]`)
+	page := this.deleteSubgraphPage("petstore_legacy")
+	this.NotContains(page, "No other subgraph is left")
+	this.NotContains(page, "do not compose")
+
+	this.publishForDeleteSubgraph("petstore_admin", "2.0.0", deleteSubgraphReadsName)
+	this.assertSubgraphDeleted("petstore_legacy")
 }
 
 func (this *IntegrationSuite) TestDeleteSubgraph_TheGraphDoesNotComposeTodayAndHasNoConsumer_IsDeleted() {
 	this.deployGraphThatDoesNotComposeForDeleteSubgraph()
 
+	this.decommissionForDeleteSubgraph("petstore_reviews", 2)
 	this.assertSubgraphDeleted("petstore_reviews")
 }
 
-func (this *IntegrationSuite) TestDeleteSubgraph_TheLastMemberOfTheGraph_EveryConsumerDependsOnItAndTheGraphIsNotBroken() {
+func (this *IntegrationSuite) TestDeleteSubgraph_TheLastMemberOfTheGraph_EveryConsumerDependsOnItAndThePageSaysSo() {
 	this.setUpDeleteSubgraph("petstore_api", "petstore_web", "petstore_admin")
 	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphAPISDL, "production")
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName, "production")
 	this.publishForDeleteSubgraph("petstore_admin", "1.0.0", deleteSubgraphReadsUnserved)
 
-	this.assertSubgraphRefused("petstore_api", deleteSubgraphBlockers{
-		Dependents: []deleteSubgraphDependent{
-			{"petstore_admin", []string{}, true},
-			{"petstore_web", []string{"production"}, true},
-		},
-		BrokenGraphs: []deleteSubgraphBrokenGraph{},
-	})
+	this.decommissionForDeleteSubgraph("petstore_api", 2)
+	this.assertSubgraphRefused("petstore_api",
+		deleteSubgraphDependent{"petstore_admin", []string{}, true},
+		deleteSubgraphDependent{"petstore_web", []string{"production"}, true},
+	)
+	this.assertLostGraphs("petstore_api", `[{"graph":"store","errors":[]}]`)
+	page := this.deleteSubgraphPage("petstore_api")
+	this.Contains(page, "No other subgraph is left in the graph store, so every participant that consumes store depends on it.")
+	this.NotContains(page, "do not compose")
 }
 
 func (this *IntegrationSuite) TestDeleteSubgraph_AloneInItsGraphAndAConsumerRunsWhereItDoesNot_IsRefused() {
@@ -305,10 +356,8 @@ func (this *IntegrationSuite) TestDeleteSubgraph_AloneInItsGraphAndAConsumerRuns
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName, "production")
 	this.publishForDeleteSubgraph("petstore_web", "2.0.0", deleteSubgraphProvidesNoGraph)
 
-	this.assertSubgraphRefused("petstore_api", deleteSubgraphBlockers{
-		Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{"production"}, false}},
-		BrokenGraphs: []deleteSubgraphBrokenGraph{},
-	})
+	this.decommissionForDeleteSubgraph("petstore_api", 1)
+	this.assertSubgraphRefused("petstore_api", deleteSubgraphDependent{"petstore_web", []string{"production"}, false})
 }
 
 func (this *IntegrationSuite) TestDeleteSubgraph_AloneInItsGraphAndANewestVersionRunsWhereItDoesNot_IsReportedAsBoth() {
@@ -316,10 +365,8 @@ func (this *IntegrationSuite) TestDeleteSubgraph_AloneInItsGraphAndANewestVersio
 	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphAPISDL, "staging")
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName, "production")
 
-	this.assertSubgraphRefused("petstore_api", deleteSubgraphBlockers{
-		Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{"production"}, true}},
-		BrokenGraphs: []deleteSubgraphBrokenGraph{},
-	})
+	this.decommissionForDeleteSubgraph("petstore_api", 1)
+	this.assertSubgraphRefused("petstore_api", deleteSubgraphDependent{"petstore_web", []string{"production"}, true})
 }
 
 func (this *IntegrationSuite) TestDeleteSubgraph_AConsumerUsesAFieldTwoSubgraphsServe_OnlyTheLastOneServingItIsRefused() {
@@ -329,12 +376,11 @@ func (this *IntegrationSuite) TestDeleteSubgraph_AConsumerUsesAFieldTwoSubgraphs
 	this.publishSubgraphForDeleteSubgraph("petstore_prices", "1.0.0", deleteSubgraphSharedPriceSDL, "production")
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsPrice, "production")
 
+	this.decommissionForDeleteSubgraph("petstore_catalog", 2)
 	this.assertSubgraphDeleted("petstore_catalog")
 
-	this.assertSubgraphRefused("petstore_prices", deleteSubgraphBlockers{
-		Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{"production"}, true}},
-		BrokenGraphs: []deleteSubgraphBrokenGraph{},
-	})
+	this.decommissionForDeleteSubgraph("petstore_prices", 2)
+	this.assertSubgraphRefused("petstore_prices", deleteSubgraphDependent{"petstore_web", []string{"production"}, true})
 }
 
 func (this *IntegrationSuite) TestDeleteSubgraph_ItConsumesItsOwnGraph_IsDeleted() {
@@ -346,6 +392,7 @@ func (this *IntegrationSuite) TestDeleteSubgraph_ItConsumesItsOwnGraph_IsDeleted
 	))
 	this.deployForDeleteSubgraph("petstore_api", "1.0.0", "production")
 
+	this.decommissionForDeleteSubgraph("petstore_api", 2)
 	this.assertSubgraphDeleted("petstore_api")
 }
 
@@ -358,13 +405,10 @@ func (this *IntegrationSuite) TestDeleteSubgraph_RunningNowhereAndAloneInItsGrap
 	this.publishForDeleteSubgraph("petstore_former", "1.0.0", deleteSubgraphReadsName)
 	this.publishForDeleteSubgraph("petstore_former", "2.0.0", deleteSubgraphProvidesNoGraph)
 
-	this.assertSubgraphRefused("petstore_api", deleteSubgraphBlockers{
-		Dependents: []deleteSubgraphDependent{
-			{"petstore_admin", []string{}, true},
-			{"petstore_web", []string{"staging", "production"}, false},
-		},
-		BrokenGraphs: []deleteSubgraphBrokenGraph{},
-	})
+	this.assertSubgraphRefused("petstore_api",
+		deleteSubgraphDependent{"petstore_admin", []string{}, true},
+		deleteSubgraphDependent{"petstore_web", []string{"staging", "production"}, false},
+	)
 }
 
 func (this *IntegrationSuite) TestDeleteSubgraph_OnlyItsNewestVersionDeclaresTheGraphAndAnOlderOneRuns_EveryConsumerDependsOnIt() {
@@ -373,10 +417,8 @@ func (this *IntegrationSuite) TestDeleteSubgraph_OnlyItsNewestVersionDeclaresThe
 	this.publishSubgraphForDeleteSubgraph("petstore_api", "2.0.0", deleteSubgraphAPISDL)
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName)
 
-	this.assertSubgraphRefused("petstore_api", deleteSubgraphBlockers{
-		Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{}, true}},
-		BrokenGraphs: []deleteSubgraphBrokenGraph{},
-	})
+	this.decommissionForDeleteSubgraph("petstore_api", 2)
+	this.assertSubgraphRefused("petstore_api", deleteSubgraphDependent{"petstore_web", []string{}, true})
 }
 
 func (this *IntegrationSuite) TestDeleteSubgraph_RunningNowhereInABrokerWithoutEnvironments_ANewestVersionStillDependsOnIt() {
@@ -386,10 +428,7 @@ func (this *IntegrationSuite) TestDeleteSubgraph_RunningNowhereInABrokerWithoutE
 	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphAPISDL)
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName)
 
-	this.assertSubgraphRefused("petstore_api", deleteSubgraphBlockers{
-		Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{}, true}},
-		BrokenGraphs: []deleteSubgraphBrokenGraph{},
-	})
+	this.assertSubgraphRefused("petstore_api", deleteSubgraphDependent{"petstore_web", []string{}, true})
 }
 
 func (this *IntegrationSuite) TestDeleteSubgraph_RunningNowhereAndNobodyConsumesItsGraph_IsDeleted() {
@@ -399,23 +438,23 @@ func (this *IntegrationSuite) TestDeleteSubgraph_RunningNowhereAndNobodyConsumes
 	this.assertSubgraphDeleted("petstore_api")
 }
 
-func (this *IntegrationSuite) TestDeleteSubgraph_RunningNowhereWithAnotherNewestVersionInItsGraph_IsDeleted() {
+func (this *IntegrationSuite) TestDeleteSubgraph_RunningNowhereWithAnotherNewestVersionInItsGraph_AConsumerOfAFieldOnlyItServesDependsOnIt() {
 	this.setUpDeleteSubgraph("petstore_api", "petstore_reviews", "petstore_web")
 	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphAPISDL)
 	this.publishSubgraphForDeleteSubgraph("petstore_reviews", "1.0.0", deleteSubgraphReviewsSDL)
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsReviews, "production")
 
-	this.assertSubgraphDeleted("petstore_reviews")
+	this.assertSubgraphRefused("petstore_reviews", deleteSubgraphDependent{"petstore_web", []string{"production"}, true})
 }
 
-func (this *IntegrationSuite) TestDeleteSubgraph_RunningNowhereWithAnotherRunningVersionInItsGraph_IsDeleted() {
+func (this *IntegrationSuite) TestDeleteSubgraph_RunningNowhereWithAnotherRunningVersionInItsGraph_AConsumerOfAFieldOnlyItServesDependsOnIt() {
 	this.setUpDeleteSubgraph("petstore_api", "petstore_reviews", "petstore_web")
 	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphAPISDL, "production")
 	this.publishForDeleteSubgraph("petstore_api", "2.0.0", deleteSubgraphProvidesNoGraph)
 	this.publishSubgraphForDeleteSubgraph("petstore_reviews", "1.0.0", deleteSubgraphReviewsSDL)
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsReviews, "production")
 
-	this.assertSubgraphDeleted("petstore_reviews")
+	this.assertSubgraphRefused("petstore_reviews", deleteSubgraphDependent{"petstore_web", []string{"production"}, true})
 }
 
 func (this *IntegrationSuite) TestDeleteSubgraph_RunningNowhereAndAnotherLeftItsGraph_IsRefused() {
@@ -425,10 +464,7 @@ func (this *IntegrationSuite) TestDeleteSubgraph_RunningNowhereAndAnotherLeftIts
 	this.publishSubgraphForDeleteSubgraph("petstore_reviews", "1.0.0", deleteSubgraphReviewsSDL)
 	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsReviews, "production")
 
-	this.assertSubgraphRefused("petstore_reviews", deleteSubgraphBlockers{
-		Dependents:   []deleteSubgraphDependent{{"petstore_web", []string{"production"}, true}},
-		BrokenGraphs: []deleteSubgraphBrokenGraph{},
-	})
+	this.assertSubgraphRefused("petstore_reviews", deleteSubgraphDependent{"petstore_web", []string{"production"}, true})
 }
 
 func (this *IntegrationSuite) TestDeleteSubgraph_AConsumerNamingItAndUsingItsGraph_IsListedOnce() {
@@ -448,11 +484,67 @@ schemas:
 	this.publishForDeleteSubgraph("petstore_web", "2.0.0", namesTheSubgraph, "staging")
 	this.publishForDeleteSubgraph("petstore_admin", "1.0.0", namesTheSubgraph)
 
-	this.assertSubgraphRefused("petstore_reviews", deleteSubgraphBlockers{
-		Dependents: []deleteSubgraphDependent{
-			{"petstore_admin", []string{}, true},
-			{"petstore_web", []string{"staging", "production"}, true},
-		},
-		BrokenGraphs: []deleteSubgraphBrokenGraph{},
-	})
+	this.decommissionForDeleteSubgraph("petstore_reviews", 1, 2)
+	this.assertSubgraphRefused("petstore_reviews",
+		deleteSubgraphDependent{"petstore_admin", []string{}, true},
+		deleteSubgraphDependent{"petstore_web", []string{"staging", "production"}, true},
+	)
+}
+
+func (this *IntegrationSuite) TestDeleteSubgraph_RunningNowhereAndNobodyUsesItsFields_IsDeleted() {
+	this.setUpDeleteSubgraph("petstore_api", "petstore_reviews", "petstore_web", "petstore_admin")
+	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphAPISDL)
+	this.publishSubgraphForDeleteSubgraph("petstore_reviews", "1.0.0", deleteSubgraphReviewsSDL)
+	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName, "production")
+	this.publishForDeleteSubgraph("petstore_admin", "1.0.0", deleteSubgraphReadsUnserved, "production")
+
+	this.assertSubgraphDeleted("petstore_reviews")
+}
+
+func (this *IntegrationSuite) TestDeleteSubgraph_RunningNowhereAndAnotherAlsoGivesTheUsedField_IsDeleted() {
+	this.setUpDeleteSubgraph("petstore_api", "petstore_prices", "petstore_web")
+	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphAPIWithPriceSDL)
+	this.publishSubgraphForDeleteSubgraph("petstore_prices", "1.0.0", deleteSubgraphSharedPriceSDL)
+	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsPrice, "production")
+
+	this.assertSubgraphDeleted("petstore_prices")
+}
+
+func (this *IntegrationSuite) TestDeleteSubgraph_AnotherLeftTheGraphInItsNewestVersion_ItsLastDeployedOneIsTheMember() {
+	this.setUpDeleteSubgraph("petstore_api", "petstore_prices", "petstore_web")
+	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphAPIWithPriceSDL)
+	this.publishSubgraphForDeleteSubgraph("petstore_api", "2.0.0", deleteSubgraphAPISDL)
+	this.publishForDeleteSubgraph("petstore_api", "3.0.0", deleteSubgraphProvidesNoGraph)
+	this.publishSubgraphForDeleteSubgraph("petstore_prices", "1.0.0", deleteSubgraphSharedPriceSDL)
+	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsPrice, "production")
+
+	this.deployForDeleteSubgraph("petstore_api", "1.0.0", "production")
+	this.deployForDeleteSubgraph("petstore_api", "2.0.0", "staging")
+	this.assertSubgraphRefused("petstore_prices", deleteSubgraphDependent{"petstore_web", []string{"production"}, true})
+
+	this.deployForDeleteSubgraph("petstore_api", "2.0.0", "production")
+	this.deployForDeleteSubgraph("petstore_api", "1.0.0", "production")
+	this.assertSubgraphDeleted("petstore_prices")
+}
+
+func (this *IntegrationSuite) TestDeleteSubgraph_ADecommissionedSubgraphIsNoMember() {
+	this.setUpDeleteSubgraph("petstore_api", "petstore_reviews", "petstore_web")
+	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphAPISDL, "production")
+	this.publishSubgraphForDeleteSubgraph("petstore_reviews", "1.0.0", deleteSubgraphReviewsSDL)
+	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName, "production")
+	this.decommissionForDeleteSubgraph("petstore_api", 2)
+
+	this.assertSubgraphRefused("petstore_reviews", deleteSubgraphDependent{"petstore_web", []string{"production"}, true})
+	this.Contains(this.deleteSubgraphPage("petstore_reviews"), "No other subgraph is left in the graph store")
+}
+
+func (this *IntegrationSuite) TestDeleteSubgraph_TheOnlyConsumerOfItsGraphIsDecommissioned_IsDeleted() {
+	this.setUpDeleteSubgraph("petstore_api", "petstore_web")
+	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphAPISDL)
+	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphReadsName, "production")
+	this.assertSubgraphRefused("petstore_api", deleteSubgraphDependent{"petstore_web", []string{"production"}, true})
+
+	this.decommissionForDeleteSubgraph("petstore_web", 2)
+
+	this.assertSubgraphDeleted("petstore_api")
 }
