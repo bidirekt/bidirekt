@@ -1,11 +1,24 @@
 {{define "title"}}Activity{{end}}
 
+{{define "activity_kind"}}
+{{- if eq .Event.Kind "publication"}}<a class="mx-st dep" href="/publications/{{.Event.ID}}">{{template "icon_package" 14}}Published</a>
+{{- else if eq .Event.Kind "deployment"}}<span class="mx-st dep">{{template "icon_deploy" 14}}Deployed</span>
+{{- else if eq .Event.Kind "check"}}{{if .Event.Deployable}}<a class="mx-st ok" href="/checks/{{.Event.ID}}">{{template "icon_check" 14}}Can deploy</a>{{else}}<a class="mx-st bad" href="/checks/{{.Event.ID}}">{{template "icon_x" 14}}Blocked</a>{{end}}
+{{- else if eq .Event.Kind "participant_decommissioned"}}<span class="mx-st dep">{{template "icon_deactivated" 14}}Decommissioned</span>
+{{- else if eq .Event.Kind "participant_reactivated"}}<span class="mx-st dep">{{template "icon_check" 14}}Reactivated</span>
+{{- else if eq .Event.Kind "participant_renamed"}}<span class="mx-st dep">{{template "icon_rename" 14}}Participant renamed</span>
+{{- else if eq .Event.Kind "participant_deleted"}}<span class="mx-st dep">{{template "icon_x" 14}}Participant deleted</span>
+{{- else if eq .Event.Kind "environment_renamed"}}<span class="mx-st dep">{{template "icon_rename" 14}}Environment renamed</span>
+{{- else if eq .Event.Kind "environment_deleted"}}<span class="mx-st dep">{{template "icon_x" 14}}Environment deleted</span>
+{{- end}}
+{{- end}}
+
 {{define "content"}}
 {{with .Page}}
 <div class="head">
   <div>
     <h1>Activity</h1>
-    <p class="sub">Deployments and checks, newest first, by UTC day.</p>
+    <p class="sub">Publications, deployments, checks, decommissions, reactivations, renames and deletions, newest first, by UTC day.</p>
   </div>
 </div>
 <div class="act-bar">
@@ -40,10 +53,10 @@
       {{range .Events}}
       <tr>
         <td>{{listTime .Event.At}}</td>
-        <td>{{if .Check}}{{if .Event.Deployable}}<a class="mx-st ok" href="/checks/{{.Event.ID}}">{{template "icon_check" 14}}Can deploy</a>{{else}}<a class="mx-st bad" href="/checks/{{.Event.ID}}">{{template "icon_x" 14}}Blocked</a>{{end}}{{else}}<span class="mx-st dep">{{template "icon_deploy" 14}}Deployed</span>{{end}}</td>
-        <td>{{if .ParticipantURL}}<a class="name" href="{{.ParticipantURL}}">{{.Event.Participant.Name}}</a>{{else}}<span class="name">{{.Event.Participant.Name}}</span>{{end}} {{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Event.Version}}</a>{{else}}<span class="ver">{{.Event.Version}}</span>{{end}}</td>
-        <td>{{if .EnvironmentURL}}<a class="badge env" href="{{.EnvironmentURL}}">{{.Event.Environment.Name}}</a>{{else}}<span class="badge env">{{.Event.Environment.Name}}</span>{{end}}</td>
-        <td class="muted">{{if .Breaking.Any}}{{template "blocking" .Breaking}}{{end}}{{if .Event.RolledBack}}{{template "icon_rollback" 12}} rolled back: this version already ran here before{{end}}</td>
+        <td>{{template "activity_kind" .}}</td>
+        <td>{{if .Event.Participant.Name}}{{if .ParticipantURL}}<a class="name" href="{{.ParticipantURL}}">{{.Event.Participant.Name}}</a>{{else}}<span class="name">{{.Event.Participant.Name}}</span>{{end}}{{end}}{{if .Event.Version}} {{if .VersionURL}}<a class="ver" href="{{.VersionURL}}">{{.Event.Version}}</a>{{else}}<span class="ver">{{.Event.Version}}</span>{{end}}{{end}}</td>
+        <td>{{if .Event.Environment}}{{if .EnvironmentURL}}<a class="badge env" href="{{.EnvironmentURL}}">{{.Event.Environment.Name}}</a>{{else}}<span class="badge env">{{.Event.Environment.Name}}</span>{{end}}{{end}}</td>
+        <td class="muted">{{if .Breaking.Any}}{{template "blocking" .Breaking}}{{end}}{{if .Event.RolledBack}}{{template "icon_rollback" 12}} rolled back: this version already ran here before{{end}}{{if .Event.NewName.Valid}}new name: <span class="name">{{.Event.NewName.String}}</span>{{end}}</td>
       </tr>
       {{end}}
     </tbody>
@@ -58,7 +71,7 @@
   <div class="empty">
     <div class="ic">{{template "icon_deploy" 20}}</div>
     <h2 class="h2">No activity yet</h2>
-    <p>Deployments and checks show up here as your pipelines record them.</p>
+    <p>Publications, deployments and checks show up here as your pipelines record them, and decommissions, reactivations, renames and deletions as the admin makes them.</p>
   </div>
   {{end}}
 </section>

@@ -16,6 +16,11 @@
     {{with .RunsIn}}<p>It runs in {{.}}. Any provider it calls there will no longer be protected from changes that break it.</p>{{end}}
     <p>Checks of other participants stay. One blocked by {{.Name}} shows as blocked until its next can-i-deploy.</p>
     <p>This can't be undone.</p>
+    <div class="field">
+      <label for="name">Type <span class="mono">{{.Name}}</span> to confirm</label>
+      <input class="input" id="name" name="name" type="text" autocomplete="off" value="{{.TypedName}}" required{{if .NameError}} autofocus aria-invalid="true" aria-describedby="name-err"{{end}}>
+      {{with .NameError}}<p class="err" id="name-err">{{template "icon_error" 14}}<span>{{sentence .}}</span></p>{{end}}
+    </div>
   </div>
   <div class="form-foot"><button type="submit" class="btn danger">Delete participant</button><a class="btn" href="{{.ParticipantURL}}">Cancel</a></div>
 </form>

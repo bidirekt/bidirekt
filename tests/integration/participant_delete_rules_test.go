@@ -63,7 +63,7 @@ func (this *IntegrationSuite) TestParticipantDeleteRules_NoCascadeReachesTheHist
 		SELECT conrelid::regclass || ': ' || pg_get_constraintdef(oid)
 		FROM pg_constraint
 		WHERE contype = 'f' AND confdeltype = 'c'
-			AND conrelid IN ('contract_versions'::regclass, 'deployments'::regclass, 'compatibility_checks'::regclass)
+			AND conrelid IN ('contract_versions'::regclass, 'deployments'::regclass, 'compatibility_checks'::regclass, 'registry_changes'::regclass)
 	`))
 }
 
@@ -86,6 +86,8 @@ func (this *IntegrationSuite) TestParticipantDeleteRules_OnlyTheHistoryIsSetToNu
 		"contract_versions: FOREIGN KEY (participant_id) REFERENCES participants(id) ON DELETE SET NULL",
 		"deployments: FOREIGN KEY (environment_id) REFERENCES environments(id) ON DELETE SET NULL",
 		"deployments: FOREIGN KEY (participant_id) REFERENCES participants(id) ON DELETE SET NULL",
+		"registry_changes: FOREIGN KEY (environment_id) REFERENCES environments(id) ON DELETE SET NULL",
+		"registry_changes: FOREIGN KEY (participant_id) REFERENCES participants(id) ON DELETE SET NULL",
 	}, this.listForParticipantDeleteRules(`
 		SELECT conrelid::regclass || ': ' || pg_get_constraintdef(oid)
 		FROM pg_constraint

@@ -24,17 +24,21 @@ const (
 )
 
 var typeLabels = map[Type]string{
-	TypeAll:         "Everything",
-	TypeDeployments: "Deployments",
-	TypeChecks:      "Checks",
-	TypeBlocked:     "Blocked only",
+	TypeAll:          "Everything",
+	TypePublications: "Publications",
+	TypeDeployments:  "Deployments",
+	TypeChecks:       "Checks",
+	TypeBlocked:      "Blocked only",
+	TypeChanges:      "Changes",
 }
 
 var typeNouns = map[Type]string{
-	TypeAll:         "activity",
-	TypeDeployments: "deployment",
-	TypeChecks:      "check",
-	TypeBlocked:     "blocked check",
+	TypeAll:          "activity",
+	TypePublications: "publication",
+	TypeDeployments:  "deployment",
+	TypeChecks:       "check",
+	TypeBlocked:      "blocked check",
+	TypeChanges:      "change",
 }
 
 type ListActivityPage struct {
@@ -56,7 +60,6 @@ type DayGroup struct {
 
 type EventRow struct {
 	ListedEvent
-	Check          bool
 	ParticipantURL string
 	VersionURL     string
 	EnvironmentURL string
@@ -97,14 +100,16 @@ func newListActivityPage(input ListActivityInput, output ListActivityOutput, pag
 		if last := len(page.Days) - 1; last < 0 || page.Days[last].Label != label {
 			page.Days = append(page.Days, DayGroup{Label: label})
 		}
-		last := &page.Days[len(page.Days)-1]
-		last.Events = append(last.Events, EventRow{
+		row := EventRow{
 			ListedEvent:    listed,
-			Check:          listed.Event.Kind == model.ActivityCheck,
 			ParticipantURL: pages.HistoryParticipantURL(listed.Event.Participant),
 			VersionURL:     pages.HistoryVersionURL(listed.Event.Participant, listed.Event.Version, listed.Event.PublicationID),
-			EnvironmentURL: pages.HistoryEnvironmentURL(listed.Event.Environment),
-		})
+		}
+		if listed.Event.Environment != nil {
+			row.EnvironmentURL = pages.HistoryEnvironmentURL(*listed.Event.Environment)
+		}
+		last := &page.Days[len(page.Days)-1]
+		last.Events = append(last.Events, row)
 	}
 
 	return page
@@ -145,6 +150,7 @@ const (
 type ListActivityResponseBody struct {
 	Message      string            `json:"message"`
 	Type         Type              `json:"type"`
+	Types        []Type            `json:"types"`
 	Environments []EnvironmentBody `json:"environments"`
 	Environment  *EnvironmentBody  `json:"environment"`
 	Events       []EventBody       `json:"events"`
@@ -164,17 +170,19 @@ type HistoryEnvironmentBody struct {
 }
 
 type EventBody struct {
-	Kind               model.ActivityKind     `json:"kind"`
-	ID                 int64                  `json:"id"`
-	At                 time.Time              `json:"at"`
-	Participant        string                 `json:"participant"`
-	CurrentParticipant null.String            `json:"currentParticipant"`
-	Version            string                 `json:"version"`
-	PublicationID      null.Int               `json:"publicationId"`
-	Environment        HistoryEnvironmentBody `json:"environment"`
-	Deployable         bool                   `json:"deployable"`
-	RolledBack         bool                   `json:"rolledBack"`
-	Breaking           BreakingBody           `json:"breaking"`
+	Kind               model.ActivityKind      `json:"kind"`
+	ID                 int64                   `json:"id"`
+	At                 time.Time               `json:"at"`
+	Participant        string                  `json:"participant"`
+	CurrentParticipant null.String             `json:"currentParticipant"`
+	Version            string                  `json:"version"`
+	PublicationID      null.Int                `json:"publicationId"`
+	Environment        *HistoryEnvironmentBody `json:"environment"`
+	Name               null.String             `json:"name"`
+	NewName            null.String             `json:"newName"`
+	Deployable         bool                    `json:"deployable"`
+	RolledBack         bool                    `json:"rolledBack"`
+	Breaking           BreakingBody            `json:"breaking"`
 }
 
 type BreakingBody struct {
@@ -186,6 +194,7 @@ func toListActivityResponseBody(activityType Type, page, pageCount int64, output
 	body := ListActivityResponseBody{
 		Message:      ActivityListedMessage,
 		Type:         activityType,
+		Types:        types,
 		Environments: make([]EnvironmentBody, 0, len(output.Environments)),
 		Events:       make([]EventBody, 0, len(output.Events)),
 		Page:         page,
@@ -200,7 +209,7 @@ func toListActivityResponseBody(activityType Type, page, pageCount int64, output
 		body.Environment = &environment
 	}
 	for _, listed := range output.Events {
-		body.Events = append(body.Events, EventBody{
+		event := EventBody{
 			Kind:               listed.Event.Kind,
 			ID:                 listed.Event.ID,
 			At:                 listed.Event.At,
@@ -208,17 +217,33 @@ func toListActivityResponseBody(activityType Type, page, pageCount int64, output
 			CurrentParticipant: listed.Event.Participant.CurrentName,
 			Version:            listed.Event.Version,
 			PublicationID:      listed.Event.PublicationID,
-			Environment:        HistoryEnvironmentBody{ID: listed.Event.Environment.ID, Name: listed.Event.Environment.Name},
+			Name:               renamedOrDeletedName(listed.Event),
+			NewName:            listed.Event.NewName,
 			Deployable:         listed.Event.Deployable,
 			RolledBack:         listed.Event.RolledBack,
 			Breaking: BreakingBody{
 				Breaks:        append([]string{}, listed.Breaking.Breaks...),
 				NeedsDeployed: append([]string{}, listed.Breaking.NeedsDeployed...),
 			},
-		})
+		}
+		if environment := listed.Event.Environment; environment != nil {
+			event.Environment = &HistoryEnvironmentBody{ID: environment.ID, Name: environment.Name}
+		}
+		body.Events = append(body.Events, event)
 	}
 
 	return body
+}
+
+func renamedOrDeletedName(event model.ActivityEvent) null.String {
+	switch event.Kind {
+	case model.ActivityParticipantRenamed, model.ActivityParticipantDeleted:
+		return null.StringFrom(event.Participant.Name)
+	case model.ActivityEnvironmentRenamed, model.ActivityEnvironmentDeleted:
+		return null.StringFrom(event.Environment.Name)
+	}
+
+	return null.String{}
 }
 
 func toEnvironmentBody(environment model.Environment) EnvironmentBody {

@@ -179,7 +179,7 @@ func (this *IntegrationSuite) TestHistoryRows_ADeletedParticipantIsPlainTextAndN
 	this.NotContains(check, `/participants/pay`)
 
 	for path, rows := range map[string]func(historyRowsAnswer) []historyRow{
-		"/api/list-activity?name=pa":                       func(answer historyRowsAnswer) []historyRow { return answer.Events },
+		"/api/list-activity?type=checks&name=pa":           func(answer historyRowsAnswer) []historyRow { return answer.Events },
 		"/api/list-environment-checks?id=1&name=pa":        func(answer historyRowsAnswer) []historyRow { return answer.Checks },
 		"/api/list-environment-deployments?id=1&name=pa":   func(answer historyRowsAnswer) []historyRow { return answer.Deployments },
 		"/api/show-check?id=1":                             func(answer historyRowsAnswer) []historyRow { return []historyRow{answer.Check} },
@@ -213,7 +213,9 @@ func (this *IntegrationSuite) TestHistoryRows_TheTabsOfAnEnvironmentCountTheRows
 	this.Len(deployments.Deployments, 2)
 	this.Equal(2, deployments.Environment.Deployments)
 	this.Equal(2, deployments.Total)
-	this.Equal(4, this.historyRowsRead("/api/list-activity").Total)
+	this.Equal(2, this.historyRowsRead("/api/list-activity?type=checks").Total)
+	this.Equal(2, this.historyRowsRead("/api/list-activity?type=deployments").Total)
+	this.Equal(2, this.historyRowsRead("/api/list-activity?type=publications").Total)
 
 	cookie := this.signInAsAdmin()
 	this.Contains(this.historyRowsPage("/environments/1/checks", cookie), `Checks <span class="count">2</span>`)
@@ -239,12 +241,15 @@ func (this *IntegrationSuite) TestHistoryRows_ADeletedEnvironmentIsPlainText() {
 	this.Equal(1, checks.Total)
 	deployments := this.historyRowsRead("/api/list-participant-deployments?name=pay")
 	this.Equal(1, deployments.Total)
-	activity := this.historyRowsRead("/api/list-activity")
-	this.Equal(2, activity.Total)
+	activityChecks := this.historyRowsRead("/api/list-activity?type=checks")
+	this.Equal(1, activityChecks.Total)
+	activityDeployments := this.historyRowsRead("/api/list-activity?type=deployments")
+	this.Equal(1, activityDeployments.Total)
 	rows := []historyRow{this.historyRowsRead("/api/show-check?id=1").Check}
 	rows = append(rows, checks.Checks...)
 	rows = append(rows, deployments.Deployments...)
-	rows = append(rows, activity.Events...)
+	rows = append(rows, activityChecks.Events...)
+	rows = append(rows, activityDeployments.Events...)
 	this.Len(rows, 5)
 	for _, row := range rows {
 		this.Nil(row.Environment.ID)

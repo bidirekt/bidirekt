@@ -152,6 +152,7 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_NobodyDependsOnIt_Confirms
 		"Nobody depends on stafit-app. Deleting it frees the name. Its 0 versions, 0 deployments and 0 checks stay in the history.",
 		deleteParticipantUiOthers,
 		"This can't be undone.",
+		"Type stafit-app to confirm",
 		"Delete participant",
 		"Cancel",
 	}, texts)
@@ -168,6 +169,7 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_NobodyDependsOnIt_Confirms
 		"It runs in production. Any provider it calls there will no longer be protected from changes that break it.",
 		deleteParticipantUiOthers,
 		"This can't be undone.",
+		"Type stafit-app to confirm",
 		"Delete participant",
 		"Cancel",
 	}, texts)
@@ -241,7 +243,7 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_Deletes_AndTheListSaysSo()
 	cookie := this.signInAsAdmin()
 	_, _, confirmation := this.getPage(deleteParticipantUiPath, cookie)
 
-	status, header, _ := this.postForm(deleteParticipantUiPath, cookie, this.csrfTokenFrom(confirmation), url.Values{})
+	status, header, _ := this.postForm(deleteParticipantUiPath, cookie, this.csrfTokenFrom(confirmation), url.Values{"name": {deleteParticipantUiName}})
 
 	this.Equal(http.StatusSeeOther, status)
 	this.Equal("/participants", header.Get("Location"))
@@ -255,6 +257,45 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_Deletes_AndTheListSaysSo()
 	this.NotContains(list, "participant deleted")
 }
 
+func (this *IntegrationSuite) TestDeleteParticipantUi_AnotherTypedNameIsRefusedAtTheField() {
+	this.setUpDeleteParticipantUi(deleteParticipantUiName)
+	cookie := this.signInAsAdmin()
+	_, _, confirmation := this.getPage(deleteParticipantUiPath, cookie)
+	this.Contains(confirmation, `<input class="input" id="name" name="name" type="text" autocomplete="off" value="" required>`)
+	this.NotContains(confirmation, "name-err")
+
+	for name, form := range map[string]url.Values{
+		"":            {},
+		"stafit":      {"name": {"stafit"}},
+		"Stafit-App":  {"name": {"Stafit-App"}},
+		"stafit-app ": {"name": {"stafit-app "}},
+	} {
+		this.Run("typed "+name, func() {
+			status, _, page := this.postForm(deleteParticipantUiPath, cookie, this.csrfTokenFrom(confirmation), form)
+
+			this.Equal(http.StatusBadRequest, status)
+			this.Contains(page, `value="`+name+`" required autofocus aria-invalid="true" aria-describedby="name-err">`)
+			this.Regexp(`<p class="err" id="name-err">.*<span>Type stafit-app to confirm</span></p>`, page)
+			this.Contains(page, deleteParticipantUiForm)
+			this.Equal(1, this.countRows("participants"))
+			this.Equal(0, this.countRows("registry_changes"))
+		})
+	}
+}
+
+func (this *IntegrationSuite) TestDeleteParticipantUi_InUseAndAnotherTypedName_ShowsTheInUsePage() {
+	this.setUpDeleteParticipantUi(deleteParticipantUiName, "stafit_site")
+	cookie := this.signInAsAdmin()
+	_, _, confirmation := this.getPage(deleteParticipantUiPath, cookie)
+	this.publishForDeleteParticipantUi("stafit_site", "1.0.0", deleteParticipantUiConsumer)
+
+	status, _, page := this.postForm(deleteParticipantUiPath, cookie, this.csrfTokenFrom(confirmation), url.Values{"name": {"stafit"}})
+
+	this.Equal(http.StatusConflict, status)
+	this.Contains(page, "<h1>stafit-app can't be deleted</h1>")
+	this.NotContains(page, deleteParticipantUiForm)
+}
+
 func (this *IntegrationSuite) TestDeleteParticipantUi_SomebodyStartedToDependOnIt_IsRefusedWithTheInUsePage() {
 	this.setUpDeleteParticipantUi(deleteParticipantUiName, "stafit_site")
 	cookie := this.signInAsAdmin()
@@ -262,7 +303,7 @@ func (this *IntegrationSuite) TestDeleteParticipantUi_SomebodyStartedToDependOnI
 	this.Require().Contains(confirmation, deleteParticipantUiForm)
 	this.publishForDeleteParticipantUi("stafit_site", "1.0.0", deleteParticipantUiConsumer)
 
-	status, _, page := this.postForm(deleteParticipantUiPath, cookie, this.csrfTokenFrom(confirmation), url.Values{})
+	status, _, page := this.postForm(deleteParticipantUiPath, cookie, this.csrfTokenFrom(confirmation), url.Values{"name": {deleteParticipantUiName}})
 
 	this.Equal(http.StatusConflict, status)
 	this.Equal([]string{

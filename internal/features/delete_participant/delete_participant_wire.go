@@ -18,6 +18,7 @@ const (
 
 	participantParam     = "participant"
 	participantNameParam = "name"
+	typedNameFormField   = "name"
 
 	participantsPath = "/participants"
 
@@ -33,6 +34,9 @@ type DeleteParticipantPage struct {
 	Checks         string
 	RunsIn         string
 	Usage          participantusage.Section
+	TypedName      string
+	// NameError is empty while the typed name was not refused.
+	NameError string
 }
 
 type DeleteParticipantRequestBody struct {
@@ -94,6 +98,10 @@ func toDeleteParticipantPage(output DeleteParticipantOutput) DeleteParticipantPa
 		RunsIn:         toSentenceList(output.Environments),
 		Usage:          participantusage.ToSection(output.Usage.Dependents, output.Usage.BrokenGraphs),
 	}
+}
+
+func typeNameToConfirmMessage(name string) string {
+	return "type " + name + " to confirm"
 }
 
 func toCounted(count int, noun string) string {

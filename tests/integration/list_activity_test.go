@@ -104,7 +104,7 @@ func (this *IntegrationSuite) historyForActivity() activityHistory {
 	return history
 }
 
-func (this *IntegrationSuite) TestListActivity_ShowsEveryDeploymentAndCheckNewestFirstGroupedByUTCDay() {
+func (this *IntegrationSuite) TestListActivity_ShowsEveryPublicationDeploymentAndCheckNewestFirstGroupedByUTCDay() {
 	history := this.historyForActivity()
 
 	status, header, body := this.getPage("/activity", this.signInAsAdmin())
@@ -115,8 +115,9 @@ func (this *IntegrationSuite) TestListActivity_ShowsEveryDeploymentAndCheckNewes
 	this.NotContains(body, `class="crumbs"`)
 	this.Contains(body, `<a href="/activity" aria-current="page">Activity</a>`)
 	this.Contains(body, `<a href="/">Overview</a>`)
-	this.Contains(body, `<h1>Activity</h1>`)
-	this.Contains(body, `<a class="chip" href="/activity?type=all" aria-current="page">Everything</a><a class="chip" href="/activity?type=deployments">Deployments</a><a class="chip" href="/activity?type=checks">Checks</a><a class="chip" href="/activity?type=blocked">Blocked only</a>`)
+	this.Contains(body, `<h1>Activity</h1>
+    <p class="sub">Publications, deployments, checks, decommissions, reactivations, renames and deletions, newest first, by UTC day.</p>`)
+	this.Contains(body, `<a class="chip" href="/activity?type=all" aria-current="page">Everything</a><a class="chip" href="/activity?type=publications">Publications</a><a class="chip" href="/activity?type=deployments">Deployments</a><a class="chip" href="/activity?type=checks">Checks</a><a class="chip" href="/activity?type=blocked">Blocked only</a><a class="chip" href="/activity?type=changes">Changes</a>`)
 	this.Contains(body, `<a class="chip" href="/activity?type=all" aria-current="page">All environments</a><a class="chip" href="/activity?environment=`+history.stagingID+`&amp;type=all">staging</a><a class="chip" href="/activity?environment=`+history.productionID+`&amp;type=all">production</a>`)
 	this.Contains(body, `<th scope="col">When</th>
         <th scope="col">What</th>
@@ -132,6 +133,9 @@ func (this *IntegrationSuite) TestListActivity_ShowsEveryDeploymentAndCheckNewes
 		`<td><a class="name" href="/participants/petstore_web">petstore_web</a> <a class="ver" href="/participants/petstore_web/versions/2.0.0">2.0.0</a></td>
         <td><a class="badge env" href="/environments/` + history.stagingID + `">staging</a></td>`,
 		`<a class="mx-st bad" href="/checks/` + history.blockedID + `">`,
+		`<a class="mx-st dep" href="/publications/3">`,
+		`<a class="mx-st dep" href="/publications/2">`,
+		`<a class="mx-st dep" href="/publications/1">`,
 		days[1],
 		`<a class="mx-st ok" href="/checks/` + history.canDeployID + `">`,
 		days[2],
@@ -144,14 +148,15 @@ func (this *IntegrationSuite) TestListActivity_ShowsEveryDeploymentAndCheckNewes
 		previous = strings.Index(body, row)
 	}
 
-	this.Equal(6, strings.Count(body, `<td><time`))
+	this.Equal(9, strings.Count(body, `<td><time`))
 	this.Equal(4, strings.Count(body, `<span class="mx-st dep">`))
 	this.Equal(1, strings.Count(body, `rolled back: this version already ran here before`))
 	this.Contains(body, `Blocked</a></td>`)
 	this.Contains(body, `<td class="muted">needs <span class="name">ghost</span> deployed</td>`)
 	this.Contains(body, `Can deploy</a></td>`)
 	this.Contains(body, `Deployed</span></td>`)
-	this.Contains(body, `Showing 1–6 of 6`)
+	this.Contains(body, `Published</a></td>`)
+	this.Contains(body, `Showing 1–9 of 9`)
 }
 
 func (this *IntegrationSuite) TestListActivity_FiltersCombineAndStayAcrossTheOtherFilters() {
@@ -162,12 +167,14 @@ func (this *IntegrationSuite) TestListActivity_FiltersCombineAndStayAcrossTheOth
 		query string
 		rows  int
 	}{
+		{"type=publications", 3},
+		{"type=publications&name=web", 1},
 		{"type=deployments", 4},
 		{"type=checks", 2},
 		{"type=blocked", 1},
 		{"environment=" + history.stagingID, 2},
-		{"name=web", 2},
-		{"name=Petstore", 6},
+		{"name=web", 3},
+		{"name=Petstore", 9},
 		{"type=checks&environment=" + history.productionID + "&name=web", 1},
 	}
 	for _, testCase := range cases {
@@ -209,6 +216,12 @@ func (this *IntegrationSuite) TestListActivity_EmptyTextsNameTheListAndTheFilter
 	_, _, body = this.getPage("/activity?type=deployments&name=zzz", cookie)
 	this.Contains(body, `<p>No deployment of a participant matching "zzz".</p>`)
 
+	_, _, body = this.getPage("/activity?type=publications&name=zzz", cookie)
+	this.Contains(body, `<p>No publication of a participant matching "zzz".</p>`)
+
+	_, _, body = this.getPage("/activity?type=changes", cookie)
+	this.Contains(body, `<p>No change.</p>`)
+
 	_, _, body = this.getPage("/activity?name=zzz", cookie)
 	this.Contains(body, `<p>No activity of a participant matching "zzz".</p>`)
 }
@@ -220,7 +233,8 @@ func (this *IntegrationSuite) TestListActivity_NoActivityYet() {
 	status, _, body := this.getPage("/activity", cookie)
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<h2 class="h2">No activity yet</h2>`)
+	this.Contains(body, `<h2 class="h2">No activity yet</h2>
+    <p>Publications, deployments and checks show up here as your pipelines record them, and decommissions, reactivations, renames and deletions as the admin makes them.</p>`)
 	this.NotContains(body, `<table`)
 
 	status, _, _ = this.getPage("/activity?page=2", cookie)
@@ -276,7 +290,7 @@ func (this *IntegrationSuite) TestListActivity_PaginatesNewestFirstAndKeepsTheFi
 	this.Contains(second, `Showing 26–26 of 26`)
 
 	_, _, everything := this.getPage("/activity", cookie)
-	this.Contains(everything, `Showing 1–25 of 27`)
+	this.Contains(everything, `Showing 1–25 of 28`)
 	this.Less(strings.Index(everything, `<span class="mx-st dep">`), strings.Index(everything, `href="/checks/26"`))
 
 	for _, page := range []string{"3", "0", "01", "+1", "", "abc"} {
