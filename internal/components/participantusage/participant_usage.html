@@ -1,0 +1,18 @@
+{{define "participant_usage"}}{{if .Dependents}}
+<section class="sheet formcard confirm">
+  <div class="sheet-head"><p>These participants depend on it:</p></div>
+  <ul class="list">
+    {{range .Dependents}}
+    <li><a class="name" href="{{.URL}}">{{.Name}}</a> <span class="muted">{{.Reasons}}</span></li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
+{{range .BrokenGraphs}}
+<section class="sheet formcard confirm">
+  <div class="sheet-head"><p>The graph {{.Name}} would stop composing in {{.Environment.Name}}:</p></div>
+  <ul class="list errors">
+    {{range .Errors}}<li>{{.}}</li>{{end}}
+  </ul>
+</section>
+{{end}}{{end}}

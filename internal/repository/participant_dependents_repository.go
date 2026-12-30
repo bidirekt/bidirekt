@@ -34,16 +34,16 @@ const listDependentsQuery = `
 		p.name COLLATE "C"
 `
 
-type ParticipantDeletionRepository struct {
+type ParticipantDependentsRepository struct {
 	databases Databases
 }
 
-func NewParticipantDeletionRepository(databases Databases) *ParticipantDeletionRepository {
-	return &ParticipantDeletionRepository{databases: databases}
+func NewParticipantDependentsRepository(databases Databases) *ParticipantDependentsRepository {
+	return &ParticipantDependentsRepository{databases: databases}
 }
 
 // ListDependents lists the other participants that name it as a provider in a running or in their newest version.
-func (this *ParticipantDeletionRepository) ListDependents(ctx context.Context, participant *model.Participant) []model.ParticipantDependent {
+func (this *ParticipantDependentsRepository) ListDependents(ctx context.Context, participant *model.Participant) []model.ParticipantDependent {
 	rows, err := PoolOf(ctx, this.databases).Query(ctx, listDependentsQuery, participant.ID, participant.Name)
 	if err != nil {
 		panic(fmt.Errorf("error listing dependents: %w", err))

@@ -1,12 +1,16 @@
 package access_test
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/bidirekt/bidirekt/internal/components/access"
 	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/gofiber/fiber/v3"
 	"github.com/guregu/null"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func activeUserWith(permission model.Permission) *model.User {
@@ -56,4 +60,37 @@ func TestPrincipalCanWriteWithWriteOrAdmin(t *testing.T) {
 
 func TestPrincipalWithoutPermissionCannotWrite(t *testing.T) {
 	assert.False(t, access.Principal{}.CanWrite())
+}
+
+func TestIsSignedInAdminNeedsTheAdminAndASession(t *testing.T) {
+	for _, tc := range []struct {
+		caller     string
+		permission model.Permission
+		session    bool
+		expected   bool
+	}{
+		{"the admin signed in", model.PermissionAdmin, true, true},
+		{"an API key of the admin", model.PermissionAdmin, false, false},
+		{"another user signed in", model.PermissionWrite, true, false},
+	} {
+		t.Run(tc.caller, func(t *testing.T) {
+			var answered bool
+
+			app := fiber.New()
+			app.Get("/", func(ctx fiber.Ctx) error {
+				access.GrantPrincipal(ctx, access.Principal{Permission: tc.permission})
+				if tc.session {
+					access.GrantSession(ctx, access.Session{})
+				}
+				answered = access.IsSignedInAdmin(ctx)
+
+				return nil
+			})
+			response, err := app.Test(httptest.NewRequest(http.MethodGet, "/", nil))
+			require.NoError(t, err)
+			require.NoError(t, response.Body.Close())
+
+			assert.Equal(t, tc.expected, answered)
+		})
+	}
 }

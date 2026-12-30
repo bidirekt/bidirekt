@@ -70,6 +70,13 @@ func IsAdmin(ctx fiber.Ctx) bool {
 	return ok && principal.IsAdmin()
 }
 
+// IsSignedInAdmin refuses every API key, the admin's own included.
+func IsSignedInAdmin(ctx fiber.Ctx) bool {
+	_, signedIn := SessionFrom(ctx)
+
+	return signedIn && IsAdmin(ctx)
+}
+
 func Allows(ctx fiber.Ctx, permission model.Permission) bool {
 	principal, ok := PrincipalFrom(ctx)
 	return ok && principal.Permission.Includes(permission)

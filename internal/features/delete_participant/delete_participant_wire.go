@@ -1,12 +1,11 @@
 package delete_participant
 
 import (
-	"net/url"
 	"strconv"
 	"strings"
 
-	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
-	"github.com/bidirekt/bidirekt/internal/model"
+	"github.com/bidirekt/bidirekt/internal/components/pages"
+	"github.com/bidirekt/bidirekt/internal/components/participantusage"
 )
 
 const (
@@ -33,14 +32,7 @@ type DeleteParticipantPage struct {
 	Deployments    string
 	Checks         string
 	RunsIn         string
-	Dependents     []DependentRow
-	BrokenGraphs   []compatibility_checker.BrokenComposition
-}
-
-type DependentRow struct {
-	Name    string
-	URL     string
-	Reasons string
+	Usage          participantusage.Section
 }
 
 type DeleteParticipantRequestBody struct {
@@ -52,32 +44,20 @@ type DeleteParticipantResponseBody struct {
 }
 
 type ParticipantInUseResponseBody struct {
-	Message      string            `json:"message"`
-	Dependents   []DependentBody   `json:"dependents"`
-	BrokenGraphs []BrokenGraphBody `json:"brokenGraphs"`
+	Message      string                             `json:"message"`
+	Dependents   []participantusage.DependentBody   `json:"dependents"`
+	BrokenGraphs []participantusage.BrokenGraphBody `json:"brokenGraphs"`
 }
 
 type ShowParticipantDeletionResponseBody struct {
-	Message      string            `json:"message"`
-	Participant  string            `json:"participant"`
-	Versions     int               `json:"versions"`
-	Deployments  int               `json:"deployments"`
-	Checks       int               `json:"checks"`
-	Environments []string          `json:"environments"`
-	Dependents   []DependentBody   `json:"dependents"`
-	BrokenGraphs []BrokenGraphBody `json:"brokenGraphs"`
-}
-
-type DependentBody struct {
-	Participant     string   `json:"participant"`
-	Environments    []string `json:"environments"`
-	NewestPublished bool     `json:"newestPublished"`
-}
-
-type BrokenGraphBody struct {
-	Graph       string   `json:"graph"`
-	Environment string   `json:"environment"`
-	Errors      []string `json:"errors"`
+	Message      string                             `json:"message"`
+	Participant  string                             `json:"participant"`
+	Versions     int                                `json:"versions"`
+	Deployments  int                                `json:"deployments"`
+	Checks       int                                `json:"checks"`
+	Environments []string                           `json:"environments"`
+	Dependents   []participantusage.DependentBody   `json:"dependents"`
+	BrokenGraphs []participantusage.BrokenGraphBody `json:"brokenGraphs"`
 }
 
 func toShowParticipantDeletionResponseBody(output DeleteParticipantOutput) ShowParticipantDeletionResponseBody {
@@ -88,39 +68,17 @@ func toShowParticipantDeletionResponseBody(output DeleteParticipantOutput) ShowP
 		Deployments:  output.Header.Deployments,
 		Checks:       output.Header.Checks,
 		Environments: append([]string{}, output.Environments...),
-		Dependents:   toDependentBodies(output.Dependents),
-		BrokenGraphs: toBrokenGraphBodies(output.BrokenGraphs),
+		Dependents:   participantusage.ToDependentBodies(output.Usage.Dependents),
+		BrokenGraphs: participantusage.ToBrokenGraphBodies(output.Usage.BrokenGraphs),
 	}
 }
 
 func toParticipantInUseResponseBody(output DeleteParticipantOutput) ParticipantInUseResponseBody {
 	return ParticipantInUseResponseBody{
 		Message:      ParticipantInUseMessage,
-		Dependents:   toDependentBodies(output.Dependents),
-		BrokenGraphs: toBrokenGraphBodies(output.BrokenGraphs),
+		Dependents:   participantusage.ToDependentBodies(output.Usage.Dependents),
+		BrokenGraphs: participantusage.ToBrokenGraphBodies(output.Usage.BrokenGraphs),
 	}
-}
-
-func toDependentBodies(dependents []model.ParticipantDependent) []DependentBody {
-	bodies := make([]DependentBody, 0, len(dependents))
-	for _, dependent := range dependents {
-		bodies = append(bodies, DependentBody{
-			Participant:     dependent.Name,
-			Environments:    append([]string{}, dependent.Environments...),
-			NewestPublished: dependent.NewestPublished,
-		})
-	}
-
-	return bodies
-}
-
-func toBrokenGraphBodies(brokenGraphs []compatibility_checker.BrokenComposition) []BrokenGraphBody {
-	bodies := make([]BrokenGraphBody, 0, len(brokenGraphs))
-	for _, broken := range brokenGraphs {
-		bodies = append(bodies, BrokenGraphBody{Graph: broken.Name, Environment: broken.Environment.Name, Errors: broken.Errors})
-	}
-
-	return bodies
 }
 
 func toDeleteParticipantPage(output DeleteParticipantOutput) DeleteParticipantPage {
@@ -128,32 +86,14 @@ func toDeleteParticipantPage(output DeleteParticipantOutput) DeleteParticipantPa
 
 	return DeleteParticipantPage{
 		Name:           name,
-		ParticipantURL: participantURL(name),
+		ParticipantURL: pages.ParticipantURL(name),
 		InUse:          output.Status == ParticipantInUse,
 		Versions:       toCounted(output.Header.Versions, "version"),
 		Deployments:    toCounted(output.Header.Deployments, "deployment"),
 		Checks:         toCounted(output.Header.Checks, "check"),
 		RunsIn:         toSentenceList(output.Environments),
-		Dependents:     toDependentRows(output.Dependents),
-		BrokenGraphs:   output.BrokenGraphs,
+		Usage:          participantusage.ToSection(output.Usage.Dependents, output.Usage.BrokenGraphs),
 	}
-}
-
-func toDependentRows(dependents []model.ParticipantDependent) []DependentRow {
-	rows := make([]DependentRow, 0, len(dependents))
-	for _, dependent := range dependents {
-		var reasons []string
-		if len(dependent.Environments) > 0 {
-			reasons = append(reasons, "running in "+strings.Join(dependent.Environments, ", "))
-		}
-		if dependent.NewestPublished {
-			reasons = append(reasons, "newest published")
-		}
-
-		rows = append(rows, DependentRow{Name: dependent.Name, URL: participantURL(dependent.Name), Reasons: strings.Join(reasons, " · ")})
-	}
-
-	return rows
 }
 
 func toCounted(count int, noun string) string {
@@ -172,8 +112,4 @@ func toSentenceList(names []string) string {
 	last := len(names) - 1
 
 	return strings.Join(names[:last], ", ") + " and " + names[last]
-}
-
-func participantURL(name string) string {
-	return participantsPath + "/" + url.PathEscape(name)
 }
