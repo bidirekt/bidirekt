@@ -254,3 +254,19 @@ func TestExtraCounterpartsBase_AResourceTheBaseNeverHad_IsNotReported(t *testing
 
 	assert.True(t, extraBaseReport(contactSchemas("Pet", "Contact", "Contact"), empty, empty).Deployable())
 }
+
+func TestExtraCounterpartsBase_ANumberSentToAnIDThatBecomesAString_IsReported(t *testing.T) {
+	sentTo := func(petSchema string, code model.Field) model.Schemas {
+		return model.Schemas{
+			petSchema:      {"": {Type: model.ObjectType}, "vet": {Type: model.StringType, Arguments: "VetArguments"}},
+			"VetArguments": {"": {Type: model.ObjectType}, "code": code},
+		}
+	}
+
+	number := sentTo("Pet", model.Field{Type: model.NumberType})
+	id := sentTo("Query:pet:returns", model.Field{Type: model.StringType, Scalar: "ID"})
+	text := sentTo("Query:pet:returns", model.Field{Type: model.StringType})
+
+	assert.Equal(t, []extraBaseBreak{{reason: model.ReasonPropertyTypeMismatch, property: "$.vet", argument: "code"}}, extraBreaksOverBase(number, id, text))
+	assert.Empty(t, extraBreaksOverBase(number, id, id))
+}
