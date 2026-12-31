@@ -53,7 +53,7 @@ type ExtraPairs struct {
 
 // ExtraPair compares the resources a consumer reads with a provider held in memory; when the provider has no
 // contract, its ready break applies to each of them instead. When the provider is the side under check, Base is
-// the provider before the change: a break it also has is not the change's.
+// the provider before the change: a break it also has at the same path is not the change's.
 type ExtraPair struct {
 	Resources   []model.PersistedResource
 	Contract    *model.PersistedContract

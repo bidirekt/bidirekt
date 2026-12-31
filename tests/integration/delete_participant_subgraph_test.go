@@ -548,3 +548,21 @@ func (this *IntegrationSuite) TestDeleteSubgraph_TheOnlyConsumerOfItsGraphIsDeco
 
 	this.assertSubgraphDeleted("petstore_api")
 }
+
+func (this *IntegrationSuite) TestDeleteSubgraph_AConsumerLosesAFieldItAlreadyMissesAtAnotherPathOfTheSameSchema_IsRefused() {
+	this.setUpDeleteSubgraph("petstore_api", "petstore_contacts", "petstore_web")
+	this.publishSubgraphForDeleteSubgraph("petstore_api", "1.0.0", deleteSubgraphLink+`
+type Query { pet(id: ID!): Pet }
+type Pet { owner: Owner! vet: Vet! }
+type Owner { id: ID! }
+type Vet @key(fields: "id") { id: ID! }
+`, "production")
+	this.publishSubgraphForDeleteSubgraph("petstore_contacts", "1.0.0", deleteSubgraphLink+`
+type Vet @key(fields: "id") { id: ID! phone: String! }
+`, "production")
+	this.publishForDeleteSubgraph("petstore_web", "1.0.0", deleteSubgraphConsumer("owner: {ref: Contact}, vet: {ref: Contact}")+
+		"  Contact: {type: object, properties: {phone: {type: string}}}\n", "production")
+
+	this.decommissionForDeleteSubgraph("petstore_contacts", 2)
+	this.assertSubgraphRefused("petstore_contacts", deleteSubgraphDependent{"petstore_web", []string{"production"}, true})
+}

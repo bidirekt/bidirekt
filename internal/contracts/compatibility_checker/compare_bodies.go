@@ -52,182 +52,318 @@ type Widening struct{ Reader, Producer SchemaType }
 // Optional and nullable belong to the fields a node is reached through, so each pair of them is compared once;
 // the type and the children belong to the shapes the refs lead to, so each pair of shapes is compared once.
 // A schema used in many places breaks once, and recursion ends.
+// The provider a base has is walked along, at the same paths: a break it also has is not reported, and each pair is
+// compared once per what the base has there.
 type bodyComparison struct {
 	checked        *model.PersistedResource
 	counterpart    *model.PersistedResource
 	rules          ReadingRules
-	comparedSites  map[[2]string]bool
-	comparedShapes map[[2]string]bool
+	comparedSites  map[[4]string]bool
+	comparedShapes map[[4]string]bool
 	breaks         []ContractBreakingChange
 	argumentFields []argumentField
 }
 
+// sides are both contracts at one path. The zero sides are a base that has nothing to compare there.
+type sides struct{ consumer, provider schemagraph.Node }
+
+func (this sides) comparable() bool {
+	return this.consumer.Exists() && this.provider.Exists()
+}
+
+func (this sides) child(segment string) sides {
+	return sides{consumer: this.consumer.Child(segment), provider: this.provider.Child(segment)}
+}
+
+func (this sides) argumentsRoot(join schemagraph.Join) sides {
+	if !this.comparable() {
+		return sides{}
+	}
+
+	return sides{consumer: this.consumer.ArgumentsRoot(join), provider: this.provider.ArgumentsRoot(join)}
+}
+
 type argumentField struct {
-	path     string
-	consumer schemagraph.Node
-	provider schemagraph.Node
+	path string
+	read sides
+	base sides
 }
 
 func compareBodies(
 	checked *model.PersistedResource,
 	counterpart *model.PersistedResource,
 	rules ReadingRules,
-	consumerBody, providerBody schemagraph.Node,
+	read, base sides,
 ) *bodyComparison {
 	comparison := &bodyComparison{
 		checked:        checked,
 		counterpart:    counterpart,
 		rules:          rules,
-		comparedSites:  map[[2]string]bool{},
-		comparedShapes: map[[2]string]bool{},
+		comparedSites:  map[[4]string]bool{},
+		comparedShapes: map[[4]string]bool{},
 	}
 
-	reader, producer := providerBody, consumerBody
-	if rules.ReaderIsConsumer {
-		reader, producer = consumerBody, providerBody
-	}
-
-	comparison.compareRead(reader, producer, "$")
+	comparison.compareRead(read, base, "$")
 
 	return comparison
 }
 
-func (this *bodyComparison) compareRead(reader, producer schemagraph.Node, path string) {
-	if !reader.Exists() {
+func (this *bodyComparison) compareRead(read, base sides, path string) {
+	if reader, _ := this.readerAndProducer(read); !reader.Exists() {
 		return
 	}
 
-	if !producer.Exists() {
-		if !reader.Optional() || this.rules.OptionalMustExist {
-			this.breakAt(this.rules.Missing, path, reader, producer)
-		}
+	if !read.comparable() {
+		this.addNew(path, this.missing, read, base)
 
 		return
 	}
 
-	sites := [2]string{reader.SiteKey(), producer.SiteKey()}
+	if !base.comparable() {
+		base = sides{}
+	}
+
+	sites := [4]string{read.consumer.SiteKey(), read.provider.SiteKey(), base.consumer.SiteKey(), base.provider.SiteKey()}
 	if this.comparedSites[sites] {
 		return
 	}
 
 	this.comparedSites[sites] = true
 
-	if reader.Arguments() != "" || producer.Arguments() != "" {
-		consumer, provider := this.consumerAndProvider(reader, producer)
-		this.argumentFields = append(this.argumentFields, argumentField{path: path, consumer: consumer, provider: provider})
+	if read.consumer.Arguments() != "" || read.provider.Arguments() != "" {
+		this.argumentFields = append(this.argumentFields, argumentField{path: path, read: read, base: base})
 	}
 
-	shape := shapeRead(reader, producer, this.rules)
-	shapes := [2]string{shape.ShapeKey(), producer.ShapeKey()}
+	readShapes, baseShapes := this.shapesRead(read), this.shapesRead(base)
+	shapes := [4]string{readShapes.consumer.ShapeKey(), readShapes.provider.ShapeKey(), baseShapes.consumer.ShapeKey(), baseShapes.provider.ShapeKey()}
+	compared := this.comparedShapes[shapes]
 
-	if !acceptsType(shape, producer, this.rules) {
-		if !this.comparedShapes[shapes] {
+	if !this.acceptsType(readShapes) {
+		// The nullable a mismatch is told by belongs to the field, so one the base has leaves its shapes to be compared.
+		if !compared && !this.mismatchedAlike(read, base) {
 			this.comparedShapes[shapes] = true
-			this.breakAt(model.ReasonPropertyTypeMismatch, path, reader, producer)
+			this.breaks = append(this.breaks, this.toBreak(model.ReasonPropertyTypeMismatch, path, read))
 		}
 
 		return
 	}
 
-	if !reader.Optional() && producer.Optional() {
-		this.breakAt(this.rules.Optional, path, reader, producer)
-	}
+	this.addNew(path, this.optionalOrNullable, read, base)
 
-	if producer.Nullable() && !reader.Nullable() {
-		this.breakAt(this.rules.Nullable, path, reader, producer)
-	}
-
-	if this.comparedShapes[shapes] {
+	if compared {
 		return
 	}
 
 	this.comparedShapes[shapes] = true
 
-	if shape.Type() == model.UnionType {
-		this.compareUnionMembers(shape, producer, path)
-		this.compareFields(shape, producer, path)
+	// Nothing below a type the base does not accept is read there.
+	if !this.acceptsType(baseShapes) {
+		baseShapes = sides{}
+	}
+
+	this.compareShapes(readShapes, baseShapes, path)
+}
+
+func (this *bodyComparison) compareShapes(read, base sides, path string) {
+	if reader, _ := this.readerAndProducer(read); reader.Type() == model.UnionType {
+		this.compareUnionMembers(read, base, path)
+		this.compareFields(read, base, path)
 
 		return
 	}
 
-	this.compareEnumValues(shape, producer, path)
-	this.compareFields(shape, producer, path)
-	this.compareUnknown(shape, producer, path)
+	this.addNew(path, this.missingEnumValues, read, base)
+	this.compareFields(read, base, path)
+	this.compareUnknown(read, base, path)
 }
 
-// The fields read on a union are the ones it declares itself, like an interface's; its members are compared apart.
-func (this *bodyComparison) compareFields(reader, producer schemagraph.Node, path string) {
-	provided := this.rules.providedFields(producer)
+// addNew keeps the breaks the base does not have at the same path. What the base has there may have another name,
+// so a break is told by its reason and member.
+func (this *bodyComparison) addNew(path string, breaksOf func(at sides, path string) []ContractBreakingChange, read, base sides) {
+	found := breaksOf(read, path)
+	if len(found) == 0 {
+		return
+	}
 
-	for _, segment := range reader.Segments() {
-		if model.IsMemberSegment(segment) {
-			continue
+	existing := breaksOf(base, path)
+
+	for _, breakingChange := range found {
+		if !slices.ContainsFunc(existing, func(old ContractBreakingChange) bool {
+			return old.Reason == breakingChange.Reason && old.Details["member"] == breakingChange.Details["member"]
+		}) {
+			this.breaks = append(this.breaks, breakingChange)
 		}
-
-		produced := producer.Child(segment)
-		if field, isProvided := provided[segment]; isProvided {
-			produced = producer.Provided(segment, field)
-		}
-
-		this.compareRead(reader.Child(segment), produced, model.ChildPath(path, segment))
 	}
 }
 
-func (this *bodyComparison) compareUnknown(reader, producer schemagraph.Node, path string) {
+func (this *bodyComparison) missing(at sides, path string) []ContractBreakingChange {
+	reader, producer := this.readerAndProducer(at)
+	if !reader.Exists() || producer.Exists() || (reader.Optional() && !this.rules.OptionalMustExist) {
+		return nil
+	}
+
+	return []ContractBreakingChange{this.toBreak(this.rules.Missing, path, at)}
+}
+
+// A type the consumer already could not take is the base's break only while the provider gives the very same one: a
+// mismatch on paper may work until the type changes, as a number read as an integer or a text sent to an enum.
+func (this *bodyComparison) mismatchedAlike(read, base sides) bool {
+	return base.comparable() && !this.acceptsType(this.shapesRead(base)) && typeToken(read.provider) == typeToken(base.provider)
+}
+
+func (this *bodyComparison) optionalOrNullable(at sides, path string) []ContractBreakingChange {
+	if !at.comparable() {
+		return nil
+	}
+
+	reader, producer := this.readerAndProducer(at)
+
+	var breaks []ContractBreakingChange
+
+	if !reader.Optional() && producer.Optional() {
+		breaks = append(breaks, this.toBreak(this.rules.Optional, path, at))
+	}
+
+	if producer.Nullable() && !reader.Nullable() {
+		breaks = append(breaks, this.toBreak(this.rules.Nullable, path, at))
+	}
+
+	return breaks
+}
+
+// The provider owns how a property is provided, so whichever side reads, every consumer value must be among the provider's.
+func (this *bodyComparison) missingEnumValues(at sides, path string) []ContractBreakingChange {
+	if at.consumer.Type() != model.EnumType || at.provider.Type() != model.EnumType {
+		return nil
+	}
+
+	var breaks []ContractBreakingChange
+
+	for _, member := range at.consumer.Members() {
+		if !slices.Contains(at.provider.Members(), member) {
+			breaks = append(breaks, NewMemberBreakChange(this.checked, this.counterpart, member, path, at.consumer, at.provider))
+		}
+	}
+
+	return breaks
+}
+
+// The fields read on a union are the ones it declares itself, like an interface's; its members are compared apart.
+func (this *bodyComparison) compareFields(read, base sides, path string) {
+	reader, _ := this.readerAndProducer(read)
+
+	for _, segment := range reader.Segments() {
+		if !model.IsMemberSegment(segment) {
+			this.compareRead(this.fieldAt(read, segment), this.fieldAt(base, segment), model.ChildPath(path, segment))
+		}
+	}
+}
+
+func (this *bodyComparison) fieldAt(at sides, segment string) sides {
+	field := at.child(segment)
+	if !at.comparable() {
+		return field
+	}
+
+	_, producer := this.readerAndProducer(at)
+
+	provided, isProvided := this.rules.providedFields(producer)[segment]
+	if !isProvided {
+		return field
+	}
+
+	if this.rules.ReaderIsConsumer {
+		field.provider = producer.Provided(segment, provided)
+	} else {
+		field.consumer = producer.Provided(segment, provided)
+	}
+
+	return field
+}
+
+func (this *bodyComparison) compareUnknown(read, base sides, path string) {
 	if this.rules.Unknown == "" {
 		return
 	}
 
+	_, producer := this.readerAndProducer(read)
+
 	for _, segment := range producer.Segments() {
-		if !reader.Child(segment).Exists() {
-			this.breakAt(this.rules.Unknown, model.ChildPath(path, segment), reader.Child(segment), producer.Child(segment))
-		}
+		this.addNew(model.ChildPath(path, segment), this.unknown, read.child(segment), base.child(segment))
 	}
 }
 
-// The provider owns how a property is provided, so whichever side reads, every consumer value must be among the provider's.
-func (this *bodyComparison) compareEnumValues(reader, producer schemagraph.Node, path string) {
-	if reader.Type() != model.EnumType || producer.Type() != model.EnumType {
-		return
+func (this *bodyComparison) unknown(at sides, path string) []ContractBreakingChange {
+	reader, producer := this.readerAndProducer(at)
+	if reader.Exists() || !producer.Exists() {
+		return nil
 	}
 
-	consumer, provider := this.consumerAndProvider(reader, producer)
-	for _, member := range consumer.Members() {
-		if !slices.Contains(provider.Members(), member) {
-			this.breaks = append(this.breaks, NewMemberBreakChange(this.checked, this.counterpart, member, path, consumer, provider))
-		}
-	}
+	return []ContractBreakingChange{this.toBreak(this.rules.Unknown, path, at)}
 }
 
 // Like enum values, every consumer member must be among the provider's; the members both declare are read like any schema.
-func (this *bodyComparison) compareUnionMembers(reader, producer schemagraph.Node, path string) {
-	consumer, provider := this.consumerAndProvider(reader, producer)
-
-	for _, segment := range consumer.Segments() {
+func (this *bodyComparison) compareUnionMembers(read, base sides, path string) {
+	for _, segment := range read.consumer.Segments() {
 		if !model.IsMemberSegment(segment) {
 			continue
 		}
 
-		if !provider.Child(segment).Exists() {
-			this.breaks = append(this.breaks, NewMemberBreakChange(this.checked, this.counterpart, model.MemberKey(segment), path, consumer.Declaring(segment), provider))
+		if !read.provider.Child(segment).Exists() {
+			this.addNew(path, this.missingMember(segment), read, base)
 
 			continue
 		}
 
-		this.compareRead(reader.Child(segment), producer.Child(segment), model.ChildPath(path, segment))
+		this.compareRead(read.child(segment), base.child(segment), model.ChildPath(path, segment))
 	}
 }
 
-func (this *bodyComparison) breakAt(reason model.BreakingReason, path string, reader, producer schemagraph.Node) {
-	consumer, provider := this.consumerAndProvider(reader, producer)
+func (this *bodyComparison) missingMember(segment string) func(at sides, path string) []ContractBreakingChange {
+	return func(at sides, path string) []ContractBreakingChange {
+		if !at.comparable() || at.provider.Child(segment).Exists() {
+			return nil
+		}
 
-	this.breaks = append(this.breaks, NewPropertyBreakChange(this.checked, this.counterpart, reason, path, consumer, provider))
+		return []ContractBreakingChange{
+			NewMemberBreakChange(this.checked, this.counterpart, model.MemberKey(segment), path, at.consumer.Declaring(segment), at.provider),
+		}
+	}
 }
 
-func (this *bodyComparison) consumerAndProvider(reader, producer schemagraph.Node) (consumer, provider schemagraph.Node) {
+func (this *bodyComparison) toBreak(reason model.BreakingReason, path string, at sides) ContractBreakingChange {
+	return NewPropertyBreakChange(this.checked, this.counterpart, reason, path, at.consumer, at.provider)
+}
+
+// shapesRead are the sides with the reader's node that reads what the producer gives.
+func (this *bodyComparison) shapesRead(at sides) sides {
+	if !at.comparable() {
+		return at
+	}
+
 	if this.rules.ReaderIsConsumer {
-		return reader, producer
+		at.consumer = shapeRead(at.consumer, at.provider, this.rules)
+	} else {
+		at.provider = shapeRead(at.provider, at.consumer, this.rules)
 	}
 
-	return producer, reader
+	return at
+}
+
+func (this *bodyComparison) acceptsType(shapes sides) bool {
+	if !shapes.comparable() {
+		return false
+	}
+
+	reader, producer := this.readerAndProducer(shapes)
+
+	return acceptsType(reader, producer, this.rules)
+}
+
+func (this *bodyComparison) readerAndProducer(at sides) (reader, producer schemagraph.Node) {
+	if this.rules.ReaderIsConsumer {
+		return at.consumer, at.provider
+	}
+
+	return at.provider, at.consumer
 }

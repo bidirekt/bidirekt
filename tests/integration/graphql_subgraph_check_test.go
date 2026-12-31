@@ -776,3 +776,62 @@ schemas:
 		}}
 	}}`)
 }
+
+const subgraphCheckOwnerWithPhone = `
+type Owner { id: ID! phone: String! }
+`
+
+const subgraphCheckOwnerWithoutPhone = `
+type Owner { id: ID! }
+`
+
+const subgraphCheckVetWithPhone = `
+type Vet { id: ID! phone: String! }
+`
+
+const subgraphCheckVetWithoutPhone = `
+type Vet { id: ID! }
+`
+
+func (this *IntegrationSuite) assertSubgraphCheckRemovingTheVetPhone(ownerSDL string) {
+	const petSDL = subgraphCheckLink + `
+type Query { pet(id: ID!): Pet }
+type Pet { owner: Owner! vet: Vet! }
+`
+
+	this.setUpSubgraphCheck("petstore_api", "petstore_web")
+	this.publishForSubgraphCheck("petstore_api", "1.4.0", subgraphCheckGraphFile(subgraphCheckGraph), contractFragment{"api.graphqls", petSDL + ownerSDL + subgraphCheckVetWithPhone})
+	this.publishForSubgraphCheck("petstore_web", "3.0.0", contractFragment{"web.yaml", `contract: bidirekt
+consumes:
+  petstore_graph:
+    graphql:
+      query:
+        pet: {arguments: PetArgs, returns: MaybePet}
+schemas:
+  PetArgs: {type: object, properties: {id: {type: string}}}
+  MaybePet: {ref: Pet, nullable: true}
+  Pet: {type: object, properties: {owner: {ref: Contact}, vet: {ref: Contact}}}
+  Contact: {type: object, properties: {phone: {type: string}}}
+`})
+	this.deployForSubgraphCheck("petstore_api", "1.4.0")
+	this.deployForSubgraphCheck("petstore_web", "3.0.0")
+
+	this.assertSubgraphCheck("petstore_api", "1.5.0", []contractFragment{
+		subgraphCheckGraphFile(subgraphCheckGraph),
+		{"api.graphqls", petSDL + ownerSDL + subgraphCheckVetWithoutPhone},
+	}, false, `{"petstore_web": {
+		"deployable": false,
+		"participantVersion": "3.0.0",
+		"operations": {"query": {"pet": {"returns": [
+			{"reason": "property_missing_in_provider", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.vet.phone", "propertyType": "String!", "consumerField": "Contact.phone", "graph": "petstore_graph"}}
+		]}}}
+	}}`)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphRemovingAFieldReadThroughASharedSchema_Breaks() {
+	this.assertSubgraphCheckRemovingTheVetPhone(subgraphCheckOwnerWithPhone)
+}
+
+func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphRemovingAFieldAlreadyMissingAtAnotherPathOfTheSharedSchema_Breaks() {
+	this.assertSubgraphCheckRemovingTheVetPhone(subgraphCheckOwnerWithoutPhone)
+}

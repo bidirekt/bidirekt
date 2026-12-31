@@ -3,7 +3,6 @@ package compatibility_checker
 import (
 	"context"
 	"maps"
-	"slices"
 
 	"github.com/bidirekt/bidirekt/internal/model"
 )
@@ -41,14 +40,7 @@ func (this *CompatibilityChecker) checkExtraPair(pair ExtraPair) *CounterpartRes
 	role := sideUnderCheck(pair.Counterpart.Role)
 
 	for index := range pair.Resources {
-		consumed := &pair.Resources[index]
-
-		breaks := this.compareExtra(consumed, pair.Contract, pair.ReadyBreak, role)
-		if pair.Base != nil {
-			breaks = slices.DeleteFunc(breaks, containedIn(this.compareExtra(consumed, pair.Base, ReadyBreak{}, role)))
-		}
-
-		for _, breakingChange := range breaks {
+		for _, breakingChange := range this.compareExtra(&pair.Resources[index], pair, role) {
 			breakingChange.Role = role
 			breakingChange.Details = withDetails(breakingChange.Details, pair.Details)
 			result.AppendLiveBreak(breakingChange)
@@ -59,46 +51,40 @@ func (this *CompatibilityChecker) checkExtraPair(pair ExtraPair) *CounterpartRes
 }
 
 // A consumed resource the provider lacks is not found when the consumer is under check, and removed when the
-// provider is: the base already discounts the ones it never had.
-func (this *CompatibilityChecker) compareExtra(
-	consumed *model.PersistedResource,
-	provider *model.PersistedContract,
-	readyBreak ReadyBreak,
-	role model.BreakRole,
-) []ContractBreakingChange {
-	if provider == nil {
-		return []ContractBreakingChange{{CheckedResource: consumed, Reason: readyBreak.Reason, Details: readyBreak.Details}}
+// provider is, unless its base never had it.
+func (this *CompatibilityChecker) compareExtra(consumed *model.PersistedResource, pair ExtraPair, role model.BreakRole) []ContractBreakingChange {
+	if pair.Contract == nil {
+		return []ContractBreakingChange{{CheckedResource: consumed, Reason: pair.ReadyBreak.Reason, Details: pair.ReadyBreak.Details}}
 	}
 
-	provided, found := provider.Resources[consumed.ProviderHash]
+	provided, found := pair.Contract.Resources[consumed.ProviderHash]
+	base := baseResource(pair.Base, consumed.ProviderHash)
 
 	switch {
 	case !found && role == model.RoleConsumer:
 		return []ContractBreakingChange{this.toProviderResourceNotFound(consumed, nil)}
+	case !found && pair.Base != nil && base == nil:
+		return nil
 	case !found:
 		return []ContractBreakingChange{{CheckedResource: consumed, Reason: model.ReasonProviderResourceRemovedButStillConsumed}}
 	case role == model.RoleConsumer:
 		return this.checkResources(consumed, &provided)
 	default:
-		return this.checkResources(&provided, consumed)
+		return this.checkResourcesSince(&provided, consumed, base)
 	}
 }
 
-// A pair of shapes is compared once and breaks at the first path that reaches it, so the base and the candidate
-// can report the same break at different paths.
-func containedIn(breaks []ContractBreakingChange) func(ContractBreakingChange) bool {
-	return func(candidate ContractBreakingChange) bool {
-		return slices.ContainsFunc(breaks, func(breakingChange ContractBreakingChange) bool {
-			return breakingChange.Reason == candidate.Reason && maps.Equal(withoutProperty(breakingChange.Details), withoutProperty(candidate.Details))
-		})
+func baseResource(base *model.PersistedContract, providerHash string) *model.PersistedResource {
+	if base == nil {
+		return nil
 	}
-}
 
-func withoutProperty(details map[string]string) map[string]string {
-	pathless := maps.Clone(details)
-	delete(pathless, "property")
+	resource, found := base.Resources[providerHash]
+	if !found {
+		return nil
+	}
 
-	return pathless
+	return &resource
 }
 
 func withDetails(details, added map[string]string) map[string]string {

@@ -15,14 +15,26 @@ type BodyReading struct {
 }
 
 func (this *CompatibilityChecker) checkResources(checked *model.PersistedResource, counterpart *model.PersistedResource) []ContractBreakingChange {
+	return this.checkResourcesSince(checked, counterpart, nil)
+}
+
+// base is the provider's resource before the change, or nil: a break it also has at the same path is left out.
+func (this *CompatibilityChecker) checkResourcesSince(checked, counterpart, base *model.PersistedResource) []ContractBreakingChange {
 	consumer, provider := consumerAndProvider(checked, counterpart)
 	hooks := this.hooksOf(consumer.Protocol)
 	reading := hooks.BodyReading(consumer.Body)
 
-	body := compareBodies(checked, counterpart, reading.Rules,
-		schemaGraph(hooks, consumer).Root(consumer.Bodies, reading.Join),
-		schemaGraph(hooks, provider).Root(provider.Bodies, reading.Join),
-	)
+	read := sides{
+		consumer: schemaGraph(hooks, consumer).Root(consumer.Bodies, reading.Join),
+		provider: schemaGraph(hooks, provider).Root(provider.Bodies, reading.Join),
+	}
+
+	var before sides
+	if base != nil {
+		before = sides{consumer: read.consumer, provider: schemaGraph(hooks, base).Root(base.Bodies, reading.Join)}
+	}
+
+	body := compareBodies(checked, counterpart, reading.Rules, read, before)
 
 	breaks := body.breaks
 	if reading.FieldArguments {
@@ -34,7 +46,7 @@ func (this *CompatibilityChecker) checkResources(checked *model.PersistedResourc
 	arguments := hooks.BodyReading(model.Input)
 
 	for _, field := range body.argumentFields {
-		comparison := compareBodies(checked, counterpart, arguments.Rules, field.consumer.ArgumentsRoot(arguments.Join), field.provider.ArgumentsRoot(arguments.Join))
+		comparison := compareBodies(checked, counterpart, arguments.Rules, field.read.argumentsRoot(arguments.Join), field.base.argumentsRoot(arguments.Join))
 		for _, argumentBreak := range comparison.breaks {
 			argumentBreak.placeInArgumentsOf(field.path)
 			breaks = append(breaks, argumentBreak)
