@@ -185,7 +185,7 @@ func TestExtraCounterpartsBase_OnlyTheBreaksTheBaseDoesNotHaveAtTheirPath_AreRep
 		},
 		"a mismatched number becomes nullable": {
 			baseOwner: "Reachable", baseVet: "NumberPhone", candidateOwner: "Reachable", candidateVet: "MaybeNumberPhone",
-			expected: []extraBaseBreak{{reason: model.ReasonPropertyNullableInProviderNotNullableInConsumer, property: "$.vet.phone"}},
+			expected: []extraBaseBreak{mismatch("$.vet.phone")},
 		},
 		"the type with the mismatched number is renamed": {
 			baseOwner: "Reachable", baseVet: "NumberPhone", candidateOwner: "Reachable", candidateVet: "NumberPhoneEither",
@@ -269,4 +269,71 @@ func TestExtraCounterpartsBase_ANumberSentToAnIDThatBecomesAString_IsReported(t 
 
 	assert.Equal(t, []extraBaseBreak{{reason: model.ReasonPropertyTypeMismatch, property: "$.vet", argument: "code"}}, extraBreaksOverBase(number, id, text))
 	assert.Empty(t, extraBreaksOverBase(number, id, id))
+}
+
+func TestExtraCounterpartsBase_ATextSentToAnEnumThatBecomesAnother_IsReported(t *testing.T) {
+	sentTo := func(petSchema, status string) model.Schemas {
+		return model.Schemas{
+			petSchema:      {"": {Type: model.ObjectType}, "vet": {Type: model.StringType, Arguments: "VetArguments"}},
+			"VetArguments": {"": {Type: model.ObjectType}, "status": {Ref: status}},
+			"Text":         {"": {Type: model.StringType}},
+			"Status":       {"": {Type: model.EnumType, Members: []string{"AVAILABLE", "SOLD"}}},
+			"Availability": {"": {Type: model.EnumType, Members: []string{"IN_STOCK", "OUT"}}},
+		}
+	}
+
+	text := sentTo("Pet", "Text")
+	status := sentTo("Query:pet:returns", "Status")
+
+	assert.Equal(t, []extraBaseBreak{{reason: model.ReasonPropertyTypeMismatch, property: "$.vet", argument: "status"}},
+		extraBreaksOverBase(text, status, sentTo("Query:pet:returns", "Availability")))
+	assert.Empty(t, extraBreaksOverBase(text, status, status))
+}
+
+func membersLostOverBase(consumerSchemas, baseSchemas, candidateSchemas model.Schemas) []string {
+	report := extraBaseReport(consumerSchemas, extraBaseContract(baseSchemas), extraBaseContract(candidateSchemas))
+
+	var members []string
+	for _, found := range report.Results[extraBaseConsumer].LiveBreaks {
+		members = append(members, found.Details["member"])
+	}
+
+	return members
+}
+
+func TestExtraCounterpartsBase_AMemberTheBaseAlreadyMisses_IsNotReportedWithTheOnesTheCandidateLoses(t *testing.T) {
+	enumOf := func(petSchema string, members ...string) model.Schemas {
+		return model.Schemas{petSchema: {"": {Type: model.ObjectType}, "status": {Type: model.EnumType, Members: members}}}
+	}
+	unionOf := func(petSchema string, members ...string) model.Schemas {
+		union := model.Schema{"": {Type: model.UnionType}}
+		schemas := model.Schemas{petSchema: {"": {Type: model.ObjectType}, "owner": {Ref: "Owner"}}, "Owner": union}
+
+		for _, member := range members {
+			union[model.MemberSegment(member)] = model.Field{Ref: member}
+			schemas[member] = model.Schema{"": {Type: model.ObjectType}, "id": {Type: model.StringType}}
+		}
+
+		return schemas
+	}
+
+	for name, schemasOf := range map[string]func(petSchema string, members ...string) model.Schemas{"enum": enumOf, "union": unionOf} {
+		t.Run(name, func(t *testing.T) {
+			consumer := schemasOf("Pet", "Clinic", "Person", "Shelter")
+			base := schemasOf("Query:pet:returns", "Clinic", "Person")
+
+			assert.Equal(t, []string{"Person"}, membersLostOverBase(consumer, base, schemasOf("Query:pet:returns", "Clinic")))
+			assert.Empty(t, membersLostOverBase(consumer, base, base))
+		})
+	}
+}
+
+func TestExtraCounterpartsBase_ARecursiveTypeTheCandidateAdds_BreaksOnce(t *testing.T) {
+	consumer := contactSchemas("Pet", "Friendly", "Friendly")
+	candidate := contactSchemas("Query:pet:returns", "Lonely", "Lonely")
+	base := contactSchemas("Query:pet:returns", "Lonely", "Lonely")
+	delete(base["Query:pet:returns"], "owner")
+	delete(base["Query:pet:returns"], "vet")
+
+	assert.Equal(t, []extraBaseBreak{{reason: model.ReasonPropertyMissingInProvider, property: "$.owner.phone"}}, extraBreaksOverBase(consumer, base, candidate))
 }

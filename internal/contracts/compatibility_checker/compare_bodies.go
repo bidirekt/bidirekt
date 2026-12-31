@@ -119,6 +119,10 @@ func (this *bodyComparison) compareRead(read, base sides, path string) {
 		return
 	}
 
+	if !base.comparable() {
+		base = sides{}
+	}
+
 	sites := [4]string{read.consumer.SiteKey(), read.provider.SiteKey(), base.consumer.SiteKey(), base.provider.SiteKey()}
 	if this.comparedSites[sites] {
 		return
@@ -136,10 +140,7 @@ func (this *bodyComparison) compareRead(read, base sides, path string) {
 	this.comparedShapes[shapes] = true
 
 	if !this.acceptsType(readShapes) {
-		switch {
-		case this.mismatchedAlike(read, base):
-			this.addNew(path, this.optionalOrNullable, read, base)
-		case !compared:
+		if !compared && !this.mismatchedAlike(read, base) {
 			this.breaks = append(this.breaks, this.toBreak(model.ReasonPropertyTypeMismatch, path, read))
 		}
 
@@ -201,11 +202,10 @@ func (this *bodyComparison) missing(at sides, path string) []ContractBreakingCha
 	return []ContractBreakingChange{this.toBreak(this.rules.Missing, path, at)}
 }
 
-// A type the consumer already could not take is the base's break only while the provider keeps it: a number that
-// becomes an object breaks more. A type that only has another name is the same.
+// A type the consumer already could not take is the base's break only while the provider gives the very same one: a
+// mismatch on paper may work until the type changes, as a number read as an integer or a text sent to an enum.
 func (this *bodyComparison) mismatchedAlike(read, base sides) bool {
-	return base.comparable() && !this.acceptsType(this.shapesRead(base)) &&
-		typeTokenOf(read.provider, map[string]bool{}) == typeTokenOf(base.provider, map[string]bool{})
+	return base.comparable() && !this.acceptsType(this.shapesRead(base)) && typeToken(read.provider) == typeToken(base.provider)
 }
 
 func (this *bodyComparison) optionalOrNullable(at sides, path string) []ContractBreakingChange {
