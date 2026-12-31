@@ -136,8 +136,11 @@ func (this *bodyComparison) compareRead(read, base sides, path string) {
 	this.comparedShapes[shapes] = true
 
 	if !this.acceptsType(readShapes) {
-		if !compared {
-			this.addNew(path, this.mismatched, read, base)
+		switch {
+		case this.mismatchedAlike(read, base):
+			this.addNew(path, this.optionalOrNullable, read, base)
+		case !compared:
+			this.breaks = append(this.breaks, this.toBreak(model.ReasonPropertyTypeMismatch, path, read))
 		}
 
 		return
@@ -170,8 +173,8 @@ func (this *bodyComparison) compareShapes(read, base sides, path string) {
 	this.compareUnknown(read, base, path)
 }
 
-// addNew keeps the breaks the base does not have at the same path. What the base has there may be another type or
-// have another name, so a break is told by its reason and member.
+// addNew keeps the breaks the base does not have at the same path. What the base has there may have another name,
+// so a break is told by its reason and member.
 func (this *bodyComparison) addNew(path string, breaksOf func(at sides, path string) []ContractBreakingChange, read, base sides) {
 	found := breaksOf(read, path)
 	if len(found) == 0 {
@@ -198,12 +201,11 @@ func (this *bodyComparison) missing(at sides, path string) []ContractBreakingCha
 	return []ContractBreakingChange{this.toBreak(this.rules.Missing, path, at)}
 }
 
-func (this *bodyComparison) mismatched(at sides, path string) []ContractBreakingChange {
-	if !at.comparable() || this.acceptsType(this.shapesRead(at)) {
-		return nil
-	}
-
-	return []ContractBreakingChange{this.toBreak(model.ReasonPropertyTypeMismatch, path, at)}
+// A type the consumer already could not take is the base's break only while the provider keeps it: a number that
+// becomes an object breaks more. A type that only has another name is the same.
+func (this *bodyComparison) mismatchedAlike(read, base sides) bool {
+	return base.comparable() && !this.acceptsType(this.shapesRead(base)) &&
+		typeTokenOf(read.provider, map[string]bool{}) == typeTokenOf(base.provider, map[string]bool{})
 }
 
 func (this *bodyComparison) optionalOrNullable(at sides, path string) []ContractBreakingChange {

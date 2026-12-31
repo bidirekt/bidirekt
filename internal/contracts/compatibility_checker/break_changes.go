@@ -191,6 +191,10 @@ func typeTokenOf(node schemagraph.Node, rendering map[string]bool) string {
 		return model.MapType + "<" + typeTokenOf(node.Child(model.ValuesSegment), rendering) + ">"
 	}
 
+	if node.Type() == model.ScalarType {
+		return node.Scalar()
+	}
+
 	return node.Type()
 }
 
