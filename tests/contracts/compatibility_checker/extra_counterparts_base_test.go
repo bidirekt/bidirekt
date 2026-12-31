@@ -103,23 +103,27 @@ func contactSchemas(petSchema, owner, vet string) model.Schemas {
 	}
 
 	return model.Schemas{
-		petSchema:           {"": {Type: model.ObjectType}, "owner": {Ref: owner}, "vet": {Ref: vet}},
-		"Contact":           phone(model.Field{Type: model.StringType}),
-		"Reachable":         phone(model.Field{Type: model.StringType}),
-		"MaybePhone":        phone(model.Field{Type: model.StringType, Nullable: true}),
-		"NumberPhone":       phone(model.Field{Type: model.IntegerType}),
-		"NumberPhoneEither": phone(model.Field{Type: model.IntegerType}),
-		"MaybeNumberPhone":  phone(model.Field{Type: model.IntegerType, Nullable: true}),
-		"NumberListPhone":   phone(model.Field{Ref: "Numbers"}),
-		"ObjectPhone":       phone(model.Field{Ref: "PhoneNumber"}),
-		"DatePhone":         phone(model.Field{Type: model.ScalarType, Scalar: "Date"}),
-		"MoneyPhone":        phone(model.Field{Type: model.ScalarType, Scalar: "Money"}),
-		"Numbers":           {"": {Type: model.ArrayType}, "[]": {Type: model.IntegerType}},
-		"PhoneNumber":       {"": {Type: model.ObjectType}, "digits": {Type: model.StringType}},
-		"NoPhone":           {"": {Type: model.ObjectType}, "id": {Type: model.StringType}},
-		"NoPhoneEither":     {"": {Type: model.ObjectType}, "id": {Type: model.StringType}},
-		"Friendly":          {"": {Type: model.ObjectType}, "phone": {Type: model.StringType}, "friend": {Ref: "Friendly"}},
-		"Lonely":            {"": {Type: model.ObjectType}, "friend": {Ref: "Lonely"}},
+		petSchema:                 {"": {Type: model.ObjectType}, "owner": {Ref: owner}, "vet": {Ref: vet}},
+		"Contact":                 phone(model.Field{Type: model.StringType}),
+		"Reachable":               phone(model.Field{Type: model.StringType}),
+		"MaybePhone":              phone(model.Field{Type: model.StringType, Nullable: true}),
+		"NumberPhone":             phone(model.Field{Type: model.IntegerType}),
+		"NumberPhoneEither":       phone(model.Field{Type: model.IntegerType}),
+		"MaybeNumberPhone":        phone(model.Field{Type: model.IntegerType, Nullable: true}),
+		"NumberListPhone":         phone(model.Field{Ref: "Numbers"}),
+		"ObjectPhone":             phone(model.Field{Ref: "PhoneNumber"}),
+		"DatePhone":               phone(model.Field{Type: model.ScalarType, Scalar: "Date"}),
+		"MoneyPhone":              phone(model.Field{Type: model.ScalarType, Scalar: "Money"}),
+		"Numbers":                 {"": {Type: model.ArrayType}, "[]": {Type: model.IntegerType}},
+		"SharedNumberPhone":       phone(model.Field{Ref: "Number"}),
+		"SharedNumberPhoneEither": phone(model.Field{Ref: "Number"}),
+		"MaybeSharedNumberPhone":  phone(model.Field{Ref: "Number", Nullable: true}),
+		"Number":                  {"": {Type: model.IntegerType}},
+		"PhoneNumber":             {"": {Type: model.ObjectType}, "digits": {Type: model.StringType}},
+		"NoPhone":                 {"": {Type: model.ObjectType}, "id": {Type: model.StringType}},
+		"NoPhoneEither":           {"": {Type: model.ObjectType}, "id": {Type: model.StringType}},
+		"Friendly":                {"": {Type: model.ObjectType}, "phone": {Type: model.StringType}, "friend": {Ref: "Friendly"}},
+		"Lonely":                  {"": {Type: model.ObjectType}, "friend": {Ref: "Lonely"}},
 	}
 }
 
@@ -185,6 +189,10 @@ func TestExtraCounterpartsBase_OnlyTheBreaksTheBaseDoesNotHaveAtTheirPath_AreRep
 		},
 		"a mismatched number becomes nullable": {
 			baseOwner: "Reachable", baseVet: "NumberPhone", candidateOwner: "Reachable", candidateVet: "MaybeNumberPhone",
+			expected: []extraBaseBreak{mismatch("$.vet.phone")},
+		},
+		"a mismatched type changes only at the second path": {
+			baseOwner: "SharedNumberPhone", baseVet: "SharedNumberPhoneEither", candidateOwner: "SharedNumberPhone", candidateVet: "MaybeSharedNumberPhone",
 			expected: []extraBaseBreak{mismatch("$.vet.phone")},
 		},
 		"the type with the mismatched number is renamed": {

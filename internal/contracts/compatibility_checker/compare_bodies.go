@@ -137,10 +137,11 @@ func (this *bodyComparison) compareRead(read, base sides, path string) {
 	readShapes, baseShapes := this.shapesRead(read), this.shapesRead(base)
 	shapes := [4]string{readShapes.consumer.ShapeKey(), readShapes.provider.ShapeKey(), baseShapes.consumer.ShapeKey(), baseShapes.provider.ShapeKey()}
 	compared := this.comparedShapes[shapes]
-	this.comparedShapes[shapes] = true
 
 	if !this.acceptsType(readShapes) {
+		// The nullable a mismatch is told by belongs to the field, so one the base has leaves its shapes to be compared.
 		if !compared && !this.mismatchedAlike(read, base) {
+			this.comparedShapes[shapes] = true
 			this.breaks = append(this.breaks, this.toBreak(model.ReasonPropertyTypeMismatch, path, read))
 		}
 
@@ -152,6 +153,8 @@ func (this *bodyComparison) compareRead(read, base sides, path string) {
 	if compared {
 		return
 	}
+
+	this.comparedShapes[shapes] = true
 
 	// Nothing below a type the base does not accept is read there.
 	if !this.acceptsType(baseShapes) {
