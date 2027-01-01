@@ -13,7 +13,7 @@ import (
 const extensionRefusalSDL = "type Query {\n  pet(id: ID!): Pet\n}\n\ntype Pet {\n  id: ID!\n}\n"
 
 const extensionRefusalViolations = `{"message":"contract validation failed","violations":[` +
-	`{"code":"probe.refused","path":"provides;graphql;graph","source":"schema.graphqls","details":{"graph":"petstore_graph"}}` +
+	`{"code":"probe.refused","path":"provides;graphql;graph","source":"schema.graphqls","details":{"graph":"petstore_graph"},"text":[{"plain":"probe.refused at provides graphql graph (graph: petstore_graph)"}]}` +
 	`]}`
 
 type refusingExtensionStore struct{}

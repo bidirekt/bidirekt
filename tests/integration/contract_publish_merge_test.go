@@ -268,7 +268,7 @@ func (this *IntegrationSuite) TestPublishContract_ConsumerModulesDisagreeOnPrope
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"resource.type_conflict","path":"consumes;payments;rest;/invoices;get;responses;200","source":"b.yaml","details":{"resource":"consumes payments GET /invoices 200","property":"$.id","type":"integer","declaredIn":"a.yaml","declaredType":"string"}}`+
+		`{"code":"resource.type_conflict","path":"consumes;payments;rest;/invoices;get;responses;200","source":"b.yaml","details":{"resource":"consumes payments GET /invoices 200","property":"$.id","type":"integer","declaredIn":"a.yaml","declaredType":"string"},"text":[{"plain":"conflicting type for property "},{"code":"\"$.id\""},{"plain":" of consumes payments GET /invoices 200: integer here, string in a.yaml"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))

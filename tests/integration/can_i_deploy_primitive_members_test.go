@@ -153,7 +153,7 @@ schemas:
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"member.inline_not_primitive","path":"schemas;Pet;properties;id;members;card","source":"api.yaml","details":{"member":"card","type":"object"}},`+
-		`{"code":"member.key_not_type","path":"schemas;Pet;properties;id;members;id","source":"api.yaml","details":{"member":"id","type":"integer"}}`+
+		`{"code":"member.inline_not_primitive","path":"schemas;Pet;properties;id;members;card","source":"api.yaml","details":{"member":"card","type":"object"},"text":[{"plain":"member "},{"code":"\"card\""},{"plain":" is written inline as object at schemas Pet properties id: only string, integer, float, number or boolean can be, use ref"}]},`+
+		`{"code":"member.key_not_type","path":"schemas;Pet;properties;id;members;id","source":"api.yaml","details":{"member":"id","type":"integer"},"text":[{"plain":"inline member "},{"code":"\"id\""},{"plain":" must be named after its type, "},{"code":"\"integer\""},{"plain":" at schemas Pet properties id"}]}`+
 		`]}`, body)
 }

@@ -198,7 +198,7 @@ func (this *IntegrationSuite) TestRunWith_OnlyGraphQL_TheRESTBlockIsAnUnknownKey
 	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"api.yaml", protocolModulesRESTYAML}))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"key.unknown","path":"provides;rest","source":"api.yaml","details":{"key":"rest"}}`+
+		`{"code":"key.unknown","path":"provides;rest","source":"api.yaml","details":{"key":"rest"},"text":[{"plain":"unknown key "},{"code":"\"rest\""},{"plain":" at provides"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -213,7 +213,7 @@ func (this *IntegrationSuite) TestRunWith_OnlyREST_TheGraphQLBlockIsAnUnknownKey
 	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"api.yaml", protocolModulesGraphQLYAML}))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"key.unknown","path":"provides;graphql","source":"api.yaml","details":{"key":"graphql"}}`+
+		`{"code":"key.unknown","path":"provides;graphql","source":"api.yaml","details":{"key":"graphql"},"text":[{"plain":"unknown key "},{"code":"\"graphql\""},{"plain":" at provides"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -228,7 +228,7 @@ func (this *IntegrationSuite) TestRunWith_OnlyREST_ScalarIsAnInvalidTypeAmongThe
 	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"api.yaml", protocolModulesScalarYAML}))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.invalid_type","path":"schemas;Pet;properties;id;type","source":"api.yaml","details":{"value":"scalar","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any"}}`+
+		`{"code":"schema.invalid_type","path":"schemas;Pet;properties;id;type","source":"api.yaml","details":{"value":"scalar","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any"},"text":[{"plain":"invalid value "},{"code":"\"scalar\""},{"plain":" for "},{"code":"\"type\""},{"plain":" at schemas Pet properties id, expected one of: object, array, map, string, integer, float, number, boolean, enum, union, any"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))

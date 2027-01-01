@@ -62,7 +62,7 @@ consumes:
 schemas:
   Pet: {type: object, properties: {name: {type: string}}}
 `,
-			violation: `{"code":"key.unknown","path":"consumes;petstore_api;graphql;subscription","source":"web.yaml","details":{"key":"subscription"}}`,
+			violation: `{"code":"key.unknown","path":"consumes;petstore_api;graphql;subscription","source":"web.yaml","details":{"key":"subscription"},"text":[{"plain":"unknown key "},{"code":"\"subscription\""},{"plain":" at consumes petstore_api graphql"}]}`,
 		},
 		{
 			name: "scalar in REST",
@@ -80,7 +80,7 @@ schemas:
     properties:
       bornAt: {type: scalar, name: DateTime}
 `,
-			violation: `{"code":"schema.scalar_not_allowed","path":"schemas;Pet;properties;bornAt;type","source":"web.yaml","details":{"protocol":"rest"}}`,
+			violation: `{"code":"schema.scalar_not_allowed","path":"schemas;Pet;properties;bornAt;type","source":"web.yaml","details":{"protocol":"rest"},"text":[{"plain":"type "},{"code":"\"scalar\""},{"plain":" is only allowed in GraphQL contracts at schemas Pet properties bornAt"}]}`,
 		},
 		{
 			name: "arguments in REST",
@@ -102,7 +102,7 @@ schemas:
         arguments: ReviewsArgs
   ReviewsArgs: {type: object, properties: {first: {type: integer}}}
 `,
-			violation: `{"code":"schema.arguments_not_allowed","path":"schemas;Pet;properties;reviews;arguments","source":"web.yaml","details":{"protocol":"rest"}}`,
+			violation: `{"code":"schema.arguments_not_allowed","path":"schemas;Pet;properties;reviews;arguments","source":"web.yaml","details":{"protocol":"rest"},"text":[{"code":"\"arguments\""},{"plain":" is only allowed in GraphQL contracts at schemas Pet properties reviews"}]}`,
 		},
 		{
 			name: "inline union member in GraphQL",
@@ -120,7 +120,7 @@ schemas:
       User: {ref: UserName}
   UserName: {type: object, properties: {name: {type: string}}}
 `,
-			violation: `{"code":"member.inline_not_allowed","path":"schemas;Node;members;string","source":"web.yaml","details":{"member":"string"}}`,
+			violation: `{"code":"member.inline_not_allowed","path":"schemas;Node;members;string","source":"web.yaml","details":{"member":"string"},"text":[{"plain":"GraphQL has no unions of scalars: member "},{"code":"\"string\""},{"plain":" needs a ref at schemas Node"}]}`,
 		},
 		{
 			name: "any in GraphQL",
@@ -133,7 +133,7 @@ consumes:
 schemas:
   Pet: {type: object, properties: {payload: {type: any}}}
 `,
-			violation: `{"code":"schema.any_not_allowed","path":"schemas;Pet;properties;payload;type","source":"web.yaml","details":null}`,
+			violation: `{"code":"schema.any_not_allowed","path":"schemas;Pet;properties;payload;type","source":"web.yaml","details":null,"text":[{"code":"\"type: any\""},{"plain":" is not allowed in a schema GraphQL reaches at schemas Pet properties payload"}]}`,
 		},
 		{
 			name: "query in provides.graphql",
@@ -145,7 +145,7 @@ provides:
 schemas:
   Pet: {type: object, properties: {name: {type: string}}}
 `,
-			violation: `{"code":"key.unknown","path":"provides;graphql;query","source":"web.yaml","details":{"key":"query"}}`,
+			violation: `{"code":"key.unknown","path":"provides;graphql;query","source":"web.yaml","details":{"key":"query"},"text":[{"plain":"unknown key "},{"code":"\"query\""},{"plain":" at provides graphql"}]}`,
 		},
 		{
 			name: "graph in consumes",
@@ -155,7 +155,7 @@ consumes:
     graphql:
       graph: petstore_graph
 `,
-			violation: `{"code":"key.unknown","path":"consumes;petstore_api;graphql;graph","source":"web.yaml","details":{"key":"graph"}}`,
+			violation: `{"code":"key.unknown","path":"consumes;petstore_api;graphql;graph","source":"web.yaml","details":{"key":"graph"},"text":[{"plain":"unknown key "},{"code":"\"graph\""},{"plain":" at consumes petstore_api graphql"}]}`,
 		},
 		{
 			name: "field without returns",
@@ -168,7 +168,7 @@ consumes:
 schemas:
   PetArgs: {type: object, properties: {id: {type: string}}}
 `,
-			violation: `{"code":"returns.required","path":"consumes;petstore_api;graphql;query;pet","source":"web.yaml","details":{}}`,
+			violation: `{"code":"returns.required","path":"consumes;petstore_api;graphql;query;pet","source":"web.yaml","details":{},"text":[{"plain":"missing "},{"code":"\"returns\""},{"plain":" at consumes petstore_api graphql query pet"}]}`,
 		},
 		{
 			name: "scalar without name",
@@ -184,7 +184,7 @@ schemas:
     properties:
       bornAt: {type: scalar}
 `,
-			violation: `{"code":"schema.scalar_without_name","path":"schemas;Pet;properties;bornAt","source":"web.yaml","details":null}`,
+			violation: `{"code":"schema.scalar_without_name","path":"schemas;Pet;properties;bornAt","source":"web.yaml","details":null,"text":[{"plain":"scalar schema without name at schemas Pet properties bornAt"}]}`,
 		},
 		{
 			name: "arguments in the field name",
@@ -197,7 +197,7 @@ consumes:
 schemas:
   PetList: {type: array, items: {type: string}}
 `,
-			violation: `{"code":"operation.name_syntax","path":"consumes;petstore_api;graphql;query;pets(first: 10)","source":"web.yaml","details":{"name":"pets(first: 10)"}}`,
+			violation: `{"code":"operation.name_syntax","path":"consumes;petstore_api;graphql;query;pets(first: 10)","source":"web.yaml","details":{"name":"pets(first: 10)"},"text":[{"plain":"invalid GraphQL field name "},{"code":"\"pets(first: 10)\""},{"plain":" at consumes petstore_api graphql query, write the field name only; arguments go in "},{"code":"\"arguments\""}]}`,
 		},
 		{
 			name: "typename by ref to an object",
@@ -215,7 +215,7 @@ schemas:
       name: {type: string}
   PetName: {type: object, properties: {name: {type: string}}}
 `,
-			violation: `{"code":"schema.typename_not_string_or_enum","path":"schemas;Pet;properties;__typename","source":"web.yaml","details":{"type":"object"}}`,
+			violation: `{"code":"schema.typename_not_string_or_enum","path":"schemas;Pet;properties;__typename","source":"web.yaml","details":{"type":"object"},"text":[{"code":"\"__typename\""},{"plain":" must be an enum or a string schema at schemas Pet: it is object, list the type names it reads in an enum's "},{"code":"\"members\""},{"plain":", or read any type name as a string"}]}`,
 		},
 		{
 			name: "typename in REST",
@@ -234,7 +234,7 @@ schemas:
       __typename: {type: enum, members: [Pet]}
       name: {type: string}
 `,
-			violation: `{"code":"schema.typename_not_allowed","path":"schemas;Pet;properties;__typename","source":"web.yaml","details":{"protocol":"rest"}}`,
+			violation: `{"code":"schema.typename_not_allowed","path":"schemas;Pet;properties;__typename","source":"web.yaml","details":{"protocol":"rest"},"text":[{"code":"\"__typename\""},{"plain":" is only allowed in GraphQL contracts at schemas Pet"}]}`,
 		},
 	}
 

@@ -248,7 +248,7 @@ func (this *IntegrationSuite) TestRepublish_FilesTheCurrentGrammarRefuses_Return
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.name_syntax","path":"schemas;Pet;v2","source":"contracts/api.yaml","details":{"key":"Pet;v2","error":"must not contain \";\" or control characters"}}`+
+		`{"code":"schema.name_syntax","path":"schemas;Pet;v2","source":"contracts/api.yaml","details":{"key":"Pet;v2","error":"must not contain \";\" or control characters"},"text":[{"plain":"invalid schema name "},{"code":"\"Pet;v2\""},{"plain":" at schemas, must not contain \";\" or control characters"}]}`+
 		`]}`, body)
 }
 
@@ -282,7 +282,7 @@ func (this *IntegrationSuite) TestRepublish_AVersionStoredWithoutTheMarker_WithT
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"file.unrecognized","path":"","source":"contracts/api.yaml","details":{"expected":["openapi: 3.x"]}}`+
+		`{"code":"file.unrecognized","path":"","source":"contracts/api.yaml","details":{"expected":["openapi: 3.x"]},"text":[{"plain":"not a contract file: expected contract: bidirekt or one of openapi: 3.x"}]}`+
 		`]}`, body)
 	this.Equal([]contractFragment{{"contracts/api.yaml", republishPetsWithoutTheMarkerYAML}}, this.storedFilesForRepublish())
 }

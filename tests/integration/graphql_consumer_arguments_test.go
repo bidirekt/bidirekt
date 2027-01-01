@@ -65,7 +65,7 @@ schemas:
   PetId: {type: string}
   MaybePet: {type: object, nullable: true, properties: {id: {type: string}}}
 `,
-			violation: `{"code":"schema.arguments_not_object","path":"consumes;petstore_api;graphql;query;pet;arguments","source":"petstore_web.yaml","details":{"schema":"PetId","reason":"not_object","type":"string"}}`,
+			violation: `{"code":"schema.arguments_not_object","path":"consumes;petstore_api;graphql;query;pet;arguments","source":"petstore_web.yaml","details":{"schema":"PetId","reason":"not_object","type":"string"},"text":[{"code":"\"arguments\""},{"plain":" must name an object schema at consumes petstore_api graphql query pet: PetId is string"}]}`,
 		},
 		{
 			name: "the field's arguments are nullable",
@@ -79,7 +79,7 @@ schemas:
   MaybeArgs: {type: object, nullable: true, properties: {id: {type: string}}}
   MaybePet: {type: object, nullable: true, properties: {id: {type: string}}}
 `,
-			violation: `{"code":"schema.arguments_not_object","path":"consumes;petstore_api;graphql;query;pet;arguments","source":"petstore_web.yaml","details":{"schema":"MaybeArgs","reason":"nullable"}}`,
+			violation: `{"code":"schema.arguments_not_object","path":"consumes;petstore_api;graphql;query;pet;arguments","source":"petstore_web.yaml","details":{"schema":"MaybeArgs","reason":"nullable"},"text":[{"code":"\"arguments\""},{"plain":" must name a non-nullable schema at consumes petstore_api graphql query pet: MaybeArgs is nullable"}]}`,
 		},
 		{
 			name: "a property's arguments name an integer",
@@ -98,7 +98,7 @@ schemas:
       reviews: {type: array, items: {type: string}, arguments: First}
   First: {type: integer}
 `,
-			violation: `{"code":"schema.arguments_not_object","path":"schemas;MaybePet;properties;reviews;arguments","source":"petstore_web.yaml","details":{"schema":"First","reason":"not_object","type":"integer"}}`,
+			violation: `{"code":"schema.arguments_not_object","path":"schemas;MaybePet;properties;reviews;arguments","source":"petstore_web.yaml","details":{"schema":"First","reason":"not_object","type":"integer"},"text":[{"code":"\"arguments\""},{"plain":" must name an object schema at schemas MaybePet properties reviews: First is integer"}]}`,
 		},
 		{
 			name: "a property's arguments ref a nullable object",
@@ -118,7 +118,7 @@ schemas:
   ReviewsArgs: {ref: MaybeArgs}
   MaybeArgs: {type: object, nullable: true, properties: {first: {type: integer}}}
 `,
-			violation: `{"code":"schema.arguments_not_object","path":"schemas;MaybePet;properties;reviews;arguments","source":"petstore_web.yaml","details":{"schema":"ReviewsArgs","reason":"nullable"}}`,
+			violation: `{"code":"schema.arguments_not_object","path":"schemas;MaybePet;properties;reviews;arguments","source":"petstore_web.yaml","details":{"schema":"ReviewsArgs","reason":"nullable"},"text":[{"code":"\"arguments\""},{"plain":" must name a non-nullable schema at schemas MaybePet properties reviews: ReviewsArgs is nullable"}]}`,
 		},
 	}
 

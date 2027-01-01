@@ -290,8 +290,8 @@ schemas:
 `
 
 const validateDescriptionOutsideTheRuleResponse = `{"message":"contract validation failed","violations":[` +
-	`{"code":"schema.description_syntax","path":"schemas;Pet;description","source":"api.yaml","details":{"value":"A pet, as the store sells it.","error":"must be ASCII letters and digits, with single spaces between words"}},` +
-	`{"code":"schema.description_syntax","path":"schemas;Pet;properties;name;description","source":"api.yaml","details":{"value":"","error":"must not be empty"}}` +
+	`{"code":"schema.description_syntax","path":"schemas;Pet;description","source":"api.yaml","details":{"value":"A pet, as the store sells it.","error":"must be ASCII letters and digits, with single spaces between words"},"text":[{"plain":"invalid description "},{"code":"\"A pet, as the store sells it.\""},{"plain":" at schemas Pet, must be ASCII letters and digits, with single spaces between words"}]},` +
+	`{"code":"schema.description_syntax","path":"schemas;Pet;properties;name;description","source":"api.yaml","details":{"value":"","error":"must not be empty"},"text":[{"plain":"invalid description "},{"code":"\"\""},{"plain":" at schemas Pet properties name, must not be empty"}]}` +
 	`]}`
 
 func (this *IntegrationSuite) mustPostForValidate(path, body string) {
@@ -519,9 +519,9 @@ func (this *IntegrationSuite) TestValidateContract_SchemaWithoutType_Rejected() 
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.invalid_type","path":"schemas;Item;properties;dimensions","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}},`+
-		`{"code":"schema.invalid_type","path":"schemas;Item;properties;prices","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}},`+
-		`{"code":"schema.invalid_type","path":"schemas;Item;properties;tags","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}}`+
+		`{"code":"schema.invalid_type","path":"schemas;Item;properties;dimensions","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"},"text":[{"plain":"missing "},{"code":"\"type\""},{"plain":" at schemas Item properties dimensions, expected one of: object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}]},`+
+		`{"code":"schema.invalid_type","path":"schemas;Item;properties;prices","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"},"text":[{"plain":"missing "},{"code":"\"type\""},{"plain":" at schemas Item properties prices, expected one of: object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}]},`+
+		`{"code":"schema.invalid_type","path":"schemas;Item;properties;tags","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"},"text":[{"plain":"missing "},{"code":"\"type\""},{"plain":" at schemas Item properties tags, expected one of: object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}]}`+
 		`]}`, body)
 }
 
@@ -533,8 +533,8 @@ func (this *IntegrationSuite) TestValidateContract_ShapeKeyBesideRef_Rejected() 
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.key_not_allowed","path":"schemas;Item;properties;supplier","source":"api.yaml","details":{"key":"type","type":"ref"}},`+
-		`{"code":"schema.key_not_allowed","path":"schemas;Item;properties;supplier","source":"api.yaml","details":{"key":"properties","type":"ref"}}`+
+		`{"code":"schema.key_not_allowed","path":"schemas;Item;properties;supplier","source":"api.yaml","details":{"key":"type","type":"ref"},"text":[{"code":"\"type\""},{"plain":" is not allowed beside "},{"code":"\"ref\""},{"plain":" at schemas Item properties supplier"}]},`+
+		`{"code":"schema.key_not_allowed","path":"schemas;Item;properties;supplier","source":"api.yaml","details":{"key":"properties","type":"ref"},"text":[{"code":"\"properties\""},{"plain":" is not allowed beside "},{"code":"\"ref\""},{"plain":" at schemas Item properties supplier"}]}`+
 		`]}`, body)
 }
 
@@ -546,10 +546,10 @@ func (this *IntegrationSuite) TestValidateContract_ObjectWithoutProperties_Rejec
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.object_without_properties","path":"schemas;Pet;properties;owner","source":"api.yaml","details":null},`+
-		`{"code":"schema.object_without_properties","path":"schemas;Pet;properties;tags","source":"api.yaml","details":null},`+
-		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":{"key":"values","type":"object"}},`+
-		`{"code":"schema.object_without_properties","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":null}`+
+		`{"code":"schema.object_without_properties","path":"schemas;Pet;properties;owner","source":"api.yaml","details":null,"text":[{"plain":"object schema without properties at schemas Pet properties owner, declare the keys you read, or use "},{"code":"\"type: map\""},{"plain":" with "},{"code":"\"values\""},{"plain":" if the keys vary"}]},`+
+		`{"code":"schema.object_without_properties","path":"schemas;Pet;properties;tags","source":"api.yaml","details":null,"text":[{"plain":"object schema without properties at schemas Pet properties tags, declare the keys you read, or use "},{"code":"\"type: map\""},{"plain":" with "},{"code":"\"values\""},{"plain":" if the keys vary"}]},`+
+		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":{"key":"values","type":"object"},"text":[{"code":"\"values\""},{"plain":" is not allowed on an object schema at schemas Pet properties vaccinations, use it with "},{"code":"\"type: map\""}]},`+
+		`{"code":"schema.object_without_properties","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":null,"text":[{"plain":"object schema without properties at schemas Pet properties vaccinations, declare the keys you read, or use "},{"code":"\"type: map\""},{"plain":" with "},{"code":"\"values\""},{"plain":" if the keys vary"}]}`+
 		`]}`, body)
 }
 
@@ -561,7 +561,7 @@ func (this *IntegrationSuite) TestValidateContract_OptionalOnANamedSchema_Reject
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.optional_not_allowed","path":"schemas;Pet","source":"api.yaml","details":{"position":"schema"}}`+
+		`{"code":"schema.optional_not_allowed","path":"schemas;Pet","source":"api.yaml","details":{"position":"schema"},"text":[{"code":"\"optional\""},{"plain":" is not allowed on a schema at schemas Pet, mark optional the property that uses it, beside its "},{"code":"\"ref\""}]}`+
 		`]}`, body)
 }
 
@@ -573,7 +573,7 @@ func (this *IntegrationSuite) TestValidateContract_SchemaNameWithASemicolon_Reje
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.name_syntax","path":"schemas;Pet;v2","source":"api.yaml","details":{"key":"Pet;v2","error":"must not contain \";\" or control characters"}}`+
+		`{"code":"schema.name_syntax","path":"schemas;Pet;v2","source":"api.yaml","details":{"key":"Pet;v2","error":"must not contain \";\" or control characters"},"text":[{"plain":"invalid schema name "},{"code":"\"Pet;v2\""},{"plain":" at schemas, must not contain \";\" or control characters"}]}`+
 		`]}`, body)
 }
 
@@ -585,7 +585,7 @@ func (this *IntegrationSuite) TestValidateContract_ColonParamEndpoint_Rejected()
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"endpoint.syntax","path":"provides;rest;/pets/:petId","source":"api.yaml","details":{"key":"/pets/:petId","error":"dynamic path segments must use *","suggestion":"/pets/*"}}`+
+		`{"code":"endpoint.syntax","path":"provides;rest;/pets/:petId","source":"api.yaml","details":{"key":"/pets/:petId","error":"dynamic path segments must use *","suggestion":"/pets/*"},"text":[{"plain":"invalid endpoint "},{"code":"\"/pets/:petId\""},{"plain":" in provides, write "},{"code":"\"/pets/*\""},{"plain":" (dynamic path segments must use *)"}]}`+
 		`]}`, body)
 }
 
@@ -827,13 +827,13 @@ func (this *IntegrationSuite) TestValidateContract_WithoutParticipantAndEnvironm
 		"shape violation": {
 			validateFile{"api.yaml", validateColonParamEndpointYAML},
 			`{"message":"contract validation failed","violations":[` +
-				`{"code":"endpoint.syntax","path":"provides;rest;/pets/:petId","source":"api.yaml","details":{"key":"/pets/:petId","error":"dynamic path segments must use *","suggestion":"/pets/*"}}` +
+				`{"code":"endpoint.syntax","path":"provides;rest;/pets/:petId","source":"api.yaml","details":{"key":"/pets/:petId","error":"dynamic path segments must use *","suggestion":"/pets/*"},"text":[{"plain":"invalid endpoint "},{"code":"\"/pets/:petId\""},{"plain":" in provides, write "},{"code":"\"/pets/*\""},{"plain":" (dynamic path segments must use *)"}]}` +
 				`]}`,
 		},
 		"rule violation": {
 			validateFile{"api.yaml", validateUnresolvedSchemaYAML},
 			`{"message":"contract validation failed","violations":[` +
-				`{"code":"schema.unresolved_name","path":"provides;rest;/items;get;responses;200","source":"api.yaml","details":{"schema":"Missing","resource":"provides GET /items 200"}}` +
+				`{"code":"schema.unresolved_name","path":"provides;rest;/items;get;responses;200","source":"api.yaml","details":{"schema":"Missing","resource":"provides GET /items 200"},"text":[{"plain":"unresolved schema "},{"code":"\"Missing\""},{"plain":" referenced by provides GET /items 200"}]}` +
 				`]}`,
 		},
 	}

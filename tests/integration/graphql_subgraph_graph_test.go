@@ -111,7 +111,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 		{
 			name:      "a graph without the SDL",
 			fragments: []contractFragment{{"graph.yaml", subgraphGraphYAML}},
-			violation: `{"code":"graph.without_schema","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore_graph"}}`,
+			violation: `{"code":"graph.without_schema","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore_graph"},"text":[{"plain":"graph "},{"code":"\"petstore_graph\""},{"plain":" without a GraphQL schema at provides graphql, pass its .graphql, .graphqls or .gql in the same command"}]}`,
 		},
 		{
 			name: "a graph outside the participant name format",
@@ -119,7 +119,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 				{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: Petstore-Graph\n"},
 				{"schema.graphqls", subgraphSDL},
 			},
-			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"Petstore-Graph","error":"must be lowercase letters and digits, words joined by _ or -"}}`,
+			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"Petstore-Graph","error":"must be lowercase letters and digits, words joined by _ or -"},"text":[{"plain":"invalid graph name "},{"code":"\"Petstore-Graph\""},{"plain":" at provides graphql, must be lowercase letters and digits, words joined by _ or -"}]}`,
 		},
 		{
 			name: "a Federation 1 SDL with a graph outside the participant name format",
@@ -127,7 +127,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 				{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore.graph\n"},
 				{"schema.graphqls", subgraphFederation1SDL},
 			},
-			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore.graph","error":"must be lowercase letters and digits, words joined by _ or -"}}`,
+			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore.graph","error":"must be lowercase letters and digits, words joined by _ or -"},"text":[{"plain":"invalid graph name "},{"code":"\"petstore.graph\""},{"plain":" at provides graphql, must be lowercase letters and digits, words joined by _ or -"}]}`,
 		},
 		{
 			name: "a federated SDL extending a Query no file defines, with a graph outside the participant name format",
@@ -135,7 +135,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 				{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore.graph\n"},
 				{"schema.graphqls", subgraphExtendingQuerySDL},
 			},
-			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore.graph","error":"must be lowercase letters and digits, words joined by _ or -"}}`,
+			violation: `{"code":"graph.name_syntax","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore.graph","error":"must be lowercase letters and digits, words joined by _ or -"},"text":[{"plain":"invalid graph name "},{"code":"\"petstore.graph\""},{"plain":" at provides graphql, must be lowercase letters and digits, words joined by _ or -"}]}`,
 		},
 		{
 			name: "two YAML files with different graphs",
@@ -144,7 +144,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 				{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: orders_graph\n"},
 				{"schema.graphqls", subgraphSDL},
 			},
-			violation: `{"code":"graph.conflict","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"orders_graph","declaredIn":"api.yaml","declared":"petstore_graph"}}`,
+			violation: `{"code":"graph.conflict","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"orders_graph","declaredIn":"api.yaml","declared":"petstore_graph"},"text":[{"plain":"graph "},{"code":"\"orders_graph\""},{"plain":" conflicts with graph "},{"code":"\"petstore_graph\""},{"plain":" declared in api.yaml at provides graphql, a contract belongs to one graph: declare the same name in every file"}]}`,
 		},
 		{
 			name: "a graph named after a participant",
@@ -152,7 +152,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Refusals_AnswerTheViolati
 				{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore_web\n"},
 				{"schema.graphqls", subgraphSDL},
 			},
-			violation: `{"code":"graph.name_taken","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore_web"}}`,
+			violation: `{"code":"graph.name_taken","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore_web"},"text":[{"plain":"graph name "},{"code":"\"petstore_web\""},{"plain":" is already a participant name at provides graphql, pick another graph name"}]}`,
 		},
 	}
 
@@ -196,7 +196,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_Validate_AnswersTheSameNa
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"graph.name_taken","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore_web"}}`+
+		`{"code":"graph.name_taken","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore_web"},"text":[{"plain":"graph name "},{"code":"\"petstore_web\""},{"plain":" is already a participant name at provides graphql, pick another graph name"}]}`+
 		`]}`, body)
 }
 
@@ -214,7 +214,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_ValidateWithoutParticipan
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"graph.name_taken","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore_web"}}`+
+		`{"code":"graph.name_taken","path":"provides;graphql;graph","source":"graph.yaml","details":{"graph":"petstore_web"},"text":[{"plain":"graph name "},{"code":"\"petstore_web\""},{"plain":" is already a participant name at provides graphql, pick another graph name"}]}`+
 		`]}`, body)
 	this.Equal(0, this.countRows("contracts"))
 	this.Equal(0, this.countRows("graphql_graph_members"))

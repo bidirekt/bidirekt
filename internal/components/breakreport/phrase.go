@@ -1,6 +1,9 @@
 package breakreport
 
-import "strings"
+import (
+	"encoding/json"
+	"strings"
+)
 
 type SegmentKind int
 
@@ -23,7 +26,27 @@ func (this Segment) IsCode() bool {
 	return this.Kind == CodeSegment
 }
 
+func (this Segment) MarshalJSON() ([]byte, error) {
+	kind := "plain"
+	switch this.Kind {
+	case NameSegment:
+		kind = "name"
+	case CodeSegment:
+		kind = "code"
+	}
+
+	return json.Marshal(map[string]string{kind: this.Text})
+}
+
 type Phrase []Segment
+
+func (this Phrase) MarshalJSON() ([]byte, error) {
+	if this == nil {
+		return []byte("[]"), nil
+	}
+
+	return json.Marshal([]Segment(this))
+}
 
 func (this Phrase) String() string {
 	var text strings.Builder

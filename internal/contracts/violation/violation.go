@@ -7,10 +7,10 @@ import (
 )
 
 type Violation struct {
-	ErrorCode string         `json:"code"`
-	Path      string         `json:"path"`
-	Source    string         `json:"source"`
-	Details   map[string]any `json:"details"`
+	ErrorCode string
+	Path      string
+	Source    string
+	Details   map[string]any
 }
 
 func SortedBySource(violations []Violation) []Violation {

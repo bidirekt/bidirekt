@@ -1,7 +1,7 @@
 package publish_contract
 
 import (
-	"github.com/bidirekt/bidirekt/internal/contracts/violation"
+	"github.com/bidirekt/bidirekt/internal/components/violationreport"
 	"github.com/bidirekt/bidirekt/internal/model"
 )
 
@@ -24,8 +24,8 @@ type PublishContractResponseBody struct {
 }
 
 type PublishContractValidationResponseBody struct {
-	Message    string                `json:"message"`
-	Violations []violation.Violation `json:"violations"`
+	Message    string                          `json:"message"`
+	Violations []violationreport.ViolationBody `json:"violations"`
 }
 
 func participantDecommissionedMessage(participant string) string {

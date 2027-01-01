@@ -97,7 +97,8 @@ func (this *IntegrationSuite) TestOpenAPIRefusals_ARefToNothing_ComesAlone_Witho
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
 		`{"code":"openapi.ref_unresolved","path":"paths;/pets;get;responses;200;content;application/json;schema","source":"openapi.yaml",`+
-		`"details":{"ref":"#/components/schemas/Ghost"}}`+
+		`"details":{"ref":"#/components/schemas/Ghost"},`+
+		`"text":[{"code":"\"$ref: #/components/schemas/Ghost\""},{"plain":" points to nothing at paths /pets get responses 200 content application/json schema"}]}`+
 		`]}`, body)
 	this.Equal(0, this.countRows("contracts"))
 }
@@ -108,7 +109,8 @@ func (this *IntegrationSuite) TestOpenAPIRefusals_TwoPathsOfOneEndpoint_AreADupl
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
 		`{"code":"resource.duplicate","path":"paths;/pets/{name};get;responses;200","source":"openapi.yaml",`+
-		`"details":{"resource":"provides GET /pets/* 200","declaredIn":"openapi.yaml","declaredAt":"paths;/pets/{id};get;responses;200"}}`+
+		`"details":{"resource":"provides GET /pets/* 200","declaredIn":"openapi.yaml","declaredAt":"paths;/pets/{id};get;responses;200"},`+
+		`"text":[{"plain":"duplicate resource "},{"code":"\"provides GET /pets/* 200\""},{"plain":", declared at paths /pets/{name} get responses 200 and at paths /pets/{id} get responses 200"}]}`+
 		`]}`, body)
 }
 
@@ -120,7 +122,7 @@ func (this *IntegrationSuite) TestOpenAPIRefusals_AYAMLProvidingRESTBesideTheDoc
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"openapi.provides_rest_conflict","path":"provides;rest","source":"owners.yaml","details":{"openapi":"openapi.yaml"}}`+
+		`{"code":"openapi.provides_rest_conflict","path":"provides;rest","source":"owners.yaml","details":{"openapi":"openapi.yaml"},"text":[{"plain":"provides.rest conflicts with the OpenAPI openapi.yaml, which is this provider's REST contract"}]}`+
 		`]}`, body)
 }
 
@@ -171,7 +173,7 @@ func (this *IntegrationSuite) TestOpenAPIRefusals_ASecondDocument_IsRefused() {
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"openapi.document_duplicate","path":"","source":"b.json","details":{"declaredIn":"a.yaml"}}`+
+		`{"code":"openapi.document_duplicate","path":"","source":"b.json","details":{"declaredIn":"a.yaml"},"text":[{"plain":"a second OpenAPI document, the first is a.yaml: send one per publish"}]}`+
 		`]}`, body)
 }
 
@@ -180,7 +182,7 @@ func (this *IntegrationSuite) TestOpenAPIRefusals_Swagger_IsRefused() {
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"openapi.swagger_unsupported","path":"swagger","source":"swagger.yaml","details":{"version":"2.0"}}`+
+		`{"code":"openapi.swagger_unsupported","path":"swagger","source":"swagger.yaml","details":{"version":"2.0"},"text":[{"plain":"Swagger 2.0 is not supported: convert it to OpenAPI 3.x"}]}`+
 		`]}`, body)
 }
 
@@ -192,6 +194,6 @@ func (this *IntegrationSuite) TestOpenAPIRefusals_ValidateAnswersTheSameViolatio
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"openapi.version_unsupported","path":"openapi","source":"openapi.yaml","details":{"version":"4.0.0"}}`+
+		`{"code":"openapi.version_unsupported","path":"openapi","source":"openapi.yaml","details":{"version":"4.0.0"},"text":[{"plain":"OpenAPI 4.0.0 is not supported: use 3.0, 3.1 or 3.2"}]}`+
 		`]}`, body)
 }
