@@ -3,6 +3,7 @@ package integration_test
 import (
 	"net/http"
 	"regexp"
+	"strings"
 
 	"github.com/bidirekt/bidirekt/internal/model"
 )
@@ -126,84 +127,7 @@ func (this *IntegrationSuite) TestShowOverviewApi_AnswersWhatThePageShowsToARead
     }
   ],
   "days": [
-    {
-      "day": "<time>",
-      "deployable": 0,
-      "blocked": 0,
-      "deployments": 0
-    },
-    {
-      "day": "<time>",
-      "deployable": 0,
-      "blocked": 0,
-      "deployments": 0
-    },
-    {
-      "day": "<time>",
-      "deployable": 0,
-      "blocked": 0,
-      "deployments": 0
-    },
-    {
-      "day": "<time>",
-      "deployable": 0,
-      "blocked": 0,
-      "deployments": 0
-    },
-    {
-      "day": "<time>",
-      "deployable": 0,
-      "blocked": 0,
-      "deployments": 0
-    },
-    {
-      "day": "<time>",
-      "deployable": 0,
-      "blocked": 0,
-      "deployments": 0
-    },
-    {
-      "day": "<time>",
-      "deployable": 0,
-      "blocked": 0,
-      "deployments": 0
-    },
-    {
-      "day": "<time>",
-      "deployable": 0,
-      "blocked": 0,
-      "deployments": 0
-    },
-    {
-      "day": "<time>",
-      "deployable": 0,
-      "blocked": 0,
-      "deployments": 0
-    },
-    {
-      "day": "<time>",
-      "deployable": 0,
-      "blocked": 0,
-      "deployments": 0
-    },
-    {
-      "day": "<time>",
-      "deployable": 0,
-      "blocked": 0,
-      "deployments": 0
-    },
-    {
-      "day": "<time>",
-      "deployable": 0,
-      "blocked": 0,
-      "deployments": 0
-    },
-    {
-      "day": "<time>",
-      "deployable": 0,
-      "blocked": 0,
-      "deployments": 0
-    },
+`+strings.Repeat(`{"day": "<time>", "deployable": 0, "blocked": 0, "deployments": 0},`, 29)+`
     {
       "day": "<time>",
       "deployable": 1,
@@ -211,7 +135,8 @@ func (this *IntegrationSuite) TestShowOverviewApi_AnswersWhatThePageShowsToARead
       "deployments": 2
     }
   ],
-  "wouldBeBroken": 1
+  "wouldBeBroken": 1,
+  "recorded": {"checks": true, "deployments": true}
 }`, body)
 }
 
@@ -220,7 +145,7 @@ func (this *IntegrationSuite) TestShowOverviewApi_AnEmptyBrokerAnswersEmpty() {
 	status, body := this.showOverviewApiRead("/api/show-overview")
 
 	this.Equal(http.StatusOK, status)
-	this.JSONEq(`{"message":"overview shown","empty":true,"hasHistory":false,"numbers":{"participants":0,"neverPublished":0,"environments":0,"versionsPublished":0,"checksThisMonth":0},"published":false,"stuck":0,"blocked":[],"flow":[],"days":[],"wouldBeBroken":0}`, body)
+	this.JSONEq(`{"message":"overview shown","empty":true,"hasHistory":false,"numbers":{"participants":0,"neverPublished":0,"environments":0,"versionsPublished":0,"checksThisMonth":0},"published":false,"stuck":0,"blocked":[],"flow":[],"days":[],"wouldBeBroken":0,"recorded":{"checks":false,"deployments":false}}`, body)
 }
 
 func (this *IntegrationSuite) TestShowOverviewApi_NeedsAToken() {

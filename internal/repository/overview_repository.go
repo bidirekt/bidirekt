@@ -20,7 +20,9 @@ const (
 			EXISTS (SELECT 1 FROM contract_versions)
 				OR EXISTS (SELECT 1 FROM deployments)
 				OR EXISTS (SELECT 1 FROM compatibility_checks)
-				OR EXISTS (SELECT 1 FROM registry_changes)
+				OR EXISTS (SELECT 1 FROM registry_changes),
+			EXISTS (SELECT 1 FROM compatibility_checks),
+			EXISTS (SELECT 1 FROM deployments)
 	`
 
 	listOverviewEnvironmentsQuery = `
@@ -80,6 +82,8 @@ func (this *OverviewRepository) Read(ctx context.Context, since time.Time) (over
 			&overview.Numbers.VersionsPublished,
 			&overview.Numbers.ChecksThisMonth,
 			&overview.HasHistory,
+			&overview.Recorded.Checks,
+			&overview.Recorded.Deployments,
 		)
 		if err != nil {
 			panic(fmt.Errorf("error counting overview numbers: %w", err))

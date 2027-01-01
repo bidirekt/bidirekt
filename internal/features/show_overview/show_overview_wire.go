@@ -253,6 +253,7 @@ type ShowOverviewResponseBody struct {
 	Flow          []FlowEnvironmentBody `json:"flow"`
 	Days          []OverviewDayBody     `json:"days"`
 	WouldBeBroken int                   `json:"wouldBeBroken"`
+	Recorded      RecordedBody          `json:"recorded"`
 }
 
 type OverviewNumbersBody struct {
@@ -291,6 +292,11 @@ type OverviewDayBody struct {
 	Deployments int       `json:"deployments"`
 }
 
+type RecordedBody struct {
+	Checks      bool `json:"checks"`
+	Deployments bool `json:"deployments"`
+}
+
 func toShowOverviewResponseBody(output ShowOverviewOutput) ShowOverviewResponseBody {
 	body := ShowOverviewResponseBody{
 		Message:    OverviewShownMessage,
@@ -309,6 +315,7 @@ func toShowOverviewResponseBody(output ShowOverviewOutput) ShowOverviewResponseB
 		Flow:          make([]FlowEnvironmentBody, 0, len(output.Flow)),
 		Days:          make([]OverviewDayBody, 0, len(output.Days)),
 		WouldBeBroken: output.WouldBeBroken,
+		Recorded:      RecordedBody{Checks: output.Recorded.Checks, Deployments: output.Recorded.Deployments},
 	}
 	for _, blocked := range output.Blocked {
 		body.Blocked = append(body.Blocked, BlockedVersionBody{

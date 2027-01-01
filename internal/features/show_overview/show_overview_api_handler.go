@@ -9,6 +9,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
+const apiDays = 30
+
 type ShowOverviewApiHandler struct {
 	useCase *ShowOverviewUseCase
 }
@@ -22,7 +24,7 @@ func (this *ShowOverviewApiHandler) Handle(ctx fiber.Ctx) error {
 		return respond.Problem(ctx, fiber.StatusForbidden, access.ForbiddenMessage)
 	}
 
-	output := this.useCase.Execute(ctx.Context(), ShowOverviewInput{Now: time.Now()})
+	output := this.useCase.Execute(ctx.Context(), ShowOverviewInput{Now: time.Now(), Days: apiDays})
 
 	return ctx.Status(fiber.StatusOK).JSON(toShowOverviewResponseBody(output))
 }
