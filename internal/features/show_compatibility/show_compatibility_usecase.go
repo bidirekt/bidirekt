@@ -119,7 +119,7 @@ func (this *ShowCompatibilityUseCase) Execute(ctx context.Context, input ShowCom
 		Counts:       counts,
 		Rows:         shown,
 		Total:        len(listed),
-		Breaking:     this.compatibilityRepository.ListBreakingCounterparts(ctx, blockedCheckIDs(shown)),
+		Breaking:     this.compatibilityRepository.ListBreakingCounterparts(ctx, failedCheckIDs(shown)),
 		Reports:      this.reportsOf(ctx, openedCheckIDs(shown, input.Open)),
 	}
 }
@@ -169,11 +169,12 @@ func (this MatrixRow) isIn(tab Tab) bool {
 	return false
 }
 
-func blockedCheckIDs(rows []MatrixRow) []int64 {
+// failedCheckIDs include those of deployed versions: one runs on, whatever its latest check found.
+func failedCheckIDs(rows []MatrixRow) []int64 {
 	var ids []int64
 	for _, row := range rows {
 		for _, cell := range row.Cells {
-			if cell.ToCellState() == model.CellBlocked {
+			if !cell.Decommissioned && cell.LatestCheck != nil && !cell.LatestCheck.Deployable {
 				ids = append(ids, cell.LatestCheck.ID)
 			}
 		}
