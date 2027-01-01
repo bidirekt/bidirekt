@@ -31,19 +31,6 @@ type persistedCheckResult struct {
 	Deployable               bool
 }
 
-type persistenceCanIDeployBreak struct {
-	Reason string `json:"reason"`
-}
-
-type persistenceCanIDeployResult struct {
-	Endpoints map[string]map[string]map[string][]persistenceCanIDeployBreak `json:"endpoints"`
-}
-
-type persistenceCanIDeployResponse struct {
-	Deployable bool                                   `json:"deployable"`
-	Results    map[string]persistenceCanIDeployResult `json:"results"`
-}
-
 const persistenceStandaloneContract = `
 {
   "contract": "bidirekt",
@@ -143,7 +130,7 @@ func (this *IntegrationSuite) TestCompatibilityPersistence_BootstrapCheckRecords
 		`{"participant":"widgets","version":"v1","environment":"production"}`)
 	this.Require().Equal(http.StatusOK, status)
 
-	var got persistenceCanIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 	this.True(got.Deployable)
 	this.Empty(got.Results)
@@ -177,11 +164,11 @@ func (this *IntegrationSuite) TestCompatibilityPersistence_CounterpartThatIsNotA
 		`{"participant":"front","version":"v1","environment":"production"}`)
 	this.Require().Equal(http.StatusOK, status)
 
-	var got persistenceCanIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 	this.False(got.Deployable)
 	this.Equal("provider_resource_not_deployed_in_environment",
-		got.Results["ghost"].Endpoints["/ghosts"]["get"]["200"][0].Reason)
+		got.Results["ghost"].Breaks["GET /ghosts"]["response 200"][0].Reason)
 
 	this.Equal(1, this.countRows("compatibility_checks"))
 	this.Equal(1, this.countRows("compatibility_check_results"))
@@ -209,11 +196,11 @@ func (this *IntegrationSuite) TestCompatibilityPersistence_NotDeployedCounterpar
 		`{"participant":"front","version":"v1","environment":"production"}`)
 	this.Require().Equal(http.StatusOK, status)
 
-	var got persistenceCanIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 	this.False(got.Deployable)
 	this.Equal("provider_resource_not_deployed_in_environment",
-		got.Results["widgets"].Endpoints["/widgets"]["get"]["200"][0].Reason)
+		got.Results["widgets"].Breaks["GET /widgets"]["response 200"][0].Reason)
 
 	this.Equal(1, this.countRows("compatibility_checks"))
 	this.Equal(1, this.countRows("compatibility_check_results"))
@@ -244,7 +231,7 @@ func (this *IntegrationSuite) TestCompatibilityPersistence_CompatiblePairIsStore
 		`{"participant":"front","version":"v1","environment":"production"}`)
 	this.Require().Equal(http.StatusOK, status)
 
-	var got persistenceCanIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 	this.True(got.Deployable)
 
@@ -290,7 +277,7 @@ func (this *IntegrationSuite) TestCompatibilityPersistence_IncompatiblePairStore
 		`{"participant":"front","version":"v1","environment":"production"}`)
 	this.Require().Equal(http.StatusOK, status)
 
-	var got persistenceCanIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 	this.False(got.Deployable)
 

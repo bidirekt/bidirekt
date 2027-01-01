@@ -249,13 +249,13 @@ func (this *IntegrationSuite) TestResourceHashProtocolMigration_MatchesProviderA
 		contractFragment{"web.yaml", hashProtocolConsumerYAML}))
 	status, body = this.post("/api/can-i-deploy", `{"participant":"petstore_web","version":"2.0.0","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
-	this.JSONEq(`{"message":"contract checked successfully","participant":"petstore_web","version":"2.0.0","environment":"production","deployable":true,"results":{"petstore_api":{"deployable":true,"participantVersion":"1.0.0"}}}`, body)
+	this.JSONEq(`{"message":"contract checked successfully","participant":"petstore_web","version":"2.0.0","environment":"production","deployable":true,"results":{"petstore_api":{"deployable":true,"participantVersion":"1.0.0"}}}`, breaksJSON(this.readCheckAnswer(body)))
 
 	this.mustPostForHashProtocol("/api/contracts", this.publishBody("petstore_api", "2.0.0",
 		contractFragment{"api.yaml", hashProtocolProviderWithoutIDYAML}))
 	status, body = this.post("/api/can-i-deploy", `{"participant":"petstore_api","version":"2.0.0","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
-	this.JSONEq(`{"message":"contract checked successfully","participant":"petstore_api","version":"2.0.0","environment":"production","deployable":false,"results":{"petstore_web":{"deployable":false,"participantVersion":"1.0.0","endpoints":{"/pets":{"get":{"200":[{"reason":"property_missing_in_provider","role":"provider","details":{"consumerField":"Pet.id","consumerName":"petstore_web","property":"$.id","propertyType":"string","providerName":"petstore_api"}}]}}}}}}`, body)
+	this.JSONEq(`{"message":"contract checked successfully","participant":"petstore_api","version":"2.0.0","environment":"production","deployable":false,"results":{"petstore_web":{"deployable":false,"participantVersion":"1.0.0","breaks": {"GET /pets": {"response 200": [{"reason":"property_missing_in_provider","role":"provider","details":{"consumerField":"Pet.id","consumerName":"petstore_web","property":"$.id","propertyType":"string","providerName":"petstore_api"}}]}}}}}`, breaksJSON(this.readCheckAnswer(body)))
 }
 
 func (this *IntegrationSuite) mustPostForHashProtocol(path, body string) {

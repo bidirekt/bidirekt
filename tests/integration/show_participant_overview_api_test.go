@@ -97,6 +97,7 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_AnswersWhatThePageS
         "name": "staging"
       },
       "state": "ready",
+      "label": "Can deploy",
       "canDecommission": false,
       "runningVersion": "",
       "deployedAt": null,
@@ -107,7 +108,8 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_AnswersWhatThePageS
       },
       "breaking": {
         "breaks": [],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": []
       }
     },
     {
@@ -116,6 +118,7 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_AnswersWhatThePageS
         "name": "production"
       },
       "state": "blocked",
+      "label": "Blocked",
       "canDecommission": true,
       "runningVersion": "1.0.0",
       "deployedAt": null,
@@ -128,7 +131,8 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_AnswersWhatThePageS
         "breaks": [
           "petstore_web"
         ],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": [{"plain": "breaks "}, {"name": "petstore_web"}]
       }
     }
   ],
@@ -174,13 +178,15 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_ListsTheProvidersIt
         "name": "staging"
       },
       "state": "not-asked",
+      "label": "Not checked yet",
       "canDecommission": false,
       "runningVersion": "",
       "deployedAt": null,
       "latestCheck": null,
       "breaking": {
         "breaks": [],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": []
       }
     },
     {
@@ -189,13 +195,15 @@ func (this *IntegrationSuite) TestShowParticipantOverviewApi_ListsTheProvidersIt
         "name": "production"
       },
       "state": "up-to-date",
+      "label": "Deployed",
       "canDecommission": true,
       "runningVersion": "1.0.0",
       "deployedAt": "<time>",
       "latestCheck": null,
       "breaking": {
         "breaks": [],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": []
       }
     }
   ],

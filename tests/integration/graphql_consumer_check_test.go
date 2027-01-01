@@ -43,11 +43,6 @@ schemas:
   Pet: {type: object, properties: {id: {type: string}}}
 `
 
-type consumerCheckResponse struct {
-	Deployable bool            `json:"deployable"`
-	Results    json.RawMessage `json:"results"`
-}
-
 func (this *IntegrationSuite) mustPostForConsumerCheck(path, body string) {
 	status, response := this.post(path, body)
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
@@ -67,7 +62,7 @@ func (this *IntegrationSuite) deployConsumerCheckProvider() {
 	this.mustPostForConsumerCheck("/api/deployments", `{"participant":"petstore_api","version":"1.0.0","environment":"production"}`)
 }
 
-func (this *IntegrationSuite) checkFromBothEndpoints(participant, version string, contracts ...contractFragment) (canIDeploy, validate consumerCheckResponse) {
+func (this *IntegrationSuite) checkFromBothEndpoints(participant, version string, contracts ...contractFragment) (canIDeploy, validate checkAnswer) {
 	this.mustPostForConsumerCheck("/api/contracts", this.publishBody(participant, version, contracts...))
 
 	status, response := this.post("/api/can-i-deploy", `{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`)
@@ -93,8 +88,8 @@ func (this *IntegrationSuite) assertCheckResults(participant, version string, co
 
 	this.Equal(deployable, canIDeploy.Deployable, participant)
 	this.Equal(deployable, validate.Deployable, participant)
-	this.JSONEq(results, string(canIDeploy.Results), participant)
-	this.JSONEq(results, string(validate.Results), participant)
+	this.JSONEq(results, breaksJSON(canIDeploy.Results), participant)
+	this.JSONEq(results, breaksJSON(validate.Results), participant)
 }
 
 func (this *IntegrationSuite) assertConsumerCheckResults(consumer, contract string, deployable bool, results string) {
@@ -118,7 +113,7 @@ func (this *IntegrationSuite) TestCanIDeploy_AGraphQLConsumer_MatchesTheProvided
 		"environment": "production",
 		"deployable": true,
 		"results": {"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}
-	}`, body)
+	}`, breaksJSON(this.readCheckAnswer(body)))
 }
 
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerOfAQueryTheProviderLacks_BreaksOnceUnderReturns() {
@@ -136,9 +131,9 @@ schemas:
 `, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"owner": {"returns": [
+		"breaks": {"query owner": {"resource": [
 			{"reason": "provider_resource_not_found", "role": "consumer"}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -164,9 +159,9 @@ schemas:
 `, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"pet": {"arguments": [
+		"breaks": {"query pet": {"arguments": [
 			{"reason": "property_missing_in_consumer", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$", "argument": "id", "propertyType": "ID!", "providerField": "Query.pet(id:)"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -196,9 +191,9 @@ schemas:
 `, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"pets": {"returns": [
+		"breaks": {"query pets": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_admin", "providerName": "petstore_api", "property": "$[].name", "propertyType": "String!", "consumerField": "Pet.name"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -230,9 +225,9 @@ schemas:
 `, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"endpoints": {"/pets": {"get": {"200": [
+		"breaks": {"GET /pets": {"response 200": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_admin", "providerName": "petstore_api", "property": "$.id", "propertyType": "string", "consumerField": "Pet.id"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -242,10 +237,7 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLProviderNotDeplo
 	this.assertConsumerCheckResults("petstore_web", consumerCheckPetConsumer, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": null,
-		"operations": {"query": {
-			"pet": {"returns": [{"reason": "provider_resource_not_deployed_in_environment", "role": "consumer"}]},
-			"pets": {"returns": [{"reason": "provider_resource_not_deployed_in_environment", "role": "consumer"}]}
-		}}
+		"breaks": {"query pet": {"resource": [{"reason": "provider_resource_not_deployed_in_environment", "role": "consumer"}]}, "query pets": {"resource": [{"reason": "provider_resource_not_deployed_in_environment", "role": "consumer"}]}}
 	}}`)
 }
 
@@ -268,8 +260,8 @@ type Pet {
 	}, false, `{"petstore_web": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"resource": [
 			{"reason": "provider_resource_removed_but_still_consumed", "role": "provider"}
-		]}}}
+		]}}
 	}}`)
 }

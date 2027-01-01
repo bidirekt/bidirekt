@@ -5,23 +5,6 @@ import (
 	"net/http"
 )
 
-type anchorBreak struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type anchorResult struct {
-	Deployable         bool                                           `json:"deployable"`
-	ParticipantVersion *string                                        `json:"participantVersion"`
-	Endpoints          map[string]map[string]map[string][]anchorBreak `json:"endpoints"`
-}
-
-type anchorResponse struct {
-	Deployable bool                    `json:"deployable"`
-	Results    map[string]anchorResult `json:"results"`
-}
-
 const anchorProviderV1Contract = `
 {
   "contract": "bidirekt",
@@ -74,14 +57,14 @@ func (this *IntegrationSuite) TestCanIDeploy_AnchorsToAnAliasedDeployedProvider(
 	status, body := this.post("/api/can-i-deploy", `{"participant":"front","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got anchorResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 
 	this.True(got.Deployable)
 	this.Require().Len(got.Results, 1)
 	api := got.Results["api"]
 	this.True(api.Deployable)
-	this.Empty(api.Endpoints)
+	this.Empty(api.Breaks)
 	this.Require().NotNil(api.ParticipantVersion)
 	this.Equal("a1b2c3d", *api.ParticipantVersion)
 }
@@ -106,14 +89,14 @@ func (this *IntegrationSuite) TestCanIDeploy_AnchorsToAnAliasedDeployedConsumer(
 	status, body := this.post("/api/can-i-deploy", `{"participant":"api","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got anchorResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 
 	this.True(got.Deployable)
 	this.Require().Len(got.Results, 1)
 	front := got.Results["front"]
 	this.True(front.Deployable)
-	this.Empty(front.Endpoints)
+	this.Empty(front.Breaks)
 	this.Require().NotNil(front.ParticipantVersion)
 	this.Equal("a1b2c3d", *front.ParticipantVersion)
 }
@@ -158,14 +141,14 @@ func (this *IntegrationSuite) TestCanIDeploy_UndeployedProviderWhoseLatestVersio
 	status, body := this.post("/api/can-i-deploy", `{"participant":"front","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got anchorResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 
 	this.False(got.Deployable)
 	api := got.Results["api"]
 	this.False(api.Deployable)
 	this.Nil(api.ParticipantVersion)
-	breaks := api.Endpoints["/pets"]["get"]["200"]
+	breaks := api.Breaks["GET /pets"]["response 200"]
 	this.Require().Len(breaks, 1)
 	this.Equal("provider_resource_not_deployed_in_environment", breaks[0].Reason)
 	this.Equal("consumer", breaks[0].Role)
@@ -190,14 +173,14 @@ func (this *IntegrationSuite) TestCanIDeploy_UndeployedProviderWhoseLatestVersio
 	status, body := this.post("/api/can-i-deploy", `{"participant":"front","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got anchorResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 
 	this.False(got.Deployable)
 	api := got.Results["api"]
 	this.False(api.Deployable)
 	this.Nil(api.ParticipantVersion)
-	breaks := api.Endpoints["/pets"]["get"]["200"]
+	breaks := api.Breaks["GET /pets"]["response 200"]
 	this.Require().Len(breaks, 1)
 	this.Equal("provider_resource_not_deployed_in_environment", breaks[0].Reason)
 	this.Equal("consumer", breaks[0].Role)

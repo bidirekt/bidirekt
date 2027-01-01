@@ -1,8 +1,8 @@
 package validate_contract
 
 import (
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/components/violationreport"
-	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
 	"github.com/bidirekt/bidirekt/internal/model"
 )
 
@@ -21,11 +21,11 @@ type ValidateContractRequestBody struct {
 }
 
 type ValidateContractResponseBody struct {
-	Message     string                                        `json:"message"`
-	Participant string                                        `json:"participant"`
-	Environment string                                        `json:"environment"`
-	Deployable  bool                                          `json:"deployable"`
-	Results     map[string]compatibility_checker.Hierarchical `json:"results"`
+	Message     string `json:"message"`
+	Participant string `json:"participant"`
+	Environment string `json:"environment"`
+	Deployable  bool   `json:"deployable"`
+	breakreport.Report
 }
 
 type ValidateContractSyntaxResponseBody struct {

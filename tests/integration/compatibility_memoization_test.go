@@ -6,12 +6,6 @@ import (
 	"net/http"
 )
 
-type memoizationBreak struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
 type memoizationStoredBreak struct {
 	Rest    memoizationStoredLocation `json:"rest"`
 	Reason  string                    `json:"reason"`
@@ -22,17 +16,6 @@ type memoizationStoredLocation struct {
 	Endpoint    string `json:"endpoint"`
 	Method      string `json:"method"`
 	Interaction string `json:"interaction"`
-}
-
-type memoizationResult struct {
-	Deployable         bool                                                `json:"deployable"`
-	ParticipantVersion *string                                             `json:"participantVersion"`
-	Endpoints          map[string]map[string]map[string][]memoizationBreak `json:"endpoints"`
-}
-
-type memoizationResponse struct {
-	Deployable bool                         `json:"deployable"`
-	Results    map[string]memoizationResult `json:"results"`
 }
 
 const memoizationOrdersProviderContract = `
@@ -108,12 +91,12 @@ func (this *IntegrationSuite) mustPostForMemoization(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) canIDeployForMemoization(participant, version string) (string, memoizationResponse) {
+func (this *IntegrationSuite) canIDeployForMemoization(participant, version string) (string, checkAnswer) {
 	status, body := this.post("/api/can-i-deploy",
 		`{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy %s@%s: %s", participant, version, body)
 
-	var parsed memoizationResponse
+	var parsed checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &parsed))
 
 	return body, parsed
@@ -161,7 +144,7 @@ func (this *IntegrationSuite) TestMemoization_IdenticalChecksReplayTheStoredVerd
 	firstBody, first := this.canIDeployForMemoization("cart", "v1")
 	this.False(first.Deployable)
 
-	expectedBreak := memoizationBreak{
+	expectedBreak := breakJSON{
 		Reason: "property_missing_in_provider",
 		Role:   "consumer",
 		Details: map[string]string{
@@ -172,8 +155,8 @@ func (this *IntegrationSuite) TestMemoization_IdenticalChecksReplayTheStoredVerd
 			"propertyType":  "integer",
 		},
 	}
-	this.Equal([]memoizationBreak{expectedBreak},
-		first.Results["orders"].Endpoints["/orders"]["get"]["200"])
+	this.Equal([]breakJSON{expectedBreak},
+		first.Results["orders"].Breaks["GET /orders"]["response 200"])
 
 	this.Equal(1, this.countRows("compatibility_checks"))
 	this.Equal(1, this.countRows("compatibility_check_results"))
@@ -192,7 +175,7 @@ func (this *IntegrationSuite) TestMemoization_IdenticalChecksReplayTheStoredVerd
 
 	_, fromTheOtherSide := this.canIDeployForMemoization("orders", "v1")
 	this.False(fromTheOtherSide.Deployable)
-	this.Equal([]memoizationBreak{{
+	this.Equal([]breakJSON{{
 		Reason: "property_missing_in_consumer",
 		Role:   "provider",
 		Details: map[string]string{
@@ -201,7 +184,7 @@ func (this *IntegrationSuite) TestMemoization_IdenticalChecksReplayTheStoredVerd
 			"providerName": "orders",
 			"propertyType": "boolean",
 		},
-	}}, fromTheOtherSide.Results["cart"].Endpoints["/orders"]["get"]["200"])
+	}}, fromTheOtherSide.Results["cart"].Breaks["GET /orders"]["response 200"])
 
 	this.Equal(3, this.countRows("compatibility_checks"))
 	this.Equal(3, this.countRows("compatibility_check_results"))
@@ -270,7 +253,7 @@ func (this *IntegrationSuite) TestMemoization_CachedVerdictKeepsLiveEnvironmentB
 	firstBody, first := this.canIDeployForMemoization("cart", "v1")
 	this.False(first.Deployable)
 
-	expectedBreak := memoizationBreak{
+	expectedBreak := breakJSON{
 		Reason: "property_missing_in_provider",
 		Role:   "consumer",
 		Details: map[string]string{
@@ -281,12 +264,12 @@ func (this *IntegrationSuite) TestMemoization_CachedVerdictKeepsLiveEnvironmentB
 			"propertyType":  "integer",
 		},
 	}
-	this.Equal([]memoizationBreak{expectedBreak},
-		first.Results["orders"].Endpoints["/orders"]["get"]["200"])
+	this.Equal([]breakJSON{expectedBreak},
+		first.Results["orders"].Breaks["GET /orders"]["response 200"])
 	this.Equal("provider_resource_not_found",
-		first.Results["orders"].Endpoints["/ghosts"]["get"]["200"][0].Reason)
+		first.Results["orders"].Breaks["GET /ghosts"]["response 200"][0].Reason)
 	this.Equal("provider_resource_not_deployed_in_environment",
-		first.Results["billing"].Endpoints["/invoices"]["get"]["200"][0].Reason)
+		first.Results["billing"].Breaks["GET /invoices"]["response 200"][0].Reason)
 
 	this.Equal(1, this.countRows("compatibility_verdicts"))
 	this.Equal([]memoizationStoredBreak{{
@@ -297,8 +280,8 @@ func (this *IntegrationSuite) TestMemoization_CachedVerdictKeepsLiveEnvironmentB
 
 	secondBody, second := this.canIDeployForMemoization("cart", "v1")
 	this.Equal(firstBody, secondBody)
-	this.Equal([]memoizationBreak{expectedBreak},
-		second.Results["orders"].Endpoints["/orders"]["get"]["200"])
+	this.Equal([]breakJSON{expectedBreak},
+		second.Results["orders"].Breaks["GET /orders"]["response 200"])
 
 	this.Equal(2, this.countRows("compatibility_checks"))
 	this.Equal(4, this.countRows("compatibility_check_results"))
@@ -326,7 +309,7 @@ func (this *IntegrationSuite) TestMemoization_HitOnACompatiblePairSkipsTheDiff()
 
 	_, first := this.canIDeployForMemoization("cart", "v1")
 	this.True(first.Deployable)
-	this.Empty(first.Results["orders"].Endpoints)
+	this.Empty(first.Results["orders"].Breaks)
 
 	this.Equal(1, this.countRows("compatibility_verdicts"))
 	this.Equal("[]", this.storedVerdictBreaksForMemoization())
@@ -335,7 +318,7 @@ func (this *IntegrationSuite) TestMemoization_HitOnACompatiblePairSkipsTheDiff()
 
 	_, second := this.canIDeployForMemoization("cart", "v1")
 	this.False(second.Deployable)
-	this.Equal([]memoizationBreak{{
+	this.Equal([]breakJSON{{
 		Reason: "property_missing_in_consumer",
 		Role:   "consumer",
 		Details: map[string]string{
@@ -344,7 +327,7 @@ func (this *IntegrationSuite) TestMemoization_HitOnACompatiblePairSkipsTheDiff()
 			"providerName": "orders",
 			"propertyType": "boolean",
 		},
-	}}, second.Results["orders"].Endpoints["/orders"]["get"]["200"])
+	}}, second.Results["orders"].Breaks["GET /orders"]["response 200"])
 	this.False(second.Results["orders"].Deployable)
 	this.Require().NotNil(second.Results["orders"].ParticipantVersion)
 	this.Equal("v1", *second.Results["orders"].ParticipantVersion)
@@ -377,7 +360,7 @@ func (this *IntegrationSuite) TestMemoization_HitOnAnIncompatiblePairSkipsTheDif
 	_, second := this.canIDeployForMemoization("cart", "v1")
 	this.True(second.Deployable)
 	this.True(second.Results["orders"].Deployable)
-	this.Empty(second.Results["orders"].Endpoints)
+	this.Empty(second.Results["orders"].Breaks)
 
 	this.Equal(1, this.countRows("compatibility_verdicts"))
 }

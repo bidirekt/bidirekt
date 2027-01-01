@@ -2,11 +2,12 @@ package can_i_deploy
 
 import (
 	"github.com/bidirekt/bidirekt/internal/components"
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-func Register(kernel *components.Components, protocols repository.Protocols, hooks []compatibility_checker.ProtocolHooks) {
+func Register(kernel *components.Components, protocols repository.Protocols, hooks []compatibility_checker.ProtocolHooks, reportReader *breakreport.Reader) {
 	contractRepository := repository.NewContractRepository(kernel.Databases, protocols)
 	participantRepository := repository.NewParticipantRepository(kernel.Databases)
 	compatibilityRepository := repository.NewCompatibilityRepository(kernel.Databases)
@@ -20,6 +21,7 @@ func Register(kernel *components.Components, protocols repository.Protocols, hoo
 		compatibilityChecker,
 		participantRepository,
 		repository.NewDecommissionRepository(kernel.Databases),
+		reportReader,
 	)
 
 	apiHandler := NewCanIDeployApiHandler(useCase)

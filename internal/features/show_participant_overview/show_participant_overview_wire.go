@@ -159,6 +159,7 @@ type ParticipantBody struct {
 type StateBody struct {
 	Environment     EnvironmentBody          `json:"environment"`
 	State           string                   `json:"state"`
+	Label           string                   `json:"label"`
 	CanDecommission bool                     `json:"canDecommission"`
 	RunningVersion  string                   `json:"runningVersion"`
 	DeployedAt      *time.Time               `json:"deployedAt"`
@@ -258,6 +259,7 @@ func toStateBody(state model.VersionState, breaking map[int64]model.BlockingCoun
 	body := StateBody{
 		Environment:     EnvironmentBody{ID: state.Environment.ID, Name: state.Environment.Name},
 		State:           pages.CellStateValue(state.ToCellState()),
+		Label:           breakreport.ToCellLabel(state.ToCellState()),
 		CanDecommission: state.CanDecommission,
 		RunningVersion:  state.RunningVersion,
 		Breaking:        breakreport.ToBreakingBody(model.BlockingCounterparts{}),

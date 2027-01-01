@@ -98,6 +98,7 @@ type ShowContractVersionResponseBody struct {
 type StateBody struct {
 	Environment    EnvironmentBody          `json:"environment"`
 	State          string                   `json:"state"`
+	Label          string                   `json:"label"`
 	RunningVersion string                   `json:"runningVersion"`
 	DeployedAt     *time.Time               `json:"deployedAt"`
 	LatestCheck    *CheckBody               `json:"latestCheck"`
@@ -131,6 +132,7 @@ func toShowContractVersionResponseBody(output ShowContractVersionOutput) ShowCon
 		stateBody := StateBody{
 			Environment:    EnvironmentBody{ID: state.Environment.ID, Name: state.Environment.Name},
 			State:          versionStateValues[state.ToVersionPageState()],
+			Label:          breakreport.ToVersionLabel(state.ToVersionPageState()),
 			RunningVersion: state.RunningVersion,
 			Breaking:       breakreport.ToBreakingBody(model.BlockingCounterparts{}),
 		}

@@ -18,9 +18,12 @@ func TestToBreakingBody(t *testing.T) {
 	}{
 		"both halves": {
 			model.BlockingCounterparts{Breaks: []string{"payments"}, NeedsDeployed: []string{"catalog"}},
-			`{"breaks":["payments"],"needsDeployed":["catalog"]}`,
+			`{
+				"breaks": ["payments"], "needsDeployed": ["catalog"],
+				"text": [{"plain": "breaks "}, {"name": "payments"}, {"plain": " · needs "}, {"name": "catalog"}, {"plain": " deployed"}]
+			}`,
 		},
-		"nothing blocks": {model.BlockingCounterparts{}, `{"breaks":[],"needsDeployed":[]}`},
+		"nothing blocks": {model.BlockingCounterparts{}, `{"breaks": [], "needsDeployed": [], "text": []}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			body, err := json.Marshal(breakreport.ToBreakingBody(scenario.blocking))

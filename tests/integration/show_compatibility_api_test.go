@@ -117,6 +117,7 @@ func (this *IntegrationSuite) TestShowCompatibilityApi_AnswersWhatThePageShowsTo
             "name": "staging"
           },
           "state": "ready",
+          "label": "Can deploy",
           "runningVersion": "",
           "deployedAt": null,
           "latestCheck": {
@@ -126,7 +127,8 @@ func (this *IntegrationSuite) TestShowCompatibilityApi_AnswersWhatThePageShowsTo
           },
           "breaking": {
             "breaks": [],
-            "needsDeployed": []
+            "needsDeployed": [],
+            "text": []
           },
           "report": null
         },
@@ -136,6 +138,7 @@ func (this *IntegrationSuite) TestShowCompatibilityApi_AnswersWhatThePageShowsTo
             "name": "production"
           },
           "state": "blocked",
+          "label": "Blocked",
           "runningVersion": "1.0.0",
           "deployedAt": null,
           "latestCheck": {
@@ -147,7 +150,8 @@ func (this *IntegrationSuite) TestShowCompatibilityApi_AnswersWhatThePageShowsTo
             "breaks": [
               "petstore_web"
             ],
-            "needsDeployed": []
+            "needsDeployed": [],
+            "text": [{"plain": "breaks "}, {"name": "petstore_web"}]
           },
           "report": null
         }
@@ -207,6 +211,7 @@ func (this *IntegrationSuite) TestShowCompatibilityApi_OpenCarriesTheReportsOfTh
             "name": "staging"
           },
           "state": "ready",
+          "label": "Can deploy",
           "runningVersion": "",
           "deployedAt": null,
           "latestCheck": {
@@ -216,7 +221,8 @@ func (this *IntegrationSuite) TestShowCompatibilityApi_OpenCarriesTheReportsOfTh
           },
           "breaking": {
             "breaks": [],
-            "needsDeployed": []
+            "needsDeployed": [],
+            "text": []
           },
           "report": {
             "stored": true,
@@ -230,6 +236,7 @@ func (this *IntegrationSuite) TestShowCompatibilityApi_OpenCarriesTheReportsOfTh
             "name": "production"
           },
           "state": "blocked",
+          "label": "Blocked",
           "runningVersion": "1.0.0",
           "deployedAt": null,
           "latestCheck": {
@@ -241,7 +248,8 @@ func (this *IntegrationSuite) TestShowCompatibilityApi_OpenCarriesTheReportsOfTh
             "breaks": [
               "petstore_web"
             ],
-            "needsDeployed": []
+            "needsDeployed": [],
+            "text": [{"plain": "breaks "}, {"name": "petstore_web"}]
           },
           "report": {
             "stored": true,
@@ -254,6 +262,7 @@ func (this *IntegrationSuite) TestShowCompatibilityApi_OpenCarriesTheReportsOfTh
                 "version": "1.0.0",
                 "registered": true,
                 "deployable": false,
+                "label": "1 break",
                 "breaks": 1
               }
             ]

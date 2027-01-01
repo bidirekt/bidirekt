@@ -59,11 +59,6 @@ schemas:
 
 const subgraphCheckGraph = "petstore_graph"
 
-type subgraphCheckResponse struct {
-	Deployable bool            `json:"deployable"`
-	Results    json.RawMessage `json:"results"`
-}
-
 func (this *IntegrationSuite) mustPostForSubgraphCheck(path, body string) {
 	status, response := this.post(path, body)
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
@@ -99,17 +94,17 @@ func (this *IntegrationSuite) deploySubgraphCheckEnvironment() {
 	this.deployForSubgraphCheck("petstore_web", "3.0.0")
 }
 
-func (this *IntegrationSuite) canIDeployForSubgraphCheck(participant, version string) subgraphCheckResponse {
+func (this *IntegrationSuite) canIDeployForSubgraphCheck(participant, version string) checkAnswer {
 	status, body := this.post("/api/can-i-deploy", `{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`)
 	this.Require().Equal(http.StatusOK, status, body)
 
-	var response subgraphCheckResponse
+	var response checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &response))
 
 	return response
 }
 
-func (this *IntegrationSuite) validateForSubgraphCheck(participant string, fragments ...contractFragment) subgraphCheckResponse {
+func (this *IntegrationSuite) validateForSubgraphCheck(participant string, fragments ...contractFragment) checkAnswer {
 	requestBody, err := json.Marshal(struct {
 		Participant string             `json:"participant"`
 		Environment string             `json:"environment"`
@@ -120,7 +115,7 @@ func (this *IntegrationSuite) validateForSubgraphCheck(participant string, fragm
 	status, body := this.post("/api/contracts/validate", string(requestBody))
 	this.Require().Equal(http.StatusOK, status, body)
 
-	var response subgraphCheckResponse
+	var response checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &response))
 
 	return response
@@ -131,11 +126,11 @@ func (this *IntegrationSuite) assertSubgraphCheck(participant, version string, c
 
 	canIDeploy := this.canIDeployForSubgraphCheck(participant, version)
 	this.Equal(deployable, canIDeploy.Deployable)
-	this.JSONEq(results, string(canIDeploy.Results))
+	this.JSONEq(results, breaksJSON(canIDeploy.Results))
 
 	validate := this.validateForSubgraphCheck(participant, candidate...)
 	this.Equal(deployable, validate.Deployable)
-	this.JSONEq(results, string(validate.Results))
+	this.JSONEq(results, breaksJSON(validate.Results))
 }
 
 func (this *IntegrationSuite) storedSubgraphCheckVerdictBreaks() []map[string]any {
@@ -174,14 +169,11 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphChangingWhatACo
 	}, false, `{"petstore_web": {
 		"deployable": false,
 		"participantVersion": "3.0.0",
-		"operations": {"query": {
-			"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 				{"reason": "property_type_mismatch", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.reviews[]", "consumerPropertyType": "String!", "providerPropertyType": "Int!", "consumerField": "Pet.reviews[]", "providerField": "Pet.reviews[]", "graph": "petstore_graph"}}
-			]},
-			"review": {"returns": [
+			]}, "query review": {"returns": [
 				{"reason": "property_type_mismatch", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_reviews", "property": "$.body", "consumerPropertyType": "String!", "providerPropertyType": "Int!", "consumerField": "Review.body", "providerField": "Review.body"}}
-			]}
-		}}
+			]}}
 	}}`)
 }
 
@@ -193,8 +185,8 @@ func (this *IntegrationSuite) TestCanIDeploy_ASubgraphCheckRunTwice_GivesTheSame
 	second := this.canIDeployForSubgraphCheck("petstore_reviews", "2.1.0")
 
 	this.False(second.Deployable)
-	this.JSONEq(string(first.Results), string(second.Results))
-	this.Contains(string(second.Results), `"graph":"petstore_graph"`)
+	this.JSONEq(breaksJSON(first.Results), breaksJSON(second.Results))
+	this.Contains(breaksJSON(second.Results), `"graph":"petstore_graph"`)
 	this.Equal([]map[string]any{{
 		"graphql": map[string]any{"operation": "query", "field": "review", "interaction": "returns"},
 		"reason":  "property_type_mismatch",
@@ -221,9 +213,9 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphLeavingTheGraph
 	}, false, `{"petstore_web": {
 		"deployable": false,
 		"participantVersion": "3.0.0",
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.reviews", "propertyType": "[String!]!", "consumerField": "Pet.reviews", "graph": "petstore_graph"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -252,16 +244,16 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphSwitchingGraphs
 		"petstore_admin": {
 			"deployable": false,
 			"participantVersion": "1.0.0",
-			"operations": {"query": {"review": {"returns": [
+			"breaks": {"query review": {"returns": [
 				{"reason": "property_missing_in_provider", "role": "provider", "details": {"consumerName": "petstore_admin", "providerName": "other_graph", "property": "$.rating", "propertyType": "Int!", "consumerField": "Review.rating", "graph": "other_graph"}}
-			]}}}
+			]}}
 		},
 		"petstore_web": {
 			"deployable": false,
 			"participantVersion": "3.0.0",
-			"operations": {"query": {"pet": {"returns": [
+			"breaks": {"query pet": {"returns": [
 				{"reason": "property_missing_in_provider", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.reviews", "propertyType": "[String!]!", "consumerField": "Pet.reviews", "graph": "petstore_graph"}}
-			]}}}
+			]}}
 		}
 	}`)
 }
@@ -294,9 +286,9 @@ schemas:
 	}, false, `{"petstore_web": {
 		"deployable": false,
 		"participantVersion": "3.0.0",
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_type_mismatch", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.reviews[]", "consumerPropertyType": "String!", "providerPropertyType": "Int!", "consumerField": "Pet.reviews[]", "providerField": "Pet.reviews[]", "graph": "petstore_graph"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -335,9 +327,9 @@ type Pet @key(fields: "id") {
 		"petstore_feed": {
 			"deployable": false,
 			"participantVersion": "1.0.0",
-			"operations": {"query": {"latestReviews": {"returns": [
+			"breaks": {"query latestReviews": {"resource": [
 				{"reason": "provider_resource_removed_but_still_consumed", "role": "provider", "details": {"graph": "petstore_graph"}}
-			]}}}
+			]}}
 		},
 		"petstore_web": {"deployable": true, "participantVersion": "3.0.0"}
 	}`)
@@ -371,19 +363,19 @@ type Pet @key(fields: "id") {
 		return `{"petstore_web": {
 			"deployable": false,
 			"participantVersion": "3.0.0",
-			"operations": {"query": {"pet": {"returns": [
+			"breaks": {"query pet": {"resource": [
 				{"reason": "provider_graph_not_composable", "role": "provider", "details": {"graph": "petstore_graph", "cause": "petstore_api 1.4.0 resolves Pet.name as String!, but petstore_reviews ` + label + ` as Int!", "causes": "petstore_api 1.4.0 resolves Pet.name as String!, but petstore_reviews ` + label + ` as Int!"}}
-			]}}}
+			]}}
 		}}`
 	}
 
 	canIDeploy := this.canIDeployForSubgraphCheck("petstore_reviews", "2.1.0")
 	this.False(canIDeploy.Deployable)
-	this.JSONEq(notComposable("2.1.0"), string(canIDeploy.Results))
+	this.JSONEq(notComposable("2.1.0"), breaksJSON(canIDeploy.Results))
 
 	validate := this.validateForSubgraphCheck("petstore_reviews", candidate...)
 	this.False(validate.Deployable)
-	this.JSONEq(notComposable("(local candidate)"), string(validate.Results))
+	this.JSONEq(notComposable("(local candidate)"), breaksJSON(validate.Results))
 }
 
 func (this *IntegrationSuite) TestCanIDeployAndValidate_ABreakTheDeployedGraphAlreadyHas_DoesNotBlockASubgraph() {
@@ -510,27 +502,27 @@ type Pet @key(fields: "id") {
 			"petstore_graph": {
 				"deployable": false,
 				"members": {"petstore_api": "` + label + `", "petstore_reviews": "2.0.0"},
-				"operations": {"query": {"pet": {"arguments": [
+				"breaks": {"query pet": {"arguments": [
 					{"reason": "property_missing_in_consumer", "role": "consumer", "details": {"consumerName": "petstore_api", "providerName": "petstore_graph", "argument": "owner", "property": "$", "propertyType": "String!", "providerField": "Query.pet(owner:)"}}
-				]}}}
+				]}}
 			},
 			"petstore_web": {
 				"deployable": false,
 				"participantVersion": "3.0.0",
-				"operations": {"query": {"pet": {"arguments": [
+				"breaks": {"query pet": {"arguments": [
 					{"reason": "property_missing_in_consumer", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "argument": "owner", "property": "$", "propertyType": "String!", "providerField": "Query.pet(owner:)", "graph": "petstore_graph"}}
-				]}}}
+				]}}
 			}
 		}`
 	}
 
 	canIDeploy := this.canIDeployForSubgraphCheck("petstore_api", "1.5.0")
 	this.False(canIDeploy.Deployable)
-	this.JSONEq(results("1.5.0"), string(canIDeploy.Results))
+	this.JSONEq(results("1.5.0"), breaksJSON(canIDeploy.Results))
 
 	validate := this.validateForSubgraphCheck("petstore_api", candidate...)
 	this.False(validate.Deployable)
-	this.JSONEq(results(""), string(validate.Results))
+	this.JSONEq(results(""), breaksJSON(validate.Results))
 }
 
 const subgraphCheckAPIWithMoneyNotShareable = subgraphCheckLink + `
@@ -626,9 +618,9 @@ type Pet @key(fields: "id") {
 	}, false, `{"petstore_web": {
 		"deployable": false,
 		"participantVersion": "3.0.0",
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_nullable_in_provider_not_nullable_in_consumer", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.name", "propertyType": "String!", "consumerField": "Pet.name", "providerField": "Pet.name", "graph": "petstore_graph"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -691,7 +683,7 @@ type Pet @key(fields: "id") {
 	this.deployForSubgraphCheck("petstore_api", "1.5.0")
 
 	consumer := this.canIDeployForSubgraphCheck("petstore_web", "3.0.0")
-	this.True(consumer.Deployable, string(consumer.Results))
+	this.True(consumer.Deployable, breaksJSON(consumer.Results))
 }
 
 func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphCandidate_NeverBreaksAGraphConsumerOfTheIntrospectionFields() {
@@ -766,14 +758,11 @@ schemas:
 	}, false, `{"petstore_web": {
 		"deployable": false,
 		"participantVersion": "3.0.0",
-		"operations": {"query": {
-			"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 				{"reason": "property_missing_in_provider", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.reviews", "propertyType": "[String!]!", "consumerField": "Pet.reviews", "graph": "petstore_graph"}}
-			]},
-			"latestReviews": {"returns": [
+			]}, "query latestReviews": {"resource": [
 				{"reason": "provider_resource_removed_but_still_consumed", "role": "provider", "details": {"graph": "petstore_graph"}}
-			]}
-		}}
+			]}}
 	}}`)
 }
 
@@ -822,9 +811,9 @@ schemas:
 	}, false, `{"petstore_web": {
 		"deployable": false,
 		"participantVersion": "3.0.0",
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "provider", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.vet.phone", "propertyType": "String!", "consumerField": "Contact.phone", "graph": "petstore_graph"}}
-		]}}}
+		]}}
 	}}`)
 }
 

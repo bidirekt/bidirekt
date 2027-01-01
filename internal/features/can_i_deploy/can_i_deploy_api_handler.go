@@ -61,7 +61,7 @@ func (this *CanIDeployApiHandler) Handle(ctx fiber.Ctx) error {
 		Version:     requestBody.Version,
 		Environment: requestBody.Environment,
 		Deployable:  output.Deployable,
-		Results:     output.Results,
+		Report:      output.Report,
 	})
 }
 

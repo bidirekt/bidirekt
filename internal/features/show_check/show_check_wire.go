@@ -1,7 +1,6 @@
 package show_check
 
 import (
-	"encoding/json"
 	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components/breakreport"
@@ -73,10 +72,12 @@ const (
 )
 
 type ShowCheckResponseBody struct {
-	Message string          `json:"message"`
-	Check   CheckBody       `json:"check"`
-	Report  ReportBody      `json:"report"`
-	Results json.RawMessage `json:"results"`
+	Message  string                                   `json:"message"`
+	Check    CheckBody                                `json:"check"`
+	Verdict  breakreport.Phrase                       `json:"verdict"`
+	Compared breakreport.Phrase                       `json:"compared"`
+	Report   ReportBody                               `json:"report"`
+	Results  map[string]breakreport.CounterpartResult `json:"results"`
 }
 
 type CheckBody struct {
@@ -87,6 +88,7 @@ type CheckBody struct {
 	PublicationID      null.Int        `json:"publicationId"`
 	Environment        EnvironmentBody `json:"environment"`
 	Deployable         bool            `json:"deployable"`
+	Label              string          `json:"label"`
 	CreatedAt          time.Time       `json:"createdAt"`
 }
 
@@ -96,9 +98,10 @@ type EnvironmentBody struct {
 }
 
 type ReportBody struct {
-	Stored       bool              `json:"stored"`
-	Breaks       int               `json:"breaks"`
-	Counterparts []CounterpartBody `json:"counterparts"`
+	Stored       bool               `json:"stored"`
+	NotStored    breakreport.Phrase `json:"notStored"`
+	Breaks       int                `json:"breaks"`
+	Counterparts []CounterpartBody  `json:"counterparts"`
 }
 
 type CounterpartBody struct {
@@ -108,6 +111,7 @@ type CounterpartBody struct {
 	Version     string                `json:"version"`
 	Registered  bool                  `json:"registered"`
 	Deployable  bool                  `json:"deployable"`
+	Label       string                `json:"label"`
 	Breaks      int                   `json:"breaks"`
 	Graph       string                `json:"graph,omitempty"`
 }
@@ -124,14 +128,18 @@ func toShowCheckResponseBody(output ShowCheckOutput) ShowCheckResponseBody {
 			PublicationID:      check.PublicationID,
 			Environment:        EnvironmentBody{ID: check.Environment.ID, Name: check.Environment.Name},
 			Deployable:         check.Deployable,
+			Label:              breakreport.ToCheckLabel(check.Deployable),
 			CreatedAt:          check.CreatedAt,
 		},
+		Verdict:  output.Report.Verdict,
+		Compared: output.Report.Compared,
 		Report: ReportBody{
 			Stored:       output.Report.Stored,
+			NotStored:    output.Report.NotStored,
 			Breaks:       output.Report.Breaks,
 			Counterparts: make([]CounterpartBody, 0, len(output.Report.Counterparts)),
 		},
-		Results: check.Report,
+		Results: output.Report.Results,
 	}
 	for _, counterpart := range output.Report.Counterparts {
 		body.Report.Counterparts = append(body.Report.Counterparts, CounterpartBody{
@@ -141,6 +149,7 @@ func toShowCheckResponseBody(output ShowCheckOutput) ShowCheckResponseBody {
 			Version:     counterpart.Version,
 			Registered:  counterpart.Registered,
 			Deployable:  counterpart.Deployable,
+			Label:       counterpart.Label,
 			Breaks:      counterpart.Breaks,
 			Graph:       graphOf(counterpart.Name, output.CounterpartURLs),
 		})

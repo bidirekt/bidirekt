@@ -5,19 +5,6 @@ import (
 	"net/http"
 )
 
-type openAPIUnionsLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type openAPIUnionsVerdict struct {
-	Deployable bool `json:"deployable"`
-	Results    map[string]struct {
-		Endpoints map[string]map[string]map[string][]openAPIUnionsLeaf `json:"endpoints"`
-	} `json:"results"`
-}
-
 const openAPIUnionsProvider = `openapi: 3.0.3
 info: {title: pets_api, version: 1.0.0}
 paths:
@@ -145,7 +132,7 @@ schemas:
       name: { type: string }
 `
 
-func (this *IntegrationSuite) openAPIUnionsVerdict(consumer string) openAPIUnionsVerdict {
+func (this *IntegrationSuite) openAPIUnionsVerdict(consumer string) checkAnswer {
 	for _, step := range [][2]string{
 		{"/api/environments", `{"environment":"production"}`},
 		{"/api/participants", `{"participant":"pets_api"}`},
@@ -161,7 +148,7 @@ func (this *IntegrationSuite) openAPIUnionsVerdict(consumer string) openAPIUnion
 	status, body := this.post("/api/can-i-deploy", `{"participant":"pets_web","version":"1.0.0","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy: %s", body)
 
-	var verdict openAPIUnionsVerdict
+	var verdict checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &verdict))
 
 	return verdict
@@ -171,22 +158,22 @@ func (this *IntegrationSuite) TestOpenAPIUnions_AConsumerReadingAnInheritanceBas
 	verdict := this.openAPIUnionsVerdict(openAPIUnionsConsumerReadingTheBase)
 
 	this.True(verdict.Deployable)
-	this.Empty(verdict.Results["pets_api"].Endpoints)
+	this.Empty(verdict.Results["pets_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestOpenAPIUnions_AConsumerSendingAChildAsAUnionMember_DoesNotBreak() {
 	verdict := this.openAPIUnionsVerdict(openAPIUnionsConsumerSendingADog)
 
 	this.True(verdict.Deployable)
-	this.Empty(verdict.Results["pets_api"].Endpoints)
+	this.Empty(verdict.Results["pets_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestOpenAPIUnions_AConsumerSendingAPlainObjectToAnInheritanceBase_IsATypeMismatch() {
 	verdict := this.openAPIUnionsVerdict(openAPIUnionsConsumerSendingAnObject)
 
 	this.False(verdict.Deployable)
-	this.Equal(map[string]map[string]map[string][]openAPIUnionsLeaf{
-		"/pets": {"post": {"request": {
+	this.Equal(breaksByPlace{
+		"POST /pets": {"request": {
 			{Reason: "property_type_mismatch", Role: "consumer", Details: map[string]string{
 				"property":             "$",
 				"consumerField":        "Pet",
@@ -196,16 +183,16 @@ func (this *IntegrationSuite) TestOpenAPIUnions_AConsumerSendingAPlainObjectToAn
 				"consumerPropertyType": "object",
 				"providerPropertyType": "union",
 			}},
-		}}},
-	}, verdict.Results["pets_api"].Endpoints)
+		}},
+	}, verdict.Results["pets_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestOpenAPIUnions_ABreakOnAnInlineBody_NamesTheOperation() {
 	verdict := this.openAPIUnionsVerdict(openAPIUnionsConsumerReadingAnObject)
 
 	this.False(verdict.Deployable)
-	this.Equal(map[string]map[string]map[string][]openAPIUnionsLeaf{
-		"/owners/*/pet": {"get": {"200": {
+	this.Equal(breaksByPlace{
+		"GET /owners/*/pet": {"response 200": {
 			{Reason: "property_type_mismatch", Role: "consumer", Details: map[string]string{
 				"property":             "$",
 				"consumerField":        "Pet",
@@ -215,6 +202,6 @@ func (this *IntegrationSuite) TestOpenAPIUnions_ABreakOnAnInlineBody_NamesTheOpe
 				"consumerPropertyType": "object",
 				"providerPropertyType": "array<union>",
 			}},
-		}}},
-	}, verdict.Results["pets_api"].Endpoints)
+		}},
+	}, verdict.Results["pets_api"].Breaks)
 }

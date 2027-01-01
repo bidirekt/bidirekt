@@ -108,6 +108,7 @@ type CheckBody struct {
 	PublicationID null.Int                 `json:"publicationId"`
 	Environment   EnvironmentBody          `json:"environment"`
 	Deployable    bool                     `json:"deployable"`
+	Label         string                   `json:"label"`
 	CreatedAt     time.Time                `json:"createdAt"`
 	Breaking      breakreport.BreakingBody `json:"breaking"`
 }
@@ -146,6 +147,7 @@ func toListParticipantChecksResponseBody(tab Tab, page, pageCount int64, output 
 			PublicationID: listed.Check.PublicationID,
 			Environment:   EnvironmentBody{ID: listed.Check.Environment.ID, Name: listed.Check.Environment.Name},
 			Deployable:    listed.Check.Deployable,
+			Label:         breakreport.ToCheckLabel(listed.Check.Deployable),
 			CreatedAt:     listed.Check.CreatedAt,
 			Breaking:      breakreport.ToBreakingBody(listed.Breaking),
 		})

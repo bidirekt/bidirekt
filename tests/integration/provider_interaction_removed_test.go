@@ -6,11 +6,6 @@ import (
 	"net/http"
 )
 
-type interactionRemovedResponse struct {
-	Deployable bool                       `json:"deployable"`
-	Results    map[string]json.RawMessage `json:"results"`
-}
-
 const interactionRemovedProviderV1YAML = `contract: bidirekt
 provides:
   rest:
@@ -110,31 +105,25 @@ schemas:
 const interactionRemovedStatusChangedResult = `{
   "deployable": false,
   "participantVersion": "1.0.0",
-  "endpoints": {
-    "/pets/*": {"delete": {"200": [
+  "breaks": {"DELETE /pets/*": {"response 200": [
       {"reason": "provider_resource_interaction_removed_but_still_consumed", "role": "provider", "details": {"providerStatuses": "204"}}
     ]}}
-  }
 }`
 
 const interactionRemovedRequestDroppedResult = `{
   "deployable": false,
   "participantVersion": "1.0.0",
-  "endpoints": {
-    "/pets": {"post": {"request": [
+  "breaks": {"POST /pets": {"request": [
       {"reason": "provider_resource_interaction_removed_but_still_consumed", "role": "provider"}
     ]}}
-  }
 }`
 
 const interactionRemovedDeleteDroppedResult = `{
   "deployable": false,
   "participantVersion": "1.0.0",
-  "endpoints": {
-    "/pets/*": {"delete": {"200": [
+  "breaks": {"DELETE /pets/*": {"resource": [
       {"reason": "provider_resource_removed_but_still_consumed", "role": "provider"}
     ]}}
-  }
 }`
 
 func (this *IntegrationSuite) mustPostForInteractionRemoved(path, body string) {
@@ -162,18 +151,18 @@ func (this *IntegrationSuite) setupForInteractionRemoved() {
 	this.deployForInteractionRemoved("petstore_web", "1.0.0")
 }
 
-func (this *IntegrationSuite) canIDeployForInteractionRemoved(version string) interactionRemovedResponse {
+func (this *IntegrationSuite) canIDeployForInteractionRemoved(version string) checkAnswer {
 	status, body := this.post("/api/can-i-deploy",
 		`{"participant":"petstore_api","version":"`+version+`","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy %s: %s", version, body)
 
-	var response interactionRemovedResponse
+	var response checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &response))
 
 	return response
 }
 
-func (this *IntegrationSuite) validateForInteractionRemoved(content string) interactionRemovedResponse {
+func (this *IntegrationSuite) validateForInteractionRemoved(content string) checkAnswer {
 	request, err := json.Marshal(map[string]any{
 		"participant": "petstore_api",
 		"environment": "production",
@@ -184,7 +173,7 @@ func (this *IntegrationSuite) validateForInteractionRemoved(content string) inte
 	status, body := this.post("/api/contracts/validate", string(request))
 	this.Require().Equalf(http.StatusOK, status, "validate: %s", body)
 
-	var response interactionRemovedResponse
+	var response checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &response))
 
 	return response
@@ -216,7 +205,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ProviderChangesTheStatusAConsumerRe
 
 	this.False(response.Deployable)
 	this.Require().Len(response.Results, 1)
-	this.JSONEq(interactionRemovedStatusChangedResult, string(response.Results["petstore_web"]))
+	this.JSONEq(interactionRemovedStatusChangedResult, breaksJSON(response.Results["petstore_web"]))
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_ProviderDropsTheRequestBodyAConsumerSends_BreaksAsInteractionRemovedWithoutDetails() {
@@ -227,7 +216,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ProviderDropsTheRequestBodyAConsume
 
 	this.False(response.Deployable)
 	this.Require().Len(response.Results, 1)
-	this.JSONEq(interactionRemovedRequestDroppedResult, string(response.Results["petstore_web"]))
+	this.JSONEq(interactionRemovedRequestDroppedResult, breaksJSON(response.Results["petstore_web"]))
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_ProviderDropsTheWholeMethod_KeepsTheRemovedReason() {
@@ -238,7 +227,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ProviderDropsTheWholeMethod_KeepsTh
 
 	this.False(response.Deployable)
 	this.Require().Len(response.Results, 1)
-	this.JSONEq(interactionRemovedDeleteDroppedResult, string(response.Results["petstore_web"]))
+	this.JSONEq(interactionRemovedDeleteDroppedResult, breaksJSON(response.Results["petstore_web"]))
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_InteractionRemoved_IsNeverStoredAsAVerdict() {
@@ -248,8 +237,8 @@ func (this *IntegrationSuite) TestCanIDeploy_InteractionRemoved_IsNeverStoredAsA
 	first := this.canIDeployForInteractionRemoved("2.0.0")
 	second := this.canIDeployForInteractionRemoved("2.0.0")
 
-	this.JSONEq(interactionRemovedStatusChangedResult, string(first.Results["petstore_web"]))
-	this.JSONEq(interactionRemovedStatusChangedResult, string(second.Results["petstore_web"]))
+	this.JSONEq(interactionRemovedStatusChangedResult, breaksJSON(first.Results["petstore_web"]))
+	this.JSONEq(interactionRemovedStatusChangedResult, breaksJSON(second.Results["petstore_web"]))
 
 	verdicts := this.storedVerdictBreaksForInteractionRemoved()
 	this.Require().Len(verdicts, 1)
@@ -263,7 +252,7 @@ func (this *IntegrationSuite) TestValidateContract_ProviderChangesTheStatusACons
 
 	this.False(response.Deployable)
 	this.Require().Len(response.Results, 1)
-	this.JSONEq(interactionRemovedStatusChangedResult, string(response.Results["petstore_web"]))
+	this.JSONEq(interactionRemovedStatusChangedResult, breaksJSON(response.Results["petstore_web"]))
 	this.Zero(this.countRows("compatibility_verdicts"))
 }
 
@@ -274,7 +263,7 @@ func (this *IntegrationSuite) TestValidateContract_ProviderDropsTheRequestBodyAC
 
 	this.False(response.Deployable)
 	this.Require().Len(response.Results, 1)
-	this.JSONEq(interactionRemovedRequestDroppedResult, string(response.Results["petstore_web"]))
+	this.JSONEq(interactionRemovedRequestDroppedResult, breaksJSON(response.Results["petstore_web"]))
 }
 
 func (this *IntegrationSuite) TestValidateContract_ProviderDropsTheWholeMethod_KeepsTheRemovedReason() {
@@ -284,5 +273,5 @@ func (this *IntegrationSuite) TestValidateContract_ProviderDropsTheWholeMethod_K
 
 	this.False(response.Deployable)
 	this.Require().Len(response.Results, 1)
-	this.JSONEq(interactionRemovedDeleteDroppedResult, string(response.Results["petstore_web"]))
+	this.JSONEq(interactionRemovedDeleteDroppedResult, breaksJSON(response.Results["petstore_web"]))
 }

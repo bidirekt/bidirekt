@@ -268,6 +268,7 @@ type BlockedVersionBody struct {
 	Version     string                   `json:"version"`
 	Environment string                   `json:"environment"`
 	CheckID     int64                    `json:"checkId"`
+	Verdict     breakreport.Phrase       `json:"verdict"`
 	Breaking    breakreport.BreakingBody `json:"breaking"`
 }
 
@@ -315,6 +316,7 @@ func toShowOverviewResponseBody(output ShowOverviewOutput) ShowOverviewResponseB
 			Version:     blocked.Version,
 			Environment: blocked.Environment,
 			CheckID:     blocked.CheckID,
+			Verdict:     breakreport.ToVerdict(blocked.Participant, blocked.Version, blocked.Environment, false),
 			Breaking:    breakreport.ToBreakingBody(blocked.Breaking),
 		})
 	}

@@ -62,7 +62,7 @@ func (this *ValidateContractApiHandler) Handle(ctx fiber.Ctx) error {
 		Participant: output.Participant,
 		Environment: output.Environment,
 		Deployable:  output.Deployable,
-		Results:     output.Results,
+		Report:      output.Report,
 	})
 }
 

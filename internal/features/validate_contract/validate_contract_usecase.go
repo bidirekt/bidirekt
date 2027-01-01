@@ -2,7 +2,10 @@ package validate_contract
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
 	"github.com/bidirekt/bidirekt/internal/contracts/contract_differ"
 	"github.com/bidirekt/bidirekt/internal/contracts/contractfiles"
@@ -35,7 +38,7 @@ type ValidateContractOutput struct {
 	Participant string
 	Environment string
 	Deployable  bool
-	Results     map[string]compatibility_checker.Hierarchical
+	Report      breakreport.Report
 }
 
 type ValidateContractUseCase struct {
@@ -45,6 +48,7 @@ type ValidateContractUseCase struct {
 	environmentRepository *repository.EnvironmentRepository
 	participantRepository *repository.ParticipantRepository
 	compatibilityChecker  *compatibility_checker.CompatibilityChecker
+	reportReader          *breakreport.Reader
 }
 
 func NewValidateContractUseCase(
@@ -54,6 +58,7 @@ func NewValidateContractUseCase(
 	environmentRepository *repository.EnvironmentRepository,
 	participantRepository *repository.ParticipantRepository,
 	compatibilityChecker *compatibility_checker.CompatibilityChecker,
+	reportReader *breakreport.Reader,
 ) *ValidateContractUseCase {
 	return &ValidateContractUseCase{
 		interpreter:           interpreter,
@@ -62,6 +67,7 @@ func NewValidateContractUseCase(
 		environmentRepository: environmentRepository,
 		participantRepository: participantRepository,
 		compatibilityChecker:  compatibilityChecker,
+		reportReader:          reportReader,
 	}
 }
 
@@ -104,12 +110,25 @@ func (this *ValidateContractUseCase) Execute(ctx context.Context, input Validate
 	counterparts := this.contractRepository.LoadCounterparts(ctx, localContract, environment.ID)
 	compatibilityReport := this.compatibilityChecker.Check(ctx, localContract, environment, counterparts)
 
+	tree, err := json.Marshal(compatibilityReport.Hierarchical)
+	if err != nil {
+		return ValidateContractOutput{}, fmt.Errorf("error encoding compatibility report: %w", err)
+	}
+
+	deployable := compatibilityReport.Deployable()
+
 	return ValidateContractOutput{
 		Status:      ContractValidated,
 		Participant: participant.Name,
 		Environment: environment.Name,
-		Deployable:  compatibilityReport.Deployable(),
-		Results:     compatibilityReport.Hierarchical,
+		Deployable:  deployable,
+		Report: this.reportReader.ToReport(breakreport.Check{
+			Participant: participant.Name,
+			Contract:    breakreport.LocalContract,
+			Environment: environment.Name,
+			Deployable:  deployable,
+			Tree:        tree,
+		}),
 	}, nil
 }
 

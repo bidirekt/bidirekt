@@ -70,7 +70,7 @@ func (this *IntegrationSuite) showCheckApiRead(path string) (status int, body st
 	return status, showCheckApiTimes.ReplaceAllString(body, `"<time>"`)
 }
 
-func (this *IntegrationSuite) TestShowCheckApi_AnswersABlockedCheckWithItsStoredResults() {
+func (this *IntegrationSuite) TestShowCheckApi_AnswersABlockedCheckWithItsReport() {
 	this.showCheckApiSeed()
 
 	status, body := this.showCheckApiRead("/api/show-check?id=1")
@@ -89,10 +89,14 @@ func (this *IntegrationSuite) TestShowCheckApi_AnswersABlockedCheckWithItsStored
       "name": "production"
     },
     "deployable": false,
+    "label": "Blocked",
     "createdAt": "<time>"
   },
+  "verdict": [{"name": "petstore_api"}, {"plain": " 2.0.0 cannot be deployed to "}, {"name": "production"}],
+  "compared": [],
   "report": {
     "stored": true,
+    "notStored": [],
     "breaks": 1,
     "counterparts": [
       {
@@ -102,26 +106,36 @@ func (this *IntegrationSuite) TestShowCheckApi_AnswersABlockedCheckWithItsStored
         "version": "1.0.0",
         "registered": true,
         "deployable": false,
+        "label": "1 break",
         "breaks": 1
       }
     ]
   },
   "results": {
     "petstore_web": {
-      "endpoints": {
-        "/pets/*": {
-          "get": {
-            "200": [
-              {
-                "role": "provider",
-                "reason": "provider_resource_removed_but_still_consumed"
-              }
-            ]
-          }
-        }
-      },
       "deployable": false,
-      "participantVersion": "1.0.0"
+      "participantVersion": "1.0.0",
+      "header": [{"name": "petstore_web"}, {"plain": " (1.0.0, deployed)"}],
+      "resources": [
+        {
+          "resource": {"protocol": "rest", "method": "GET", "path": "/pets/*"},
+          "title": [{"code": "GET /pets/*"}],
+          "lines": [
+            {
+              "text": [{"name": "petstore_api"}, {"plain": " removed "}, {"code": "GET /pets/*"}, {"plain": ", but "}, {"name": "petstore_web"}, {"plain": " still calls it"}],
+              "causes": [],
+              "fixes": [
+                {"participant": "petstore_api", "beingDeployed": true, "action": "keep it until petstore_web stops calling it"},
+                {"participant": "petstore_web", "beingDeployed": false, "action": "stop calling it"}
+              ],
+              "graph": null,
+              "breaks": [{"reason": "provider_resource_removed_but_still_consumed", "role": "provider"}]
+            }
+          ],
+          "interactions": []
+        }
+      ],
+      "fields": []
     }
   }
 }`, body)
@@ -146,10 +160,14 @@ func (this *IntegrationSuite) TestShowCheckApi_AnswersADeployableCheck() {
       "name": "staging"
     },
     "deployable": true,
+    "label": "Can deploy",
     "createdAt": "<time>"
   },
+  "verdict": [{"name": "petstore_api"}, {"plain": " 2.0.0 can be deployed to "}, {"name": "staging"}],
+  "compared": [{"plain": "nothing deployed in "}, {"name": "staging"}, {"plain": " to compare with"}],
   "report": {
     "stored": true,
+    "notStored": [],
     "breaks": 0,
     "counterparts": []
   },

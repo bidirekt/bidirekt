@@ -87,7 +87,7 @@ func (this *IntegrationSuite) TestListActivityChanges_TheApiAnswersEachKind() {
 
 	_, body := this.activityChangesRead("?type=changes")
 
-	rest := `"version": "", "publicationId": null, "deployable": false, "rolledBack": false, "breaking": {"breaks": [], "needsDeployed": []}`
+	rest := `"version": "", "publicationId": null, "deployable": false, "rolledBack": false, "breaking": {"breaks": [], "needsDeployed": [], "text": []}`
 	this.JSONEq(`{
 		"message": "activity listed",
 		"type": "changes",

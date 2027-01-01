@@ -6,30 +6,6 @@ import (
 	"net/http"
 )
 
-type breakJSON struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-// endpoints nest as endpoint -> method -> interaction ("request" or a status code) -> breaks
-type endpointsJSON map[string]map[string]map[string][]breakJSON
-
-type resultJSON struct {
-	Deployable         bool          `json:"deployable"`
-	ParticipantVersion *string       `json:"participantVersion"`
-	Endpoints          endpointsJSON `json:"endpoints"`
-}
-
-type canIDeployResponse struct {
-	Message     string                `json:"message"`
-	Participant string                `json:"participant"`
-	Version     string                `json:"version"`
-	Environment string                `json:"environment"`
-	Deployable  bool                  `json:"deployable"`
-	Results     map[string]resultJSON `json:"results"`
-}
-
 type verdictBreakJSON struct {
 	Rest    verdictLocationJSON `json:"rest"`
 	Reason  string              `json:"reason"`
@@ -145,7 +121,7 @@ func (this *IntegrationSuite) TestCanIDeploy_HappyPath() {
 	status, body := this.post("/api/can-i-deploy", `{"participant":"front","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var v1Got canIDeployResponse
+	var v1Got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &v1Got))
 	this.True(v1Got.Deployable)
 	this.Equal("front", v1Got.Participant)
@@ -158,7 +134,7 @@ func (this *IntegrationSuite) TestCanIDeploy_HappyPath() {
 	this.Require().NotNil(v1Api.ParticipantVersion)
 	this.Equal("v1", *v1Api.ParticipantVersion)
 	this.NotContains(body, `"endpoints"`)
-	this.Nil(v1Api.Endpoints)
+	this.Empty(v1Api.Breaks)
 
 	this.Equal(1, this.countRows("compatibility_checks"))
 	this.Equal(1, this.countRows("compatibility_check_results"))
@@ -186,7 +162,7 @@ func (this *IntegrationSuite) TestCanIDeploy_HappyPath() {
 	status, body = this.post("/api/can-i-deploy", `{"participant":"front","version":"v2","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got canIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 	this.False(got.Deployable)
 	this.Equal("front", got.Participant)
@@ -203,10 +179,9 @@ func (this *IntegrationSuite) TestCanIDeploy_HappyPath() {
 	this.Require().NotNil(api.ParticipantVersion)
 	this.Equal("v1", *api.ParticipantVersion)
 
-	this.Require().Len(api.Endpoints, 1)
-	this.Require().Len(api.Endpoints["/things"], 1)
-	this.Require().Len(api.Endpoints["/things"]["get"], 1)
-	breaks := api.Endpoints["/things"]["get"]["200"]
+	this.Require().Len(api.Breaks, 1)
+	this.Require().Len(api.Breaks["GET /things"], 1)
+	breaks := api.Breaks["GET /things"]["response 200"]
 	this.Require().Len(breaks, 2)
 
 	byReason := breaksByReason(breaks)
@@ -303,7 +278,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ProviderCheckedAgainstDeployedConsu
 	status, body := this.post("/api/can-i-deploy", `{"participant":"api","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got canIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 	this.False(got.Deployable)
 	this.Equal("api", got.Participant)
@@ -315,7 +290,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ProviderCheckedAgainstDeployedConsu
 	this.Require().NotNil(front.ParticipantVersion)
 	this.Equal("v1", *front.ParticipantVersion)
 
-	breaks := front.Endpoints["/things"]["get"]["200"]
+	breaks := front.Breaks["GET /things"]["response 200"]
 	this.Require().Len(breaks, 1)
 
 	b := breaks[0]
@@ -363,7 +338,7 @@ func (this *IntegrationSuite) TestCanIDeploy_RecordsOneRowPerDependency() {
 		`{"participant":"app","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got canIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 	this.False(got.Deployable)
 	this.Equal("app", got.Participant)
@@ -377,7 +352,7 @@ func (this *IntegrationSuite) TestCanIDeploy_RecordsOneRowPerDependency() {
 		this.Require().Truef(ok, "missing result for %s", provider)
 		this.False(result.Deployable)
 		this.Nil(result.ParticipantVersion)
-		breaks := result.Endpoints["/"+provider]["get"]["200"]
+		breaks := result.Breaks["GET /"+provider]["response 200"]
 		this.Require().Lenf(breaks, 1, "missing break for %s", provider)
 		b := breaks[0]
 		this.Equal("provider_resource_not_deployed_in_environment", b.Reason)
@@ -481,7 +456,7 @@ func (this *IntegrationSuite) TestCanIDeploy_TwoDeployableOneBreaking() {
 	status, body := this.post("/api/can-i-deploy", `{"participant":"app","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got canIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 	this.False(got.Deployable)
 	this.Equal("app", got.Participant)
@@ -493,14 +468,14 @@ func (this *IntegrationSuite) TestCanIDeploy_TwoDeployableOneBreaking() {
 		this.Truef(result.Deployable, "expected %s to be deployable", provider)
 		this.Require().NotNil(result.ParticipantVersion)
 		this.Equal("v1", *result.ParticipantVersion)
-		this.Nilf(result.Endpoints, "expected %s to leave endpoints out", provider)
+		this.Emptyf(result.Breaks, "expected %s to have no breaks", provider)
 	}
 
 	catalog := got.Results["catalog"]
 	this.False(catalog.Deployable)
 	this.Require().NotNil(catalog.ParticipantVersion)
 	this.Equal("v1", *catalog.ParticipantVersion)
-	breaks := catalog.Endpoints["/catalog"]["get"]["200"]
+	breaks := catalog.Breaks["GET /catalog"]["response 200"]
 	this.Require().Len(breaks, 1)
 	b := breaks[0]
 	this.Equal("property_type_mismatch", b.Reason)
@@ -587,7 +562,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ProviderExistsButNotDeployedInTarge
 	status, body := this.post("/api/can-i-deploy", `{"participant":"front","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got canIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 
 	this.False(got.Deployable)
@@ -598,7 +573,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ProviderExistsButNotDeployedInTarge
 	api := got.Results["api"]
 	this.False(api.Deployable)
 	this.Nil(api.ParticipantVersion)
-	breaks := api.Endpoints["/things"]["get"]["200"]
+	breaks := api.Breaks["GET /things"]["response 200"]
 	this.Require().Len(breaks, 1)
 
 	b := breaks[0]
@@ -858,12 +833,12 @@ func (this *IntegrationSuite) TestCanIDeploy_ConsumerAndProviderSameContract() {
 		status, body := this.post("/api/can-i-deploy",
 			`{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`)
 		this.Require().Equalf(http.StatusOK, status, "can-i-deploy %s %s", participant, version)
-		var deployGot canIDeployResponse
+		var deployGot checkAnswer
 		this.Require().NoErrorf(json.Unmarshal([]byte(body), &deployGot), "can-i-deploy %s %s", participant, version)
 		this.Truef(deployGot.Deployable, "can-i-deploy %s %s", participant, version)
 		for counterpart, result := range deployGot.Results {
 			this.Truef(result.Deployable, "can-i-deploy %s %s vs %s", participant, version, counterpart)
-			this.Emptyf(result.Endpoints, "can-i-deploy %s %s vs %s", participant, version, counterpart)
+			this.Emptyf(result.Breaks, "can-i-deploy %s %s vs %s", participant, version, counterpart)
 		}
 		mustPost("/api/deployments",
 			`{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`)
@@ -891,7 +866,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ConsumerAndProviderSameContract() {
 	// empty versions render as JSON null, never empty strings
 	this.NotContains(body, `"participantVersion":""`)
 
-	var got canIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 	this.False(got.Deployable)
 	this.Equal("pets", got.Participant)
@@ -907,15 +882,15 @@ func (this *IntegrationSuite) TestCanIDeploy_ConsumerAndProviderSameContract() {
 	this.False(appResult.Deployable)
 	this.Require().NotNil(appResult.ParticipantVersion)
 	this.Equal("v1", *appResult.ParticipantVersion)
-	this.Require().Len(appResult.Endpoints, 2)
+	this.Require().Len(appResult.Breaks, 2)
 
-	requestBreaks := appResult.Endpoints["/pets"]["post"]["request"]
+	requestBreaks := appResult.Breaks["POST /pets"]["request"]
 	this.Require().Len(requestBreaks, 1)
 	this.Equal("property_missing_in_consumer", requestBreaks[0].Reason)
 	this.Equal("provider", requestBreaks[0].Role)
 	this.Equal(map[string]string{"property": "$.breed", "providerField": "CreatePetRequest.breed", "consumerName": "app", "providerName": "pets", "propertyType": "string"}, requestBreaks[0].Details)
 
-	responseBreaks := appResult.Endpoints["/pets/*"]["get"]["200"]
+	responseBreaks := appResult.Breaks["GET /pets/*"]["response 200"]
 	this.Require().Len(responseBreaks, 1)
 	this.Equal("property_missing_in_provider", responseBreaks[0].Reason)
 	this.Equal("provider", responseBreaks[0].Role)
@@ -927,7 +902,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ConsumerAndProviderSameContract() {
 	this.Require().NotNil(usersResult.ParticipantVersion)
 	this.Equal("v1", *usersResult.ParticipantVersion)
 
-	consumerBreaks := usersResult.Endpoints["/users/*"]["get"]["200"]
+	consumerBreaks := usersResult.Breaks["GET /users/*"]["response 200"]
 	this.Require().Len(consumerBreaks, 1)
 	this.Equal("property_type_mismatch", consumerBreaks[0].Reason)
 	this.Equal("consumer", consumerBreaks[0].Role)
@@ -1032,7 +1007,7 @@ func (this *IntegrationSuite) TestCanIDeploy_MissingArrayReportsOnlyItselfAndOnl
 	status, body := this.post("/api/can-i-deploy", `{"participant":"front","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got canIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 	this.False(got.Deployable)
 
@@ -1040,7 +1015,7 @@ func (this *IntegrationSuite) TestCanIDeploy_MissingArrayReportsOnlyItselfAndOnl
 		Reason:  "property_missing_in_provider",
 		Role:    "consumer",
 		Details: map[string]string{"property": "$.list", "consumerField": "Thing.list", "consumerName": "front", "providerName": "api", "propertyType": "array<object>"},
-	}}, got.Results["api"].Endpoints["/things"]["get"]["200"])
+	}}, got.Results["api"].Breaks["GET /things"]["response 200"])
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_ProviderExistsButDeployedNowhere() {
@@ -1059,7 +1034,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ProviderExistsButDeployedNowhere() 
 	status, body := this.post("/api/can-i-deploy", `{"participant":"front","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got canIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 
 	this.False(got.Deployable)
@@ -1070,7 +1045,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ProviderExistsButDeployedNowhere() 
 	api := got.Results["api"]
 	this.False(api.Deployable)
 	this.Nil(api.ParticipantVersion)
-	breaks := api.Endpoints["/things"]["get"]["200"]
+	breaks := api.Breaks["GET /things"]["response 200"]
 	this.Require().Len(breaks, 1)
 
 	b := breaks[0]
@@ -1105,14 +1080,14 @@ func (this *IntegrationSuite) TestCanIDeploy_ChecksProviderAtItsDeployedVersion(
 	status, body := this.post("/api/can-i-deploy", `{"participant":"front","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got canIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 
 	this.True(got.Deployable)
 	this.Require().Len(got.Results, 1)
 	api := got.Results["api"]
 	this.True(api.Deployable)
-	this.Empty(api.Endpoints)
+	this.Empty(api.Breaks)
 	// the version compared against is the one reported
 	this.Require().NotNil(api.ParticipantVersion)
 	this.Equal("v1", *api.ParticipantVersion)
@@ -1137,14 +1112,14 @@ func (this *IntegrationSuite) TestCanIDeploy_ChecksConsumerAtItsDeployedVersion(
 	status, body := this.post("/api/can-i-deploy", `{"participant":"api","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got canIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 
 	this.True(got.Deployable)
 	this.Require().Len(got.Results, 1)
 	front := got.Results["front"]
 	this.True(front.Deployable)
-	this.Empty(front.Endpoints)
+	this.Empty(front.Breaks)
 	this.Require().NotNil(front.ParticipantVersion)
 	this.Equal("v1", *front.ParticipantVersion)
 }
@@ -1200,7 +1175,7 @@ func (this *IntegrationSuite) TestCanIDeploy_RemovedProviderPropertyIsNotChecked
 	status, body := this.post("/api/can-i-deploy", `{"participant":"front","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got canIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 
 	// $.coupon was removed in api v2, so it is no longer part of the provider resource
@@ -1208,7 +1183,7 @@ func (this *IntegrationSuite) TestCanIDeploy_RemovedProviderPropertyIsNotChecked
 	this.Require().Len(got.Results, 1)
 	api := got.Results["api"]
 	this.True(api.Deployable)
-	this.Empty(api.Endpoints)
+	this.Empty(api.Breaks)
 	this.NotContains(body, "$.coupon")
 }
 
@@ -1254,7 +1229,7 @@ func (this *IntegrationSuite) TestCanIDeploy_RemovedConsumerPropertyIsNotChecked
 	status, body := this.post("/api/can-i-deploy", `{"participant":"api","version":"v1","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
 
-	var got canIDeployResponse
+	var got checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &got))
 
 	// $.legacy was removed in front v2, so the deployed consumer no longer requires it
@@ -1262,7 +1237,7 @@ func (this *IntegrationSuite) TestCanIDeploy_RemovedConsumerPropertyIsNotChecked
 	this.Require().Len(got.Results, 1)
 	front := got.Results["front"]
 	this.True(front.Deployable)
-	this.Empty(front.Endpoints)
+	this.Empty(front.Breaks)
 	this.NotContains(body, "$.legacy")
 }
 

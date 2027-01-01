@@ -101,10 +101,12 @@ func (this *IntegrationSuite) TestListParticipantChecksApi_AnswersWhatThePageSho
         "name": "staging"
       },
       "deployable": true,
+      "label": "Can deploy",
       "createdAt": "<time>",
       "breaking": {
         "breaks": [],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": []
       }
     },
     {
@@ -116,12 +118,14 @@ func (this *IntegrationSuite) TestListParticipantChecksApi_AnswersWhatThePageSho
         "name": "production"
       },
       "deployable": false,
+      "label": "Blocked",
       "createdAt": "<time>",
       "breaking": {
         "breaks": [
           "petstore_web"
         ],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": [{"plain": "breaks "}, {"name": "petstore_web"}]
       }
     }
   ],
@@ -162,12 +166,14 @@ func (this *IntegrationSuite) TestListParticipantChecksApi_BlockedListsOnlyBlock
         "name": "production"
       },
       "deployable": false,
+      "label": "Blocked",
       "createdAt": "<time>",
       "breaking": {
         "breaks": [
           "petstore_web"
         ],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": [{"plain": "breaks "}, {"name": "petstore_web"}]
       }
     }
   ],

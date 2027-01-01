@@ -5,19 +5,6 @@ import (
 	"net/http"
 )
 
-type unionFieldsLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type unionFieldsResponse struct {
-	Deployable bool `json:"deployable"`
-	Results    map[string]struct {
-		Endpoints map[string]map[string]map[string][]unionFieldsLeaf `json:"endpoints"`
-	} `json:"results"`
-}
-
 const unionFieldsProvider = `contract: bidirekt
 provides:
   rest:
@@ -81,7 +68,7 @@ func (this *IntegrationSuite) mustPostForUnionFields(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) canIDeployForUnionFields(consumer string) unionFieldsResponse {
+func (this *IntegrationSuite) canIDeployForUnionFields(consumer string) checkAnswer {
 	this.mustPostForUnionFields("/api/environments", `{"environment":"production"}`)
 	this.mustPostForUnionFields("/api/participants", `{"participant":"pets_api"}`)
 	this.mustPostForUnionFields("/api/participants", `{"participant":"pets_web"}`)
@@ -92,7 +79,7 @@ func (this *IntegrationSuite) canIDeployForUnionFields(consumer string) unionFie
 	status, body := this.post("/api/can-i-deploy", `{"participant":"pets_web","version":"1.0.0","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy: %s", body)
 
-	var parsed unionFieldsResponse
+	var parsed checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &parsed))
 
 	return parsed
@@ -102,15 +89,15 @@ func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingAUnionThatDeclaresF
 	got := this.canIDeployForUnionFields(unionFieldsConsumerReadingTheFields)
 
 	this.True(got.Deployable)
-	this.Empty(got.Results["pets_api"].Endpoints)
+	this.Empty(got.Results["pets_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingAFieldTheUnionDoesNotDeclare_Breaks() {
 	got := this.canIDeployForUnionFields(unionFieldsConsumerReadingAnUndeclaredField)
 
 	this.False(got.Deployable)
-	this.Equal(map[string]map[string]map[string][]unionFieldsLeaf{
-		"/pets/*": {"get": {"200": {
+	this.Equal(breaksByPlace{
+		"GET /pets/*": {"response 200": {
 			{Reason: "property_missing_in_provider", Role: "consumer", Details: map[string]string{
 				"property":      "$.barks",
 				"consumerField": "Pet.barks",
@@ -118,6 +105,6 @@ func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingAFieldTheUnionDoesN
 				"providerName":  "pets_api",
 				"propertyType":  "boolean",
 			}},
-		}}},
-	}, got.Results["pets_api"].Endpoints)
+		}},
+	}, got.Results["pets_api"].Breaks)
 }

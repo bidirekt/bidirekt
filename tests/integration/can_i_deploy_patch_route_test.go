@@ -111,23 +111,16 @@ func (this *IntegrationSuite) TestPatchRoute_PublishesOnBothSidesAndCanIDeployRe
 			"pets_api": {
 				"deployable": false,
 				"participantVersion": "1.0.0",
-				"endpoints": {
-					"/pets/*": {
-						"patch": {
-							"request": [{
+				"breaks": {"PATCH /pets/*": {"request": [{
 								"reason": "property_missing_in_consumer",
 								"role": "consumer",
 								"details": {"property": "$.name", "providerField": "PetChanges.name", "consumerName": "pets_web", "providerName": "pets_api", "propertyType": "string"}
-							}],
-							"200": [{
+							}], "response 200": [{
 								"reason": "property_missing_in_provider",
 								"role": "consumer",
 								"details": {"property": "$.photoUrl", "consumerField": "Pet.photoUrl", "consumerName": "pets_web", "providerName": "pets_api", "propertyType": "string"}
-							}]
-						}
-					}
-				}
+							}]}}
 			}
 		}
-	}`, body)
+	}`, breaksJSON(this.readCheckAnswer(body)))
 }

@@ -6,22 +6,6 @@ import (
 	"strings"
 )
 
-type mapLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type mapResult struct {
-	Deployable bool                                       `json:"deployable"`
-	Endpoints  map[string]map[string]map[string][]mapLeaf `json:"endpoints"`
-}
-
-type mapResponse struct {
-	Deployable bool                 `json:"deployable"`
-	Results    map[string]mapResult `json:"results"`
-}
-
 const mapCatalogAPIContract = `contract: bidirekt
 provides:
   rest:
@@ -82,12 +66,12 @@ func (this *IntegrationSuite) mustPostForMap(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) canIDeployForMap(participant, version string) mapResponse {
+func (this *IntegrationSuite) canIDeployForMap(participant, version string) checkAnswer {
 	status, body := this.post("/api/can-i-deploy",
 		`{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy %s %s: %s", participant, version, body)
 
-	var parsed mapResponse
+	var parsed checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &parsed))
 
 	return parsed
@@ -105,19 +89,19 @@ func (this *IntegrationSuite) deployMapCatalog() {
 	this.mustPostForMap("/api/deployments", `{"participant":"catalog_spa","version":"1.0.0","environment":"production"}`)
 }
 
-func (this *IntegrationSuite) providerBreaksOfMapCatalog(version, pricesShape string) map[string]map[string]map[string][]mapLeaf {
+func (this *IntegrationSuite) providerBreaksOfMapCatalog(version, pricesShape string) breaksByPlace {
 	this.mustPostForMap("/api/contracts", this.publishBody("catalog_api", version,
 		contractFragment{"api.yaml", mapCatalogAPI(pricesShape)}))
 
 	got := this.canIDeployForMap("catalog_api", version)
 	this.False(got.Deployable)
 
-	return got.Results["catalog_spa"].Endpoints
+	return got.Results["catalog_spa"].Breaks
 }
 
-func mapCatalogBreak(property, consumerField, providerField, consumerType, providerType string) map[string]map[string]map[string][]mapLeaf {
-	return map[string]map[string]map[string][]mapLeaf{
-		"/api/catalog": {"get": {"200": {{
+func mapCatalogBreak(property, consumerField, providerField, consumerType, providerType string) breaksByPlace {
+	return breaksByPlace{
+		"GET /api/catalog": {"response 200": {{
 			Reason: "property_type_mismatch",
 			Role:   "provider",
 			Details: map[string]string{
@@ -129,7 +113,7 @@ func mapCatalogBreak(property, consumerField, providerField, consumerType, provi
 				"consumerPropertyType": consumerType,
 				"providerPropertyType": providerType,
 			},
-		}}}},
+		}}},
 	}
 }
 
@@ -138,11 +122,11 @@ func (this *IntegrationSuite) TestCanIDeploy_MapReadAgainstAMap_IsDeployable() {
 
 	fromTheConsumer := this.canIDeployForMap("catalog_spa", "1.0.0")
 	this.True(fromTheConsumer.Deployable)
-	this.Empty(fromTheConsumer.Results["catalog_api"].Endpoints)
+	this.Empty(fromTheConsumer.Results["catalog_api"].Breaks)
 
 	fromTheProvider := this.canIDeployForMap("catalog_api", "1.0.0")
 	this.True(fromTheProvider.Deployable)
-	this.Empty(fromTheProvider.Results["catalog_spa"].Endpoints)
+	this.Empty(fromTheProvider.Results["catalog_spa"].Breaks)
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_MapValuesOfAnotherType_BreakOnTheValues() {

@@ -6,20 +6,6 @@ import (
 	"net/http"
 )
 
-type counterpartVersionResult struct {
-	ParticipantVersion *string                                                   `json:"participantVersion"`
-	Endpoints          map[string]map[string]map[string][]counterpartVersionLeaf `json:"endpoints"`
-}
-
-type counterpartVersionLeaf struct {
-	Reason  string            `json:"reason"`
-	Details map[string]string `json:"details"`
-}
-
-type counterpartVersionResponse struct {
-	Results map[string]counterpartVersionResult `json:"results"`
-}
-
 type counterpartVersionRow struct {
 	ParticipantID *int64
 	Version       *string
@@ -76,12 +62,12 @@ func (this *IntegrationSuite) deployForCounterpartVersion(participant, version, 
 		`{"participant":"`+participant+`","version":"`+version+`","environment":"`+environment+`"}`)
 }
 
-func (this *IntegrationSuite) checkFrontForCounterpartVersion(content string) map[string]counterpartVersionResult {
-	parse := func(path, body string) counterpartVersionResult {
+func (this *IntegrationSuite) checkFrontForCounterpartVersion(content string) checkResults {
+	parse := func(path, body string) *counterpartBreaks {
 		status, response := this.post(path, body)
 		this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 
-		var parsed counterpartVersionResponse
+		var parsed checkAnswer
 		this.Require().NoError(json.Unmarshal([]byte(response), &parsed))
 
 		return parsed.Results["orders"]
@@ -94,7 +80,7 @@ func (this *IntegrationSuite) checkFrontForCounterpartVersion(content string) ma
 	}{"front", "production", []contractFragment{{"api.yaml", content}}})
 	this.Require().NoError(err)
 
-	return map[string]counterpartVersionResult{
+	return checkResults{
 		"can-i-deploy": parse("/api/can-i-deploy", `{"participant":"front","version":"v1","environment":"production"}`),
 		"validate":     parse("/api/contracts/validate", string(validateBody)),
 	}
@@ -118,7 +104,7 @@ func (this *IntegrationSuite) ordersIDForCounterpartVersion() int64 {
 	return id
 }
 
-func (this *IntegrationSuite) assertDeployedOrdersVersionKeptForCounterpartVersion(consumer, reason, endpoint string) {
+func (this *IntegrationSuite) assertDeployedOrdersVersionKeptForCounterpartVersion(consumer, reason, resource, interaction string) {
 	this.setupForCounterpartVersion()
 	this.publishForCounterpartVersion("orders", "v1", counterpartVersionProviderYAML)
 	this.deployForCounterpartVersion("orders", "v1", "production")
@@ -126,8 +112,8 @@ func (this *IntegrationSuite) assertDeployedOrdersVersionKeptForCounterpartVersi
 	this.publishForCounterpartVersion("front", "v1", consumer)
 
 	for name, result := range this.checkFrontForCounterpartVersion(consumer) {
-		this.Require().Lenf(result.Endpoints[endpoint]["get"]["200"], 1, name)
-		this.Equalf(reason, result.Endpoints[endpoint]["get"]["200"][0].Reason, name)
+		this.Require().Lenf(result.Breaks[resource][interaction], 1, name)
+		this.Equalf(reason, result.Breaks[resource][interaction][0].Reason, name)
 		this.Require().NotNilf(result.ParticipantVersion, name)
 		this.Equalf("v1", *result.ParticipantVersion, name)
 	}
@@ -141,17 +127,17 @@ func (this *IntegrationSuite) assertDeployedOrdersVersionKeptForCounterpartVersi
 
 func (this *IntegrationSuite) TestCounterpartVersion_DeployedProviderWithoutTheEndpointKeepsItsVersion() {
 	this.assertDeployedOrdersVersionKeptForCounterpartVersion(
-		counterpartVersionMissingEndpointYAML, "provider_resource_not_found", "/pets")
+		counterpartVersionMissingEndpointYAML, "provider_resource_not_found", "GET /pets", "response 200")
 }
 
 func (this *IntegrationSuite) TestCounterpartVersion_DeployedProviderWithoutTheStatusKeepsItsVersion() {
 	this.assertDeployedOrdersVersionKeptForCounterpartVersion(
-		counterpartVersionMissingStatusYAML, "provider_resource_interaction_not_found", "/orders")
+		counterpartVersionMissingStatusYAML, "provider_resource_interaction_not_found", "GET /orders", "response 200")
 }
 
 func (this *IntegrationSuite) assertOrdersNotDeployedForCounterpartVersion(participantID *int64) {
 	for name, result := range this.checkFrontForCounterpartVersion(counterpartVersionMissingEndpointYAML) {
-		leaves := result.Endpoints["/pets"]["get"]["200"]
+		leaves := result.Breaks["GET /pets"]["response 200"]
 		this.Require().Lenf(leaves, 1, name)
 		this.Equalf("provider_resource_not_deployed_in_environment", leaves[0].Reason, name)
 		this.Nilf(leaves[0].Details, name)

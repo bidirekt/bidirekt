@@ -12,26 +12,6 @@ const (
 	validateReaderPassword = "validate-reader-correct-horse"
 )
 
-type validateBreakJSON struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type validateResultJSON struct {
-	Deployable         bool                                                 `json:"deployable"`
-	ParticipantVersion *string                                              `json:"participantVersion"`
-	Endpoints          map[string]map[string]map[string][]validateBreakJSON `json:"endpoints"`
-}
-
-type validateResponseJSON struct {
-	Message     string                        `json:"message"`
-	Participant string                        `json:"participant"`
-	Environment string                        `json:"environment"`
-	Deployable  bool                          `json:"deployable"`
-	Results     map[string]validateResultJSON `json:"results"`
-}
-
 type validateFile struct {
 	Source  string `json:"source"`
 	Content string `json:"content"`
@@ -325,11 +305,11 @@ func (this *IntegrationSuite) validateSyntaxBody(files ...validateFile) string {
 	return string(body)
 }
 
-func (this *IntegrationSuite) validateOK(participant string, files ...validateFile) (validateResponseJSON, string) {
+func (this *IntegrationSuite) validateOK(participant string, files ...validateFile) (checkAnswer, string) {
 	status, body := this.post("/api/contracts/validate", this.validateBody(participant, "production", files...))
 	this.Require().Equalf(http.StatusOK, status, "validate %s: %s", participant, body)
 
-	var response validateResponseJSON
+	var response checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &response))
 	this.Equal("contract validated successfully", response.Message)
 	this.Equal(participant, response.Participant)
@@ -611,7 +591,7 @@ func (this *IntegrationSuite) TestValidateContract_Compatible() {
 	this.Require().Len(response.Results, 1)
 	catalog := response.Results["catalog"]
 	this.True(catalog.Deployable)
-	this.Empty(catalog.Endpoints)
+	this.Empty(catalog.Breaks)
 	this.Require().NotNil(catalog.ParticipantVersion)
 	this.Equal("v1", *catalog.ParticipantVersion)
 }
@@ -627,7 +607,7 @@ func (this *IntegrationSuite) TestValidateContract_IncompatibleWithDeployedProvi
 	catalog := response.Results["catalog"]
 	this.False(catalog.Deployable)
 
-	breaks := catalog.Endpoints["/items"]["get"]["200"]
+	breaks := catalog.Breaks["GET /items"]["response 200"]
 	this.Require().Len(breaks, 1)
 	this.Equal("property_type_mismatch", breaks[0].Reason)
 }
@@ -638,7 +618,7 @@ func (this *IntegrationSuite) TestValidateContract_ConsumerOfNeverPublishedProvi
 	response, _ := this.validateOK("web", validateFile{"api.yaml", validateWebItemsYAML})
 
 	this.False(response.Deployable)
-	breaks := response.Results["catalog"].Endpoints["/items"]["get"]["200"]
+	breaks := response.Results["catalog"].Breaks["GET /items"]["response 200"]
 	this.Require().Len(breaks, 1)
 	this.Equal("provider_resource_not_deployed_in_environment", breaks[0].Reason)
 	this.Nil(breaks[0].Details)
@@ -652,7 +632,7 @@ func (this *IntegrationSuite) TestValidateContract_ConsumerOfProviderNotDeployed
 	response, _ := this.validateOK("web", validateFile{"api.yaml", validateWebItemsYAML})
 
 	this.False(response.Deployable)
-	breaks := response.Results["catalog"].Endpoints["/items"]["get"]["200"]
+	breaks := response.Results["catalog"].Breaks["GET /items"]["response 200"]
 	this.Require().Len(breaks, 1)
 	this.Equal("provider_resource_not_deployed_in_environment", breaks[0].Reason)
 }
@@ -682,7 +662,7 @@ func (this *IntegrationSuite) TestValidateContract_WithoutConsumesInEnvironmentW
 
 	this.True(response.Deployable)
 	this.Empty(response.Results)
-	this.JSONEq(`{"message":"contract validated successfully","participant":"catalog","environment":"production","deployable":true,"results":{}}`, body)
+	this.JSONEq(`{"message":"contract validated successfully","participant":"catalog","environment":"production","deployable":true,"results":{}}`, breaksJSON(this.readCheckAnswer(body)))
 }
 
 func (this *IntegrationSuite) TestValidateContract_StoresNothing() {
@@ -719,7 +699,7 @@ func (this *IntegrationSuite) TestValidateContract_IgnoresStoredPairVerdicts() {
 	response, _ := this.validateOK("web", validateFile{"api.yaml", validateWebItemsYAML})
 
 	this.True(response.Deployable)
-	this.Empty(response.Results["catalog"].Endpoints)
+	this.Empty(response.Results["catalog"].Breaks)
 	this.Equal(1, this.countRows("compatibility_verdicts"))
 }
 
@@ -737,8 +717,8 @@ func (this *IntegrationSuite) TestValidateContract_RemovedResourceStillConsumedB
 	this.Require().NotNil(web.ParticipantVersion)
 	this.Equal("v1", *web.ParticipantVersion)
 
-	this.Require().Len(web.Endpoints, 1)
-	breaks := web.Endpoints["/items"]["get"]["200"]
+	this.Require().Len(web.Breaks, 1)
+	breaks := web.Breaks["GET /items"][wholeResource]
 	this.Require().Len(breaks, 1)
 	this.Equal("provider_resource_removed_but_still_consumed", breaks[0].Reason)
 }
@@ -789,7 +769,7 @@ func (this *IntegrationSuite) TestValidateContract_RemovalIsMeasuredFromTheDeplo
 	response, _ := this.validateOK("catalog", validateFile{"api.yaml", validateCatalogStockYAML})
 
 	this.False(response.Deployable)
-	breaks := response.Results["web"].Endpoints["/items"]["get"]["200"]
+	breaks := response.Results["web"].Breaks["GET /items"][wholeResource]
 	this.Require().Len(breaks, 1)
 	this.Equal("provider_resource_removed_but_still_consumed", breaks[0].Reason)
 }

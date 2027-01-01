@@ -501,5 +501,5 @@ func (this *IntegrationSuite) TestCanIDeploy_AGraphQLProviderWithoutConsumers_Is
 		"environment": "production",
 		"deployable": true,
 		"results": {}
-	}`, body)
+	}`, breaksJSON(this.readCheckAnswer(body)))
 }

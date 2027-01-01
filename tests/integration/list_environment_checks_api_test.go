@@ -97,12 +97,14 @@ func (this *IntegrationSuite) TestListEnvironmentChecksApi_AnswersWhatThePageSho
       "version": "2.0.0",
       "publicationId": 2,
       "deployable": false,
+      "label": "Blocked",
       "createdAt": "<time>",
       "breaking": {
         "breaks": [
           "petstore_web"
         ],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": [{"plain": "breaks "}, {"name": "petstore_web"}]
       }
     }
   ],
@@ -139,12 +141,14 @@ func (this *IntegrationSuite) TestListEnvironmentChecksApi_FiltersByTabAndName()
       "version": "2.0.0",
       "publicationId": 2,
       "deployable": false,
+      "label": "Blocked",
       "createdAt": "<time>",
       "breaking": {
         "breaks": [
           "petstore_web"
         ],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": [{"plain": "breaks "}, {"name": "petstore_web"}]
       }
     }
   ],

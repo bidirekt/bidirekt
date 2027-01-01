@@ -322,6 +322,7 @@ type RowBody struct {
 type CellBody struct {
 	Environment    EnvironmentBody          `json:"environment"`
 	State          string                   `json:"state"`
+	Label          string                   `json:"label"`
 	RunningVersion string                   `json:"runningVersion"`
 	DeployedAt     *time.Time               `json:"deployedAt"`
 	LatestCheck    *CheckBody               `json:"latestCheck"`
@@ -348,6 +349,7 @@ type CounterpartBody struct {
 	Version     string                `json:"version"`
 	Registered  bool                  `json:"registered"`
 	Deployable  bool                  `json:"deployable"`
+	Label       string                `json:"label"`
 	Breaks      int                   `json:"breaks"`
 }
 
@@ -387,6 +389,7 @@ func toCellBody(cell model.VersionState, output ShowCompatibilityOutput) CellBod
 	body := CellBody{
 		Environment:    toEnvironmentBody(cell.Environment),
 		State:          pages.CellStateValue(cell.ToCellState()),
+		Label:          breakreport.ToCellLabel(cell.ToCellState()),
 		RunningVersion: cell.RunningVersion,
 		Breaking:       breakreport.ToBreakingBody(model.BlockingCounterparts{}),
 	}
@@ -417,6 +420,7 @@ func toReportBody(report breakreport.StoredReport) *ReportBody {
 			Version:     counterpart.Version,
 			Registered:  counterpart.Registered,
 			Deployable:  counterpart.Deployable,
+			Label:       counterpart.Label,
 			Breaks:      counterpart.Breaks,
 		})
 	}

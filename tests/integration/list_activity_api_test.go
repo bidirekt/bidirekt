@@ -107,10 +107,12 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
       "name": null,
       "newName": null,
       "deployable": true,
+      "label": "Can deploy",
       "rolledBack": false,
       "breaking": {
         "breaks": [],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": []
       }
     },
     {
@@ -128,12 +130,14 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
       "name": null,
       "newName": null,
       "deployable": false,
+      "label": "Blocked",
       "rolledBack": false,
       "breaking": {
         "breaks": [
           "petstore_web"
         ],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": [{"plain": "breaks "}, {"name": "petstore_web"}]
       }
     },
     {
@@ -154,7 +158,8 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
       "rolledBack": false,
       "breaking": {
         "breaks": [],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": []
       }
     },
     {
@@ -175,7 +180,8 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
       "rolledBack": false,
       "breaking": {
         "breaks": [],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": []
       }
     },
     {
@@ -193,7 +199,8 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
       "rolledBack": false,
       "breaking": {
         "breaks": [],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": []
       }
     },
     {
@@ -211,7 +218,8 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
       "rolledBack": false,
       "breaking": {
         "breaks": [],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": []
       }
     },
     {
@@ -229,7 +237,8 @@ func (this *IntegrationSuite) TestListActivityApi_AnswersWhatThePageShowsToARead
       "rolledBack": false,
       "breaking": {
         "breaks": [],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": []
       }
     }
   ],
@@ -279,12 +288,14 @@ func (this *IntegrationSuite) TestListActivityApi_FiltersByTypeAndEnvironment() 
       "name": null,
       "newName": null,
       "deployable": false,
+      "label": "Blocked",
       "rolledBack": false,
       "breaking": {
         "breaks": [
           "petstore_web"
         ],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": [{"plain": "breaks "}, {"name": "petstore_web"}]
       }
     }
   ],

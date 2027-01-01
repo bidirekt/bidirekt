@@ -2,7 +2,6 @@ package integration_test
 
 import (
 	"context"
-	"encoding/json"
 	"io/fs"
 	"net/http"
 
@@ -114,7 +113,7 @@ func (this *IntegrationSuite) mustPostForCheckReport(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) setupForCheckReport() string {
+func (this *IntegrationSuite) setupForCheckReport() {
 	this.mustPostForCheckReport("/api/environments", `{"environment":"production"}`)
 	for _, participant := range []string{"orders", "billing", "front"} {
 		this.mustPostForCheckReport("/api/participants", `{"participant":"`+participant+`"}`)
@@ -136,17 +135,10 @@ func (this *IntegrationSuite) setupForCheckReport() string {
 
 	status, body := this.post("/api/can-i-deploy", `{"participant":"orders","version":"v2","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, body)
-
-	return body
 }
 
-func (this *IntegrationSuite) TestCheckReport_StoresTheResponseResultsAndTheEnvironmentName() {
-	body := this.setupForCheckReport()
-
-	var response struct {
-		Results json.RawMessage `json:"results"`
-	}
-	this.Require().NoError(json.Unmarshal([]byte(body), &response))
+func (this *IntegrationSuite) TestCheckReport_StoresTheCodesOnlyAndTheEnvironmentName() {
+	this.setupForCheckReport()
 
 	_, err := this.Pool.Exec(context.Background(), `UPDATE environments SET name = 'live'`)
 	this.Require().NoError(err)
@@ -155,7 +147,7 @@ func (this *IntegrationSuite) TestCheckReport_StoresTheResponseResultsAndTheEnvi
 	this.Require().NoError(this.Pool.QueryRow(context.Background(),
 		`SELECT report::text, environment_name FROM compatibility_checks`).Scan(&report, &environmentName))
 
-	this.JSONEq(string(response.Results), report)
+	this.Equal(`{"front": {"deployable": true, "participantVersion": "v1"}, "ghost": {"endpoints": {"/ghosts": {"get": {"200": [{"role": "consumer", "reason": "provider_resource_not_deployed_in_environment"}]}}}, "deployable": false, "participantVersion": null}, "orders": {"deployable": true, "participantVersion": "v1"}, "billing": {"deployable": true, "participantVersion": "v1"}}`, report)
 	this.Equal("production", environmentName)
 }
 
