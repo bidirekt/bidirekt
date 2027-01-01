@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/model"
 )
 
@@ -41,11 +42,9 @@ type ShowOverviewPage struct {
 }
 
 type BlockedLine struct {
-	Participant string
-	Version     string
-	Environment string
-	CheckURL    string
-	Breaking    model.BlockingCounterparts
+	Verdict        breakreport.Phrase
+	CheckURL       string
+	BlockedSummary breakreport.Phrase
 }
 
 type FlowCard struct {
@@ -97,11 +96,9 @@ func newShowOverviewPage(output ShowOverviewOutput) ShowOverviewPage {
 	if len(output.Blocked) <= namedBlockedLimit {
 		for _, blocked := range output.Blocked {
 			page.Blocked = append(page.Blocked, BlockedLine{
-				Participant: blocked.Participant,
-				Version:     blocked.Version,
-				Environment: blocked.Environment,
-				CheckURL:    "/checks/" + strconv.FormatInt(blocked.CheckID, 10),
-				Breaking:    blocked.Breaking,
+				Verdict:        breakreport.ToVerdict(blocked.Participant, blocked.Version, blocked.Environment, false),
+				CheckURL:       "/checks/" + strconv.FormatInt(blocked.CheckID, 10),
+				BlockedSummary: breakreport.ToBlockedSummary(blocked.Breaking),
 			})
 		}
 	}

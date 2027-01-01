@@ -118,7 +118,7 @@ func (this *IntegrationSuite) TestShowParticipantOverview_ShowsTheNewestVersionI
 	this.Contains(rows[0], `Deployed</span><span class="mx-why">running <span class="ver">2.0.0</span></span>`)
 	this.Contains(rows[1], `<a class="badge env" href="/environments/`+production+`">production</a>`)
 	this.Contains(rows[1], `<a class="mx-st bad" href="/checks/`+strconv.FormatInt(blockedID, 10)+`">`)
-	this.Contains(rows[1], `Blocked</a><span class="mx-why">needs <span class="name">ghost</span> deployed</span><span class="mx-why">not deployed · checked <time`)
+	this.Contains(rows[1], `Blocked</a><span class="mx-why">needs <b class="name">ghost</b> deployed</span><span class="mx-why">not deployed · checked <time`)
 	this.NotContains(rows[1], `breaks`)
 	this.Contains(rows[2], `<a class="badge env" href="/environments/`+sandbox+`">sandbox</a>`)
 	this.Contains(rows[2], `Not checked yet</span><span class="mx-why">not deployed</span>`)

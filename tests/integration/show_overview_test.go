@@ -130,7 +130,7 @@ func (this *IntegrationSuite) TestShowOverview_ShowsTheHeadlineTheFlowTheChartsA
 	this.Contains(body, `<h1>Overview</h1>`)
 	this.NotContains(body, `class="statstrip"`)
 	this.Contains(body, `<div class="headline bad"><span class="big">1</span><b>newest version can't move on</b>
-  <ul class="stuck"><li><a href="/checks/`+stagingCheck+`"><span class="name">petstore_api</span> <span class="ver">2.0.0</span> can't go to <span class="name">staging</span></a> · breaks <span class="name">petstore_web</span></li><li><a href="/checks/`+productionCheck+`"><span class="name">petstore_api</span> <span class="ver">2.0.0</span> can't go to <span class="name">production</span></a> · breaks <span class="name">petstore_web</span></li></ul></div>`)
+  <ul class="stuck"><li><a href="/checks/`+stagingCheck+`"><b class="name">petstore_api</b> 2.0.0 cannot be deployed to <b class="name">staging</b></a> · breaks <b class="name">petstore_web</b></li><li><a href="/checks/`+productionCheck+`"><b class="name">petstore_api</b> 2.0.0 cannot be deployed to <b class="name">production</b></a> · breaks <b class="name">petstore_web</b></li></ul></div>`)
 	this.NotContains(body, `Open in Compatibility`)
 
 	staging := this.environmentIDForShowOverview("staging")
@@ -197,7 +197,7 @@ func (this *IntegrationSuite) TestShowOverview_FlowShowsWhatIsBlockedOrReadyToEn
 	this.Contains(flow, entry)
 	this.Less(strings.Index(flow, entry), strings.Index(flow, `>dev</a>`))
 	this.Contains(flow, `<span>Into <span class="name">staging</span>: nothing waiting</span>`)
-	this.Contains(body, `<ul class="stuck"><li><a href="/checks/`+devCheck+`"><span class="name">petstore_api</span> <span class="ver">2.0.0</span> can't go to <span class="name">dev</span></a> · breaks <span class="name">petstore_web</span></li></ul>`)
+	this.Contains(body, `<ul class="stuck"><li><a href="/checks/`+devCheck+`"><b class="name">petstore_api</b> 2.0.0 cannot be deployed to <b class="name">dev</b></a> · breaks <b class="name">petstore_web</b></li></ul>`)
 }
 
 func (this *IntegrationSuite) TestShowOverview_MoreThanThreeBlockedKeepsTheCountAndTheLinkToBlocked() {

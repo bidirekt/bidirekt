@@ -152,7 +152,7 @@ func (this *IntegrationSuite) TestListActivity_ShowsEveryPublicationDeploymentAn
 	this.Equal(4, strings.Count(body, `<span class="mx-st dep">`))
 	this.Equal(1, strings.Count(body, `rolled back: this version already ran here before`))
 	this.Contains(body, `Blocked</a></td>`)
-	this.Contains(body, `<td class="muted">needs <span class="name">ghost</span> deployed</td>`)
+	this.Contains(body, `<td class="muted">needs <b class="name">ghost</b> deployed</td>`)
 	this.Contains(body, `Can deploy</a></td>`)
 	this.Contains(body, `Deployed</span></td>`)
 	this.Contains(body, `Published</a></td>`)

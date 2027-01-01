@@ -7,7 +7,8 @@ import (
 	"strconv"
 )
 
-const graphPageGraphLink = `<p><a href="/graphs/petstore_graph">deployed graph: /graphs/petstore_graph</a></p></div></div>`
+const graphPageGraphLink = `</div></div>
+      <p class="brk-graph"><a href="/graphs/petstore_graph">deployed graph: /graphs/petstore_graph</a></p>`
 
 const graphPageLink = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key", "@shareable"])
 `
@@ -96,7 +97,7 @@ func (this *IntegrationSuite) TestShowCheck_AGraphWithoutDeployedSubgraphs_AsksT
 
 	body := this.checkPageForGraphPage("petstore_web", "3.0.0")
 
-	this.Contains(body, `<div class="op-title"><span class="op-kind">query</span><span>pet</span></div>`)
+	this.Contains(body, `<p class="brk-title"><code>query pet</code></p>`)
 	this.Contains(body, `<b class="name">petstore_web</b> calls <code>query pet</code>, but <b class="name">petstore_graph</b> is not deployed in <b class="name">production</b>`)
 	this.Contains(body, `<div class="fix"><p><b>petstore_graph</b>: deploy a subgraph of it to production first</p></div>`)
 	this.NotContains(body, `deploy it to production first`)
@@ -141,7 +142,7 @@ type Money @shareable {
 	body := this.checkPageForGraphPage("petstore_web", "3.0.0")
 
 	this.Contains(body, `<b class="name">petstore_web</b> calls <code>query pet</code>, but <b class="name">petstore_graph</b> can&#39;t be built in <b class="name">production</b></span></p>`)
-	this.Contains(body, `<ul class="op-causes"><li>petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!</li><li>petstore_api 1.4.0 resolves Money.currency as String!, but petstore_orders 1.0.0 as Int!</li></ul>`)
+	this.Contains(body, `<ul class="brk-causes"><li>petstore_api 1.4.0 resolves Money.amount as Int!, but petstore_orders 1.0.0 as String!</li><li>petstore_api 1.4.0 resolves Money.currency as String!, but petstore_orders 1.0.0 as Int!</li></ul>`)
 	this.Contains(body, `<div class="fixes"><div class="fix"><p><b>petstore_graph subgraphs</b>: make it compose</p>`+graphPageGraphLink)
 	this.NotContains(body, `provider_graph_not_composable`)
 }
@@ -152,10 +153,11 @@ func (this *IntegrationSuite) TestShowCheck_ASubgraphBreakingAConsumerOfItsGraph
 
 	body := this.checkPageForGraphPage("petstore_reviews", "2.1.0")
 
-	this.Contains(body, `<span>Pet.rating</span></div>`)
+	this.Contains(body, `<code>Pet.rating</code></p>`)
+	this.Contains(body, `<p class="brk-graph"><a href="/graphs/petstore_graph">deployed graph: /graphs/petstore_graph</a></p>`)
 	this.Contains(body, `<b class="name">petstore_reviews</b> (via petstore_graph) provides it as <code>String!</code>, but <b class="name">petstore_web</b> reads <code>Int!</code>`)
 	this.Contains(body, `<div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_reviews</b>: provide it as Int!</p></div><div class="fix"><p><b>petstore_web</b>: read it as String! there</p></div>`)
-	this.Contains(body, `<li><span class="op-kind">query</span><span>pet</span><span class="at">returns</span><span>at &#34;$.rating&#34;</span></li>`)
+	this.Contains(body, `<li><code>query pet</code> returns at <code>&#34;$.rating&#34;</code></li>`)
 }
 
 func (this *IntegrationSuite) TestShowCheck_ASubgraphThatMakesItsGraphFailToCompose_SaysSoAndLinksTheGraph() {
@@ -165,7 +167,7 @@ func (this *IntegrationSuite) TestShowCheck_ASubgraphThatMakesItsGraphFailToComp
 	body := this.checkPageForGraphPage("petstore_reviews", "2.1.0")
 
 	this.Contains(body, `<b class="name">petstore_reviews</b> (via petstore_graph) makes <b class="name">petstore_graph</b> fail to compose in <b class="name">production</b>, and <b class="name">petstore_web</b> calls <code>query pet</code></span></p>`)
-	this.Contains(body, `<ul class="op-causes"><li>petstore_api 1.4.0 resolves Pet.name as String!, but petstore_reviews 2.1.0 as Int!</li></ul>`)
+	this.Contains(body, `<ul class="brk-causes"><li>petstore_api 1.4.0 resolves Pet.name as String!, but petstore_reviews 2.1.0 as Int!</li></ul>`)
 	this.Contains(body, `<div class="fixes"><div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_reviews</b>: make petstore_graph compose</p>`+graphPageGraphLink)
 	this.NotContains(body, `provider_graph_not_composable`)
 }

@@ -68,7 +68,7 @@
       </tr>
       {{end}}
       {{range .Uncompared}}
-      <tr class="mx-nb"><td colspan="{{$.Page.Span}}"><span class="muted">nothing deployed in {{.}} to compare with</span></td></tr>
+      <tr class="mx-nb"><td colspan="{{$.Page.Span}}"><span class="muted">{{template "phrase" .}}</span></td></tr>
       {{end}}
       {{if not (or .Counterparts .Uncompared)}}
       <tr class="mx-nb"><td colspan="{{$.Page.Span}}"><span class="muted">No check of {{.Version}} yet.</span></td></tr>
@@ -82,7 +82,7 @@
     <div><dt><span class="mx-st ready">{{template "icon_ready" 14}}Can deploy</span></dt><dd>its latest check passed</dd></div>
     <div><dt><span class="mx-st bad">{{template "icon_x" 14}}Blocked</span></dt><dd>its latest check found breaks</dd></div>
     <div><dt><span class="mx-st none">{{template "icon_deactivated" 14}}Not checked yet</span></dt><dd>never checked there</dd></div>
-    <div><dt>{{template "cell_decommissioned"}}</dt><dd>turned off there</dd></div>
+    <div><dt>{{template "cell_decommissioned" "Decommissioned"}}</dt><dd>turned off there</dd></div>
   </dl>
   {{template "pager" .Pager}}
   {{else}}
@@ -96,6 +96,4 @@
 {{end}}
 {{end}}
 
-{{define "counterpart"}}{{if not .Checked}}{{else if .Deployable}}<a class="mx-pv ok" href="{{.CheckURL}}">{{template "icon_check" 12}}Can deploy</a>
-{{- else if and .Stored .Breaks}}<a class="mx-pv bad" href="{{.CheckURL}}">{{template "icon_x" 12}}{{.Breaks}} {{if eq .Breaks 1}}break{{else}}breaks{{end}}</a>
-{{- else}}<a class="mx-pv bad" href="{{.CheckURL}}">{{template "icon_x" 12}}Blocked</a>{{end}}{{end}}
+{{define "counterpart"}}{{if .Checked}}{{if .Deployable}}<a class="mx-pv ok" href="{{.CheckURL}}">{{template "icon_check" 12}}{{.Label}}</a>{{else}}<a class="mx-pv bad" href="{{.CheckURL}}">{{template "icon_x" 12}}{{.Label}}</a>{{end}}{{end}}{{end}}

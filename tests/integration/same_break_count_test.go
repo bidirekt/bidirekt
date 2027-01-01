@@ -114,18 +114,18 @@ func (this *IntegrationSuite) TestSameBreakCount_OneCheckShowsTheSameBreakCountO
 
 	status, _, checkPage := this.getPage("/checks/"+check, cookie)
 	this.Require().Equal(http.StatusOK, status, checkPage)
-	this.Contains(checkPage, `<span>Pet.status</span><span class="badge">2 places</span>`)
+	this.Contains(checkPage, `<code>Pet.status</code><span class="badge">2 places</span>`)
 	this.Contains(checkPage, `<b class="name">petstore_api</b> now answers <code>GET /pets/*</code> only with 200, but <b class="name">petstore_web</b> still reads response 404`)
 	this.Contains(checkPage, `<b class="name">petstore_api</b> removed <code>POST /pets/*/adopt</code>, but <b class="name">petstore_web</b> still calls it`)
-	this.Contains(checkPage, `<span class="name">petstore_web</span><span class="res bad">`)
+	this.Contains(checkPage, `<b class="name">petstore_web</b> (2.0.0, deployed)</span><span class="res bad">`)
 	this.Contains(checkPage, `3 breaks</span></summary>`)
 
 	screens := map[string]string{
-		"/participants/petstore_api/checks":                                 `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span></span>`,
-		"/participants/petstore_api/versions/2.0.0":                         `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span></span><span class="mx-why">`,
-		"/environments/" + strconv.FormatInt(environmentID, 10) + "/checks": `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span></span>`,
+		"/participants/petstore_api/checks":                                 `Blocked</a><span class="mx-why">breaks <b class="name">petstore_web</b></span>`,
+		"/participants/petstore_api/versions/2.0.0":                         `Blocked</a><span class="mx-why">breaks <b class="name">petstore_web</b></span><span class="mx-why">`,
+		"/environments/" + strconv.FormatInt(environmentID, 10) + "/checks": `Blocked</a><span class="mx-why">breaks <b class="name">petstore_web</b></span>`,
 		"/compatibility?tab=all&open=petstore_api":                          `</svg>3 breaks</a>`,
-		"/activity": `<td class="muted">breaks <span class="name">petstore_web</span></td>`,
+		"/activity": `<td class="muted">breaks <b class="name">petstore_web</b></td>`,
 	}
 	for path, count := range screens {
 		status, _, body := this.getPage(path, cookie)

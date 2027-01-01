@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/guregu/null"
@@ -38,6 +39,8 @@ type ListEnvironmentChecksPage struct {
 
 type CheckRow struct {
 	ListedCheck
+	Label          string
+	BlockedSummary breakreport.Phrase
 	ParticipantURL string
 	VersionURL     string
 }
@@ -67,6 +70,8 @@ func newListEnvironmentChecksPage(input ListEnvironmentChecksInput, output ListE
 	for _, listed := range output.Checks {
 		page.Checks = append(page.Checks, CheckRow{
 			ListedCheck:    listed,
+			Label:          breakreport.ToCheckLabel(listed.Check.Deployable),
+			BlockedSummary: breakreport.ToBlockedSummary(listed.Breaking),
 			ParticipantURL: pages.HistoryParticipantURL(listed.Check.Participant),
 			VersionURL:     pages.HistoryVersionURL(listed.Check.Participant, listed.Check.Version, listed.Check.PublicationID),
 		})

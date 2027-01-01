@@ -66,9 +66,8 @@ func (this *IntegrationSuite) TestCanIDeployAndShowCheck_ABreakAtTheRootOfWhatAF
 	status, _, body := this.getPage(checkPath, this.signInAsAdmin())
 	this.Require().Equal(http.StatusOK, status, body)
 
-	this.Contains(body, `<span>Query.age</span></div>`)
-	this.Contains(body, `<li><span class="op-kind">query</span><span>age</span><span class="at">returns</span><span>at &#34;$&#34;</span></li>`)
-	this.NotContains(body, `<span class="cf">`)
+	this.Contains(body, `<code>Query.age</code></p>`)
+	this.Contains(body, `<li><code>query age</code> returns at <code>&#34;$&#34;</code></li>`)
 	this.NotContains(body, `:returns`)
 	this.NotContains(body, `:arguments`)
 }
@@ -108,7 +107,6 @@ func (this *IntegrationSuite) TestCanIDeployAndShowCheck_AConsumerSchemaNamedLik
 	status, _, body := this.getPage(checkPath, this.signInAsAdmin())
 	this.Require().Equal(http.StatusOK, status, body)
 
-	this.Contains(body, `<span>Query.status</span></div>`)
-	this.NotContains(body, `<span class="cf">`)
+	this.Contains(body, `<code>Query.status</code></p>`)
 	this.NotContains(body, `:returns`)
 }

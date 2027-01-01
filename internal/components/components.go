@@ -6,7 +6,6 @@ import (
 
 	"github.com/bidirekt/bidirekt/internal/components/accounts"
 	"github.com/bidirekt/bidirekt/internal/components/bearer"
-	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/components/config"
 	"github.com/bidirekt/bidirekt/internal/components/database"
 	"github.com/bidirekt/bidirekt/internal/components/server"
@@ -37,7 +36,6 @@ type Components struct {
 
 func New(
 	settings config.Settings,
-	sections []breakreport.ProtocolSection,
 	apiPathsOutsideBearerDoor []bearer.Exemption,
 	apiPathsBehindOwnDoor []bearer.OwnDoor,
 ) (*Components, error) {
@@ -45,12 +43,11 @@ func New(
 		return newMultiTenant(settings, apiPathsOutsideBearerDoor, apiPathsBehindOwnDoor)
 	}
 
-	return newSingleTenant(settings, sections, apiPathsOutsideBearerDoor, apiPathsBehindOwnDoor)
+	return newSingleTenant(settings, apiPathsOutsideBearerDoor, apiPathsBehindOwnDoor)
 }
 
 func newSingleTenant(
 	settings config.Settings,
-	sections []breakreport.ProtocolSection,
 	apiPathsOutsideBearerDoor []bearer.Exemption,
 	apiPathsBehindOwnDoor []bearer.OwnDoor,
 ) (*Components, error) {
@@ -63,7 +60,7 @@ func newSingleTenant(
 	sessionRepository := repository.NewSessionRepository(databases)
 	sessionKeeper := sessions.NewKeeper(settings, sessionRepository, users)
 	bearerKeeper := bearer.NewKeeper(settings, databases, users, repository.NewAPIKeyRepository(databases), sessionRepository, apiPathsOutsideBearerDoor, apiPathsBehindOwnDoor)
-	httpServer := server.New(settings, sessionKeeper, bearerKeeper, sections)
+	httpServer := server.New(settings, sessionKeeper, bearerKeeper)
 
 	if _, err := database.Migrate(context.Background(), pool); err != nil {
 		pool.Close()

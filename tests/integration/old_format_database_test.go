@@ -152,18 +152,18 @@ func (this *IntegrationSuite) TestOldFormatDatabase_AnswersTheSameAfterTheProtoc
 	this.Require().Equal(http.StatusOK, status, page)
 	for _, line := range []string{
 		`3 breaks</span></summary>`,
-		`<div class="ep-title"><span class="meth">GET</span><span>/pets</span></div>`,
-		`<p class="ix-name">response 404</p>`,
+		`<p class="brk-title"><code>GET /pets</code></p>`,
+		`<p class="brk-ix-name">response 404</p>`,
 		`<span><b class="name">petstore_web</b> reads response 404, but <b class="name">petstore_api</b> answers only 200</span>`,
 		`<div class="fixes"><div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: read response 200</p></div><div class="fix"><p><b>petstore_api</b>: answer 404</p></div></div>`,
-		`<div class="ep-title"><span>NewPet.name</span></div>`,
+		`<p class="brk-title"><code>NewPet.name</code></p>`,
 		`<span><b class="name">petstore_web</b> sends it as <code>integer</code>, but <b class="name">petstore_api</b> expects <code>string</code></span>`,
 		`<div class="fixes"><div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: send string</p></div><div class="fix"><p><b>petstore_api</b>: accept integer there</p></div></div>`,
-		`<li><span class="meth">POST</span><span>/pets</span><span class="at">request</span><span>at &#34;$.name&#34;</span><span class="cf">(petstore_api: NewPet.name)</span></li>`,
-		`<div class="ep-title"><span>Pet.photoUrl</span><span class="badge">2 places</span></div>`,
+		`<li><code>POST /pets</code> request at <code>&#34;$.name&#34;</code> (<b class="name">petstore_api</b>: <code>NewPet.name</code>)</li>`,
+		`<p class="brk-title"><code>Pet.photoUrl</code><span class="badge">2 places</span></p>`,
 		`<span><b class="name">petstore_web</b> reads it, but <b class="name">petstore_api</b> doesn&#39;t provide it</span>`,
-		`<li><span class="meth">GET</span><span>/pets</span><span class="at">response 200</span><span>at &#34;$[].photoUrl&#34;</span></li>`,
-		`<li><span class="meth">POST</span><span>/pets</span><span class="at">response 201</span><span>at &#34;$.photoUrl&#34;</span></li>`,
+		`<li><code>GET /pets</code> response 200 at <code>&#34;$[].photoUrl&#34;</code></li>`,
+		`<li><code>POST /pets</code> response 201 at <code>&#34;$.photoUrl&#34;</code></li>`,
 	} {
 		this.Contains(page, line)
 	}

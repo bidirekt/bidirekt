@@ -66,16 +66,17 @@ type Row struct {
 	Open           bool
 	Cells          []Cell
 	Counterparts   []CounterpartRow
-	Uncompared     []string
+	Uncompared     []breakreport.Phrase
 }
 
 type Cell struct {
 	Environment    model.Environment
 	State          string
+	Label          string
 	RunningVersion string
 	CheckURL       string
 	CheckedAt      time.Time
-	Breaking       model.BlockingCounterparts
+	BlockedSummary breakreport.Phrase
 }
 
 type CounterpartRow struct {
@@ -97,8 +98,7 @@ type CounterpartCell struct {
 	Checked     bool
 	CheckURL    string
 	Deployable  bool
-	Stored      bool
-	Breaks      int
+	Label       string
 }
 
 func newShowCompatibilityPage(input ShowCompatibilityInput, output ShowCompatibilityOutput, pager pages.Pager) ShowCompatibilityPage {
@@ -169,19 +169,20 @@ func nothingListedText(input ShowCompatibilityInput, environment *model.Environm
 }
 
 func toCell(state model.VersionState, breaking map[int64]model.BlockingCounterparts) Cell {
-	cell := Cell{Environment: state.Environment, State: pages.CellState(state.ToCellState()), RunningVersion: state.RunningVersion}
+	cellState := state.ToCellState()
+	cell := Cell{Environment: state.Environment, State: pages.CellState(cellState), Label: breakreport.ToCellLabel(cellState), RunningVersion: state.RunningVersion}
 	if state.LatestCheck == nil {
 		return cell
 	}
 
 	cell.CheckURL = checkURL(state.LatestCheck.ID)
 	cell.CheckedAt = state.LatestCheck.CreatedAt
-	cell.Breaking = breaking[state.LatestCheck.ID]
+	cell.BlockedSummary = breakreport.ToBlockedSummary(breaking[state.LatestCheck.ID])
 
 	return cell
 }
 
-func toCounterpartRows(matrixRow MatrixRow, reports map[int64]breakreport.Report) []CounterpartRow {
+func toCounterpartRows(matrixRow MatrixRow, reports map[int64]breakreport.StoredReport) []CounterpartRow {
 	rowsByCounterpart := map[counterpartKey]*CounterpartRow{}
 	for i, state := range matrixRow.Cells {
 		if state.LatestCheck == nil {
@@ -208,8 +209,7 @@ func toCounterpartRows(matrixRow MatrixRow, reports map[int64]breakreport.Report
 				Checked:     true,
 				CheckURL:    checkURL(state.LatestCheck.ID),
 				Deployable:  counterpart.Deployable,
-				Stored:      report.Stored,
-				Breaks:      counterpart.Breaks,
+				Label:       counterpart.Label,
 			}
 		}
 	}
@@ -246,15 +246,15 @@ func compareNullLast(a, b null.Int) int {
 	return 0
 }
 
-func uncomparedEnvironments(matrixRow MatrixRow, reports map[int64]breakreport.Report) []string {
-	var names []string
+func uncomparedEnvironments(matrixRow MatrixRow, reports map[int64]breakreport.StoredReport) []breakreport.Phrase {
+	var uncompared []breakreport.Phrase
 	for _, state := range matrixRow.Cells {
 		if state.LatestCheck != nil && len(reports[state.LatestCheck.ID].Counterparts) == 0 {
-			names = append(names, state.Environment.Name)
+			uncompared = append(uncompared, breakreport.ToNothingToCompare(state.Environment.Name))
 		}
 	}
 
-	return names
+	return uncompared
 }
 
 func compatibilityURL(tab Tab, environment *model.Environment, name, open string, page int64) string {
@@ -413,7 +413,7 @@ func toCellBody(cell model.VersionState, output ShowCompatibilityOutput) CellBod
 	return body
 }
 
-func toReportBody(report breakreport.Report) *ReportBody {
+func toReportBody(report breakreport.StoredReport) *ReportBody {
 	body := &ReportBody{Stored: report.Stored, Breaks: report.Breaks, Counterparts: make([]CounterpartBody, 0, len(report.Counterparts))}
 	for _, counterpart := range report.Counterparts {
 		body.Counterparts = append(body.Counterparts, CounterpartBody{

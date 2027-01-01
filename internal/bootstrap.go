@@ -201,7 +201,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 		apiPathsBehindOwnDoor = multiTenantAPIPathsBehindOwnDoor
 	}
 
-	kernel, err := components.New(settings, sections, apiPathsOutsideBearerDoor, apiPathsBehindOwnDoor)
+	kernel, err := components.New(settings, apiPathsOutsideBearerDoor, apiPathsBehindOwnDoor)
 	if err != nil {
 		return nil, err
 	}

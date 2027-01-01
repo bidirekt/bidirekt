@@ -2,10 +2,10 @@ package show_check
 
 import (
 	"embed"
-	"io/fs"
 	"strconv"
 
 	"github.com/bidirekt/bidirekt/internal/components/access"
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/components/respond"
 	"github.com/bidirekt/bidirekt/internal/model"
@@ -16,12 +16,11 @@ import (
 var pageFiles embed.FS
 
 type ShowCheckUiHandler struct {
-	useCase      *ShowCheckUseCase
-	sectionFiles []fs.FS
+	useCase *ShowCheckUseCase
 }
 
-func NewShowCheckUiHandler(useCase *ShowCheckUseCase, sectionFiles []fs.FS) *ShowCheckUiHandler {
-	return &ShowCheckUiHandler{useCase: useCase, sectionFiles: sectionFiles}
+func NewShowCheckUiHandler(useCase *ShowCheckUseCase) *ShowCheckUiHandler {
+	return &ShowCheckUiHandler{useCase: useCase}
 }
 
 func (this *ShowCheckUiHandler) Handle(ctx fiber.Ctx) error {
@@ -39,5 +38,5 @@ func (this *ShowCheckUiHandler) Handle(ctx fiber.Ctx) error {
 		return respond.Missing(ctx, "No check with ID "+strconv.FormatInt(checkID, 10), pages.BackLink{URL: "/activity?type=checks", Label: "See all checks"})
 	}
 
-	return pages.Render(ctx, fiber.StatusOK, pageFiles, showCheckTemplate, newShowCheckPage(output), this.sectionFiles...)
+	return pages.Render(ctx, fiber.StatusOK, pageFiles, showCheckTemplate, newShowCheckPage(output), breakreport.PageFiles)
 }

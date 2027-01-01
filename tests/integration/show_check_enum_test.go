@@ -85,16 +85,16 @@ func (this *IntegrationSuite) TestShowCheck_MissingEnumValuesAreFieldBlocksNamin
 	status, _, body := this.getPage("/checks/"+strconv.FormatInt(checkID, 10), this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `<span>Pet.status</span><span class="badge">2 places</span>`)
-	this.Contains(body, `<b class="name">petstore_web</b> reads &#34;adopted&#34;, but <b class="name">petstore_api</b> doesn&#39;t provide it`)
+	this.Contains(body, `<code>Pet.status</code><span class="badge">2 places</span>`)
+	this.Contains(body, `<b class="name">petstore_web</b> reads <code>&#34;adopted&#34;</code>, but <b class="name">petstore_api</b> doesn&#39;t provide it`)
 	this.Contains(body, `<div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: stop reading &#34;adopted&#34;</p></div>`)
 	this.Contains(body, `<div class="fix"><p><b>petstore_api</b>: provide &#34;adopted&#34; there</p></div>`)
-	this.Contains(body, `<li><span class="meth">GET</span><span>/pets</span><span class="at">response 200</span><span>at &#34;$[].status&#34;</span><span class="cf">(petstore_api: PetRecord.status)</span></li>`)
-	this.Contains(body, `<li><span class="meth">GET</span><span>/pets/*</span><span class="at">response 200</span><span>at &#34;$.status&#34;</span><span class="cf">(petstore_api: PetRecord.status)</span></li>`)
+	this.Contains(body, `<li><code>GET /pets</code> response 200 at <code>&#34;$[].status&#34;</code> (<b class="name">petstore_api</b>: <code>PetRecord.status</code>)</li>`)
+	this.Contains(body, `<li><code>GET /pets/*</code> response 200 at <code>&#34;$.status&#34;</code> (<b class="name">petstore_api</b>: <code>PetRecord.status</code>)</li>`)
 
-	this.Contains(body, `<span>NewPet.status</span></div>`)
-	this.Contains(body, `<b class="name">petstore_web</b> sends &#34;sold&#34;, but <b class="name">petstore_api</b> doesn&#39;t accept it`)
+	this.Contains(body, `<code>NewPet.status</code></p>`)
+	this.Contains(body, `<b class="name">petstore_web</b> sends <code>&#34;sold&#34;</code>, but <b class="name">petstore_api</b> doesn&#39;t accept it`)
 	this.Contains(body, `<div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: stop sending &#34;sold&#34;</p></div>`)
 	this.Contains(body, `<div class="fix"><p><b>petstore_api</b>: accept &#34;sold&#34; there</p></div>`)
-	this.Contains(body, `<li><span class="meth">POST</span><span>/pets</span><span class="at">request</span><span>at &#34;$.status&#34;</span><span class="cf">(petstore_api: NewPetRecord.status)</span></li>`)
+	this.Contains(body, `<li><code>POST /pets</code> request at <code>&#34;$.status&#34;</code> (<b class="name">petstore_api</b>: <code>NewPetRecord.status</code>)</li>`)
 }

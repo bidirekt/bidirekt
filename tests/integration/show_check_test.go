@@ -147,7 +147,7 @@ const (
 	showCheckChevron   = `<span class="chev"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3.5l4.5 4.5-4.5 4.5"/></svg></span>`
 	showCheckCross     = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4l8 8M12 4l-8 8"/></svg>`
 	showCheckTick      = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8.5l3 3 7-7"/></svg>`
-	showCheckNotStored = `Why it broke wasn't stored for this check. Run can-i-deploy again to see it.`
+	showCheckNotStored = `Why it broke wasn&#39;t stored for this check. Run can-i-deploy again to see it.`
 )
 
 var (
@@ -234,7 +234,7 @@ func (this *IntegrationSuite) TestShowCheck_ShowsAConsumerSideNoWithItsBreaksGro
 	this.Equal("no-store", header.Get("Cache-Control"))
 	this.Contains(body, `<a href="/compatibility" aria-current="page">Compatibility</a>`)
 	this.Contains(body, `<p class="res bad">`+showCheckCross+`Blocked</p>`)
-	this.Contains(body, `<h1><span class="name">petstore_web</span> <a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a> can't go to <a class="name" href="`+this.environmentPathForShowCheck("production")+`">production</a></h1>`)
+	this.Contains(body, `<h1><span class="name">petstore_web</span> <a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a> cannot be deployed to <a class="name" href="`+this.environmentPathForShowCheck("production")+`">production</a></h1>`)
 	this.Contains(body, `<p class="sub">checked <time class="time" datetime="`)
 	this.Contains(body, `just now</time></p>`)
 	this.NotContains(body, `compared with:`)
@@ -244,23 +244,22 @@ func (this *IntegrationSuite) TestShowCheck_ShowsAConsumerSideNoWithItsBreaksGro
 	this.NotContains(body, `class="legend"`)
 	this.NotContains(body, `class="stats"`)
 
-	this.Contains(body, `<p class="ix-name">response 200</p>`)
+	this.Contains(body, `<p class="brk-ix-name">response 200</p>`)
 	this.Contains(body, `<b class="name">petstore_web</b> reads response 200, but <b class="name">petstore_api</b> answers only 204`)
 	this.NotContains(body, `declares the endpoint but not this interaction`)
 	this.NotContains(body, `<p class="muted">not deployed in production</p>`)
 	this.Contains(body, `<b class="name">petstore_web</b> calls <code>GET /admin</code>, but <b class="name">petstore_admin</b> is not deployed in <b class="name">production</b>`)
 	this.Contains(body, `<b class="name">petstore_web</b> calls <code>GET /ghosts</code>, but <b class="name">ghost</b> is not deployed in <b class="name">production</b>`)
 
-	this.Contains(body, `<span>Pet.status</span><span class="badge">2 places</span>`)
+	this.Contains(body, `<code>Pet.status</code><span class="badge">2 places</span>`)
 	this.Contains(body, `<b class="name">petstore_web</b> reads it, but <b class="name">petstore_api</b> doesn&#39;t provide it`)
 	this.Contains(body, `<div class="fixes"><div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_web</b>: stop reading it, or handle its absence in the code and mark it optional</p></div><div class="fix"><p><b>petstore_api</b>: provide it</p></div></div>`)
 	this.Contains(body, `<div class="fixes"><div class="fix"><p><b>petstore_reviews</b>: deploy it to production first</p></div></div>`)
 	this.NotContains(body, `Fix in`)
 	this.NotContains(body, `or fix in`)
-	this.Contains(body, `<li><span class="meth">GET</span><span>/pets</span><span class="at">response 200</span><span>at &#34;$[].status&#34;</span></li>`)
-	this.Contains(body, `<li><span class="meth">GET</span><span>/pets/*</span><span class="at">response 200</span><span>at &#34;$.status&#34;</span></li>`)
+	this.Contains(body, `<li><code>GET /pets</code> response 200 at <code>&#34;$[].status&#34;</code></li>`)
+	this.Contains(body, `<li><code>GET /pets/*</code> response 200 at <code>&#34;$.status&#34;</code></li>`)
 
-	this.Less(strings.Index(body, `<p class="group-label">Endpoints</p>`), strings.Index(body, `<p class="group-label">Fields</p>`))
 }
 
 func (this *IntegrationSuite) TestShowCheck_AConsumerSideNoReadsTheCLIsLinesWordForWord() {
@@ -270,7 +269,7 @@ func (this *IntegrationSuite) TestShowCheck_AConsumerSideNoReadsTheCLIsLinesWord
 
 	lines := showCheckLines(body)
 	for _, line := range []string{
-		"petstore_web 2.3.0 can't go to production",
+		"petstore_web 2.3.0 cannot be deployed to production",
 		"petstore_web reads response 200, but petstore_api answers only 204",
 		"petstore_web: read response 204",
 		"petstore_api: answer 200",
@@ -301,11 +300,11 @@ func (this *IntegrationSuite) TestShowCheck_LinksTheCheckEnvironmentButNotTheSum
 	for _, summary := range summaries {
 		this.NotContains(summary[1], "<a ")
 	}
-	this.Contains(summaries[0][1], `<span class="role">PROVIDER</span><span class="name">ghost</span><span class="res bad">`+showCheckCross+`1 break</span>`)
-	this.Contains(summaries[1][1], `<span class="name">petstore_admin</span><span class="res bad">`+showCheckCross+`1 break</span>`)
-	this.Contains(summaries[2][1], `<span class="name">petstore_api</span><span class="res bad">`+showCheckCross+`2 breaks</span>`)
-	this.Contains(summaries[3][1], `<span class="name">petstore_reviews</span><span class="res bad">`+showCheckCross+`1 break</span>`)
-	this.Contains(body, `can't go to <a class="name" href="`+this.environmentPathForShowCheck("production")+`">production</a></h1>`)
+	this.Contains(summaries[0][1], `<span class="role">PROVIDER</span><span><b class="name">ghost</b></span><span class="res bad">`+showCheckCross+`1 break</span>`)
+	this.Contains(summaries[1][1], `<span><b class="name">petstore_admin</b></span><span class="res bad">`+showCheckCross+`1 break</span>`)
+	this.Contains(summaries[2][1], `<span><b class="name">petstore_api</b> (1.4.0, deployed)</span><span class="res bad">`+showCheckCross+`2 breaks</span>`)
+	this.Contains(summaries[3][1], `<span><b class="name">petstore_reviews</b></span><span class="res bad">`+showCheckCross+`1 break</span>`)
+	this.Contains(body, `cannot be deployed to <a class="name" href="`+this.environmentPathForShowCheck("production")+`">production</a></h1>`)
 	this.NotContains(body, "staging")
 }
 
@@ -317,7 +316,7 @@ func (this *IntegrationSuite) TestShowCheck_CrumbIsTheCheckedParticipantVersionA
 	this.Contains(body, `<nav class="crumbs" aria-label="Breadcrumbs"><a href="/participants">participants</a><span aria-hidden="true">/</span><a href="/participants/petstore_web">petstore_web</a><span aria-hidden="true">/</span><a href="/participants/petstore_web/versions/2.3.0">2.3.0</a><span aria-hidden="true">/</span><span aria-current="page">production</span></nav>`)
 	this.Contains(body, `<div class="head">
   <div>`)
-	this.Contains(body, `<h1><span class="name">petstore_web</span> <a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a> can't go to <a class="name" href="`+this.environmentPathForShowCheck("production")+`">production</a></h1>`)
+	this.Contains(body, `<h1><span class="name">petstore_web</span> <a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a> cannot be deployed to <a class="name" href="`+this.environmentPathForShowCheck("production")+`">production</a></h1>`)
 }
 
 func (this *IntegrationSuite) TestShowCheck_LinksRegisteredCounterpartsOutsideTheSummaryAndTheirVersionsOnlyWhenTheyHaveOne() {
@@ -356,7 +355,7 @@ func (this *IntegrationSuite) TestShowCheck_DotVersionOfTheCheckedParticipantHas
 
 	_, _, body := this.getPage(checkPath, this.signInAsAdmin())
 
-	this.Contains(body, `<h1><span class="name">petstore_reviews</span> <span class="ver">.</span> can go to`)
+	this.Contains(body, `<h1><span class="name">petstore_reviews</span> <span class="ver">.</span> can be deployed to`)
 	this.Contains(body, `<a href="/participants/petstore_reviews">petstore_reviews</a><span aria-hidden="true">/</span><span>.</span><span aria-hidden="true">/</span><span aria-current="page">production</span></nav>`)
 	this.NotContains(body, `/versions/`)
 }
@@ -367,15 +366,15 @@ func (this *IntegrationSuite) TestShowCheck_ShowsAProviderSideNoWithRemovedOnceP
 	status, _, body := this.getPage(checkPath, this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `can't go to`)
+	this.Contains(body, `cannot be deployed to`)
 	this.Equal(1, strings.Count(body, `<details class="cp" open>`))
-	this.Contains(body, `<span class="role">PROVIDER · CONSUMER</span><span class="name">petstore_web</span><span class="res bad">`+showCheckCross+`2 breaks</span>`)
+	this.Contains(body, `<span class="role">PROVIDER · CONSUMER</span><span><b class="name">petstore_web</b> (2.2.0, deployed)</span><span class="res bad">`+showCheckCross+`2 breaks</span>`)
 
 	this.Equal(1, strings.Count(body, `<b class="name">petstore_api</b> removed <code>POST /pets/*/adopt</code>, but <b class="name">petstore_web</b> still calls it`))
-	removedAt := strings.Index(body, `<span>/pets/*/adopt</span></div>`)
+	removedAt := strings.Index(body, `<code>POST /pets/*/adopt</code></p>`)
 	this.Require().Positive(removedAt)
 	this.NotContains(body[removedAt:removedAt+120], `ix-name`)
-	this.Contains(body, `<p class="ix-name">response 404</p>`)
+	this.Contains(body, `<p class="brk-ix-name">response 404</p>`)
 	this.Contains(body, `<b class="name">petstore_api</b> now answers <code>GET /pets/*</code> only with 200, but <b class="name">petstore_web</b> still reads response 404`)
 	this.Contains(body, `<div class="fixes"><div class="fix self"><span class="fix-tag">being deployed</span><p><b>petstore_api</b>: keep it until petstore_web stops calling it</p></div><div class="fix"><p><b>petstore_web</b>: stop calling it</p></div></div>`)
 
@@ -389,7 +388,7 @@ func (this *IntegrationSuite) TestShowCheck_AProviderSideNoReadsTheCLIsLinesWord
 
 	lines := showCheckLines(body)
 	for _, line := range []string{
-		"petstore_api 1.5.0 can't go to production",
+		"petstore_api 1.5.0 cannot be deployed to production",
 		"petstore_api removed POST /pets/*/adopt, but petstore_web still calls it",
 		"petstore_api: keep it until petstore_web stops calling it",
 		"petstore_web: stop calling it",
@@ -412,7 +411,7 @@ func (this *IntegrationSuite) TestShowCheck_YesSaysWhatItWasComparedWithAndLists
 
 	this.Require().Equal(http.StatusOK, status, body)
 	this.Contains(body, `<p class="res ok">`+showCheckTick+`Can deploy</p>`)
-	this.Contains(body, `<a class="ver" href="/participants/petstore_reviews/versions/1.0.0">1.0.0</a> can go to <a class="name" href="`)
+	this.Contains(body, `<a class="ver" href="/participants/petstore_reviews/versions/1.0.0">1.0.0</a> can be deployed to <a class="name" href="`)
 	this.NotContains(body, `compared with:`)
 	this.Contains(body, `<title>Can deploy · petstore_reviews 1.0.0 to production · Bidirekt</title>`)
 	this.Contains(body, `<h2 class="h2">Checked against</h2>`)
@@ -428,7 +427,7 @@ func (this *IntegrationSuite) TestShowCheck_YesWithNothingToCompareSaysNothingIs
 
 	_, _, body := this.getPage(checkPath, this.signInAsAdmin())
 
-	this.Contains(body, `<p class="pad muted">nothing deployed in <span class="name">production</span> to compare with</p>`)
+	this.Contains(body, `<p class="pad muted">nothing deployed in <b class="name">production</b> to compare with</p>`)
 	this.Contains(showCheckLines(body), "nothing deployed in production to compare with")
 	this.NotContains(body, `compared with:`)
 }
@@ -440,7 +439,7 @@ func (this *IntegrationSuite) TestShowCheck_KeepsTheEnvironmentNameOfTheCheck() 
 
 	_, _, body := this.getPage(checkPath, this.signInAsAdmin())
 
-	this.Contains(body, `can't go to <a class="name" href="`+this.environmentPathForShowCheck("live")+`">production</a>`)
+	this.Contains(body, `cannot be deployed to <a class="name" href="`+this.environmentPathForShowCheck("live")+`">production</a>`)
 	this.Contains(body, `<span aria-current="page">production</span></nav>`)
 	this.NotContains(body, `live`)
 }
@@ -455,7 +454,7 @@ func (this *IntegrationSuite) TestShowCheck_CheckWithoutAStoredReportListsTheCou
 	status, _, body := this.getPage(checkPath, this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `can't go to <a class="name" href="`)
+	this.Contains(body, `cannot be deployed to <a class="name" href="`)
 	this.Contains(body, `">production</a></h1>`)
 	this.Contains(body, `<h2 class="h2">Checked against</h2>`)
 	this.Contains(body, `<div class="cp-row"><a class="name" href="/participants/petstore_reviews">petstore_reviews</a><span class="res ok">`+showCheckTick+`Can deploy</span></div>`)
@@ -474,7 +473,7 @@ func (this *IntegrationSuite) TestShowCheck_ReadUserSeesThePage() {
 	status, _, body := this.getPage(checkPath, this.signInAsUser(showCheckReaderEmail, showCheckReaderPassword))
 
 	this.Equal(http.StatusOK, status)
-	this.Contains(body, `can't go to`)
+	this.Contains(body, `cannot be deployed to`)
 	this.NotContains(body, `method="post" action="/checks`)
 }
 

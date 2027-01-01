@@ -2,8 +2,6 @@ package show_check
 
 import (
 	"encoding/json"
-	"maps"
-	"slices"
 	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components/breakreport"
@@ -23,9 +21,11 @@ type ShowCheckPage struct {
 	ParticipantURL string
 	VersionURL     string
 	EnvironmentURL string
-	Report         breakreport.Report
+	Label          string
+	VerdictWords   string
+	Report         breakreport.StoredReport
 	Counterparts   []CounterpartRow
-	DrawnSections  []string
+	Stylesheet     string
 }
 
 type CounterpartRow struct {
@@ -41,16 +41,14 @@ func newShowCheckPage(output ShowCheckOutput) ShowCheckPage {
 		ParticipantURL: pages.HistoryParticipantURL(check.Participant),
 		VersionURL:     pages.HistoryVersionURL(check.Participant, check.Version, check.PublicationID),
 		EnvironmentURL: pages.HistoryEnvironmentURL(check.Environment),
+		Label:          breakreport.ToCheckLabel(check.Deployable),
+		VerdictWords:   breakreport.ToVerdictWords(check.Deployable),
 		Report:         report,
+		Stylesheet:     "/assets/" + breakreport.Stylesheet,
 	}
-	drawn := map[string]bool{}
 	for _, counterpart := range report.Counterparts {
 		page.Counterparts = append(page.Counterparts, toCounterpartRow(counterpart, output.CounterpartURLs))
-		for _, protocol := range counterpart.Protocols {
-			drawn[protocol.ReportKey] = true
-		}
 	}
-	page.DrawnSections = slices.Sorted(maps.Keys(drawn))
 
 	return page
 }

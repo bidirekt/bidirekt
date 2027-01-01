@@ -54,7 +54,7 @@ func (this *IntegrationSuite) TestListBreakingCounterparts_SplitsTheBrokenCounte
 	breaking := repository.NewCompatibilityRepository(this.Components.Databases).ListBreakingCounterparts(context.Background(), []int64{blocked, deployable})
 
 	this.Equal(model.BlockingCounterparts{Breaks: []string{"petstore_admin", "petstore_web"}, NeedsDeployed: []string{"petstore_stock"}}, breaking[blocked])
-	this.False(breaking[deployable].Any())
+	this.Equal(model.BlockingCounterparts{}, breaking[deployable])
 }
 
 func (this *IntegrationSuite) TestListBreakingCounterparts_AreNoneWithoutChecks() {

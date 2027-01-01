@@ -2,45 +2,31 @@ package graphql
 
 import (
 	"fmt"
-	"maps"
-	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/model"
 	graphqlmodel "github.com/bidirekt/bidirekt/internal/model/protocols/graphql"
+	"github.com/guregu/null"
 )
 
-func toOperationBreak(checked checkedOperation, contractBreak model.ReportBreak) OperationBreak {
-	sentence, fixes := operationBreakLine(checked, contractBreak)
-
-	broken := OperationBreak{Reason: contractBreak.Reason, Sentence: sentence, Fixes: fixes}
-	if contractBreak.Reason.IsPropertyBreak() {
-		broken.Interaction = checked.interaction
-	}
-
-	if contractBreak.Reason == graphqlmodel.ReasonProviderGraphNotComposable {
-		broken.Causes, broken.MoreCauses = shownCauses(compositionCauses(contractBreak.Details))
-	}
-
-	return broken
-}
-
-func operationBreakLine(checked checkedOperation, contractBreak model.ReportBreak) (breakreport.Phrase, []breakreport.Fix) {
-	me, other := checked.Participant, checked.Counterpart.Name
+func toLine(checked checkedOperation, reported model.ReportBreak) breakreport.Line {
+	me, other := checked.Participant, checked.Counterpart
 	resource := checked.resource()
-	reason := contractBreak.Reason
-	asConsumer, asProvider := contractBreak.Role == model.RoleConsumer, contractBreak.Role == model.RoleProvider
+	reason := reported.Reason
+	graph := reported.Details[graphqlmodel.GraphKey]
+	asConsumer, asProvider := reported.Role == model.RoleConsumer, reported.Role == model.RoleProvider
 
-	fixes := func(checkedAction, otherAction string) []breakreport.Fix {
-		return []breakreport.Fix{
-			{Participant: me, Action: checkedAction, Checked: true},
-			{Participant: other, Action: otherAction},
-		}
+	line := func(text breakreport.Phrase, fixes []breakreport.Fix) breakreport.Line {
+		return breakreport.Line{Text: text, Fixes: fixes, Breaks: []model.ReportBreak{reported}}
 	}
+	compositionLine := func(text breakreport.Phrase, fixes []breakreport.Fix) breakreport.Line {
+		failed := line(text, fixes)
+		failed.Causes = toShownCauses(compositionCauses(reported.Details))
+		failed.Graph = null.NewString(graph, graph != "")
 
-	graph := contractBreak.Details[graphqlmodel.GraphKey]
+		return failed
+	}
 
 	subject := breakreport.Phrase{breakreport.Name(me)}
 	if asProvider && graph != "" {
@@ -54,33 +40,37 @@ func operationBreakLine(checked checkedOperation, contractBreak model.ReportBrea
 
 	switch {
 	case reason == graphqlmodel.ReasonProviderGraphNotComposable && asConsumer:
-		return breakreport.Phrase{breakreport.Name(me), breakreport.Plain(" calls "), breakreport.Code(resource), breakreport.Plain(", but "), breakreport.Name(graph), breakreport.Plain(" can't be built in "), breakreport.Name(checked.Environment)},
-			[]breakreport.Fix{{Participant: graph + " subgraphs", Action: "make it compose", Link: deployedGraphLink(graph)}}
+		return compositionLine(breakreport.Phrase{breakreport.Name(me), breakreport.Plain(" calls "), breakreport.Code(resource), breakreport.Plain(", but "), breakreport.Name(graph), breakreport.Plain(" can't be built in "), breakreport.Name(checked.Environment)},
+			[]breakreport.Fix{{Participant: graph + " subgraphs", Action: "make it compose"}})
 	case reason == graphqlmodel.ReasonProviderGraphNotComposable && asProvider:
-		return append(subject, breakreport.Plain(" makes "), breakreport.Name(graph), breakreport.Plain(" fail to compose in "), breakreport.Name(checked.Environment), breakreport.Plain(", and "), breakreport.Name(other), breakreport.Plain(" calls "), breakreport.Code(resource)),
-			[]breakreport.Fix{{Participant: me, Action: "make " + graph + " compose", Checked: true, Link: deployedGraphLink(graph)}}
+		return compositionLine(append(subject, breakreport.Plain(" makes "), breakreport.Name(graph), breakreport.Plain(" fail to compose in "), breakreport.Name(checked.Environment), breakreport.Plain(", and "), breakreport.Name(other), breakreport.Plain(" calls "), breakreport.Code(resource)),
+			[]breakreport.Fix{{Participant: me, Action: "make " + graph + " compose", BeingDeployed: true}})
 	case reason == model.ReasonProviderResourceNotFound && asConsumer:
-		return breakreport.Phrase{breakreport.Name(me), breakreport.Plain(" calls "), breakreport.Code(resource), breakreport.Plain(", but "), breakreport.Name(other), breakreport.Plain(" doesn't provide it")},
-			fixes("stop calling it", "publish it")
+		return line(breakreport.Phrase{breakreport.Name(me), breakreport.Plain(" calls "), breakreport.Code(resource), breakreport.Plain(", but "), breakreport.Name(other), breakreport.Plain(" doesn't provide it")},
+			checked.ToFixes("stop calling it", "publish it"))
 	case reason == model.ReasonProviderResourceNotDeployedInEnvironment && asConsumer:
-		return breakreport.Phrase{breakreport.Name(me), breakreport.Plain(" calls "), breakreport.Code(resource), breakreport.Plain(", but "), breakreport.Name(other), breakreport.Plain(" is not deployed in "), breakreport.Name(checked.Environment)},
-			[]breakreport.Fix{{Participant: other, Action: "deploy " + toDeploy + " to " + checked.Environment + " first"}}
+		return line(breakreport.Phrase{breakreport.Name(me), breakreport.Plain(" calls "), breakreport.Code(resource), breakreport.Plain(", but "), breakreport.Name(other), breakreport.Plain(" is not deployed in "), breakreport.Name(checked.Environment)},
+			[]breakreport.Fix{{Participant: other, Action: "deploy " + toDeploy + " to " + checked.Environment + " first"}})
 	case reason == model.ReasonProviderResourceRemovedButStillConsumed && asProvider:
-		return append(subject, breakreport.Plain(" removed "), breakreport.Code(resource), breakreport.Plain(", but "), breakreport.Name(other), breakreport.Plain(" still calls it")),
-			fixes("keep it until "+other+" stops calling it", "stop calling it")
+		return line(append(subject, breakreport.Plain(" removed "), breakreport.Code(resource), breakreport.Plain(", but "), breakreport.Name(other), breakreport.Plain(" still calls it")),
+			checked.ToFixes("keep it until "+other+" stops calling it", "stop calling it"))
 	default:
-		return breakreport.Phrase{breakreport.Plain(fallbackBreakLine(reason, contractBreak.Details))}, nil
+		return breakreport.ToRawLine(reported)
 	}
 }
 
 const maxShownCauses = 5
 
-func shownCauses(causes []string) ([]string, int) {
-	if len(causes) <= maxShownCauses {
-		return causes, 0
+func toShownCauses(causes []string) []breakreport.Phrase {
+	shown := make([]breakreport.Phrase, 0, maxShownCauses+1)
+	for _, cause := range causes[:min(len(causes), maxShownCauses)] {
+		shown = append(shown, breakreport.Phrase{breakreport.Plain(cause)})
+	}
+	if more := len(causes) - maxShownCauses; more > 0 {
+		shown = append(shown, breakreport.Phrase{breakreport.Plain(fmt.Sprintf("and %d more", more))})
 	}
 
-	return causes[:maxShownCauses], len(causes) - maxShownCauses
+	return shown
 }
 
 // Checks stored before causes existed carry only the first cause.
@@ -92,24 +82,7 @@ func compositionCauses(details map[string]string) []string {
 	return []string{details[graphqlmodel.CauseKey]}
 }
 
-func deployedGraphLink(graph string) *breakreport.Link {
-	return &breakreport.Link{Text: "deployed graph: /graphs/" + graph, URL: "/graphs/" + url.PathEscape(graph)}
-}
-
 // A subgraph under check breaks a consumer through the graph it belongs to.
 func viaGraph(graph string) breakreport.Segment {
 	return breakreport.Plain(" (via " + graph + ")")
-}
-
-func fallbackBreakLine(reason model.BreakingReason, details map[string]string) string {
-	if len(details) == 0 {
-		return string(reason)
-	}
-
-	pairs := make([]string, 0, len(details))
-	for _, key := range slices.Sorted(maps.Keys(details)) {
-		pairs = append(pairs, key+": "+details[key])
-	}
-
-	return fmt.Sprintf("%s (%s)", reason, strings.Join(pairs, ", "))
 }

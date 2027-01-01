@@ -53,7 +53,7 @@
 {{else if .Stuck}}
 <div class="headline bad"><span class="big">{{.Stuck}}</span><b>{{if eq .Stuck 1}}newest version can't move on{{else}}newest versions can't move on{{end}}</b>
   {{- if .Blocked}}
-  <ul class="stuck">{{range .Blocked}}<li><a href="{{.CheckURL}}"><span class="name">{{.Participant}}</span> <span class="ver">{{.Version}}</span> can't go to <span class="name">{{.Environment}}</span></a>{{if .Breaking.Any}} · {{template "blocking" .Breaking}}{{end}}</li>{{end}}</ul>
+  <ul class="stuck">{{range .Blocked}}<li><a href="{{.CheckURL}}">{{template "phrase" .Verdict}}</a>{{with .BlockedSummary}} · {{template "phrase" .}}{{end}}</li>{{end}}</ul>
   {{- else}}<a class="btn" href="/compatibility?tab=blocked">Open in Compatibility</a>{{end}}</div>
 {{else}}
 <div class="headline ok">{{template "icon_check" 20}}<b>Every newest version can move on</b></div>

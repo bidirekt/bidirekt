@@ -55,7 +55,3 @@ func ToBlockingCounterparts(results []CompatibilityCheckResult) BlockingCounterp
 
 	return blocking
 }
-
-func (this BlockingCounterparts) Any() bool {
-	return len(this.Breaks) > 0 || len(this.NeedsDeployed) > 0
-}

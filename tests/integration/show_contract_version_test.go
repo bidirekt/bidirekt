@@ -202,7 +202,7 @@ func (this *IntegrationSuite) TestShowContractVersion_EachEnvironmentShowsTheFir
 	}
 	this.Equal([]string{"production", "staging", "development", "qa", "sandbox"}, order)
 	this.Contains(rows["production"], `<a class="mx-st bad" href="/checks/`+strconv.FormatInt(blockedID, 10)+`">`)
-	this.Contains(rows["production"], `Blocked</a><span class="mx-why">breaks <span class="name">version_api</span></span><span class="mx-why">not deployed · checked <time`)
+	this.Contains(rows["production"], `Blocked</a><span class="mx-why">breaks <b class="name">version_api</b></span><span class="mx-why">not deployed · checked <time`)
 	this.Contains(rows["staging"], `Deployed</span><span class="mx-why">deployed <time`)
 	this.Contains(rows["development"], `Not deployed</span><span class="mx-why">ran here before · running <span class="ver">3.0.0</span></span>`)
 	this.Contains(rows["qa"], `<a class="mx-st ready" href="/checks/`+strconv.FormatInt(readyID, 10)+`">`)

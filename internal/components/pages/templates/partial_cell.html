@@ -1,15 +1,15 @@
-{{define "cell"}}{{if eq .State "ok"}}{{if .CheckURL}}<a class="mx-st ok" href="{{.CheckURL}}">{{template "icon_check" 14}}Deployed</a>{{else}}<span class="mx-st ok">{{template "icon_check" 14}}Deployed</span>{{end}}{{template "cell_where" .}}
+{{define "cell"}}{{if eq .State "ok"}}{{if .CheckURL}}<a class="mx-st ok" href="{{.CheckURL}}">{{template "icon_check" 14}}{{.Label}}</a>{{else}}<span class="mx-st ok">{{template "icon_check" 14}}{{.Label}}</span>{{end}}{{template "cell_where" .}}
 {{- else if eq .State "bad"}}{{template "cell_blocked" .}}
 {{- else if eq .State "ready"}}{{template "cell_ready" .}}
-{{- else if eq .State "decommissioned"}}{{template "cell_decommissioned"}}
+{{- else if eq .State "decommissioned"}}{{template "cell_decommissioned" .Label}}
 {{- else}}{{template "cell_not_checked" .}}{{end}}{{end}}
 
-{{define "cell_blocked"}}<a class="mx-st bad" href="{{.CheckURL}}">{{template "icon_x" 14}}Blocked</a>{{if .Breaking.Any}}<span class="mx-why">{{template "blocking" .Breaking}}</span>{{end}}{{template "cell_where" .}}{{end}}
+{{define "cell_blocked"}}<a class="mx-st bad" href="{{.CheckURL}}">{{template "icon_x" 14}}{{.Label}}</a>{{with .BlockedSummary}}<span class="mx-why">{{template "phrase" .}}</span>{{end}}{{template "cell_where" .}}{{end}}
 
-{{define "cell_ready"}}<a class="mx-st ready" href="{{.CheckURL}}">{{template "icon_ready" 14}}Can deploy</a>{{template "cell_where" .}}{{end}}
+{{define "cell_ready"}}<a class="mx-st ready" href="{{.CheckURL}}">{{template "icon_ready" 14}}{{.Label}}</a>{{template "cell_where" .}}{{end}}
 
-{{define "cell_not_checked"}}<span class="mx-st none">{{template "icon_deactivated" 14}}Not checked yet</span>{{template "cell_where" .}}{{end}}
+{{define "cell_not_checked"}}<span class="mx-st none">{{template "icon_deactivated" 14}}{{.Label}}</span>{{template "cell_where" .}}{{end}}
 
-{{define "cell_decommissioned"}}<span class="mx-st none">{{template "icon_deactivated" 14}}Decommissioned</span>{{end}}
+{{define "cell_decommissioned"}}<span class="mx-st none">{{template "icon_deactivated" 14}}{{.}}</span>{{end}}
 
 {{define "cell_where"}}<span class="mx-why">{{if .RunningVersion}}running <span class="ver">{{.RunningVersion}}</span>{{else}}not deployed{{end}}{{if .CheckURL}} · checked {{listTime .CheckedAt}}{{end}}</span>{{end}}

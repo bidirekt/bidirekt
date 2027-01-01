@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
 )
@@ -34,11 +35,12 @@ type ShowContractVersionPage struct {
 type EnvironmentRow struct {
 	Environment    model.Environment
 	State          string
+	Label          string
 	RunningVersion string
 	DeployedAt     time.Time
 	CheckURL       string
 	CheckedAt      time.Time
-	Breaking       model.BlockingCounterparts
+	BlockedSummary breakreport.Phrase
 }
 
 func newShowContractVersionPage(output ShowContractVersionOutput) ShowContractVersionPage {
@@ -49,11 +51,12 @@ func newShowContractVersionPage(output ShowContractVersionOutput) ShowContractVe
 	}
 
 	for _, state := range output.States {
-		row := EnvironmentRow{Environment: state.Environment, State: versionStates[state.ToVersionPageState()], RunningVersion: state.RunningVersion, DeployedAt: state.DeployedAt}
+		pageState := state.ToVersionPageState()
+		row := EnvironmentRow{Environment: state.Environment, State: versionStates[pageState], Label: breakreport.ToVersionLabel(pageState), RunningVersion: state.RunningVersion, DeployedAt: state.DeployedAt}
 		if state.LatestCheck != nil {
 			row.CheckURL = checkURL(state.LatestCheck.ID)
 			row.CheckedAt = state.LatestCheck.CreatedAt
-			row.Breaking = output.Breaking[state.LatestCheck.ID]
+			row.BlockedSummary = breakreport.ToBlockedSummary(output.Breaking[state.LatestCheck.ID])
 		}
 		page.Rows = append(page.Rows, row)
 	}
