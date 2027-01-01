@@ -178,24 +178,19 @@ type HistoryEnvironmentBody struct {
 }
 
 type EventBody struct {
-	Kind               model.ActivityKind      `json:"kind"`
-	ID                 int64                   `json:"id"`
-	At                 time.Time               `json:"at"`
-	Participant        string                  `json:"participant"`
-	CurrentParticipant null.String             `json:"currentParticipant"`
-	Version            string                  `json:"version"`
-	PublicationID      null.Int                `json:"publicationId"`
-	Environment        *HistoryEnvironmentBody `json:"environment"`
-	Name               null.String             `json:"name"`
-	NewName            null.String             `json:"newName"`
-	Deployable         bool                    `json:"deployable"`
-	RolledBack         bool                    `json:"rolledBack"`
-	Breaking           BreakingBody            `json:"breaking"`
-}
-
-type BreakingBody struct {
-	Breaks        []string `json:"breaks"`
-	NeedsDeployed []string `json:"needsDeployed"`
+	Kind               model.ActivityKind       `json:"kind"`
+	ID                 int64                    `json:"id"`
+	At                 time.Time                `json:"at"`
+	Participant        string                   `json:"participant"`
+	CurrentParticipant null.String              `json:"currentParticipant"`
+	Version            string                   `json:"version"`
+	PublicationID      null.Int                 `json:"publicationId"`
+	Environment        *HistoryEnvironmentBody  `json:"environment"`
+	Name               null.String              `json:"name"`
+	NewName            null.String              `json:"newName"`
+	Deployable         bool                     `json:"deployable"`
+	RolledBack         bool                     `json:"rolledBack"`
+	Breaking           breakreport.BreakingBody `json:"breaking"`
 }
 
 func toListActivityResponseBody(activityType Type, page, pageCount int64, output ListActivityOutput) ListActivityResponseBody {
@@ -229,10 +224,7 @@ func toListActivityResponseBody(activityType Type, page, pageCount int64, output
 			NewName:            listed.Event.NewName,
 			Deployable:         listed.Event.Deployable,
 			RolledBack:         listed.Event.RolledBack,
-			Breaking: BreakingBody{
-				Breaks:        append([]string{}, listed.Breaking.Breaks...),
-				NeedsDeployed: append([]string{}, listed.Breaking.NeedsDeployed...),
-			},
+			Breaking:           breakreport.ToBreakingBody(listed.Breaking),
 		}
 		if environment := listed.Event.Environment; environment != nil {
 			event.Environment = &HistoryEnvironmentBody{ID: environment.ID, Name: environment.Name}

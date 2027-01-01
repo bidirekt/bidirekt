@@ -103,23 +103,18 @@ type ParticipantBody struct {
 }
 
 type CheckBody struct {
-	ID            int64           `json:"id"`
-	Version       string          `json:"version"`
-	PublicationID null.Int        `json:"publicationId"`
-	Environment   EnvironmentBody `json:"environment"`
-	Deployable    bool            `json:"deployable"`
-	CreatedAt     time.Time       `json:"createdAt"`
-	Breaking      BreakingBody    `json:"breaking"`
+	ID            int64                    `json:"id"`
+	Version       string                   `json:"version"`
+	PublicationID null.Int                 `json:"publicationId"`
+	Environment   EnvironmentBody          `json:"environment"`
+	Deployable    bool                     `json:"deployable"`
+	CreatedAt     time.Time                `json:"createdAt"`
+	Breaking      breakreport.BreakingBody `json:"breaking"`
 }
 
 type EnvironmentBody struct {
 	ID   null.Int `json:"id"`
 	Name string   `json:"name"`
-}
-
-type BreakingBody struct {
-	Breaks        []string `json:"breaks"`
-	NeedsDeployed []string `json:"needsDeployed"`
 }
 
 func toListParticipantChecksResponseBody(tab Tab, page, pageCount int64, output ListParticipantChecksOutput) ListParticipantChecksResponseBody {
@@ -152,10 +147,7 @@ func toListParticipantChecksResponseBody(tab Tab, page, pageCount int64, output 
 			Environment:   EnvironmentBody{ID: listed.Check.Environment.ID, Name: listed.Check.Environment.Name},
 			Deployable:    listed.Check.Deployable,
 			CreatedAt:     listed.Check.CreatedAt,
-			Breaking: BreakingBody{
-				Breaks:        append([]string{}, listed.Breaking.Breaks...),
-				NeedsDeployed: append([]string{}, listed.Breaking.NeedsDeployed...),
-			},
+			Breaking:      breakreport.ToBreakingBody(listed.Breaking),
 		})
 	}
 

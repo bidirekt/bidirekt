@@ -96,12 +96,12 @@ type ShowContractVersionResponseBody struct {
 }
 
 type StateBody struct {
-	Environment    EnvironmentBody `json:"environment"`
-	State          string          `json:"state"`
-	RunningVersion string          `json:"runningVersion"`
-	DeployedAt     *time.Time      `json:"deployedAt"`
-	LatestCheck    *CheckBody      `json:"latestCheck"`
-	Breaking       BreakingBody    `json:"breaking"`
+	Environment    EnvironmentBody          `json:"environment"`
+	State          string                   `json:"state"`
+	RunningVersion string                   `json:"runningVersion"`
+	DeployedAt     *time.Time               `json:"deployedAt"`
+	LatestCheck    *CheckBody               `json:"latestCheck"`
+	Breaking       breakreport.BreakingBody `json:"breaking"`
 }
 
 type EnvironmentBody struct {
@@ -113,11 +113,6 @@ type CheckBody struct {
 	ID         int64     `json:"id"`
 	Deployable bool      `json:"deployable"`
 	CreatedAt  time.Time `json:"createdAt"`
-}
-
-type BreakingBody struct {
-	Breaks        []string `json:"breaks"`
-	NeedsDeployed []string `json:"needsDeployed"`
 }
 
 func toShowContractVersionResponseBody(output ShowContractVersionOutput) ShowContractVersionResponseBody {
@@ -137,15 +132,14 @@ func toShowContractVersionResponseBody(output ShowContractVersionOutput) ShowCon
 			Environment:    EnvironmentBody{ID: state.Environment.ID, Name: state.Environment.Name},
 			State:          versionStateValues[state.ToVersionPageState()],
 			RunningVersion: state.RunningVersion,
-			Breaking:       BreakingBody{Breaks: []string{}, NeedsDeployed: []string{}},
+			Breaking:       breakreport.ToBreakingBody(model.BlockingCounterparts{}),
 		}
 		if !state.DeployedAt.IsZero() {
 			stateBody.DeployedAt = &state.DeployedAt
 		}
 		if state.LatestCheck != nil {
 			stateBody.LatestCheck = &CheckBody{ID: state.LatestCheck.ID, Deployable: state.LatestCheck.Deployable, CreatedAt: state.LatestCheck.CreatedAt}
-			stateBody.Breaking.Breaks = append(stateBody.Breaking.Breaks, output.Breaking[state.LatestCheck.ID].Breaks...)
-			stateBody.Breaking.NeedsDeployed = append(stateBody.Breaking.NeedsDeployed, output.Breaking[state.LatestCheck.ID].NeedsDeployed...)
+			stateBody.Breaking = breakreport.ToBreakingBody(output.Breaking[state.LatestCheck.ID])
 		}
 		body.States = append(body.States, stateBody)
 	}
