@@ -88,7 +88,7 @@ It checks both directions: a consumer can't read what the provider doesn't send,
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - run: curl -sSfL https://raw.githubusercontent.com/bidirekt/cli/v0.7.0/install.sh | sudo sh -s -- -b /usr/local/bin v0.7.0
+  - run: curl -sSfL https://raw.githubusercontent.com/bidirekt/cli/v0.10.0/install.sh | sudo sh -s -- -b /usr/local/bin v0.10.0
   - run: bidirekt publish --participant petstore_api --version ${{ github.sha }}
   - run: bidirekt can-i-deploy petstore_api --version ${{ github.sha }} --environment production
   - run: ./deploy.sh
