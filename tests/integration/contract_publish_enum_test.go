@@ -125,11 +125,11 @@ func (this *IntegrationSuite) TestPublishContract_InvalidEnums_RejectedWithEachV
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"members.not_text","path":"schemas;Pet;properties;color;members;1","source":"api.yaml","details":null},`+
-		`{"code":"members.empty","path":"schemas;Pet;properties;kind;members","source":"api.yaml","details":{"type":"enum"}},`+
-		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;name","source":"api.yaml","details":{"key":"members","type":"string"}},`+
-		`{"code":"members.duplicate","path":"schemas;Pet;properties;size;members;2","source":"api.yaml","details":{"value":"small"}},`+
-		`{"code":"members.required","path":"schemas;Pet;properties;status","source":"api.yaml","details":{"type":"enum"}}`+
+		`{"code":"members.not_text","path":"schemas;Pet;properties;color;members;1","source":"api.yaml","details":null,"text":[{"plain":"each value in "},{"code":"\"members\""},{"plain":" must be non-empty text at schemas Pet properties color"}]},`+
+		`{"code":"members.empty","path":"schemas;Pet;properties;kind;members","source":"api.yaml","details":{"type":"enum"},"text":[{"code":"\"members\""},{"plain":" is empty at schemas Pet properties kind: list at least one value"}]},`+
+		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;name","source":"api.yaml","details":{"key":"members","type":"string"},"text":[{"code":"\"members\""},{"plain":" is not allowed on a string schema at schemas Pet properties name, use it with "},{"code":"\"type: enum\""},{"plain":" or "},{"code":"\"type: union\""}]},`+
+		`{"code":"members.duplicate","path":"schemas;Pet;properties;size;members;2","source":"api.yaml","details":{"value":"small"},"text":[{"plain":"value "},{"code":"\"small\""},{"plain":" is repeated in "},{"code":"\"members\""},{"plain":" at schemas Pet properties size"}]},`+
+		`{"code":"members.required","path":"schemas;Pet;properties;status","source":"api.yaml","details":{"type":"enum"},"text":[{"code":"\"type: enum\""},{"plain":" needs "},{"code":"\"members\""},{"plain":" at schemas Pet properties status: list its values"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))

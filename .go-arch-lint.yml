@@ -71,6 +71,9 @@ components:
   components_breakreport:   { in: internal/components/breakreport }
   components_breakreport_protocols_rest: { in: internal/components/breakreport/protocols/rest }
   components_breakreport_protocols_graphql: { in: internal/components/breakreport/protocols/graphql }
+  components_violationreport: { in: internal/components/violationreport }
+  components_violationreport_protocols_rest: { in: internal/components/violationreport/protocols/rest }
+  components_violationreport_protocols_graphql: { in: internal/components/violationreport/protocols/graphql }
   components_environmentusage: { in: internal/components/environmentusage }
   components_pages:         { in: internal/components/pages }
   components_participantusage: { in: internal/components/participantusage }
@@ -135,6 +138,9 @@ deps:
       - components_breakreport
       - components_breakreport_protocols_rest
       - components_breakreport_protocols_graphql
+      - components_violationreport
+      - components_violationreport_protocols_rest
+      - components_violationreport_protocols_graphql
       - components_config
       - contracts
       - contracts_protocols_rest
@@ -255,7 +261,7 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model]
     canUse: [fiber]
   feature_publish_contract:
-    mayDependOn: [contracts, components, components_access, repository, model, validations]
+    mayDependOn: [contracts, components, components_access, components_violationreport, repository, model, validations]
     canUse: [fiber]
   feature_reactivate_user:
     mayDependOn: [components, components_access, components_pages, components_respond, components_sessions, repository, model, validations]
@@ -321,7 +327,7 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_passwords, components_respond, components_sessions, components_tenant, repository, model, validations]
     canUse: [fiber]
   feature_validate_contract:
-    mayDependOn: [contracts, components, components_access, repository, model, validations]
+    mayDependOn: [contracts, components, components_access, components_violationreport, repository, model, validations]
     canUse: [fiber]
   feature_list_participant_deployments:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]
@@ -371,6 +377,12 @@ deps:
     mayDependOn: [components_breakreport, model, model_protocols_rest]
   components_breakreport_protocols_graphql:
     mayDependOn: [components_breakreport, model, model_protocols_graphql]
+  components_violationreport:
+    mayDependOn: [components_breakreport, contracts]
+  components_violationreport_protocols_rest:
+    mayDependOn: [components_violationreport, components_breakreport, contracts]
+  components_violationreport_protocols_graphql:
+    mayDependOn: [components_violationreport, components_breakreport, contracts]
   components_bearer:
     mayDependOn: [components_access, components_config, components_pages, components_respond, components_tenant, components_tokens, repository, model]
     canUse: [fiber, golang_jwt]
@@ -446,6 +458,9 @@ deps:
       - components_breakreport
       - components_breakreport_protocols_rest
       - components_breakreport_protocols_graphql
+      - components_violationreport
+      - components_violationreport_protocols_rest
+      - components_violationreport_protocols_graphql
       - components_config
       - components_database
       - components_environmentusage

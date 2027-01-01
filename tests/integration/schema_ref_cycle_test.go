@@ -31,7 +31,7 @@ schemas:
 `
 
 const refCycleViolations = `{"message":"contract validation failed","violations":[` +
-	`{"code":"schema.ref_cycle","path":"schemas;A","source":"petstore_web.yaml","details":{"schemas":["A","B"]}}` +
+	`{"code":"schema.ref_cycle","path":"schemas;A","source":"petstore_web.yaml","details":{"schemas":["A","B"]},"text":[{"plain":"schema "},{"code":"\"A\""},{"plain":" only refers to itself through ref (A → B → A): give one of them a type"}]}` +
 	`]}`
 
 type refCycleFile struct {

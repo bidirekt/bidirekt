@@ -401,8 +401,8 @@ func (this *IntegrationSuite) TestPublishContract_YAMLWithoutTheMarker_IsNotACon
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"file.unrecognized","path":"","source":"api.yaml","details":{"expected":["openapi: 3.x"]}},`+
-		`{"code":"file.unrecognized","path":"","source":"empty.yml","details":{"expected":["openapi: 3.x"]}}`+
+		`{"code":"file.unrecognized","path":"","source":"api.yaml","details":{"expected":["openapi: 3.x"]},"text":[{"plain":"not a contract file: expected contract: bidirekt or one of openapi: 3.x"}]},`+
+		`{"code":"file.unrecognized","path":"","source":"empty.yml","details":{"expected":["openapi: 3.x"]},"text":[{"plain":"not a contract file: expected contract: bidirekt or one of openapi: 3.x"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -415,7 +415,7 @@ func (this *IntegrationSuite) TestPublishContract_JSONWithTheMarker_IsNotAContra
 	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"api.json", contractBody}))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"file.unrecognized","path":"","source":"api.json","details":{"expected":["openapi: 3.x"]}}`+
+		`{"code":"file.unrecognized","path":"","source":"api.json","details":{"expected":["openapi: 3.x"]},"text":[{"plain":"not a contract file: expected contract: bidirekt or one of openapi: 3.x"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -456,7 +456,7 @@ func (this *IntegrationSuite) TestPublishContract_ParamEndpoint_RejectedNothingS
 	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"api.yaml", contractBodyParamEndpoint}))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"endpoint.syntax","path":"provides;rest;/users/{userId}","source":"api.yaml","details":{"key":"/users/{userId}","error":"dynamic path segments must use *","suggestion":"/users/*"}}`+
+		`{"code":"endpoint.syntax","path":"provides;rest;/users/{userId}","source":"api.yaml","details":{"key":"/users/{userId}","error":"dynamic path segments must use *","suggestion":"/users/*"},"text":[{"plain":"invalid endpoint "},{"code":"\"/users/{userId}\""},{"plain":" in provides, write "},{"code":"\"/users/*\""},{"plain":" (dynamic path segments must use *)"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -469,7 +469,7 @@ func (this *IntegrationSuite) TestPublishContract_ColonParamEndpoint_RejectedNot
 	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"api.yaml", contractBodyColonParamEndpoint}))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"endpoint.syntax","path":"provides;rest;/pets/:petId","source":"api.yaml","details":{"key":"/pets/:petId","error":"dynamic path segments must use *","suggestion":"/pets/*"}}`+
+		`{"code":"endpoint.syntax","path":"provides;rest;/pets/:petId","source":"api.yaml","details":{"key":"/pets/:petId","error":"dynamic path segments must use *","suggestion":"/pets/*"},"text":[{"plain":"invalid endpoint "},{"code":"\"/pets/:petId\""},{"plain":" in provides, write "},{"code":"\"/pets/*\""},{"plain":" (dynamic path segments must use *)"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -482,7 +482,7 @@ func (this *IntegrationSuite) TestPublishContract_EndpointWithNUL_RejectedNothin
 	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"api.yaml", contractBodyNULEndpoint}))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"endpoint.syntax","path":"provides;rest;/a\u0000b","source":"api.yaml","details":{"key":"/a\u0000b","error":"malformed path"}}`+
+		`{"code":"endpoint.syntax","path":"provides;rest;/a\u0000b","source":"api.yaml","details":{"key":"/a\u0000b","error":"malformed path"},"text":[{"plain":"invalid endpoint "},{"code":"\"/a\\x00b\""},{"plain":" in provides, malformed path"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -495,7 +495,7 @@ func (this *IntegrationSuite) TestPublishContract_BadServiceName_RejectedNothing
 	status, body := this.post("/api/contracts", this.publishBody("pets_service", "1", contractFragment{"api.yaml", contractBodyBadServiceName}))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"service.name_syntax","path":"consumes;Payments-API","source":"api.yaml","details":{"key":"Payments-API","error":"must be lowercase letters and digits, words joined by _ or -"}}`+
+		`{"code":"service.name_syntax","path":"consumes;Payments-API","source":"api.yaml","details":{"key":"Payments-API","error":"must be lowercase letters and digits, words joined by _ or -"},"text":[{"plain":"invalid service name "},{"code":"\"Payments-API\""},{"plain":" at consumes, must be lowercase letters and digits, words joined by _ or -"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -525,7 +525,7 @@ func (this *IntegrationSuite) TestPublishContract_PropertyNameWithASemicolon_Rej
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"property.name_syntax","path":"schemas;Pet;properties;user;name","source":"api.yaml","details":{"key":"user;name","error":"must not contain \";\" or control characters"}}`+
+		`{"code":"property.name_syntax","path":"schemas;Pet;properties;user;name","source":"api.yaml","details":{"key":"user;name","error":"must not contain \";\" or control characters"},"text":[{"plain":"invalid property name "},{"code":"\"user;name\""},{"plain":" at schemas Pet properties, must not contain \";\" or control characters"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -557,8 +557,8 @@ func (this *IntegrationSuite) TestPublishContract_DescriptionOutsideTheRule_Reje
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.description_syntax","path":"schemas;Pet;description","source":"api.yaml","details":{"value":"A pet, as the store sells it.","error":"must be ASCII letters and digits, with single spaces between words"}},`+
-		`{"code":"schema.description_syntax","path":"schemas;Pet;properties;name;description","source":"api.yaml","details":{"value":"","error":"must not be empty"}}`+
+		`{"code":"schema.description_syntax","path":"schemas;Pet;description","source":"api.yaml","details":{"value":"A pet, as the store sells it.","error":"must be ASCII letters and digits, with single spaces between words"},"text":[{"plain":"invalid description "},{"code":"\"A pet, as the store sells it.\""},{"plain":" at schemas Pet, must be ASCII letters and digits, with single spaces between words"}]},`+
+		`{"code":"schema.description_syntax","path":"schemas;Pet;properties;name;description","source":"api.yaml","details":{"value":"","error":"must not be empty"},"text":[{"plain":"invalid description "},{"code":"\"\""},{"plain":" at schemas Pet properties name, must not be empty"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -653,7 +653,7 @@ func (this *IntegrationSuite) TestPublishContract_DuplicateResponseResource_Reje
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"resource.duplicate","path":"provides;rest;/pets;get;responses;200","source":"store.yaml","details":{"resource":"provides GET /pets 200","declaredIn":"pets.yaml","declaredAt":"provides;rest;/pets;get;responses;200"}}`+
+		`{"code":"resource.duplicate","path":"provides;rest;/pets;get;responses;200","source":"store.yaml","details":{"resource":"provides GET /pets 200","declaredIn":"pets.yaml","declaredAt":"provides;rest;/pets;get;responses;200"},"text":[{"plain":"duplicate resource "},{"code":"\"provides GET /pets 200\""},{"plain":" at provides rest /pets get responses 200, also declared in pets.yaml at provides rest /pets get responses 200"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -671,8 +671,8 @@ func (this *IntegrationSuite) TestPublishContract_DuplicateRequestResource_Rejec
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"resource.duplicate","path":"provides;rest;/pets;post;request","source":"store.yaml","details":{"resource":"provides POST /pets request","declaredIn":"pets.yaml","declaredAt":"provides;rest;/pets;post;request"}},`+
-		`{"code":"resource.duplicate","path":"provides;rest;/pets;post;responses;201","source":"store.yaml","details":{"resource":"provides POST /pets 201","declaredIn":"pets.yaml","declaredAt":"provides;rest;/pets;post;responses;201"}}`+
+		`{"code":"resource.duplicate","path":"provides;rest;/pets;post;request","source":"store.yaml","details":{"resource":"provides POST /pets request","declaredIn":"pets.yaml","declaredAt":"provides;rest;/pets;post;request"},"text":[{"plain":"duplicate resource "},{"code":"\"provides POST /pets request\""},{"plain":" at provides rest /pets post request, also declared in pets.yaml at provides rest /pets post request"}]},`+
+		`{"code":"resource.duplicate","path":"provides;rest;/pets;post;responses;201","source":"store.yaml","details":{"resource":"provides POST /pets 201","declaredIn":"pets.yaml","declaredAt":"provides;rest;/pets;post;responses;201"},"text":[{"plain":"duplicate resource "},{"code":"\"provides POST /pets 201\""},{"plain":" at provides rest /pets post responses 201, also declared in pets.yaml at provides rest /pets post responses 201"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -705,7 +705,7 @@ func (this *IntegrationSuite) TestPublishContract_TrailingSlashCountsAsDuplicate
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"resource.duplicate","path":"provides;rest;/pets/;get;responses;200","source":"store.yaml","details":{"resource":"provides GET /pets 200","declaredIn":"pets.yaml","declaredAt":"provides;rest;/pets;get;responses;200"}}`+
+		`{"code":"resource.duplicate","path":"provides;rest;/pets/;get;responses;200","source":"store.yaml","details":{"resource":"provides GET /pets 200","declaredIn":"pets.yaml","declaredAt":"provides;rest;/pets;get;responses;200"},"text":[{"plain":"duplicate resource "},{"code":"\"provides GET /pets 200\""},{"plain":" at provides rest /pets/ get responses 200, also declared in pets.yaml at provides rest /pets get responses 200"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -722,7 +722,7 @@ func (this *IntegrationSuite) TestPublishContract_DuplicateSchema_Rejected() {
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.duplicate","path":"schemas;Pet","source":"schemas.yaml","details":{"schema":"Pet","declaredIn":"billing.yaml"}}`+
+		`{"code":"schema.duplicate","path":"schemas;Pet","source":"schemas.yaml","details":{"schema":"Pet","declaredIn":"billing.yaml"},"text":[{"plain":"duplicate schema "},{"code":"\"Pet\""},{"plain":", also declared in billing.yaml"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -887,8 +887,8 @@ func (this *IntegrationSuite) TestPublishContract_InvalidSchemaType_Rejected() {
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.invalid_type","path":"schemas;Pet;properties;id;type","source":"api.yaml","details":{"value":"strng","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}},`+
-		`{"code":"schema.invalid_type","path":"schemas;Pet;properties;tags;items","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}}`+
+		`{"code":"schema.invalid_type","path":"schemas;Pet;properties;id;type","source":"api.yaml","details":{"value":"strng","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"},"text":[{"plain":"invalid value "},{"code":"\"strng\""},{"plain":" for "},{"code":"\"type\""},{"plain":" at schemas Pet properties id, expected one of: object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}]},`+
+		`{"code":"schema.invalid_type","path":"schemas;Pet;properties;tags;items","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"},"text":[{"plain":"missing "},{"code":"\"type\""},{"plain":" at schemas Pet properties tags items, expected one of: object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -903,9 +903,9 @@ func (this *IntegrationSuite) TestPublishContract_SchemaWithoutType_Rejected() {
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.invalid_type","path":"schemas;Pet;properties;owner","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}},`+
-		`{"code":"schema.invalid_type","path":"schemas;Pet;properties;tags","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}},`+
-		`{"code":"schema.invalid_type","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}}`+
+		`{"code":"schema.invalid_type","path":"schemas;Pet;properties;owner","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"},"text":[{"plain":"missing "},{"code":"\"type\""},{"plain":" at schemas Pet properties owner, expected one of: object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}]},`+
+		`{"code":"schema.invalid_type","path":"schemas;Pet;properties;tags","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"},"text":[{"plain":"missing "},{"code":"\"type\""},{"plain":" at schemas Pet properties tags, expected one of: object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}]},`+
+		`{"code":"schema.invalid_type","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":{"value":"","allowed":"object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"},"text":[{"plain":"missing "},{"code":"\"type\""},{"plain":" at schemas Pet properties vaccinations, expected one of: object, array, map, string, integer, float, number, boolean, enum, union, any, scalar"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -920,8 +920,8 @@ func (this *IntegrationSuite) TestPublishContract_ShapeKeyBesideRef_Rejected() {
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;owner","source":"api.yaml","details":{"key":"type","type":"ref"}},`+
-		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;owner","source":"api.yaml","details":{"key":"properties","type":"ref"}}`+
+		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;owner","source":"api.yaml","details":{"key":"type","type":"ref"},"text":[{"code":"\"type\""},{"plain":" is not allowed beside "},{"code":"\"ref\""},{"plain":" at schemas Pet properties owner"}]},`+
+		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;owner","source":"api.yaml","details":{"key":"properties","type":"ref"},"text":[{"code":"\"properties\""},{"plain":" is not allowed beside "},{"code":"\"ref\""},{"plain":" at schemas Pet properties owner"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1015,7 +1015,7 @@ func (this *IntegrationSuite) TestPublishContract_MapWithoutValues_Rejected() {
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.map_without_values","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":null}`+
+		`{"code":"schema.map_without_values","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":null,"text":[{"plain":"map schema without values at schemas Pet properties vaccinations"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1030,10 +1030,10 @@ func (this *IntegrationSuite) TestPublishContract_ObjectWithoutProperties_Reject
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.object_without_properties","path":"schemas;Pet;properties;owner","source":"api.yaml","details":null},`+
-		`{"code":"schema.object_without_properties","path":"schemas;Pet;properties;tags","source":"api.yaml","details":null},`+
-		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":{"key":"values","type":"object"}},`+
-		`{"code":"schema.object_without_properties","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":null}`+
+		`{"code":"schema.object_without_properties","path":"schemas;Pet;properties;owner","source":"api.yaml","details":null,"text":[{"plain":"object schema without properties at schemas Pet properties owner, declare the keys you read, or use "},{"code":"\"type: map\""},{"plain":" with "},{"code":"\"values\""},{"plain":" if the keys vary"}]},`+
+		`{"code":"schema.object_without_properties","path":"schemas;Pet;properties;tags","source":"api.yaml","details":null,"text":[{"plain":"object schema without properties at schemas Pet properties tags, declare the keys you read, or use "},{"code":"\"type: map\""},{"plain":" with "},{"code":"\"values\""},{"plain":" if the keys vary"}]},`+
+		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":{"key":"values","type":"object"},"text":[{"code":"\"values\""},{"plain":" is not allowed on an object schema at schemas Pet properties vaccinations, use it with "},{"code":"\"type: map\""}]},`+
+		`{"code":"schema.object_without_properties","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":null,"text":[{"plain":"object schema without properties at schemas Pet properties vaccinations, declare the keys you read, or use "},{"code":"\"type: map\""},{"plain":" with "},{"code":"\"values\""},{"plain":" if the keys vary"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1048,8 +1048,8 @@ func (this *IntegrationSuite) TestPublishContract_KeyOfAnotherType_Rejected() {
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;name","source":"api.yaml","details":{"key":"items","type":"string"}},`+
-		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":{"key":"values","type":"object"}}`+
+		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;name","source":"api.yaml","details":{"key":"items","type":"string"},"text":[{"code":"\"items\""},{"plain":" is not allowed on a string schema at schemas Pet properties name, use it with "},{"code":"\"type: array\""}]},`+
+		`{"code":"schema.key_not_allowed","path":"schemas;Pet;properties;vaccinations","source":"api.yaml","details":{"key":"values","type":"object"},"text":[{"code":"\"values\""},{"plain":" is not allowed on an object schema at schemas Pet properties vaccinations, use it with "},{"code":"\"type: map\""}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1064,7 +1064,7 @@ func (this *IntegrationSuite) TestPublishContract_OptionalOnItems_Rejected() {
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.optional_not_allowed","path":"schemas;Pet;properties;tags;items","source":"api.yaml","details":{"position":"items"}}`+
+		`{"code":"schema.optional_not_allowed","path":"schemas;Pet;properties;tags;items","source":"api.yaml","details":{"position":"items"},"text":[{"code":"\"optional\""},{"plain":" is not allowed on array items at schemas Pet properties tags items, mark the property that holds the array optional, or use "},{"code":"\"nullable: true\""},{"plain":" for an item that may be null"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1079,8 +1079,8 @@ func (this *IntegrationSuite) TestPublishContract_StatusCodeOutOfRange_Rejected(
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"status.out_of_range","path":"provides;rest;/pets;get;responses;-1","source":"api.yaml","details":{"key":"-1","error":"must be between 100 and 599"}},`+
-		`{"code":"status.out_of_range","path":"provides;rest;/pets;get;responses;999","source":"api.yaml","details":{"key":"999","error":"must be between 100 and 599"}}`+
+		`{"code":"status.out_of_range","path":"provides;rest;/pets;get;responses;-1","source":"api.yaml","details":{"key":"-1","error":"must be between 100 and 599"},"text":[{"plain":"invalid status code "},{"code":"\"-1\""},{"plain":" at provides rest /pets get responses, must be between 100 and 599"}]},`+
+		`{"code":"status.out_of_range","path":"provides;rest;/pets;get;responses;999","source":"api.yaml","details":{"key":"999","error":"must be between 100 and 599"},"text":[{"plain":"invalid status code "},{"code":"\"999\""},{"plain":" at provides rest /pets get responses, must be between 100 and 599"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1110,7 +1110,7 @@ func (this *IntegrationSuite) TestPublishContract_UnquotedStatusWithLeadingZero_
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"status.out_of_range","path":"provides;rest;/pets;get;responses;0404","source":"api.yaml","details":{"key":"0404","error":"must be between 100 and 599"}}`+
+		`{"code":"status.out_of_range","path":"provides;rest;/pets;get;responses;0404","source":"api.yaml","details":{"key":"0404","error":"must be between 100 and 599"},"text":[{"plain":"invalid status code "},{"code":"\"0404\""},{"plain":" at provides rest /pets get responses, must be between 100 and 599"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1125,7 +1125,7 @@ func (this *IntegrationSuite) TestPublishContract_ArrayWithoutItems_RejectedBrok
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.array_without_items","path":"schemas;Pets","source":"api.yaml","details":null}`+
+		`{"code":"schema.array_without_items","path":"schemas;Pets","source":"api.yaml","details":null,"text":[{"plain":"array schema without items at schemas Pets"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1144,7 +1144,7 @@ func (this *IntegrationSuite) TestPublishContract_BothProvidedSpellingsInOneFile
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"resource.duplicate","path":"provides;rest;/pets/;get;responses;200","source":"api.yaml","details":{"resource":"provides GET /pets 200","declaredIn":"api.yaml","declaredAt":"provides;rest;/pets;get;responses;200"}}`+
+		`{"code":"resource.duplicate","path":"provides;rest;/pets/;get;responses;200","source":"api.yaml","details":{"resource":"provides GET /pets 200","declaredIn":"api.yaml","declaredAt":"provides;rest;/pets;get;responses;200"},"text":[{"plain":"duplicate resource "},{"code":"\"provides GET /pets 200\""},{"plain":", declared at provides rest /pets/ get responses 200 and at provides rest /pets get responses 200"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1159,7 +1159,7 @@ func (this *IntegrationSuite) TestPublishContract_ShapeViolation_ReportedBeforeC
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"endpoint.syntax","path":"provides;rest;/users/*/{orderId}","source":"api.yaml","details":{"key":"/users/*/{orderId}","error":"dynamic path segments must use *","suggestion":"/users/*/*"}}`+
+		`{"code":"endpoint.syntax","path":"provides;rest;/users/*/{orderId}","source":"api.yaml","details":{"key":"/users/*/{orderId}","error":"dynamic path segments must use *","suggestion":"/users/*/*"},"text":[{"plain":"invalid endpoint "},{"code":"\"/users/*/{orderId}\""},{"plain":" in provides, write "},{"code":"\"/users/*/*\""},{"plain":" (dynamic path segments must use *)"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1262,7 +1262,7 @@ func (this *IntegrationSuite) TestPublishContract_UnknownMethod_Rejected() {
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"key.unknown","path":"provides;rest;/pets;options","source":"api.yaml","details":{"key":"options"}}`+
+		`{"code":"key.unknown","path":"provides;rest;/pets;options","source":"api.yaml","details":{"key":"options"},"text":[{"plain":"unknown key "},{"code":"\"options\""},{"plain":" at provides rest /pets"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1277,7 +1277,7 @@ func (this *IntegrationSuite) TestPublishContract_MessageBlock_Rejected() {
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"key.unknown","path":"provides;message","source":"api.yaml","details":{"key":"message"}}`+
+		`{"code":"key.unknown","path":"provides;message","source":"api.yaml","details":{"key":"message"},"text":[{"plain":"unknown key "},{"code":"\"message\""},{"plain":" at provides"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1292,7 +1292,7 @@ func (this *IntegrationSuite) TestPublishContract_ScalarMethod_Rejected() {
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"value.invalid_kind","path":"provides;rest;/pets;get","source":"api.yaml","details":{"expected":"mapping","got":"string"}}`+
+		`{"code":"value.invalid_kind","path":"provides;rest;/pets;get","source":"api.yaml","details":{"expected":"mapping","got":"string"},"text":[{"plain":"unexpected string at provides rest /pets get, expected mapping"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -1334,9 +1334,9 @@ func (this *IntegrationSuite) TestPublishContract_ShapeViolations_KeepDocumentOr
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"status.out_of_range","path":"provides;rest;/pets;get;responses;999","source":"a.yaml","details":{"key":"999","error":"must be between 100 and 599"}},`+
-		`{"code":"status.out_of_range","path":"provides;rest;/pets/*;get;responses;999","source":"a.yaml","details":{"key":"999","error":"must be between 100 and 599"}},`+
-		`{"code":"status.out_of_range","path":"provides;rest;/pets;get;responses;999","source":"b.yaml","details":{"key":"999","error":"must be between 100 and 599"}}`+
+		`{"code":"status.out_of_range","path":"provides;rest;/pets;get;responses;999","source":"a.yaml","details":{"key":"999","error":"must be between 100 and 599"},"text":[{"plain":"invalid status code "},{"code":"\"999\""},{"plain":" at provides rest /pets get responses, must be between 100 and 599"}]},`+
+		`{"code":"status.out_of_range","path":"provides;rest;/pets/*;get;responses;999","source":"a.yaml","details":{"key":"999","error":"must be between 100 and 599"},"text":[{"plain":"invalid status code "},{"code":"\"999\""},{"plain":" at provides rest /pets/* get responses, must be between 100 and 599"}]},`+
+		`{"code":"status.out_of_range","path":"provides;rest;/pets;get;responses;999","source":"b.yaml","details":{"key":"999","error":"must be between 100 and 599"},"text":[{"plain":"invalid status code "},{"code":"\"999\""},{"plain":" at provides rest /pets get responses, must be between 100 and 599"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))

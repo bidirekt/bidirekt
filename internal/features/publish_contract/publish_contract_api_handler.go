@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/bidirekt/bidirekt/internal/components/access"
+	"github.com/bidirekt/bidirekt/internal/components/violationreport"
 	"github.com/bidirekt/bidirekt/internal/contracts/contractfiles"
 	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 	"github.com/bidirekt/bidirekt/internal/model"
@@ -13,11 +14,12 @@ import (
 )
 
 type PublishContractApiHandler struct {
-	useCase *PublishContractUseCase
+	useCase           *PublishContractUseCase
+	violationReporter *violationreport.Reporter
 }
 
-func NewPublishContractApiHandler(useCase *PublishContractUseCase) *PublishContractApiHandler {
-	return &PublishContractApiHandler{useCase: useCase}
+func NewPublishContractApiHandler(useCase *PublishContractUseCase, violationReporter *violationreport.Reporter) *PublishContractApiHandler {
+	return &PublishContractApiHandler{useCase: useCase, violationReporter: violationReporter}
 }
 
 func (this *PublishContractApiHandler) Handle(ctx fiber.Ctx) error {
@@ -85,7 +87,7 @@ func (this *PublishContractApiHandler) respondBadRequest(ctx fiber.Ctx, message 
 func (this *PublishContractApiHandler) respondValidationFailed(ctx fiber.Ctx, violations []violation.Violation) error {
 	return ctx.Status(fiber.StatusBadRequest).JSON(PublishContractValidationResponseBody{
 		Message:    ContractValidationFailedMessage,
-		Violations: violations,
+		Violations: this.violationReporter.ToViolationBodies(violations),
 	})
 }
 

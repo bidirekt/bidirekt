@@ -191,7 +191,7 @@ schemas:
 
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"resource.type_conflict","path":"consumes;petstore_api;graphql;query;pet;returns","source":"web.yaml","details":{"resource":"consumes petstore_api query pet","property":"$.id","type":"integer","declaredIn":"web.yaml","declaredType":"string"}}`+
+		`{"code":"resource.type_conflict","path":"consumes;petstore_api;graphql;query;pet;returns","source":"web.yaml","details":{"resource":"consumes petstore_api query pet","property":"$.id","type":"integer","declaredIn":"web.yaml","declaredType":"string"},"text":[{"plain":"conflicting type for property "},{"code":"\"$.id\""},{"plain":" of consumes petstore_api query pet: integer here, string in web.yaml"}]}`+
 		`]}`, body)
 	this.Equal(0, this.countRows("contracts"))
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/bidirekt/bidirekt/internal/components/access"
+	"github.com/bidirekt/bidirekt/internal/components/violationreport"
 	"github.com/bidirekt/bidirekt/internal/contracts/contractfiles"
 	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 	"github.com/bidirekt/bidirekt/internal/model"
@@ -12,11 +13,12 @@ import (
 )
 
 type ValidateContractApiHandler struct {
-	useCase *ValidateContractUseCase
+	useCase           *ValidateContractUseCase
+	violationReporter *violationreport.Reporter
 }
 
-func NewValidateContractApiHandler(useCase *ValidateContractUseCase) *ValidateContractApiHandler {
-	return &ValidateContractApiHandler{useCase: useCase}
+func NewValidateContractApiHandler(useCase *ValidateContractUseCase, violationReporter *violationreport.Reporter) *ValidateContractApiHandler {
+	return &ValidateContractApiHandler{useCase: useCase, violationReporter: violationReporter}
 }
 
 func (this *ValidateContractApiHandler) Handle(ctx fiber.Ctx) error {
@@ -93,7 +95,7 @@ func (this *ValidateContractApiHandler) respondBadRequest(ctx fiber.Ctx, message
 func (this *ValidateContractApiHandler) respondValidationFailed(ctx fiber.Ctx, violations []violation.Violation) error {
 	return ctx.Status(fiber.StatusBadRequest).JSON(ValidateContractValidationResponseBody{
 		Message:    ContractValidationFailedMessage,
-		Violations: violations,
+		Violations: this.violationReporter.ToViolationBodies(violations),
 	})
 }
 

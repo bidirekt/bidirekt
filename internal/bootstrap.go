@@ -9,6 +9,9 @@ import (
 	graphqlbreakreport "github.com/bidirekt/bidirekt/internal/components/breakreport/protocols/graphql"
 	restbreakreport "github.com/bidirekt/bidirekt/internal/components/breakreport/protocols/rest"
 	"github.com/bidirekt/bidirekt/internal/components/config"
+	"github.com/bidirekt/bidirekt/internal/components/violationreport"
+	graphqlviolationreport "github.com/bidirekt/bidirekt/internal/components/violationreport/protocols/graphql"
+	restviolationreport "github.com/bidirekt/bidirekt/internal/components/violationreport/protocols/rest"
 	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
 	"github.com/bidirekt/bidirekt/internal/contracts/contractfiles"
 	"github.com/bidirekt/bidirekt/internal/contracts/protocol"
@@ -79,6 +82,7 @@ type Module struct {
 	Hooks              compatibility_checker.ProtocolHooks
 	Table              repository.ProtocolTable
 	Section            breakreport.ProtocolSection
+	Violations         violationreport.ProtocolSentences
 	FileFormat         contractfiles.FileFormat
 	ContractExtensions repository.ContractExtensionStore
 	ReservedNames      repository.ReservedNames
@@ -97,6 +101,7 @@ func RESTModule() Module {
 		Hooks:      plugin,
 		Table:      restrepository.New(),
 		Section:    restbreakreport.New(),
+		Violations: restviolationreport.New(),
 		FileFormat: openapi.NewFormat(),
 	}
 }
@@ -109,6 +114,7 @@ func GraphQLModule() Module {
 		Protocol:           plugin,
 		Table:              store,
 		Section:            graphqlbreakreport.New(),
+		Violations:         graphqlviolationreport.New(),
 		FileFormat:         graphqlcontracts.NewSDLFormat(),
 		ContractExtensions: store,
 		ReservedNames:      store,
@@ -148,20 +154,22 @@ func Run() (*components.Components, error) {
 
 func RunWith(modules []Module) (*components.Components, error) {
 	var (
-		plugins  []protocol.Protocol
-		hooks    []compatibility_checker.ProtocolHooks
-		tables   []repository.ProtocolTable
-		sections []breakreport.ProtocolSection
-		formats  []contractfiles.FileFormat
-		stores   []repository.ContractExtensionStore
-		reserved []repository.ReservedNames
-		links    []repository.Links
+		plugins   []protocol.Protocol
+		sentences []violationreport.ProtocolSentences
+		hooks     []compatibility_checker.ProtocolHooks
+		tables    []repository.ProtocolTable
+		sections  []breakreport.ProtocolSection
+		formats   []contractfiles.FileFormat
+		stores    []repository.ContractExtensionStore
+		reserved  []repository.ReservedNames
+		links     []repository.Links
 	)
 
 	for _, module := range modules {
 		plugins = append(plugins, module.Protocol)
 		tables = append(tables, module.Table)
 		sections = append(sections, module.Section)
+		sentences = append(sentences, module.Violations)
 
 		if module.FileFormat != nil {
 			formats = append(formats, module.FileFormat)
@@ -200,6 +208,7 @@ func RunWith(modules []Module) (*components.Components, error) {
 
 	interpreter := contractfiles.NewInterpreter(protocol.NewRegistry(plugins), formats)
 	reportReader := breakreport.NewReader(sections)
+	violationReporter := violationreport.NewReporter(sentences)
 	protocols := repository.Protocols{Tables: tables, Extensions: stores}
 	contracts := repository.NewContractRepository(kernel.Databases, protocols)
 
@@ -233,8 +242,8 @@ func RunWith(modules []Module) (*components.Components, error) {
 	rename_participant.RegisterAPI(kernel, reserved)
 	delete_participant.RegisterAPI(kernel, hooks, links)
 	create_environment.RegisterAPI(kernel)
-	publish_contract.Register(kernel, interpreter, protocols)
-	validate_contract.Register(kernel, interpreter, protocols, hooks)
+	publish_contract.Register(kernel, interpreter, protocols, violationReporter)
+	validate_contract.Register(kernel, interpreter, protocols, hooks, violationReporter)
 	can_i_deploy.Register(kernel, protocols, hooks)
 	record_deployment.Register(kernel)
 	rename_environment.RegisterAPI(kernel)

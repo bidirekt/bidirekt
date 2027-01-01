@@ -34,7 +34,7 @@ provides:
 `
 
 const endpointSlashesDoubleSlashViolations = `{"message":"contract validation failed","violations":[` +
-	`{"code":"endpoint.syntax","path":"provides;rest;//","source":"a.yaml","details":{"key":"//","error":"malformed path"}}` +
+	`{"code":"endpoint.syntax","path":"provides;rest;//","source":"a.yaml","details":{"key":"//","error":"malformed path"},"text":[{"plain":"invalid endpoint "},{"code":"\"//\""},{"plain":" in provides, malformed path"}]}` +
 	`]}`
 
 func (this *IntegrationSuite) mustPostForEndpointSlashes(path, body string) {

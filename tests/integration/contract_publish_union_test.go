@@ -146,11 +146,11 @@ func (this *IntegrationSuite) TestPublishContract_InvalidUnions_RejectedWithEach
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"members.required","path":"schemas;Order;properties;bare","source":"api.yaml","details":{"type":"union"}},`+
-		`{"code":"members.empty","path":"schemas;Order;properties;empty;members","source":"api.yaml","details":{"type":"union"}},`+
-		`{"code":"member.inline_not_primitive","path":"schemas;Order;properties;inline;members;card","source":"api.yaml","details":{"member":"card","type":"object"}},`+
-		`{"code":"member.name_syntax","path":"schemas;Order;properties;named;members;card;x","source":"api.yaml","details":{"key":"card;x","error":"must not contain \";\" or control characters"}},`+
-		`{"code":"property.name_syntax","path":"schemas;Order;properties;total;brl","source":"api.yaml","details":{"key":"total;brl","error":"must not contain \";\" or control characters"}}`+
+		`{"code":"members.required","path":"schemas;Order;properties;bare","source":"api.yaml","details":{"type":"union"},"text":[{"code":"\"type: union\""},{"plain":" needs "},{"code":"\"members\""},{"plain":" at schemas Order properties bare: map each key to a ref or an inline primitive"}]},`+
+		`{"code":"members.empty","path":"schemas;Order;properties;empty;members","source":"api.yaml","details":{"type":"union"},"text":[{"code":"\"members\""},{"plain":" is empty at schemas Order properties empty: list at least one member"}]},`+
+		`{"code":"member.inline_not_primitive","path":"schemas;Order;properties;inline;members;card","source":"api.yaml","details":{"member":"card","type":"object"},"text":[{"plain":"member "},{"code":"\"card\""},{"plain":" is written inline as object at schemas Order properties inline: only string, integer, float, number or boolean can be, use ref"}]},`+
+		`{"code":"member.name_syntax","path":"schemas;Order;properties;named;members;card;x","source":"api.yaml","details":{"key":"card;x","error":"must not contain \";\" or control characters"},"text":[{"plain":"member key "},{"code":"\"card;x\""},{"plain":" must not contain \";\" or control characters at schemas Order properties named"}]},`+
+		`{"code":"property.name_syntax","path":"schemas;Order;properties;total;brl","source":"api.yaml","details":{"key":"total;brl","error":"must not contain \";\" or control characters"},"text":[{"plain":"invalid property name "},{"code":"\"total;brl\""},{"plain":" at schemas Order properties, must not contain \";\" or control characters"}]}`+
 		`]}`, body)
 
 	this.Equal(0, this.countRows("contracts"))
@@ -164,6 +164,6 @@ func (this *IntegrationSuite) TestPublishContract_UnionMemberRefToAnUndeclaredSc
 	))
 	this.Equal(http.StatusBadRequest, status)
 	this.JSONEq(`{"message":"contract validation failed","violations":[`+
-		`{"code":"schema.unresolved_ref","path":"schemas;Order;properties;payment;members;card","source":"api.yaml","details":{"schema":"BoletoPayment","property":"Order.payment(card)"}}`+
+		`{"code":"schema.unresolved_ref","path":"schemas;Order;properties;payment;members;card","source":"api.yaml","details":{"schema":"BoletoPayment","property":"Order.payment(card)"},"text":[{"plain":"unresolved ref "},{"code":"\"BoletoPayment\""},{"plain":" in Order.payment(card)"}]}`+
 		`]}`, body)
 }

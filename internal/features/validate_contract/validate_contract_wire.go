@@ -1,8 +1,8 @@
 package validate_contract
 
 import (
+	"github.com/bidirekt/bidirekt/internal/components/violationreport"
 	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
-	"github.com/bidirekt/bidirekt/internal/contracts/violation"
 	"github.com/bidirekt/bidirekt/internal/model"
 )
 
@@ -37,6 +37,6 @@ type ValidateContractErrorResponseBody struct {
 }
 
 type ValidateContractValidationResponseBody struct {
-	Message    string                `json:"message"`
-	Violations []violation.Violation `json:"violations"`
+	Message    string                          `json:"message"`
+	Violations []violationreport.ViolationBody `json:"violations"`
 }
