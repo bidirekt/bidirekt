@@ -152,7 +152,7 @@ func (this *IntegrationSuite) TestListEnvironmentChecks_ShowsTheHeaderAndTheChec
 	this.NotContains(body, `>#`)
 	this.NotContains(body, `Compared with`)
 
-	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">petstore_api</span> · needs <span class="name">ghost</span> deployed</span></td>`)
+	this.Contains(body, `Blocked</a><span class="mx-why">breaks <b class="name">petstore_api</b> · needs <b class="name">ghost</b> deployed</span></td>`)
 	this.Contains(body, `Can deploy</a></td>`)
 	this.Contains(body, `<td><a class="name" href="/participants/petstore_web">petstore_web</a></td>`)
 	this.Contains(body, `<td><a class="ver" href="/participants/petstore_web/versions/2.3.0">2.3.0</a></td>`)
@@ -228,7 +228,7 @@ func (this *IntegrationSuite) TestListEnvironmentChecks_CheckWithoutAStoredRepor
 	status, _, body := this.getPage(this.pathForEnvironmentChecks("production")+"/checks", this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">petstore_api</span> · needs <span class="name">ghost</span> deployed</span>`)
+	this.Contains(body, `Blocked</a><span class="mx-why">breaks <b class="name">petstore_api</b> · needs <b class="name">ghost</b> deployed</span>`)
 	this.NotContains(body, `class="role"`)
 }
 

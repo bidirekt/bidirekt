@@ -12,7 +12,7 @@ func RegisterAPI(kernel *components.Components, reportReader *breakreport.Reader
 }
 
 func RegisterPages(kernel *components.Components, reportReader *breakreport.Reader, links []repository.Links) {
-	uiHandler := NewShowCheckUiHandler(newShowCheckUseCase(kernel, reportReader, links), reportReader.SectionFiles())
+	uiHandler := NewShowCheckUiHandler(newShowCheckUseCase(kernel, reportReader, links))
 	kernel.Server.Get("/checks/:id", uiHandler.Handle)
 }
 

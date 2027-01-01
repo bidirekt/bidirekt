@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
@@ -33,10 +34,11 @@ type ShowParticipantOverviewPage struct {
 type EnvironmentRow struct {
 	Environment    model.Environment
 	State          string
+	Label          string
 	RunningVersion string
 	CheckURL       string
 	CheckedAt      time.Time
-	Breaking       model.BlockingCounterparts
+	BlockedSummary breakreport.Phrase
 	Links          []repository.Link
 	// DecommissionURL and ReactivationURL are empty where the action does not apply.
 	DecommissionURL string
@@ -46,6 +48,7 @@ type EnvironmentRow struct {
 // DeletedEnvironmentRow is an environment deleted while the participant was decommissioned there.
 type DeletedEnvironmentRow struct {
 	Name            string
+	Label           string
 	ReactivationURL string
 }
 
@@ -72,18 +75,19 @@ func newShowParticipantOverviewPage(output ShowParticipantOverviewOutput, callsP
 			reactivationURLs[decommission.EnvironmentID.Int64] = reactivationURL
 			continue
 		}
-		page.DeletedEnvironments = append(page.DeletedEnvironments, DeletedEnvironmentRow{Name: decommission.EnvironmentName, ReactivationURL: reactivationURL})
+		page.DeletedEnvironments = append(page.DeletedEnvironments, DeletedEnvironmentRow{Name: decommission.EnvironmentName, Label: breakreport.ToCellLabel(model.CellDecommissioned), ReactivationURL: reactivationURL})
 	}
 
 	for _, state := range output.States {
-		row := EnvironmentRow{Environment: state.Environment, State: pages.CellState(state.ToCellState()), RunningVersion: state.RunningVersion, ReactivationURL: reactivationURLs[state.Environment.ID]}
+		cellState := state.ToCellState()
+		row := EnvironmentRow{Environment: state.Environment, State: pages.CellState(cellState), Label: breakreport.ToCellLabel(cellState), RunningVersion: state.RunningVersion, ReactivationURL: reactivationURLs[state.Environment.ID]}
 		if state.CanDecommission {
 			row.DecommissionURL = pages.DecommissionURL(output.Header.Participant.Name, state.Environment.ID)
 		}
 		if state.LatestCheck != nil {
 			row.CheckURL = checkURL(state.LatestCheck.ID)
 			row.CheckedAt = state.LatestCheck.CreatedAt
-			row.Breaking = output.Breaking[state.LatestCheck.ID]
+			row.BlockedSummary = breakreport.ToBlockedSummary(output.Breaking[state.LatestCheck.ID])
 		}
 		for _, link := range output.Links {
 			if link.EnvironmentID == state.Environment.ID {

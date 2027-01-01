@@ -115,5 +115,5 @@ func (this *IntegrationSuite) TestQueryMethod_PublishesOnBothSidesAndCanIDeployR
 
 	status, _, page := this.getPage("/checks/"+strconv.FormatInt(checkID, 10), this.signInAsAdmin())
 	this.Require().Equal(http.StatusOK, status, page)
-	this.Contains(page, `<span class="meth">QUERY</span><span>/pets/search</span>`)
+	this.Contains(page, `<code>QUERY /pets/search</code>`)
 }

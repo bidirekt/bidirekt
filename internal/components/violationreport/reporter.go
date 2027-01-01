@@ -3,7 +3,6 @@ package violationreport
 import (
 	"cmp"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -240,19 +239,13 @@ func withArticle(schemaType string) string {
 }
 
 func toRawLine(refused violation.Violation) breakreport.Phrase {
-	code := breakreport.Plain(refused.ErrorCode)
-	if len(refused.Details) == 0 {
-		return Sentence(code, At(refused.Path, ""))
-	}
-
-	pairs := make([]string, 0, len(refused.Details))
-	for _, key := range slices.Sorted(maps.Keys(refused.Details)) {
-		value := fmt.Sprint(refused.Details[key])
+	details := make(map[string]string, len(refused.Details))
+	for key, value := range refused.Details {
+		details[key] = fmt.Sprint(value)
 		if list := ListDetail(refused, key); list != nil {
-			value = "[" + strings.Join(list, ", ") + "]"
+			details[key] = "[" + strings.Join(list, ", ") + "]"
 		}
-		pairs = append(pairs, key+": "+value)
 	}
 
-	return Sentence(code, At(refused.Path, ""), breakreport.Plain(" ("+strings.Join(pairs, ", ")+")"))
+	return Sentence(breakreport.Plain(refused.ErrorCode), At(refused.Path, ""), breakreport.Plain(breakreport.ToRawDetails(details)))
 }

@@ -11,10 +11,7 @@ import (
 //go:embed assets
 var assetFiles embed.FS
 
-func serveAssets(server *fiber.App, sections []breakreport.ProtocolSection) {
-	for _, section := range sections {
-		stylesheet := section.ReportKey() + ".css"
-		server.Get("/assets/protocols/"+stylesheet, static.New(stylesheet, static.Config{FS: section.Files()}))
-	}
+func serveAssets(server *fiber.App) {
+	server.Get("/assets/"+breakreport.Stylesheet, static.New(breakreport.Stylesheet, static.Config{FS: breakreport.PageFiles}))
 	server.Use("/assets", static.New("assets", static.Config{FS: assetFiles}))
 }

@@ -48,18 +48,18 @@ func TestLayoutOffersWriteActionsOnlyWithWrite(t *testing.T) {
 	assert.Contains(t, renderSignedInAs(t, model.PermissionAdmin), writeProbeMarker)
 }
 
-const sectionProbeTemplate = "section_probe.html"
+const componentProbeTemplate = "component_probe.html"
 
-var sectionProbeFiles = fstest.MapFS{
-	sectionProbeTemplate: {Data: []byte(`{{define "title"}}Probe{{end}}{{define "content"}}<div class="sections">{{range .Page}}{{section "probe_breaks" .}}{{end}}</div>{{end}}`)},
+var componentProbePageFiles = fstest.MapFS{
+	componentProbeTemplate: {Data: []byte(`{{define "title"}}Probe{{end}}{{define "content"}}<div class="component">{{range .Page}}{{template "probe_breaks" .}}{{end}}</div>{{end}}`)},
 }
 
-var probeSectionFiles = fstest.MapFS{
+var componentProbeFiles = fstest.MapFS{
 	"probe_breaks.html": {Data: []byte(`{{define "probe_breaks"}}<p class="probe">{{template "icon_x" 14}}<span>{{.}}</span></p>{{end}}`)},
 	"probes.css":        {Data: []byte(`.probe{}`)},
 }
 
-func renderWithSection(t *testing.T, breaks []string) string {
+func renderWithComponent(t *testing.T, breaks []string) string {
 	t.Helper()
 
 	app := fiber.New()
@@ -67,7 +67,7 @@ func renderWithSection(t *testing.T, breaks []string) string {
 		access.GrantSession(ctx, access.Session{CSRFToken: "token"})
 		access.GrantPrincipal(ctx, access.Principal{UserID: 1, Email: "someone@acme.com", Permission: model.PermissionRead})
 
-		return pages.Render(ctx, fiber.StatusOK, sectionProbeFiles, sectionProbeTemplate, breaks, probeSectionFiles)
+		return pages.Render(ctx, fiber.StatusOK, componentProbePageFiles, componentProbeTemplate, breaks, componentProbeFiles)
 	})
 
 	response, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/probe", nil))
@@ -79,10 +79,10 @@ func renderWithSection(t *testing.T, breaks []string) string {
 	return string(body)
 }
 
-func TestSectionDrawsItsTemplateWithThePagePartialsAndItsOwnData(t *testing.T) {
-	body := renderWithSection(t, []string{"petstore_web pings <petstore_api>", "petstore_web pings twice"})
+func TestAPageDrawsTheTemplateOfAComponentWithThePagePartials(t *testing.T) {
+	body := renderWithComponent(t, []string{"petstore_web pings <petstore_api>", "petstore_web pings twice"})
 
-	assert.Contains(t, body, `<div class="sections"><p class="probe"><svg viewBox="0 0 16 16" width="14" height="14"`)
+	assert.Contains(t, body, `<div class="component"><p class="probe"><svg viewBox="0 0 16 16" width="14" height="14"`)
 	assert.Contains(t, body, `<span>petstore_web pings &lt;petstore_api&gt;</span></p><p class="probe">`)
 	assert.Contains(t, body, `<span>petstore_web pings twice</span></p></div>`)
 }

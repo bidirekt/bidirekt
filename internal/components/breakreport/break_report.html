@@ -1,0 +1,36 @@
+{{define "break_report"}}
+  {{range .Resources}}
+  <div class="brk-block">
+    <p class="brk-title">{{template "phrase" .Title}}</p>
+    {{range .Lines}}{{template "break_line" .}}{{end}}
+    {{range .Interactions}}
+    <div class="brk-ix">
+      <p class="brk-ix-name">{{.Interaction}}</p>
+      {{range .Lines}}{{template "break_line" .}}{{end}}
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+  {{range .Fields}}
+  <div class="brk-block">
+    <p class="brk-title">{{template "phrase" .Field}}{{if gt (len .Places) 1}}<span class="badge">{{len .Places}} places</span>{{end}}</p>
+    <div class="brk-line">
+      <p class="brk-text">{{template "icon_x" 14}}<span>{{template "phrase" .Text}}</span></p>
+      {{template "break_fixes" .Fixes}}
+      <ul class="brk-places">{{range .Places}}<li>{{template "phrase" .At}}</li>{{end}}</ul>
+      {{template "break_graph" .Graph}}
+    </div>
+  </div>
+  {{end}}
+{{end}}
+
+{{define "break_line"}}<div class="brk-line">
+      <p class="brk-text">{{template "icon_x" 14}}<span>{{template "phrase" .Text}}</span></p>
+      {{if .Causes}}<ul class="brk-causes">{{range .Causes}}<li>{{template "phrase" .}}</li>{{end}}</ul>{{end}}
+      {{template "break_fixes" .Fixes}}
+      {{template "break_graph" .Graph}}
+    </div>{{end}}
+
+{{define "break_fixes"}}{{if .}}<div class="fixes">{{range .}}<div class="fix{{if .BeingDeployed}} self{{end}}">{{if .BeingDeployed}}<span class="fix-tag">being deployed</span>{{end}}<p><b>{{.Participant}}</b>: {{.Action}}</p></div>{{end}}</div>{{end}}{{end}}
+
+{{define "break_graph"}}{{if .Valid}}<p class="brk-graph"><a href="/graphs/{{.String}}">deployed graph: /graphs/{{.String}}</a></p>{{end}}{{end}}

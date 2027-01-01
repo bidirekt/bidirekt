@@ -243,7 +243,7 @@ func (this *IntegrationSuite) TestHistoryRows_ADeletedEnvironmentIsPlainText() {
 		this.NotContains(page, `href="/environments/`, path)
 	}
 	check := this.historyRowsPage("/checks/1", cookie)
-	this.Contains(check, `can go to <span class="name">prod</span>`)
+	this.Contains(check, `can be deployed to <span class="name">prod</span>`)
 	this.NotContains(check, `href="/environments/`)
 
 	checks := this.historyRowsRead("/api/list-participant-checks?name=pay")

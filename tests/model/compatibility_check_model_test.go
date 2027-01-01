@@ -38,8 +38,8 @@ func TestToBlockingCounterparts_AreNoneWhenEveryCounterpartIsDeployable(t *testi
 		{CounterpartName: "orders_api", Deployable: true},
 	}
 
-	assert.False(t, model.ToBlockingCounterparts(results).Any())
-	assert.False(t, model.ToBlockingCounterparts(nil).Any())
+	assert.Equal(t, model.BlockingCounterparts{}, model.ToBlockingCounterparts(results))
+	assert.Equal(t, model.BlockingCounterparts{}, model.ToBlockingCounterparts(nil))
 }
 
 func TestToBlockingCounterparts_SortsEachKindByName(t *testing.T) {
@@ -52,7 +52,6 @@ func TestToBlockingCounterparts_SortsEachKindByName(t *testing.T) {
 
 	blocking := model.ToBlockingCounterparts(results)
 
-	assert.True(t, blocking.Any())
 	assert.Equal(t, []string{"orders_api", "stock_api"}, blocking.Breaks)
 	assert.Equal(t, []string{"pets_api", "users_api"}, blocking.NeedsDeployed)
 }

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/components/pages"
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/guregu/null"
@@ -60,6 +61,9 @@ type DayGroup struct {
 
 type EventRow struct {
 	ListedEvent
+	// CheckLabel is empty for an event that is not a check.
+	CheckLabel     string
+	BlockedSummary breakreport.Phrase
 	ParticipantURL string
 	VersionURL     string
 	EnvironmentURL string
@@ -102,8 +106,12 @@ func newListActivityPage(input ListActivityInput, output ListActivityOutput, pag
 		}
 		row := EventRow{
 			ListedEvent:    listed,
+			BlockedSummary: breakreport.ToBlockedSummary(listed.Breaking),
 			ParticipantURL: pages.HistoryParticipantURL(listed.Event.Participant),
 			VersionURL:     pages.HistoryVersionURL(listed.Event.Participant, listed.Event.Version, listed.Event.PublicationID),
+		}
+		if listed.Event.Kind == model.ActivityCheck {
+			row.CheckLabel = breakreport.ToCheckLabel(listed.Event.Deployable)
 		}
 		if listed.Event.Environment != nil {
 			row.EnvironmentURL = pages.HistoryEnvironmentURL(*listed.Event.Environment)

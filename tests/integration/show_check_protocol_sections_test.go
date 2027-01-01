@@ -4,12 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
-	"testing/fstest"
 	"time"
 
 	"github.com/bidirekt/bidirekt/internal/components"
@@ -21,10 +19,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-const (
-	checkSectionsEndpointsStylesheet = `<link rel="stylesheet" href="/assets/protocols/endpoints.css">`
-	checkSectionsProbesStylesheet    = `<link rel="stylesheet" href="/assets/protocols/probes.css">`
-)
+const checkSectionsStylesheet = `<link rel="stylesheet" href="/assets/break_report.css">`
 
 const checkSectionsAPIContract = `contract: bidirekt
 provides:
@@ -60,27 +55,6 @@ consumes:
             200: ~
 `
 
-const checkSectionsCompatibleWebContract = `contract: bidirekt
-consumes:
-  petstore_api:
-    rest:
-      /pets/*:
-        get:
-          responses:
-            200: ~
-  petstore_reviews:
-    rest:
-      /reviews:
-        get:
-          responses:
-            200: ~
-`
-
-var checkSectionsProbeFiles = fstest.MapFS{
-	"probe_breaks.html": {Data: []byte(`{{define "probe_breaks"}}<p class="group-label">Probes</p>{{range .}}<p class="probe-break">{{template "icon_x" 14}}<span>{{.}}</span></p>{{end}}{{end}}`)},
-	"probes.css":        {Data: []byte(`.probe-break{display:flex}`)},
-}
-
 type checkSectionsProbe struct{}
 
 func (this checkSectionsProbe) Protocol() model.Protocol {
@@ -98,15 +72,15 @@ func (this checkSectionsProbe) ToSection(_ breakreport.CheckedCounterpart, tree 
 			return breakreport.Section{}, err
 		}
 	}
-	return breakreport.Section{Display: breaks, Breaks: len(breaks)}, nil
-}
 
-func (this checkSectionsProbe) Files() fs.FS {
-	return checkSectionsProbeFiles
-}
-
-func (this checkSectionsProbe) Template() string {
-	return "probe_breaks"
+	var resources []breakreport.Resource
+	for _, broken := range breaks {
+		resources = append(resources, breakreport.Resource{
+			Title: breakreport.Phrase{breakreport.Code("probe")},
+			Lines: []breakreport.Line{{Text: breakreport.Phrase{breakreport.Plain(broken)}, Breaks: []model.ReportBreak{{Reason: "probe_stopped"}}}},
+		})
+	}
+	return breakreport.Section{Resources: resources}, nil
 }
 
 func (this *IntegrationSuite) mustPostForCheckSections(path, body string) {
@@ -168,7 +142,7 @@ func (this *IntegrationSuite) getFromProbeCheckPage(path string) string {
 	return string(body)
 }
 
-func (this *IntegrationSuite) TestShowCheck_DrawsASecondRegisteredSectionWithItsTemplateAndItsCounterpartBreaks() {
+func (this *IntegrationSuite) TestShowCheck_DrawsTheBreaksOfASecondRegisteredSectionLikeTheOthers() {
 	checkPath := this.checkForCheckSections(checkSectionsBreakingWebContract)
 	this.storeProbeBreaksForCheckSections("petstore_reviews", "petstore_web pings petstore_reviews, but it stopped answering")
 
@@ -177,43 +151,15 @@ func (this *IntegrationSuite) TestShowCheck_DrawsASecondRegisteredSectionWithIts
 	this.Equal(2, strings.Count(body, `<details class="cp" open>`))
 	this.NotContains(body, `class="cp-row"`)
 
-	reviewsAt := strings.Index(body, `<span class="name">petstore_reviews</span>`)
+	reviewsAt := strings.Index(body, `<b class="name">petstore_reviews</b> (1.0.0, deployed)`)
 	this.Require().Positive(reviewsAt)
 	this.Contains(body[reviewsAt:], `1 break</span></summary>`)
-	this.Contains(body[reviewsAt:], `<p class="group-label">Probes</p><p class="probe-break"><svg viewBox="0 0 16 16" width="14" height="14"`)
+	this.Contains(body[reviewsAt:], `<p class="brk-title"><code>probe</code></p>`)
 	this.Contains(body[reviewsAt:], `<span>petstore_web pings petstore_reviews, but it stopped answering</span></p>`)
-	this.Contains(body[:reviewsAt], `<p class="ix-name">response 404</p>`)
+	this.Contains(body[:reviewsAt], `<p class="brk-ix-name">response 404</p>`)
 }
 
-func (this *IntegrationSuite) TestShowCheck_LinksTheStylesheetOfEachSectionItDrawsOnceInsideTheContent() {
-	checkPath := this.checkForCheckSections(checkSectionsBreakingWebContract)
-	this.storeProbeBreaksForCheckSections("petstore_api", "petstore_web pings petstore_api, but it stopped answering")
-	this.storeProbeBreaksForCheckSections("petstore_reviews", "petstore_web pings petstore_reviews, but it stopped answering")
-
-	body := this.getFromProbeCheckPage(checkPath)
-
-	this.Equal(2, strings.Count(body, `<p class="group-label">Probes</p>`))
-	this.Equal(1, strings.Count(body, checkSectionsEndpointsStylesheet))
-	this.Equal(1, strings.Count(body, checkSectionsProbesStylesheet))
-	this.Less(strings.Index(body, `<main class="main">`), strings.Index(body, checkSectionsEndpointsStylesheet))
-	this.Less(strings.Index(body, checkSectionsEndpointsStylesheet), strings.Index(body, checkSectionsProbesStylesheet))
-	this.Less(strings.Index(body, checkSectionsProbesStylesheet), strings.Index(body, `<nav class="crumbs"`))
-}
-
-func (this *IntegrationSuite) TestShowCheck_PageWithoutRestBreaksDoesNotLinkTheRestStylesheet() {
-	checkPath := this.checkForCheckSections(checkSectionsCompatibleWebContract)
-
-	_, _, compatible := this.getPage(checkPath, this.signInAsAdmin())
-	this.Contains(compatible, `Can deploy</p>`)
-	this.NotContains(compatible, `/assets/protocols/`)
-
-	this.storeProbeBreaksForCheckSections("petstore_reviews", "petstore_web pings petstore_reviews, but it stopped answering")
-	probesOnly := this.getFromProbeCheckPage(checkPath)
-	this.Contains(probesOnly, checkSectionsProbesStylesheet)
-	this.NotContains(probesOnly, `/assets/protocols/endpoints.css`)
-}
-
-func (this *IntegrationSuite) TestShowCheck_BoostedNavigationFindsTheSectionStylesheetInTheSwappedBody() {
+func (this *IntegrationSuite) TestShowCheck_BoostedNavigationFindsTheOneStylesheetInTheSwappedBody() {
 	checkPath := this.checkForCheckSections(checkSectionsBreakingWebContract)
 
 	req := httptest.NewRequest("GET", checkPath, nil)
@@ -222,8 +168,7 @@ func (this *IntegrationSuite) TestShowCheck_BoostedNavigationFindsTheSectionStyl
 	status, _, body := this.sendPageRequest(req, this.signInAsAdmin())
 
 	this.Require().Equal(http.StatusOK, status, body)
-	bodyAt := strings.Index(body, `<body `)
-	this.Require().Positive(bodyAt)
-	this.NotContains(body[:bodyAt], `/assets/protocols/`)
-	this.Contains(body[bodyAt:strings.Index(body, `</body>`)], checkSectionsEndpointsStylesheet)
+	this.Equal(1, strings.Count(body, checkSectionsStylesheet))
+	this.Less(strings.Index(body, `<main class="main">`), strings.Index(body, checkSectionsStylesheet))
+	this.Less(strings.Index(body, checkSectionsStylesheet), strings.Index(body, `<nav class="crumbs"`))
 }

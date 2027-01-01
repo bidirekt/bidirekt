@@ -31,7 +31,7 @@
         {{range .DeletedEnvironments}}
         <tr>
           <th scope="row"><span class="badge env">{{.Name}}</span></th>
-          <td>{{template "cell_decommissioned"}}<span class="mx-why">environment deleted</span></td>
+          <td>{{template "cell_decommissioned" .Label}}<span class="mx-why">environment deleted</span></td>
           {{if $.IsAdmin}}<td class="acts"><a class="btn sm" href="{{.ReactivationURL}}">Reactivate</a></td>{{end}}
         </tr>
         {{end}}

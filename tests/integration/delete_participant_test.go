@@ -296,7 +296,7 @@ func (this *IntegrationSuite) TestDeleteParticipant_ACheckOfAnotherStillOpensWit
 	status, _, page := this.getPage("/checks/"+checkID, cookie)
 	this.Equal(http.StatusOK, status)
 	this.Equal(deleteParticipantCounterpartLinks.ReplaceAllString(pageBefore, ""), page)
-	this.Contains(page, `<span class="name">`+deleteParticipantName+`</span>`)
+	this.Contains(page, `<b class="name">`+deleteParticipantName+`</b>`)
 	this.NotContains(page, "/participants/"+deleteParticipantName)
 
 	status, after := this.get("/api/show-check?id=" + checkID)

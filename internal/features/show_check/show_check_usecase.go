@@ -22,7 +22,7 @@ type ShowCheckInput struct {
 type ShowCheckOutput struct {
 	Status          ShowCheckStatus
 	Check           *model.CompatibilityCheck
-	Report          breakreport.Report
+	Report          breakreport.StoredReport
 	CounterpartURLs map[string]string
 }
 
@@ -51,7 +51,7 @@ func (this *ShowCheckUseCase) Execute(ctx context.Context, input ShowCheckInput)
 	return ShowCheckOutput{Status: CheckFound, Check: check, Report: report, CounterpartURLs: this.counterpartURLs(ctx, report)}
 }
 
-func (this *ShowCheckUseCase) counterpartURLs(ctx context.Context, report breakreport.Report) map[string]string {
+func (this *ShowCheckUseCase) counterpartURLs(ctx context.Context, report breakreport.StoredReport) map[string]string {
 	urls := map[string]string{}
 	for _, counterpart := range report.Counterparts {
 		if counterpart.Registered {

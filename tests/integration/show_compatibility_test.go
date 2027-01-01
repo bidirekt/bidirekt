@@ -187,7 +187,7 @@ func (this *IntegrationSuite) TestShowCompatibility_CellsSayTheStateWhyAndWhenCh
 
 	_, _, body := this.getPage("/compatibility?tab=all", this.signInAsAdmin())
 
-	this.Regexp(`<td><a class="mx-st bad" href="/checks/`+matrix.blockedID+`"><svg[^>]*><path[^>]*/></svg>Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span> · needs <span class="name">petstore_reviews</span> deployed</span><span class="mx-why">running <span class="ver">1.4.0</span> · checked <time class="time" datetime="`, body)
+	this.Regexp(`<td><a class="mx-st bad" href="/checks/`+matrix.blockedID+`"><svg[^>]*><path[^>]*/></svg>Blocked</a><span class="mx-why">breaks <b class="name">petstore_web</b> · needs <b class="name">petstore_reviews</b> deployed</span><span class="mx-why">running <span class="ver">1.4.0</span> · checked <time class="time" datetime="`, body)
 	this.Regexp(`<td><a class="mx-st ready" href="/checks/`+matrix.readyID+`"><svg.*?</svg>Can deploy</a><span class="mx-why">not deployed · checked <time class="time" datetime="`, body)
 	this.Regexp(`<td><a class="mx-st ok" href="/checks/`+matrix.upToDate+`"><svg.*?</svg>Deployed</a><span class="mx-why">running <span class="ver">1.0.0</span> · checked <time class="time" datetime="`, body)
 	this.Regexp(`<td><span class="mx-st ok"><svg.*?</svg>Deployed</span><span class="mx-why">running <span class="ver">2.2.0</span></span></td>`, body)
@@ -206,8 +206,8 @@ func (this *IntegrationSuite) TestShowCompatibility_BlockedOnlyByANotDeployedPro
 	_, _, body := this.getPage("/compatibility?tab=all", this.signInAsAdmin())
 
 	this.Contains(body, `<a class="mx-st bad" href="/checks/`+checkID+`">`)
-	this.Contains(body, `Blocked</a><span class="mx-why">needs <span class="name">petstore_api</span> deployed</span><span class="mx-why">not deployed · checked <time`)
-	this.NotContains(body, `breaks <span class="name">petstore_api</span>`)
+	this.Contains(body, `Blocked</a><span class="mx-why">needs <b class="name">petstore_api</b> deployed</span><span class="mx-why">not deployed · checked <time`)
+	this.NotContains(body, `breaks <b class="name">petstore_api</b>`)
 }
 
 func (this *IntegrationSuite) TestShowCompatibility_NeedsAttentionIsTheDefaultTabAndEveryTabHasItsCount() {
@@ -340,7 +340,7 @@ func (this *IntegrationSuite) TestShowCompatibility_OpenRowListsEveryEnvironment
 	opened := body[strings.Index(body, `<tr class="mx-nbh">`):]
 	this.Contains(opened, `<a class="name" href="/participants/petstore_web">petstore_web</a></span></th>
         <td></td><td><a class="mx-pv ok" href="/checks/`+comparedID+`">`+showCompatibilityTick+`Can deploy</a></td><td></td>`)
-	this.Contains(opened, `<tr class="mx-nb"><td colspan="5"><span class="muted">nothing deployed in sandbox to compare with</span></td></tr>`)
+	this.Contains(opened, `<tr class="mx-nb"><td colspan="5"><span class="muted">nothing deployed in <b class="name">sandbox</b> to compare with</span></td></tr>`)
 	this.NotContains(opened, `not checked`)
 	this.NotContains(opened, `No check of 1.4.0 yet.`)
 }
@@ -362,7 +362,7 @@ func (this *IntegrationSuite) TestShowCompatibility_OpenRowCheckedAgainstAnEmpty
 	_, _, body := this.getPage("/compatibility?tab=all&open=petstore_api", this.signInAsAdmin())
 
 	this.Contains(body, `<a class="mx-st ready" href="/checks/`+checkID+`">`)
-	this.Contains(body, `<tr class="mx-nb"><td colspan="3"><span class="muted">nothing deployed in staging to compare with</span></td></tr>`)
+	this.Contains(body, `<tr class="mx-nb"><td colspan="3"><span class="muted">nothing deployed in <b class="name">staging</b> to compare with</span></td></tr>`)
 	this.NotContains(body, `No check of 1.4.0 yet.`)
 }
 
@@ -382,7 +382,7 @@ func (this *IntegrationSuite) TestShowCompatibility_CheckWithoutReportShowsNotCo
 
 	_, _, body := this.getPage("/compatibility?open=petstore_api", this.signInAsAdmin())
 
-	this.Contains(body, `Blocked</a><span class="mx-why">breaks <span class="name">petstore_web</span></span><span class="mx-why">not deployed · checked `)
+	this.Contains(body, `Blocked</a><span class="mx-why">breaks <b class="name">petstore_web</b></span><span class="mx-why">not deployed · checked `)
 	this.Contains(body, `<span class="mx-pn"><a class="name" href="/participants/petstore_web">petstore_web</a></span></th>`)
 	this.Regexp(`<a class="mx-pv bad" href="/checks/[0-9]+"><svg[^>]*><path[^>]*/></svg>Blocked</a>`, body)
 	this.NotContains(body, `class="role"`)

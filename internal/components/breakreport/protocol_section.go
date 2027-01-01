@@ -2,7 +2,6 @@ package breakreport
 
 import (
 	"encoding/json"
-	"io/fs"
 
 	"github.com/bidirekt/bidirekt/internal/model"
 )
@@ -10,20 +9,33 @@ import (
 type ProtocolSection interface {
 	Protocol() model.Protocol
 	ReportKey() string
-	// tree is nil when the stored counterpart has no tree under ReportKey.
 	ToSection(checked CheckedCounterpart, tree json.RawMessage) (Section, error)
-	// Files holds the section's stylesheet, <ReportKey>.css, and its *.html templates, parsed with the pages' layouts and partials.
-	Files() fs.FS
-	Template() string
+}
+
+// Section is what a counterpart breaks in one protocol, in the order it is shown.
+type Section struct {
+	Resources []Resource
+	Fields    []FieldBreak
 }
 
 type CheckedCounterpart struct {
 	Participant string
 	Environment string
-	Counterpart Counterpart
+	Counterpart string
+	IsGraph     bool
 }
 
-type Section struct {
-	Display any
-	Breaks  int
+func (this CheckedCounterpart) ToConsumerAndProvider(role model.BreakRole) (consumer, provider string) {
+	if role == model.RoleConsumer {
+		return this.Participant, this.Counterpart
+	}
+
+	return this.Counterpart, this.Participant
+}
+
+func (this CheckedCounterpart) ToFixes(checkedAction, counterpartAction string) []Fix {
+	return []Fix{
+		{Participant: this.Participant, BeingDeployed: true, Action: checkedAction},
+		{Participant: this.Counterpart, Action: counterpartAction},
+	}
 }

@@ -1,1 +1,0 @@
-{{define "fixes"}}{{if .}}<div class="fixes">{{range .}}<div class="fix{{if .Checked}} self{{end}}">{{if .Checked}}<span class="fix-tag">being deployed</span>{{end}}<p><b>{{.Participant}}</b>: {{.Action}}</p>{{with .Link}}<p><a href="{{.URL}}">{{.Text}}</a></p>{{end}}</div>{{end}}</div>{{end}}{{end}}

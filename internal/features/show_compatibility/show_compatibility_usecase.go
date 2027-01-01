@@ -53,7 +53,7 @@ type ShowCompatibilityOutput struct {
 	Rows         []MatrixRow
 	Total        int
 	Breaking     map[int64]model.BlockingCounterparts
-	Reports      map[int64]breakreport.Report
+	Reports      map[int64]breakreport.StoredReport
 }
 
 type ShowCompatibilityUseCase struct {
@@ -198,8 +198,8 @@ func openedCheckIDs(rows []MatrixRow, open string) []int64 {
 	return ids
 }
 
-func (this *ShowCompatibilityUseCase) reportsOf(ctx context.Context, checkIDs []int64) map[int64]breakreport.Report {
-	reports := make(map[int64]breakreport.Report, len(checkIDs))
+func (this *ShowCompatibilityUseCase) reportsOf(ctx context.Context, checkIDs []int64) map[int64]breakreport.StoredReport {
+	reports := make(map[int64]breakreport.StoredReport, len(checkIDs))
 	if len(checkIDs) == 0 {
 		return reports
 	}
