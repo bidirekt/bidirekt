@@ -1,8 +1,6 @@
 package can_i_deploy
 
-import (
-	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
-)
+import "github.com/bidirekt/bidirekt/internal/components/breakreport"
 
 const ContractCheckedMessage = "contract checked successfully"
 const CanIDeployInvalidInputMessage = "can-i-deploy invalid input"
@@ -17,12 +15,12 @@ type CanIDeployRequestBody struct {
 }
 
 type CanIDeployResponseBody struct {
-	Message     string                                        `json:"message"`
-	Participant string                                        `json:"participant"`
-	Version     string                                        `json:"version"`
-	Environment string                                        `json:"environment"`
-	Deployable  bool                                          `json:"deployable"`
-	Results     map[string]compatibility_checker.Hierarchical `json:"results"`
+	Message     string `json:"message"`
+	Participant string `json:"participant"`
+	Version     string `json:"version"`
+	Environment string `json:"environment"`
+	Deployable  bool   `json:"deployable"`
+	breakreport.Report
 }
 
 type CanIDeployErrorResponseBody struct {

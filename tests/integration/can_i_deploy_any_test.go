@@ -5,19 +5,6 @@ import (
 	"net/http"
 )
 
-type anyTypeLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type anyTypeResponse struct {
-	Deployable bool `json:"deployable"`
-	Results    map[string]struct {
-		Endpoints map[string]map[string]map[string][]anyTypeLeaf `json:"endpoints"`
-	} `json:"results"`
-}
-
 const anyTypeProvider = `contract: bidirekt
 provides:
   rest:
@@ -174,7 +161,7 @@ func (this *IntegrationSuite) mustPostForAnyType(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) canIDeployForAnyType(provider, consumer string) anyTypeResponse {
+func (this *IntegrationSuite) canIDeployForAnyType(provider, consumer string) checkAnswer {
 	this.mustPostForAnyType("/api/environments", `{"environment":"production"}`)
 	this.mustPostForAnyType("/api/participants", `{"participant":"events_api"}`)
 	this.mustPostForAnyType("/api/participants", `{"participant":"events_web"}`)
@@ -185,7 +172,7 @@ func (this *IntegrationSuite) canIDeployForAnyType(provider, consumer string) an
 	status, body := this.post("/api/can-i-deploy", `{"participant":"events_web","version":"1.0.0","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy: %s", body)
 
-	var parsed anyTypeResponse
+	var parsed checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &parsed))
 
 	return parsed
@@ -195,15 +182,15 @@ func (this *IntegrationSuite) TestCanIDeploy_AReaderOfAny_AcceptsWhatItIsGiven()
 	got := this.canIDeployForAnyType(anyTypeProvider, anyTypeConsumerReadingAny)
 
 	this.True(got.Deployable)
-	this.Empty(got.Results["events_api"].Endpoints)
+	this.Empty(got.Results["events_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingAStringOfAProviderOfAny_IsATypeMismatch() {
 	got := this.canIDeployForAnyType(anyTypeProvider, anyTypeConsumerReadingAString)
 
 	this.False(got.Deployable)
-	this.Equal(map[string]map[string]map[string][]anyTypeLeaf{
-		"/events": {"post": {"200": {
+	this.Equal(breaksByPlace{
+		"POST /events": {"response 200": {
 			{Reason: "property_type_mismatch", Role: "consumer", Details: map[string]string{
 				"property":             "$.payload",
 				"consumerField":        "Event.payload",
@@ -213,16 +200,16 @@ func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingAStringOfAProviderO
 				"consumerPropertyType": "string",
 				"providerPropertyType": "any",
 			}},
-		}}},
-	}, got.Results["events_api"].Endpoints)
+		}},
+	}, got.Results["events_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingANonNullableAnyOfANullableAny_BreaksOnNullability() {
 	got := this.canIDeployForAnyType(anyTypeProviderOfANullableAndAnOptionalAny, anyTypeConsumerReadingANonNullableAny)
 
 	this.False(got.Deployable)
-	this.Equal(map[string]map[string]map[string][]anyTypeLeaf{
-		"/events": {"get": {"200": {
+	this.Equal(breaksByPlace{
+		"GET /events": {"response 200": {
 			{Reason: "property_nullable_in_provider_not_nullable_in_consumer", Role: "consumer", Details: map[string]string{
 				"property":      "$.payload",
 				"consumerField": "Event.payload",
@@ -231,16 +218,16 @@ func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingANonNullableAnyOfAN
 				"providerName":  "events_api",
 				"propertyType":  "any",
 			}},
-		}}},
-	}, got.Results["events_api"].Endpoints)
+		}},
+	}, got.Results["events_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_AConsumerRequiringAnOptionalAny_BreaksOnOptionality() {
 	got := this.canIDeployForAnyType(anyTypeProviderOfANullableAndAnOptionalAny, anyTypeConsumerReadingARequiredAny)
 
 	this.False(got.Deployable)
-	this.Equal(map[string]map[string]map[string][]anyTypeLeaf{
-		"/events": {"get": {"200": {
+	this.Equal(breaksByPlace{
+		"GET /events": {"response 200": {
 			{Reason: "property_optional_in_provider_required_in_consumer", Role: "consumer", Details: map[string]string{
 				"property":      "$.trace",
 				"consumerField": "Event.trace",
@@ -249,16 +236,16 @@ func (this *IntegrationSuite) TestCanIDeploy_AConsumerRequiringAnOptionalAny_Bre
 				"providerName":  "events_api",
 				"propertyType":  "any",
 			}},
-		}}},
-	}, got.Results["events_api"].Endpoints)
+		}},
+	}, got.Results["events_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingAnAnyRootAsAnObject_IsATypeMismatchAtTheRoot() {
 	got := this.canIDeployForAnyType(anyTypeProviderOfAnAnyRoot, anyTypeConsumerReadingTheRootAsAnObject)
 
 	this.False(got.Deployable)
-	this.Equal(map[string]map[string]map[string][]anyTypeLeaf{
-		"/events": {"get": {"200": {
+	this.Equal(breaksByPlace{
+		"GET /events": {"response 200": {
 			{Reason: "property_type_mismatch", Role: "consumer", Details: map[string]string{
 				"property":             "$",
 				"consumerField":        "Payload",
@@ -268,13 +255,13 @@ func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingAnAnyRootAsAnObject
 				"consumerPropertyType": "object",
 				"providerPropertyType": "any",
 			}},
-		}}},
-	}, got.Results["events_api"].Endpoints)
+		}},
+	}, got.Results["events_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_AConsumerReadingAnAnyRootAsAny_IsDeployable() {
 	got := this.canIDeployForAnyType(anyTypeProviderOfAnAnyRoot, anyTypeConsumerReadingTheRootAsAny)
 
 	this.True(got.Deployable)
-	this.Empty(got.Results["events_api"].Endpoints)
+	this.Empty(got.Results["events_api"].Breaks)
 }

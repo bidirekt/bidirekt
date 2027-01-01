@@ -95,11 +95,13 @@ func (this *IntegrationSuite) TestShowOverviewApi_AnswersWhatThePageShowsToARead
       "version": "2.0.0",
       "environment": "production",
       "checkId": 1,
+      "verdict": [{"name": "petstore_api"}, {"plain": " 2.0.0 cannot be deployed to "}, {"name": "production"}],
       "breaking": {
         "breaks": [
           "petstore_web"
         ],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": [{"plain": "breaks "}, {"name": "petstore_web"}]
       }
     }
   ],

@@ -107,11 +107,6 @@ schemas:
   PetId: {type: object, nullable: true, properties: {id: {type: string}}}
 `
 
-type listCheckResponse struct {
-	Deployable bool            `json:"deployable"`
-	Results    json.RawMessage `json:"results"`
-}
-
 func (this *IntegrationSuite) deployListProvider() {
 	for _, request := range [][2]string{
 		{"/api/environments", `{"environment":"production"}`},
@@ -125,14 +120,14 @@ func (this *IntegrationSuite) deployListProvider() {
 	}
 }
 
-func (this *IntegrationSuite) publishAndCheckList(version string, contracts ...contractFragment) listCheckResponse {
+func (this *IntegrationSuite) publishAndCheckList(version string, contracts ...contractFragment) checkAnswer {
 	status, response := this.post("/api/contracts", this.publishBody("petstore_web", version, contracts...))
 	this.Require().Equal(http.StatusOK, status, response)
 
 	status, response = this.post("/api/can-i-deploy", `{"participant":"petstore_web","version":"`+version+`","environment":"production"}`)
 	this.Require().Equal(http.StatusOK, status, response)
 
-	var checked listCheckResponse
+	var checked checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(response), &checked))
 
 	return checked
@@ -149,8 +144,8 @@ func (this *IntegrationSuite) TestCanIDeploy_AGraphQLListOfReadings_IsDeployable
 
 	this.True(inOneFile.Deployable)
 	this.True(inTwoFiles.Deployable)
-	this.JSONEq(`{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`, string(inOneFile.Results))
-	this.JSONEq(string(inTwoFiles.Results), string(inOneFile.Results))
+	this.JSONEq(`{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`, breaksJSON(inOneFile.Results))
+	this.JSONEq(breaksJSON(inTwoFiles.Results), breaksJSON(inOneFile.Results))
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_AGraphQLListEntryReadingAMissingField_BreaksLikeTheSameReadingInTwoFiles() {
@@ -167,11 +162,11 @@ func (this *IntegrationSuite) TestCanIDeploy_AGraphQLListEntryReadingAMissingFie
 	this.JSONEq(`{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$.id", "propertyType": "String!", "consumerField": "PetId.id"}}
-		]}}}
-	}}`, string(inOneFile.Results))
-	this.JSONEq(string(inTwoFiles.Results), string(inOneFile.Results))
+		]}}
+	}}`, breaksJSON(inOneFile.Results))
+	this.JSONEq(breaksJSON(inTwoFiles.Results), breaksJSON(inOneFile.Results))
 }
 
 func (this *IntegrationSuite) TestPublishContract_GraphQLListEntriesThatDisagreeOnAPropertyType_AreATypeConflict() {

@@ -5,20 +5,6 @@ import (
 	"net/http"
 )
 
-type nullableBreakLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type nullableBreakResult struct {
-	Endpoints map[string]map[string]map[string][]nullableBreakLeaf `json:"endpoints"`
-}
-
-type nullableBreakResponse struct {
-	Results map[string]nullableBreakResult `json:"results"`
-}
-
 const nullableProfilesAPIContract = `contract: bidirekt
 provides:
   rest:
@@ -69,12 +55,12 @@ func (this *IntegrationSuite) mustPostForNullableBreak(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) canIDeployForNullableBreak(participant, version string) nullableBreakResponse {
+func (this *IntegrationSuite) canIDeployForNullableBreak(participant, version string) checkAnswer {
 	status, body := this.post("/api/can-i-deploy",
 		`{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy %s %s: %s", participant, version, body)
 
-	var parsed nullableBreakResponse
+	var parsed checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &parsed))
 
 	return parsed
@@ -109,11 +95,11 @@ func (this *IntegrationSuite) TestCanIDeploy_NullabilityBreaksCarryTheReasonAndT
 	}
 
 	fromTheConsumer := this.canIDeployForNullableBreak("profiles_spa", "1.0.0").
-		Results["profiles_api"].Endpoints["/profiles/*"]["put"]
-	this.Equal([]nullableBreakLeaf{{
+		Results["profiles_api"].Breaks["PUT /profiles/*"]
+	this.Equal([]breakJSON{{
 		Reason: "property_nullable_in_provider_not_nullable_in_consumer", Role: "consumer", Details: responseDetails,
-	}}, fromTheConsumer["200"])
-	this.Equal([]nullableBreakLeaf{{
+	}}, fromTheConsumer["response 200"])
+	this.Equal([]breakJSON{{
 		Reason: "property_nullable_in_consumer_not_nullable_in_provider", Role: "consumer", Details: requestDetails,
 	}}, fromTheConsumer["request"])
 
@@ -121,11 +107,11 @@ func (this *IntegrationSuite) TestCanIDeploy_NullabilityBreaksCarryTheReasonAndT
 		`{"participant":"profiles_spa","version":"1.0.0","environment":"production"}`)
 
 	fromTheProvider := this.canIDeployForNullableBreak("profiles_api", "1.0.0").
-		Results["profiles_spa"].Endpoints["/profiles/*"]["put"]
-	this.Equal([]nullableBreakLeaf{{
+		Results["profiles_spa"].Breaks["PUT /profiles/*"]
+	this.Equal([]breakJSON{{
 		Reason: "property_nullable_in_provider_not_nullable_in_consumer", Role: "provider", Details: responseDetails,
-	}}, fromTheProvider["200"])
-	this.Equal([]nullableBreakLeaf{{
+	}}, fromTheProvider["response 200"])
+	this.Equal([]breakJSON{{
 		Reason: "property_nullable_in_consumer_not_nullable_in_provider", Role: "provider", Details: requestDetails,
 	}}, fromTheProvider["request"])
 }

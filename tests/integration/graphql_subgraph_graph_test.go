@@ -326,7 +326,7 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_AnEntitiesOnlySubgraph_Is
 		"environment": "production",
 		"deployable": true,
 		"results": {}
-	}`, canIDeploy)
+	}`, breaksJSON(this.readCheckAnswer(canIDeploy)))
 	this.Equal(http.StatusOK, validateStatus, validate)
 	this.JSONEq(`{
 		"message": "contract validated successfully",
@@ -334,5 +334,5 @@ func (this *IntegrationSuite) TestGraphQLSubgraphGraph_AnEntitiesOnlySubgraph_Is
 		"environment": "production",
 		"deployable": true,
 		"results": {}
-	}`, validate)
+	}`, breaksJSON(this.readCheckAnswer(validate)))
 }

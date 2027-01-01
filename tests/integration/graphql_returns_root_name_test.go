@@ -2,7 +2,6 @@ package integration_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strconv"
 )
@@ -31,15 +30,10 @@ func (this *IntegrationSuite) canIDeployForReturnsRoot(participant, version stri
 	status, body := this.post("/api/can-i-deploy", `{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`)
 	this.Require().Equal(http.StatusOK, status, body)
 
-	var response struct {
-		Results json.RawMessage `json:"results"`
-	}
-	this.Require().NoError(json.Unmarshal([]byte(body), &response))
-
 	var checkID int64
 	this.Require().NoError(this.Pool.QueryRow(context.Background(), `SELECT max(id) FROM compatibility_checks`).Scan(&checkID))
 
-	return string(response.Results), "/checks/" + strconv.FormatInt(checkID, 10)
+	return breaksJSON(this.readCheckAnswer(body).Results), "/checks/" + strconv.FormatInt(checkID, 10)
 }
 
 func (this *IntegrationSuite) TestCanIDeployAndShowCheck_ABreakAtTheRootOfWhatAFieldReturns_NamesTheFieldByItsCoordinate() {
@@ -54,9 +48,9 @@ func (this *IntegrationSuite) TestCanIDeployAndShowCheck_ABreakAtTheRootOfWhatAF
 	this.JSONEq(`{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"age": {"returns": [
+		"breaks": {"query age": {"returns": [
 			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$", "consumerPropertyType": "String!", "providerPropertyType": "Int!", "consumerField": "Query.age", "providerField": "Query.age"}}
-		]}}}
+		]}}
 	}}`, results)
 
 	this.mustPostForReturnsRoot("/api/deployments", `{"participant":"petstore_web","version":"1.0.0","environment":"production"}`)
@@ -99,9 +93,9 @@ func (this *IntegrationSuite) TestCanIDeployAndShowCheck_AConsumerSchemaNamedLik
 	this.JSONEq(`{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"status": {"returns": [
+		"breaks": {"query status": {"returns": [
 			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$", "consumerPropertyType": "String!", "providerPropertyType": "Int!", "consumerField": "Query.status", "providerField": "Query.status"}}
-		]}}}
+		]}}
 	}}`, results)
 
 	status, _, body := this.getPage(checkPath, this.signInAsAdmin())

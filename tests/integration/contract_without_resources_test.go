@@ -175,14 +175,14 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_ContractWithoutResources
 		"environment": "production",
 		"deployable": true,
 		"results": {}
-	}`, canIDeploy)
+	}`, breaksJSON(this.readCheckAnswer(canIDeploy)))
 	this.JSONEq(`{
 		"message": "contract validated successfully",
 		"participant": "pets_api",
 		"environment": "production",
 		"deployable": true,
 		"results": {}
-	}`, validate)
+	}`, breaksJSON(this.readCheckAnswer(validate)))
 }
 
 func (this *IntegrationSuite) withoutResourcesSchemaEvents() []string {

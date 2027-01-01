@@ -68,9 +68,9 @@ schemas:
 const protocolModulesConsumerResults = `{"pets_service": {
 	"deployable": false,
 	"participantVersion": "1",
-	"operations": {"query": {"pet": {"returns": [
+	"breaks": {"query pet": {"returns": [
 		{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerField": "Pet.name", "consumerName": "pets_web", "property": "$.name", "propertyType": "String!", "providerName": "pets_service"}}
-	]}}}
+	]}}
 }}`
 
 const protocolModulesUnionWithPropertiesYAML = `contract: bidirekt
@@ -171,19 +171,9 @@ func (this *IntegrationSuite) TestRunWith_OnlyREST_AUnionWithPropertiesIsPublish
 	status, body := this.post("/api/can-i-deploy", `{"participant":"pets_web","version":"1","environment":"production"}`)
 	this.Require().Equal(http.StatusOK, status, body)
 
-	var got struct {
-		Deployable bool `json:"deployable"`
-		Results    map[string]struct {
-			Endpoints map[string]map[string]map[string][]struct {
-				Reason  string            `json:"reason"`
-				Details map[string]string `json:"details"`
-			} `json:"endpoints"`
-		} `json:"results"`
-	}
-	this.Require().NoError(json.Unmarshal([]byte(body), &got))
-
+	got := this.readCheckAnswer(body)
 	this.False(got.Deployable)
-	leaves := got.Results["pets_service"].Endpoints["/pets/*"]["get"]["200"]
+	leaves := got.Results["pets_service"].Breaks["GET /pets/*"]["response 200"]
 	this.Require().Len(leaves, 1, body)
 	this.Equal("property_missing_in_provider", leaves[0].Reason)
 	this.Equal("$.barks", leaves[0].Details["property"])
@@ -295,16 +285,12 @@ func (this *IntegrationSuite) assertGraphQLFlowForProtocolModules(flow protocolM
 		"environment": "production",
 		"deployable": false,
 		"results": `+protocolModulesConsumerResults+`
-	}`, flow.canIDeploy)
+	}`, breaksJSON(this.readCheckAnswer(flow.canIDeploy)))
 
 	this.Equal(http.StatusOK, flow.validateStatus, flow.validate)
-	var validate struct {
-		Deployable bool            `json:"deployable"`
-		Results    json.RawMessage `json:"results"`
-	}
-	this.Require().NoError(json.Unmarshal([]byte(flow.validate), &validate))
+	validate := this.readCheckAnswer(flow.validate)
 	this.False(validate.Deployable)
-	this.JSONEq(protocolModulesConsumerResults, string(validate.Results))
+	this.JSONEq(protocolModulesConsumerResults, breaksJSON(validate.Results))
 
 	this.Contains(flow.checkPage, `<link rel="stylesheet" href="/assets/break_report.css">`)
 	this.Contains(flow.checkPage, `<p class="brk-title"><code>Pet.name</code></p>`)

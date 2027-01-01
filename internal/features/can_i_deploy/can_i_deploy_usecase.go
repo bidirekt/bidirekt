@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
 	"github.com/bidirekt/bidirekt/internal/model"
 	"github.com/bidirekt/bidirekt/internal/repository"
@@ -31,7 +32,7 @@ type CanIDeployInput struct {
 type CanIDeployOutput struct {
 	Status     CanIDeployStatus
 	Deployable bool
-	Results    map[string]compatibility_checker.Hierarchical
+	Report     breakreport.Report
 }
 
 type CanIDeployUseCase struct {
@@ -41,6 +42,7 @@ type CanIDeployUseCase struct {
 	compatibilityChecker    *compatibility_checker.CompatibilityChecker
 	participantRepository   *repository.ParticipantRepository
 	decommissionRepository  *repository.DecommissionRepository
+	reportReader            *breakreport.Reader
 }
 
 func NewCanIDeployUseCase(
@@ -50,6 +52,7 @@ func NewCanIDeployUseCase(
 	compatibilityChecker *compatibility_checker.CompatibilityChecker,
 	participantRepository *repository.ParticipantRepository,
 	decommissionRepository *repository.DecommissionRepository,
+	reportReader *breakreport.Reader,
 ) *CanIDeployUseCase {
 	return &CanIDeployUseCase{
 		contractRepository:      contractRepository,
@@ -58,6 +61,7 @@ func NewCanIDeployUseCase(
 		compatibilityChecker:    compatibilityChecker,
 		participantRepository:   participantRepository,
 		decommissionRepository:  decommissionRepository,
+		reportReader:            reportReader,
 	}
 }
 
@@ -91,14 +95,25 @@ func (this *CanIDeployUseCase) Execute(ctx context.Context, input CanIDeployInpu
 
 	deployable := compatibilityReport.Deployable()
 
-	if !this.recordCheck(ctx, contract, environment, deployable, compatibilityReport) {
+	storedReport, err := json.Marshal(compatibilityReport.Hierarchical)
+	if err != nil {
+		panic(fmt.Errorf("error encoding compatibility check report: %w", err))
+	}
+
+	if !this.recordCheck(ctx, contract, environment, deployable, compatibilityReport, storedReport) {
 		return CanIDeployOutput{Status: EnvironmentNotFound}
 	}
 
 	return CanIDeployOutput{
 		Status:     ContractChecked,
 		Deployable: deployable,
-		Results:    compatibilityReport.Hierarchical,
+		Report: this.reportReader.ToReport(breakreport.Check{
+			Participant: contract.ParticipantName,
+			Contract:    contract.Version,
+			Environment: environment.Name,
+			Deployable:  deployable,
+			Tree:        storedReport,
+		}),
 	}
 }
 
@@ -108,12 +123,8 @@ func (this *CanIDeployUseCase) recordCheck(
 	environment *model.Environment,
 	deployable bool,
 	report *compatibility_checker.ContractCompatibilityReport,
+	storedReport json.RawMessage,
 ) (environmentFound bool) {
-	storedReport, err := json.Marshal(report.Hierarchical)
-	if err != nil {
-		panic(fmt.Errorf("error encoding compatibility check report: %w", err))
-	}
-
 	check := &model.CompatibilityCheck{
 		Participant: model.NewHistoryParticipant(contract.ParticipantID, contract.ParticipantName),
 		ContractID:  null.IntFrom(contract.ID),

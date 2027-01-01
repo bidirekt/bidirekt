@@ -5,19 +5,6 @@ import (
 	"net/http"
 )
 
-type openAPITypeUnionsLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type openAPITypeUnionsVerdict struct {
-	Deployable bool `json:"deployable"`
-	Results    map[string]struct {
-		Endpoints map[string]map[string]map[string][]openAPITypeUnionsLeaf `json:"endpoints"`
-	} `json:"results"`
-}
-
 const openAPITypeUnionsProvider = `openapi: 3.1.0
 paths:
   /payments/{paymentId}:
@@ -127,7 +114,7 @@ schemas:
       wings: { type: integer }
 `
 
-func (this *IntegrationSuite) openAPITypeUnionsVerdict(consumer string) openAPITypeUnionsVerdict {
+func (this *IntegrationSuite) openAPITypeUnionsVerdict(consumer string) checkAnswer {
 	for _, step := range [][2]string{
 		{"/api/environments", `{"environment":"production"}`},
 		{"/api/participants", `{"participant":"pets_api"}`},
@@ -143,7 +130,7 @@ func (this *IntegrationSuite) openAPITypeUnionsVerdict(consumer string) openAPIT
 	status, body := this.post("/api/can-i-deploy", `{"participant":"pets_web","version":"1.0.0","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy: %s", body)
 
-	var verdict openAPITypeUnionsVerdict
+	var verdict checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &verdict))
 
 	return verdict
@@ -153,15 +140,15 @@ func (this *IntegrationSuite) TestOpenAPITypeUnions_ATypeList_IsReadAsAUnionOfIt
 	verdict := this.openAPITypeUnionsVerdict(openAPITypeUnionsConsumerReadingTheID)
 
 	this.True(verdict.Deployable)
-	this.Empty(verdict.Results["pets_api"].Endpoints)
+	this.Empty(verdict.Results["pets_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestOpenAPITypeUnions_AConsumerReadingAMemberTheOneOfLacks_Breaks() {
 	verdict := this.openAPITypeUnionsVerdict(openAPITypeUnionsConsumerReadingTheAmountAsANumber)
 
 	this.False(verdict.Deployable)
-	this.Equal(map[string]map[string]map[string][]openAPITypeUnionsLeaf{
-		"/payments/*": {"get": {"200": {
+	this.Equal(breaksByPlace{
+		"GET /payments/*": {"response 200": {
 			{Reason: "property_member_missing_in_provider", Role: "consumer", Details: map[string]string{
 				"property":      "$.amount",
 				"member":        "number",
@@ -170,16 +157,16 @@ func (this *IntegrationSuite) TestOpenAPITypeUnions_AConsumerReadingAMemberTheOn
 				"consumerName":  "pets_web",
 				"providerName":  "pets_api",
 			}},
-		}}},
-	}, verdict.Results["pets_api"].Endpoints)
+		}},
+	}, verdict.Results["pets_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestOpenAPITypeUnions_AConsumerSendingAChildTheBaseLacks_Breaks() {
 	verdict := this.openAPITypeUnionsVerdict(openAPITypeUnionsConsumerSendingABird)
 
 	this.False(verdict.Deployable)
-	this.Equal(map[string]map[string]map[string][]openAPITypeUnionsLeaf{
-		"/pets": {"post": {"request": {
+	this.Equal(breaksByPlace{
+		"POST /pets": {"request": {
 			{Reason: "property_member_missing_in_provider", Role: "consumer", Details: map[string]string{
 				"property":      "$",
 				"member":        "bird",
@@ -188,6 +175,6 @@ func (this *IntegrationSuite) TestOpenAPITypeUnions_AConsumerSendingAChildTheBas
 				"consumerName":  "pets_web",
 				"providerName":  "pets_api",
 			}},
-		}}},
-	}, verdict.Results["pets_api"].Endpoints)
+		}},
+	}, verdict.Results["pets_api"].Breaks)
 }

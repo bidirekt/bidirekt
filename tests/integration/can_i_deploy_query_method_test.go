@@ -95,20 +95,14 @@ func (this *IntegrationSuite) TestQueryMethod_PublishesOnBothSidesAndCanIDeployR
 			"pets_api": {
 				"deployable": false,
 				"participantVersion": "1.0.0",
-				"endpoints": {
-					"/pets/search": {
-						"query": {
-							"200": [{
+				"breaks": {"QUERY /pets/search": {"response 200": [{
 								"reason": "property_missing_in_provider",
 								"role": "consumer",
 								"details": {"property": "$.next", "consumerField": "PetPage.next", "consumerName": "pets_web", "providerName": "pets_api", "propertyType": "string"}
-							}]
-						}
-					}
-				}
+							}]}}
 			}
 		}
-	}`, body)
+	}`, breaksJSON(this.readCheckAnswer(body)))
 
 	var checkID int64
 	this.Require().NoError(this.Pool.QueryRow(context.Background(), `SELECT max(id) FROM compatibility_checks`).Scan(&checkID))

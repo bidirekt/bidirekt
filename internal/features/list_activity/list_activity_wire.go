@@ -61,7 +61,6 @@ type DayGroup struct {
 
 type EventRow struct {
 	ListedEvent
-	// CheckLabel is empty for an event that is not a check.
 	CheckLabel     string
 	BlockedSummary breakreport.Phrase
 	ParticipantURL string
@@ -106,12 +105,10 @@ func newListActivityPage(input ListActivityInput, output ListActivityOutput, pag
 		}
 		row := EventRow{
 			ListedEvent:    listed,
+			CheckLabel:     checkLabel(listed.Event),
 			BlockedSummary: breakreport.ToBlockedSummary(listed.Breaking),
 			ParticipantURL: pages.HistoryParticipantURL(listed.Event.Participant),
 			VersionURL:     pages.HistoryVersionURL(listed.Event.Participant, listed.Event.Version, listed.Event.PublicationID),
-		}
-		if listed.Event.Kind == model.ActivityCheck {
-			row.CheckLabel = breakreport.ToCheckLabel(listed.Event.Deployable)
 		}
 		if listed.Event.Environment != nil {
 			row.EnvironmentURL = pages.HistoryEnvironmentURL(*listed.Event.Environment)
@@ -121,6 +118,15 @@ func newListActivityPage(input ListActivityInput, output ListActivityOutput, pag
 	}
 
 	return page
+}
+
+// checkLabel is empty for an event that is not a check.
+func checkLabel(event model.ActivityEvent) string {
+	if event.Kind != model.ActivityCheck {
+		return ""
+	}
+
+	return breakreport.ToCheckLabel(event.Deployable)
 }
 
 func dayLabel(at, today time.Time) string {
@@ -178,24 +184,20 @@ type HistoryEnvironmentBody struct {
 }
 
 type EventBody struct {
-	Kind               model.ActivityKind      `json:"kind"`
-	ID                 int64                   `json:"id"`
-	At                 time.Time               `json:"at"`
-	Participant        string                  `json:"participant"`
-	CurrentParticipant null.String             `json:"currentParticipant"`
-	Version            string                  `json:"version"`
-	PublicationID      null.Int                `json:"publicationId"`
-	Environment        *HistoryEnvironmentBody `json:"environment"`
-	Name               null.String             `json:"name"`
-	NewName            null.String             `json:"newName"`
-	Deployable         bool                    `json:"deployable"`
-	RolledBack         bool                    `json:"rolledBack"`
-	Breaking           BreakingBody            `json:"breaking"`
-}
-
-type BreakingBody struct {
-	Breaks        []string `json:"breaks"`
-	NeedsDeployed []string `json:"needsDeployed"`
+	Kind               model.ActivityKind       `json:"kind"`
+	ID                 int64                    `json:"id"`
+	At                 time.Time                `json:"at"`
+	Participant        string                   `json:"participant"`
+	CurrentParticipant null.String              `json:"currentParticipant"`
+	Version            string                   `json:"version"`
+	PublicationID      null.Int                 `json:"publicationId"`
+	Environment        *HistoryEnvironmentBody  `json:"environment"`
+	Name               null.String              `json:"name"`
+	NewName            null.String              `json:"newName"`
+	Deployable         bool                     `json:"deployable"`
+	Label              string                   `json:"label,omitempty"`
+	RolledBack         bool                     `json:"rolledBack"`
+	Breaking           breakreport.BreakingBody `json:"breaking"`
 }
 
 func toListActivityResponseBody(activityType Type, page, pageCount int64, output ListActivityOutput) ListActivityResponseBody {
@@ -228,11 +230,9 @@ func toListActivityResponseBody(activityType Type, page, pageCount int64, output
 			Name:               renamedOrDeletedName(listed.Event),
 			NewName:            listed.Event.NewName,
 			Deployable:         listed.Event.Deployable,
+			Label:              checkLabel(listed.Event),
 			RolledBack:         listed.Event.RolledBack,
-			Breaking: BreakingBody{
-				Breaks:        append([]string{}, listed.Breaking.Breaks...),
-				NeedsDeployed: append([]string{}, listed.Breaking.NeedsDeployed...),
-			},
+			Breaking:           breakreport.ToBreakingBody(listed.Breaking),
 		}
 		if environment := listed.Event.Environment; environment != nil {
 			event.Environment = &HistoryEnvironmentBody{ID: environment.ID, Name: environment.Name}

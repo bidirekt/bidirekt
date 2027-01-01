@@ -5,19 +5,6 @@ import (
 	"net/http"
 )
 
-type primitiveMembersLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type primitiveMembersResponse struct {
-	Deployable bool `json:"deployable"`
-	Results    map[string]struct {
-		Endpoints map[string]map[string]map[string][]primitiveMembersLeaf `json:"endpoints"`
-	} `json:"results"`
-}
-
 const primitiveMembersProvider = `contract: bidirekt
 provides:
   rest:
@@ -80,12 +67,12 @@ func (this *IntegrationSuite) mustPostForPrimitiveMembers(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) canIDeployForPrimitiveMembers(participant, version string) primitiveMembersResponse {
+func (this *IntegrationSuite) canIDeployForPrimitiveMembers(participant, version string) checkAnswer {
 	status, body := this.post("/api/can-i-deploy",
 		`{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy %s %s: %s", participant, version, body)
 
-	var parsed primitiveMembersResponse
+	var parsed checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &parsed))
 
 	return parsed
@@ -106,7 +93,7 @@ func (this *IntegrationSuite) TestCanIDeploy_AUnionOfInlinePrimitives_ReadsAProv
 	got := this.canIDeployForPrimitiveMembers("pets_web", "1.0.0")
 
 	this.True(got.Deployable)
-	this.Empty(got.Results["pets_api"].Endpoints)
+	this.Empty(got.Results["pets_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_ABreakInsideAPrimitiveMember_IsAtTheMemberPath() {
@@ -115,8 +102,8 @@ func (this *IntegrationSuite) TestCanIDeploy_ABreakInsideAPrimitiveMember_IsAtTh
 	got := this.canIDeployForPrimitiveMembers("pets_web", "1.0.0")
 
 	this.False(got.Deployable)
-	this.Equal(map[string]map[string]map[string][]primitiveMembersLeaf{
-		"/pets": {"get": {"200": {
+	this.Equal(breaksByPlace{
+		"GET /pets": {"response 200": {
 			{Reason: "property_type_mismatch", Role: "consumer", Details: map[string]string{
 				"property":             "$.id(string)",
 				"consumerField":        "Pet.id(string)",
@@ -126,8 +113,8 @@ func (this *IntegrationSuite) TestCanIDeploy_ABreakInsideAPrimitiveMember_IsAtTh
 				"consumerPropertyType": "string",
 				"providerPropertyType": "integer",
 			}},
-		}}},
-	}, got.Results["pets_api"].Endpoints)
+		}},
+	}, got.Results["pets_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestPublishContract_AnInlineMemberNotNamedAfterItsType_IsRefused() {

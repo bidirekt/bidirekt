@@ -8,23 +8,6 @@ import (
 // These pin today's self-consumption behavior, not the intended one: once a self-consuming
 // version is checked against its own provides, every verdict below changes.
 
-type selfConsumptionLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type selfConsumptionEndpoints map[string]map[string]map[string][]selfConsumptionLeaf
-
-type selfConsumptionResult struct {
-	Endpoints selfConsumptionEndpoints `json:"endpoints"`
-}
-
-type selfConsumptionResponse struct {
-	Deployable bool                             `json:"deployable"`
-	Results    map[string]selfConsumptionResult `json:"results"`
-}
-
 const selfConsumingPetContract = `contract: bidirekt
 provides:
   rest:
@@ -125,12 +108,12 @@ func (this *IntegrationSuite) publishForSelfConsumption(version, contract string
 		this.publishBody("petstore_bff", version, contractFragment{"bff.yaml", contract}))
 }
 
-func (this *IntegrationSuite) canIDeployForSelfConsumption(version string) selfConsumptionResponse {
+func (this *IntegrationSuite) canIDeployForSelfConsumption(version string) checkAnswer {
 	status, body := this.post("/api/can-i-deploy",
 		`{"participant":"petstore_bff","version":"`+version+`","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy petstore_bff %s: %s", version, body)
 
-	var parsed selfConsumptionResponse
+	var parsed checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &parsed))
 
 	return parsed
@@ -148,16 +131,17 @@ func (this *IntegrationSuite) TestSelfConsumptionToday_FirstDeployIsBlockedAsNot
 	response := this.canIDeployForSelfConsumption("1.0.0")
 
 	this.False(response.Deployable)
-	this.Equal(map[string]selfConsumptionResult{
-		"petstore_bff": {Endpoints: selfConsumptionEndpoints{
-			"/pets/*": {"get": {"200": {
+	this.Equal(checkResults{
+		"petstore_bff": {Breaks: breaksByPlace{
+			"GET /pets/*": {"response 200": {
 				{Reason: "provider_resource_not_deployed_in_environment", Role: "consumer"},
-			}}},
+			}},
 		}},
 	}, response.Results)
 }
 
 func (this *IntegrationSuite) TestSelfConsumptionToday_EndpointNewInV2IsNotFound() {
+	deployed := "1.0.0"
 	this.selfConsumptionSetup()
 	this.publishForSelfConsumption("1.0.0", selfConsumingPetContract)
 	this.mustPostForSelfConsumption("/api/deployments",
@@ -167,16 +151,17 @@ func (this *IntegrationSuite) TestSelfConsumptionToday_EndpointNewInV2IsNotFound
 	response := this.canIDeployForSelfConsumption("2.0.0")
 
 	this.False(response.Deployable)
-	this.Equal(map[string]selfConsumptionResult{
-		"petstore_bff": {Endpoints: selfConsumptionEndpoints{
-			"/owners/*": {"get": {"200": {
+	this.Equal(checkResults{
+		"petstore_bff": {ParticipantVersion: &deployed, Breaks: breaksByPlace{
+			"GET /owners/*": {"response 200": {
 				{Reason: "provider_resource_not_found", Role: "consumer"},
-			}}},
+			}},
 		}},
 	}, response.Results)
 }
 
 func (this *IntegrationSuite) TestSelfConsumptionToday_RemovalIsBlockedByTheDeployedV1() {
+	deployed := "1.0.0"
 	this.selfConsumptionSetup()
 	this.publishForSelfConsumption("1.0.0", selfConsumingPetAndOwnerContract)
 	this.mustPostForSelfConsumption("/api/deployments",
@@ -186,16 +171,17 @@ func (this *IntegrationSuite) TestSelfConsumptionToday_RemovalIsBlockedByTheDepl
 	response := this.canIDeployForSelfConsumption("2.0.0")
 
 	this.False(response.Deployable)
-	this.Equal(map[string]selfConsumptionResult{
-		"petstore_bff": {Endpoints: selfConsumptionEndpoints{
-			"/owners/*": {"get": {"200": {
+	this.Equal(checkResults{
+		"petstore_bff": {ParticipantVersion: &deployed, Breaks: breaksByPlace{
+			"GET /owners/*": {"resource": {
 				{Reason: "provider_resource_removed_but_still_consumed", Role: "provider"},
-			}}},
+			}},
 		}},
 	}, response.Results)
 }
 
 func (this *IntegrationSuite) TestSelfConsumptionToday_ReplayedSelfBreakFlipsFromProviderToConsumer() {
+	deployed := "1.0.0"
 	this.selfConsumptionSetup()
 	this.publishForSelfConsumption("1.0.0", selfConsumingPetContract)
 	this.mustPostForSelfConsumption("/api/deployments",
@@ -213,22 +199,22 @@ func (this *IntegrationSuite) TestSelfConsumptionToday_ReplayedSelfBreakFlipsFro
 	fresh := this.canIDeployForSelfConsumption("2.0.0")
 
 	this.False(fresh.Deployable)
-	this.Equal(map[string]selfConsumptionResult{
-		"petstore_bff": {Endpoints: selfConsumptionEndpoints{
-			"/pets/*": {"get": {"200": {
+	this.Equal(checkResults{
+		"petstore_bff": {ParticipantVersion: &deployed, Breaks: breaksByPlace{
+			"GET /pets/*": {"response 200": {
 				{Reason: "property_missing_in_provider", Role: "provider", Details: details},
-			}}},
+			}},
 		}},
 	}, fresh.Results)
 
 	replayed := this.canIDeployForSelfConsumption("2.0.0")
 
 	this.False(replayed.Deployable)
-	this.Equal(map[string]selfConsumptionResult{
-		"petstore_bff": {Endpoints: selfConsumptionEndpoints{
-			"/pets/*": {"get": {"200": {
+	this.Equal(checkResults{
+		"petstore_bff": {ParticipantVersion: &deployed, Breaks: breaksByPlace{
+			"GET /pets/*": {"response 200": {
 				{Reason: "property_missing_in_provider", Role: "consumer", Details: details},
-			}}},
+			}},
 		}},
 	}, replayed.Results)
 }

@@ -84,11 +84,6 @@ schemas:
       age: {type: integer, nullable: true}
 `
 
-type readingCheckResponse struct {
-	Deployable bool            `json:"deployable"`
-	Results    json.RawMessage `json:"results"`
-}
-
 func (this *IntegrationSuite) mustPostForReading(path, body string) {
 	status, response := this.post(path, body)
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
@@ -107,7 +102,7 @@ func (this *IntegrationSuite) assertReadingResults(consumer, contract string, de
 	this.mustPostForReading("/api/participants", `{"participant":"`+consumer+`"}`)
 	this.mustPostForReading("/api/contracts", this.publishBody(consumer, "1.0.0", contracts...))
 
-	var canIDeploy, validate readingCheckResponse
+	var canIDeploy, validate checkAnswer
 
 	status, response := this.post("/api/can-i-deploy", `{"participant":"`+consumer+`","version":"1.0.0","environment":"production"}`)
 	this.Require().Equal(http.StatusOK, status, response)
@@ -126,8 +121,8 @@ func (this *IntegrationSuite) assertReadingResults(consumer, contract string, de
 
 	this.Equal(deployable, canIDeploy.Deployable, consumer)
 	this.Equal(deployable, validate.Deployable, consumer)
-	this.JSONEq(results, string(canIDeploy.Results), consumer)
-	this.JSONEq(results, string(validate.Results), consumer)
+	this.JSONEq(results, breaksJSON(canIDeploy.Results), consumer)
+	this.JSONEq(results, breaksJSON(validate.Results), consumer)
 }
 
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerReadingAnInterfaceAsAnObjectOrAsAUnion_IsDeployable() {
@@ -143,9 +138,9 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AFieldRemovedOnlyFromThe
 	this.assertReadingResults("petstore_web", readingNodeAsObjectContract, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"node": {"returns": [
+		"breaks": {"query node": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$.id", "propertyType": "String!", "consumerField": "Node.id"}}
-		]}}}
+		]}}
 	}}`)
 	this.assertReadingResults("petstore_admin", readingNodeAsUnionContract, true, `{"petstore_api": {"deployable": true, "participantVersion": "1.0.0"}}`)
 }
@@ -170,9 +165,9 @@ schemas:
 `, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$.bornAt", "propertyType": "String", "consumerField": "Pet.bornAt"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -232,9 +227,9 @@ schemas:
 `, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"pet": {"arguments": [
+		"breaks": {"query pet": {"arguments": [
 			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$", "argument": "name", "consumerPropertyType": "Int!", "providerPropertyType": "String", "consumerField": "Query.pet(name:)", "providerField": "Query.pet(name:)"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -302,14 +297,11 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerReadingT
 	this.assertReadingResults("petstore_web", readingTypenamesContract, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {
-			"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 				{"reason": "property_member_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$.__typename", "member": "Pet", "consumerField": "Pet.__typename", "providerField": "Animal.__typename"}}
-			]},
-			"search": {"returns": [
+			]}, "query search": {"returns": [
 				{"reason": "property_member_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$.__typename", "member": "Pet", "consumerField": "SearchResult.__typename", "providerField": "SearchResult.__typename"}}
-			]}
-		}}
+			]}}
 	}}`)
 }
 
@@ -442,9 +434,9 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AFieldRemovedFromAnImple
 	this.assertReadingResults("petstore_web", readingMixedNodeContract, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"node": {"returns": [
+		"breaks": {"query node": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$(User).name", "propertyType": "String", "consumerField": "UserName.name"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -506,9 +498,9 @@ schemas:
 `, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$.bornAt", "consumerPropertyType": "DateTime!", "providerPropertyType": "Date!", "consumerField": "Pet.bornAt", "providerField": "Pet.bornAt"}},
 			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$.reviews", "consumerPropertyType": "[String!]!", "providerPropertyType": "String!", "consumerField": "Pet.reviews", "providerField": "Pet.reviews"}}
-		]}}}
+		]}}
 	}}`)
 }

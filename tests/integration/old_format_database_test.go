@@ -130,7 +130,7 @@ SELECT pg_catalog.setval('schema_versions_id_seq', 6, true);
 SELECT pg_catalog.setval('schemas_id_seq', 6, true);
 `
 
-const oldFormatPetstoreCanIDeploy = `{"message":"contract checked successfully","participant":"petstore_web","version":"1.0.0","environment":"production","deployable":false,"results":{"petstore_api":{"deployable":false,"participantVersion":"1.0.0","endpoints":{"/pets":{"get":{"200":[{"reason":"property_missing_in_provider","role":"consumer","details":{"consumerField":"Pet.photoUrl","consumerName":"petstore_web","property":"$[].photoUrl","propertyType":"string","providerName":"petstore_api"}}],"404":[{"reason":"provider_resource_interaction_not_found","role":"consumer","details":{"providerStatuses":"200"}}]},"post":{"201":[{"reason":"property_missing_in_provider","role":"consumer","details":{"consumerField":"Pet.photoUrl","consumerName":"petstore_web","property":"$.photoUrl","propertyType":"string","providerName":"petstore_api"}}],"request":[{"reason":"property_type_mismatch","role":"consumer","details":{"consumerField":"NewPet.name","consumerName":"petstore_web","consumerPropertyType":"integer","property":"$.name","providerField":"NewPet.name","providerName":"petstore_api","providerPropertyType":"string"}}]}}}}}}`
+const oldFormatPetstoreCanIDeploy = `{"message":"contract checked successfully","participant":"petstore_web","version":"1.0.0","environment":"production","deployable":false,"results":{"petstore_api":{"deployable":false,"participantVersion":"1.0.0","breaks":{"GET /pets": {"response 200": [{"reason":"property_missing_in_provider","role":"consumer","details":{"consumerField":"Pet.photoUrl","consumerName":"petstore_web","property":"$[].photoUrl","propertyType":"string","providerName":"petstore_api"}}], "response 404": [{"reason":"provider_resource_interaction_not_found","role":"consumer","details":{"providerStatuses":"200"}}]},"POST /pets": {"response 201": [{"reason":"property_missing_in_provider","role":"consumer","details":{"consumerField":"Pet.photoUrl","consumerName":"petstore_web","property":"$.photoUrl","propertyType":"string","providerName":"petstore_api"}}], "request": [{"reason":"property_type_mismatch","role":"consumer","details":{"consumerField":"NewPet.name","consumerName":"petstore_web","consumerPropertyType":"integer","property":"$.name","providerField":"NewPet.name","providerName":"petstore_api","providerPropertyType":"string"}}]}}}}}`
 
 func (this *IntegrationSuite) TestOldFormatDatabase_AnswersTheSameAfterTheProtocolResourcesMigration() {
 	ctx := context.Background()
@@ -146,7 +146,7 @@ func (this *IntegrationSuite) TestOldFormatDatabase_AnswersTheSameAfterTheProtoc
 
 	status, body := this.post("/api/can-i-deploy", `{"participant":"petstore_web","version":"1.0.0","environment":"production"}`)
 	this.Equal(http.StatusOK, status)
-	this.Equal(oldFormatPetstoreCanIDeploy, body)
+	this.JSONEq(oldFormatPetstoreCanIDeploy, breaksJSON(this.readCheckAnswer(body)))
 
 	status, _, page := this.getPage("/checks/1", this.signInAsAdmin())
 	this.Require().Equal(http.StatusOK, status, page)

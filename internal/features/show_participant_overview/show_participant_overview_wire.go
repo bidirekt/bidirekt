@@ -157,13 +157,14 @@ type ParticipantBody struct {
 }
 
 type StateBody struct {
-	Environment     EnvironmentBody `json:"environment"`
-	State           string          `json:"state"`
-	CanDecommission bool            `json:"canDecommission"`
-	RunningVersion  string          `json:"runningVersion"`
-	DeployedAt      *time.Time      `json:"deployedAt"`
-	LatestCheck     *CheckBody      `json:"latestCheck"`
-	Breaking        BreakingBody    `json:"breaking"`
+	Environment     EnvironmentBody          `json:"environment"`
+	State           string                   `json:"state"`
+	Label           string                   `json:"label"`
+	CanDecommission bool                     `json:"canDecommission"`
+	RunningVersion  string                   `json:"runningVersion"`
+	DeployedAt      *time.Time               `json:"deployedAt"`
+	LatestCheck     *CheckBody               `json:"latestCheck"`
+	Breaking        breakreport.BreakingBody `json:"breaking"`
 }
 
 type EnvironmentBody struct {
@@ -187,11 +188,6 @@ type CheckBody struct {
 	ID         int64     `json:"id"`
 	Deployable bool      `json:"deployable"`
 	CreatedAt  time.Time `json:"createdAt"`
-}
-
-type BreakingBody struct {
-	Breaks        []string `json:"breaks"`
-	NeedsDeployed []string `json:"needsDeployed"`
 }
 
 type LinkBody struct {
@@ -263,17 +259,17 @@ func toStateBody(state model.VersionState, breaking map[int64]model.BlockingCoun
 	body := StateBody{
 		Environment:     EnvironmentBody{ID: state.Environment.ID, Name: state.Environment.Name},
 		State:           pages.CellStateValue(state.ToCellState()),
+		Label:           breakreport.ToCellLabel(state.ToCellState()),
 		CanDecommission: state.CanDecommission,
 		RunningVersion:  state.RunningVersion,
-		Breaking:        BreakingBody{Breaks: []string{}, NeedsDeployed: []string{}},
+		Breaking:        breakreport.ToBreakingBody(model.BlockingCounterparts{}),
 	}
 	if !state.DeployedAt.IsZero() {
 		body.DeployedAt = &state.DeployedAt
 	}
 	if state.LatestCheck != nil {
 		body.LatestCheck = &CheckBody{ID: state.LatestCheck.ID, Deployable: state.LatestCheck.Deployable, CreatedAt: state.LatestCheck.CreatedAt}
-		body.Breaking.Breaks = append(body.Breaking.Breaks, breaking[state.LatestCheck.ID].Breaks...)
-		body.Breaking.NeedsDeployed = append(body.Breaking.NeedsDeployed, breaking[state.LatestCheck.ID].NeedsDeployed...)
+		body.Breaking = breakreport.ToBreakingBody(breaking[state.LatestCheck.ID])
 	}
 
 	return body

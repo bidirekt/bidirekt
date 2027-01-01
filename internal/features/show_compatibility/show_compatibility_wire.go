@@ -320,24 +320,20 @@ type RowBody struct {
 }
 
 type CellBody struct {
-	Environment    EnvironmentBody `json:"environment"`
-	State          string          `json:"state"`
-	RunningVersion string          `json:"runningVersion"`
-	DeployedAt     *time.Time      `json:"deployedAt"`
-	LatestCheck    *CheckBody      `json:"latestCheck"`
-	Breaking       BreakingBody    `json:"breaking"`
-	Report         *ReportBody     `json:"report"`
+	Environment    EnvironmentBody          `json:"environment"`
+	State          string                   `json:"state"`
+	Label          string                   `json:"label"`
+	RunningVersion string                   `json:"runningVersion"`
+	DeployedAt     *time.Time               `json:"deployedAt"`
+	LatestCheck    *CheckBody               `json:"latestCheck"`
+	Breaking       breakreport.BreakingBody `json:"breaking"`
+	Report         *ReportBody              `json:"report"`
 }
 
 type CheckBody struct {
 	ID         int64     `json:"id"`
 	Deployable bool      `json:"deployable"`
 	CreatedAt  time.Time `json:"createdAt"`
-}
-
-type BreakingBody struct {
-	Breaks        []string `json:"breaks"`
-	NeedsDeployed []string `json:"needsDeployed"`
 }
 
 type ReportBody struct {
@@ -353,6 +349,7 @@ type CounterpartBody struct {
 	Version     string                `json:"version"`
 	Registered  bool                  `json:"registered"`
 	Deployable  bool                  `json:"deployable"`
+	Label       string                `json:"label"`
 	Breaks      int                   `json:"breaks"`
 }
 
@@ -392,8 +389,9 @@ func toCellBody(cell model.VersionState, output ShowCompatibilityOutput) CellBod
 	body := CellBody{
 		Environment:    toEnvironmentBody(cell.Environment),
 		State:          pages.CellStateValue(cell.ToCellState()),
+		Label:          breakreport.ToCellLabel(cell.ToCellState()),
 		RunningVersion: cell.RunningVersion,
-		Breaking:       BreakingBody{Breaks: []string{}, NeedsDeployed: []string{}},
+		Breaking:       breakreport.ToBreakingBody(model.BlockingCounterparts{}),
 	}
 	if !cell.DeployedAt.IsZero() {
 		body.DeployedAt = &cell.DeployedAt
@@ -404,8 +402,7 @@ func toCellBody(cell model.VersionState, output ShowCompatibilityOutput) CellBod
 
 	body.LatestCheck = &CheckBody{ID: cell.LatestCheck.ID, Deployable: cell.LatestCheck.Deployable, CreatedAt: cell.LatestCheck.CreatedAt}
 	breaking := output.Breaking[cell.LatestCheck.ID]
-	body.Breaking.Breaks = append(body.Breaking.Breaks, breaking.Breaks...)
-	body.Breaking.NeedsDeployed = append(body.Breaking.NeedsDeployed, breaking.NeedsDeployed...)
+	body.Breaking = breakreport.ToBreakingBody(breaking)
 	if report, opened := output.Reports[cell.LatestCheck.ID]; opened {
 		body.Report = toReportBody(report)
 	}
@@ -423,6 +420,7 @@ func toReportBody(report breakreport.StoredReport) *ReportBody {
 			Version:     counterpart.Version,
 			Registered:  counterpart.Registered,
 			Deployable:  counterpart.Deployable,
+			Label:       counterpart.Label,
 			Breaks:      counterpart.Breaks,
 		})
 	}

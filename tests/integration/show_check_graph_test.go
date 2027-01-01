@@ -2,7 +2,6 @@ package integration_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strconv"
 )
@@ -198,7 +197,7 @@ type Query {
 }
 `})
 
-	results := `{"petstore_web": {
+	storedReport := `{"petstore_web": {
 		"deployable": false,
 		"participantVersion": "3.0.0",
 		"operations": {"query": {"pet": {"returns": [
@@ -210,17 +209,20 @@ type Query {
 	status, response := this.post("/api/can-i-deploy", `{"participant":"petstore_api","version":"1.5.0","environment":"production"}`)
 	this.Require().Equal(http.StatusOK, status, response)
 
-	var canIDeploy struct {
-		Results json.RawMessage `json:"results"`
-	}
-	this.Require().NoError(json.Unmarshal([]byte(response), &canIDeploy))
-	this.JSONEq(results, string(canIDeploy.Results))
+	this.JSONEq(`{"petstore_web": {
+		"deployable": false,
+		"participantVersion": "3.0.0",
+		"breaks": {"query pet": {"resource": [
+			{"reason": "provider_resource_removed_but_still_consumed", "role": "provider"},
+			{"reason": "provider_resource_removed_but_still_consumed", "role": "provider", "details": {"graph": "petstore_graph"}}
+		]}}
+	}}`, breaksJSON(this.readCheckAnswer(response).Results))
 
 	body := this.checkPageForGraphPage("petstore_api", "1.5.0")
 
 	var report string
 	this.Require().NoError(this.Pool.QueryRow(context.Background(), `SELECT report::text FROM compatibility_checks ORDER BY id DESC LIMIT 1`).Scan(&report))
-	this.JSONEq(results, report)
+	this.JSONEq(storedReport, report)
 	this.Contains(body, `<span><b class="name">petstore_api</b> removed <code>query pet</code>, but <b class="name">petstore_web</b> still calls it</span>`)
 	this.Contains(body, `<span><b class="name">petstore_api</b> (via petstore_graph) removed <code>query pet</code>, but <b class="name">petstore_web</b> still calls it</span>`)
 }

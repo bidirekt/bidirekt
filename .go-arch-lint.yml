@@ -204,7 +204,7 @@ deps:
     canUse: [fiber]
 
   feature_can_i_deploy:
-    mayDependOn: [contracts, components, components_access, repository, model, validations]
+    mayDependOn: [contracts, components, components_access, components_breakreport, repository, model, validations]
     canUse: [fiber, guregu_null]
   feature_create_api_key:
     mayDependOn: [components, components_access, components_pages, components_respond, components_tenant, components_tokens, repository, model]
@@ -327,7 +327,7 @@ deps:
     mayDependOn: [components, components_access, components_pages, components_passwords, components_respond, components_sessions, components_tenant, repository, model, validations]
     canUse: [fiber]
   feature_validate_contract:
-    mayDependOn: [contracts, components, components_access, components_violationreport, repository, model, validations]
+    mayDependOn: [contracts, components, components_access, components_breakreport, components_violationreport, repository, model, validations]
     canUse: [fiber]
   feature_list_participant_deployments:
     mayDependOn: [components, components_access, components_pages, components_respond, repository, model, validations]

@@ -6,16 +6,6 @@ import (
 	"net/http"
 )
 
-type interactionNotFoundResult struct {
-	Deployable bool            `json:"deployable"`
-	Endpoints  json.RawMessage `json:"endpoints"`
-}
-
-type interactionNotFoundResponse struct {
-	Deployable bool                                 `json:"deployable"`
-	Results    map[string]interactionNotFoundResult `json:"results"`
-}
-
 const interactionNotFoundProviderYAML = `contract: bidirekt
 provides:
   rest:
@@ -69,19 +59,21 @@ consumes:
             200: ~
 `
 
-const interactionNotFoundConsumerEndpoints = `{
-  "/newsletter/unsubscribe": {
-    "post": {"200": [{"reason": "provider_resource_interaction_not_found", "role": "consumer", "details": {"providerStatuses": "204"}}]},
-    "delete": {"204": [{"reason": "provider_resource_not_found", "role": "consumer"}]}
+const interactionNotFoundConsumerBreaks = `{
+  "POST /newsletter/unsubscribe": {
+    "response 200": [{"reason": "provider_resource_interaction_not_found", "role": "consumer", "details": {"providerStatuses": "204"}}]
   },
-  "/users/*/restore": {
-    "post": {"request": [{"reason": "provider_resource_interaction_not_found", "role": "consumer", "details": {"providerStatuses": "204, 404"}}]}
+  "DELETE /newsletter/unsubscribe": {
+    "response 204": [{"reason": "provider_resource_not_found", "role": "consumer"}]
   },
-  "/files": {
-    "post": {"201": [{"reason": "provider_resource_interaction_not_found", "role": "consumer"}]}
+  "POST /users/*/restore": {
+    "request": [{"reason": "provider_resource_interaction_not_found", "role": "consumer", "details": {"providerStatuses": "204, 404"}}]
   },
-  "/ghosts": {
-    "get": {"200": [{"reason": "provider_resource_not_found", "role": "consumer"}]}
+  "POST /files": {
+    "response 201": [{"reason": "provider_resource_interaction_not_found", "role": "consumer"}]
+  },
+  "GET /ghosts": {
+    "response 200": [{"reason": "provider_resource_not_found", "role": "consumer"}]
   }
 }`
 
@@ -160,17 +152,17 @@ func (this *IntegrationSuite) deployForInteractionNotFound(participant, version,
 		`{"participant":"`+participant+`","version":"`+version+`","environment":"`+environment+`"}`)
 }
 
-func (this *IntegrationSuite) checkForInteractionNotFound(path, body string) (interactionNotFoundResponse, string) {
+func (this *IntegrationSuite) checkForInteractionNotFound(path, body string) (checkAnswer, string) {
 	status, response := this.post(path, body)
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 
-	var parsed interactionNotFoundResponse
+	var parsed checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(response), &parsed))
 
 	return parsed, response
 }
 
-func (this *IntegrationSuite) canIDeployAndValidateSiteForInteractionNotFound(content string) map[string]interactionNotFoundResponse {
+func (this *IntegrationSuite) canIDeployAndValidateSiteForInteractionNotFound(content string) map[string]checkAnswer {
 	canIDeploy, _ := this.checkForInteractionNotFound("/api/can-i-deploy",
 		`{"participant":"site","version":"1","environment":"production"}`)
 
@@ -183,7 +175,7 @@ func (this *IntegrationSuite) canIDeployAndValidateSiteForInteractionNotFound(co
 
 	validate, _ := this.checkForInteractionNotFound("/api/contracts/validate", string(body))
 
-	return map[string]interactionNotFoundResponse{"can-i-deploy": canIDeploy, "validate": validate}
+	return map[string]checkAnswer{"can-i-deploy": canIDeploy, "validate": validate}
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_ConsumerOfAMethodTheProviderDeclaresDifferently_IsInteractionNotFound() {
@@ -195,7 +187,7 @@ func (this *IntegrationSuite) TestCanIDeploy_ConsumerOfAMethodTheProviderDeclare
 	for name, response := range this.canIDeployAndValidateSiteForInteractionNotFound(interactionNotFoundConsumerYAML) {
 		this.False(response.Deployable, name)
 		this.False(response.Results["api"].Deployable, name)
-		this.JSONEq(interactionNotFoundConsumerEndpoints, string(response.Results["api"].Endpoints), name)
+		this.JSONEq(interactionNotFoundConsumerBreaks, breaksJSON(response.Results["api"].Breaks), name)
 	}
 }
 
@@ -208,9 +200,9 @@ func (this *IntegrationSuite) TestCanIDeploy_InteractionNotFound_ListsTheStatuse
 
 	for name, response := range this.canIDeployAndValidateSiteForInteractionNotFound(interactionNotFoundUnsubscribeConsumerYAML) {
 		this.False(response.Deployable, name)
-		this.JSONEq(`{"/newsletter/unsubscribe": {"post": {"200": [
+		this.JSONEq(`{"POST /newsletter/unsubscribe": {"response 200": [
 			{"reason": "provider_resource_interaction_not_found", "role": "consumer", "details": {"providerStatuses": "204"}}
-		]}}}`, string(response.Results["api"].Endpoints), name)
+		]}}`, breaksJSON(response.Results["api"].Breaks), name)
 	}
 }
 
@@ -222,9 +214,9 @@ func (this *IntegrationSuite) TestCanIDeploy_ProviderNotDeployedInTheEnvironment
 
 	for name, response := range this.canIDeployAndValidateSiteForInteractionNotFound(interactionNotFoundUnsubscribeConsumerYAML) {
 		this.False(response.Deployable, name)
-		this.JSONEq(`{"/newsletter/unsubscribe": {"post": {"200": [
+		this.JSONEq(`{"POST /newsletter/unsubscribe": {"response 200": [
 			{"reason": "provider_resource_not_deployed_in_environment", "role": "consumer"}
-		]}}}`, string(response.Results["api"].Endpoints), name)
+		]}}`, breaksJSON(response.Results["api"].Breaks), name)
 	}
 }
 
@@ -234,21 +226,21 @@ func (this *IntegrationSuite) TestCanIDeploy_InteractionNotFound_StaysLiveBeside
 	this.deployForInteractionNotFound("api", "1", "production")
 	this.publishForInteractionNotFound("site", "1", interactionNotFoundPetsConsumerYAML)
 
-	expectedEndpoints := `{
-		"/newsletter/unsubscribe": {"post": {"200": [
+	expectedBreaks := `{
+		"POST /newsletter/unsubscribe": {"response 200": [
 			{"reason": "provider_resource_interaction_not_found", "role": "consumer", "details": {"providerStatuses": "204"}}
-		]}},
-		"/pets": {"get": {"200": [
+		]},
+		"GET /pets": {"response 200": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {
 				"property": "$.name", "consumerField": "Pet.name", "consumerName": "site", "providerName": "api", "propertyType": "string"
 			}}
-		]}}
+		]}
 	}`
 
 	first, firstBody := this.checkForInteractionNotFound("/api/can-i-deploy",
 		`{"participant":"site","version":"1","environment":"production"}`)
 	this.False(first.Deployable)
-	this.JSONEq(expectedEndpoints, string(first.Results["api"].Endpoints))
+	this.JSONEq(expectedBreaks, breaksJSON(first.Results["api"].Breaks))
 
 	var storedBreaks string
 	this.Require().NoError(this.Pool.QueryRow(context.Background(),

@@ -5,22 +5,6 @@ import (
 	"net/http"
 )
 
-type moduleJoinLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type moduleJoinResult struct {
-	Deployable bool                                              `json:"deployable"`
-	Endpoints  map[string]map[string]map[string][]moduleJoinLeaf `json:"endpoints"`
-}
-
-type moduleJoinResponse struct {
-	Deployable bool                        `json:"deployable"`
-	Results    map[string]moduleJoinResult `json:"results"`
-}
-
 const moduleJoinProviderContract = `contract: bidirekt
 provides:
   rest:
@@ -90,17 +74,17 @@ func (this *IntegrationSuite) mustPostForModuleJoin(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) checkForModuleJoin(path, body string) moduleJoinResponse {
+func (this *IntegrationSuite) checkForModuleJoin(path, body string) checkAnswer {
 	status, response := this.post(path, body)
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 
-	var parsed moduleJoinResponse
+	var parsed checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(response), &parsed))
 
 	return parsed
 }
 
-func (this *IntegrationSuite) checkModuleJoinFromBothEndpoints(modules ...contractFragment) (canIDeploy, validate moduleJoinResponse) {
+func (this *IntegrationSuite) checkModuleJoinFromBothEndpoints(modules ...contractFragment) (canIDeploy, validate checkAnswer) {
 	this.mustPostForModuleJoin("/api/environments", `{"environment":"production"}`)
 	this.mustPostForModuleJoin("/api/participants", `{"participant":"groups_api"}`)
 	this.mustPostForModuleJoin("/api/participants", `{"participant":"groups_spa"}`)
@@ -133,10 +117,10 @@ func (this *IntegrationSuite) TestCanIDeploy_ModulesSendingTheAddressOnlySometim
 	)
 
 	this.True(canIDeploy.Deployable)
-	this.Empty(canIDeploy.Results["groups_api"].Endpoints)
+	this.Empty(canIDeploy.Results["groups_api"].Breaks)
 
 	this.True(validate.Deployable)
-	this.Empty(validate.Results["groups_api"].Endpoints)
+	this.Empty(validate.Results["groups_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_ModuleSendingANullableName_BreaksOnceFromStoredAndUploadedBodies() {
@@ -145,8 +129,8 @@ func (this *IntegrationSuite) TestCanIDeploy_ModuleSendingANullableName_BreaksOn
 		contractFragment{"name.yaml", moduleJoinNullableNameModule},
 	)
 
-	expected := map[string]map[string]map[string][]moduleJoinLeaf{
-		"/api/groups": {"post": {"request": {{
+	expected := breaksByPlace{
+		"POST /api/groups": {"request": {{
 			Reason: "property_nullable_in_consumer_not_nullable_in_provider",
 			Role:   "consumer",
 			Details: map[string]string{
@@ -157,12 +141,12 @@ func (this *IntegrationSuite) TestCanIDeploy_ModuleSendingANullableName_BreaksOn
 				"providerName":  "groups_api",
 				"propertyType":  "string",
 			},
-		}}}},
+		}}},
 	}
 
 	this.False(canIDeploy.Deployable)
-	this.Equal(expected, canIDeploy.Results["groups_api"].Endpoints)
+	this.Equal(expected, canIDeploy.Results["groups_api"].Breaks)
 
 	this.False(validate.Deployable)
-	this.Equal(expected, validate.Results["groups_api"].Endpoints)
+	this.Equal(expected, validate.Results["groups_api"].Breaks)
 }

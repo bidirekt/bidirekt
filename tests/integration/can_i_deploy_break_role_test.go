@@ -6,20 +6,6 @@ import (
 	"net/http"
 )
 
-type breakRoleLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type breakRoleResult struct {
-	Endpoints map[string]map[string]map[string][]breakRoleLeaf `json:"endpoints"`
-}
-
-type breakRoleResponse struct {
-	Results map[string]breakRoleResult `json:"results"`
-}
-
 const breakRoleAPIContract = `contract: bidirekt
 provides:
   rest:
@@ -58,12 +44,12 @@ func (this *IntegrationSuite) mustPostForBreakRole(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) canIDeployForBreakRole(participant, version string) breakRoleResponse {
+func (this *IntegrationSuite) canIDeployForBreakRole(participant, version string) checkAnswer {
 	status, body := this.post("/api/can-i-deploy",
 		`{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy %s %s: %s", participant, version, body)
 
-	var parsed breakRoleResponse
+	var parsed checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &parsed))
 
 	return parsed
@@ -89,15 +75,15 @@ func (this *IntegrationSuite) TestBreakRole_ReplayedVerdictTakesTheRoleOfTheCurr
 	}
 
 	fromTheConsumer := this.canIDeployForBreakRole("petstore_web", "2.0.0")
-	this.Equal([]breakRoleLeaf{{Reason: "property_missing_in_provider", Role: "consumer", Details: details}},
-		fromTheConsumer.Results["petstore_api"].Endpoints["/pets/*"]["get"]["200"])
+	this.Equal([]breakJSON{{Reason: "property_missing_in_provider", Role: "consumer", Details: details}},
+		fromTheConsumer.Results["petstore_api"].Breaks["GET /pets/*"]["response 200"])
 
 	this.mustPostForBreakRole("/api/deployments",
 		`{"participant":"petstore_web","version":"2.0.0","environment":"production"}`)
 
 	fromTheProvider := this.canIDeployForBreakRole("petstore_api", "4.0.0")
-	this.Equal([]breakRoleLeaf{{Reason: "property_missing_in_provider", Role: "provider", Details: details}},
-		fromTheProvider.Results["petstore_web"].Endpoints["/pets/*"]["get"]["200"])
+	this.Equal([]breakJSON{{Reason: "property_missing_in_provider", Role: "provider", Details: details}},
+		fromTheProvider.Results["petstore_web"].Breaks["GET /pets/*"]["response 200"])
 
 	this.Equal(1, this.countRows("compatibility_verdicts"))
 

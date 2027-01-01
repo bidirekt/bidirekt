@@ -6,22 +6,6 @@ import (
 	"strings"
 )
 
-type recursiveSchemaLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type recursiveSchemaResult struct {
-	Deployable bool                                                   `json:"deployable"`
-	Endpoints  map[string]map[string]map[string][]recursiveSchemaLeaf `json:"endpoints"`
-}
-
-type recursiveSchemaResponse struct {
-	Deployable bool                             `json:"deployable"`
-	Results    map[string]recursiveSchemaResult `json:"results"`
-}
-
 const recursiveSchemaAPIContract = `contract: bidirekt
 provides:
   rest:
@@ -98,22 +82,22 @@ func (this *IntegrationSuite) mustPostForRecursiveSchema(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) checkForRecursiveSchema(path, body string) recursiveSchemaResponse {
+func (this *IntegrationSuite) checkForRecursiveSchema(path, body string) checkAnswer {
 	status, response := this.post(path, body)
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 
-	var parsed recursiveSchemaResponse
+	var parsed checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(response), &parsed))
 
 	return parsed
 }
 
-func (this *IntegrationSuite) canIDeployForRecursiveSchema(participant, version string) recursiveSchemaResponse {
+func (this *IntegrationSuite) canIDeployForRecursiveSchema(participant, version string) checkAnswer {
 	return this.checkForRecursiveSchema("/api/can-i-deploy",
 		`{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`)
 }
 
-func (this *IntegrationSuite) validateForRecursiveSchema(participant, content string) recursiveSchemaResponse {
+func (this *IntegrationSuite) validateForRecursiveSchema(participant, content string) checkAnswer {
 	body, err := json.Marshal(struct {
 		Participant string             `json:"participant"`
 		Environment string             `json:"environment"`
@@ -143,23 +127,23 @@ func (this *IntegrationSuite) TestCanIDeploy_SameRecursiveSchemasOnBothSides_Are
 
 	fromTheConsumer := this.canIDeployForRecursiveSchema("threads_spa", "1.0.0")
 	this.True(fromTheConsumer.Deployable)
-	this.Empty(fromTheConsumer.Results["threads_api"].Endpoints)
+	this.Empty(fromTheConsumer.Results["threads_api"].Breaks)
 
 	fromTheProvider := this.canIDeployForRecursiveSchema("threads_api", "1.0.0")
 	this.True(fromTheProvider.Deployable)
-	this.Empty(fromTheProvider.Results["threads_spa"].Endpoints)
+	this.Empty(fromTheProvider.Results["threads_spa"].Breaks)
 
 	validated := this.validateForRecursiveSchema("threads_spa", recursiveSchemaSPAContract)
 	this.True(validated.Deployable)
-	this.Empty(validated.Results["threads_api"].Endpoints)
+	this.Empty(validated.Results["threads_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_DifferenceInsideARecursiveSchema_BreaksOnce() {
 	this.setupRecursiveSchemaPair()
 
-	expected := func(role string) map[string]map[string]map[string][]recursiveSchemaLeaf {
-		return map[string]map[string]map[string][]recursiveSchemaLeaf{
-			"/comments/*": {"get": {"200": {{
+	expected := func(role string) breaksByPlace {
+		return breaksByPlace{
+			"GET /comments/*": {"response 200": {{
 				Reason: "property_type_mismatch",
 				Role:   role,
 				Details: map[string]string{
@@ -171,18 +155,18 @@ func (this *IntegrationSuite) TestCanIDeploy_DifferenceInsideARecursiveSchema_Br
 					"consumerPropertyType": "string",
 					"providerPropertyType": "integer",
 				},
-			}}}},
+			}}},
 		}
 	}
 
 	validated := this.validateForRecursiveSchema("threads_api", recursiveSchemaAPI("integer"))
 	this.False(validated.Deployable)
-	this.Equal(expected("provider"), validated.Results["threads_spa"].Endpoints)
+	this.Equal(expected("provider"), validated.Results["threads_spa"].Breaks)
 
 	this.mustPostForRecursiveSchema("/api/contracts",
 		this.publishBody("threads_api", "2.0.0", contractFragment{"api.yaml", recursiveSchemaAPI("integer")}))
 
 	published := this.canIDeployForRecursiveSchema("threads_api", "2.0.0")
 	this.False(published.Deployable)
-	this.Equal(expected("provider"), published.Results["threads_spa"].Endpoints)
+	this.Equal(expected("provider"), published.Results["threads_spa"].Breaks)
 }

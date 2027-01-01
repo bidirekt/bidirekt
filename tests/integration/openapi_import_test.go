@@ -8,19 +8,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-type openAPIImportLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type openAPIImportVerdict struct {
-	Deployable bool `json:"deployable"`
-	Results    map[string]struct {
-		Endpoints map[string]map[string]map[string][]openAPIImportLeaf `json:"endpoints"`
-	} `json:"results"`
-}
-
 const openAPIImport30YAML = `openapi: 3.0.3
 info: {title: pets_api, version: 1.0.0}
 servers:
@@ -477,11 +464,11 @@ func (this *IntegrationSuite) mustPostForOpenAPIImport(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) canIDeployForOpenAPIImport(participant, version string) openAPIImportVerdict {
+func (this *IntegrationSuite) canIDeployForOpenAPIImport(participant, version string) checkAnswer {
 	status, body := this.post("/api/can-i-deploy", `{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy: %s", body)
 
-	var verdict openAPIImportVerdict
+	var verdict checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &verdict))
 
 	return verdict
@@ -496,7 +483,7 @@ func (this *IntegrationSuite) deployOpenAPIProvider(files ...contractFragment) {
 	this.mustPostForOpenAPIImport("/api/deployments", `{"participant":"pets_api","version":"1.0.0","environment":"production"}`)
 }
 
-func (this *IntegrationSuite) consumerVerdictForOpenAPIImport(consumer string) openAPIImportVerdict {
+func (this *IntegrationSuite) consumerVerdictForOpenAPIImport(consumer string) checkAnswer {
 	this.mustPostForOpenAPIImport("/api/contracts", this.publishBody("pets_web", "1.0.0", contractFragment{"web.yaml", consumer}))
 
 	return this.canIDeployForOpenAPIImport("pets_web", "1.0.0")
@@ -509,7 +496,7 @@ func (this *IntegrationSuite) assertReadByTheYAMLConsumer(provider contractFragm
 	verdict := this.consumerVerdictForOpenAPIImport(openAPIImportConsumer)
 
 	this.True(verdict.Deployable)
-	this.Empty(verdict.Results["pets_api"].Endpoints)
+	this.Empty(verdict.Results["pets_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestOpenAPIImport_A30YAMLProvider_IsReadByAYAMLConsumer() {
@@ -544,8 +531,8 @@ func (this *IntegrationSuite) TestOpenAPIImport_AConsumerReadingWhatTheDocumentD
 	verdict := this.consumerVerdictForOpenAPIImport(openAPIImportConsumerReadingAColor)
 
 	this.False(verdict.Deployable)
-	this.Equal(map[string]map[string]map[string][]openAPIImportLeaf{
-		"/pets/*": {"get": {"200": {
+	this.Equal(breaksByPlace{
+		"GET /pets/*": {"response 200": {
 			{Reason: "property_missing_in_provider", Role: "consumer", Details: map[string]string{
 				"property":      "$.color",
 				"consumerField": "Pet.color",
@@ -553,8 +540,8 @@ func (this *IntegrationSuite) TestOpenAPIImport_AConsumerReadingWhatTheDocumentD
 				"providerName":  "pets_api",
 				"propertyType":  "string",
 			}},
-		}}},
-	}, verdict.Results["pets_api"].Endpoints)
+		}},
+	}, verdict.Results["pets_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestOpenAPIImport_TheStoredContractHoldsTheFilesAsSent() {
@@ -575,8 +562,8 @@ func (this *IntegrationSuite) TestOpenAPIImport_APropertyOutsideRequired_BreaksA
 	verdict := this.consumerVerdictForOpenAPIImport(openAPIImportConsumerRequiringTheTag)
 
 	this.False(verdict.Deployable)
-	this.Equal(map[string]map[string]map[string][]openAPIImportLeaf{
-		"/pets/*": {"get": {"200": {
+	this.Equal(breaksByPlace{
+		"GET /pets/*": {"response 200": {
 			{Reason: "property_optional_in_provider_required_in_consumer", Role: "consumer", Details: map[string]string{
 				"property":      "$.tag",
 				"consumerField": "Pet.tag",
@@ -585,8 +572,8 @@ func (this *IntegrationSuite) TestOpenAPIImport_APropertyOutsideRequired_BreaksA
 				"providerName":  "pets_api",
 				"propertyType":  "string",
 			}},
-		}}},
-	}, verdict.Results["pets_api"].Endpoints)
+		}},
+	}, verdict.Results["pets_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestOpenAPIImport_AQueryWithARequestBody_IsReadByAYAMLConsumerQuerying() {
@@ -595,7 +582,7 @@ func (this *IntegrationSuite) TestOpenAPIImport_AQueryWithARequestBody_IsReadByA
 	verdict := this.consumerVerdictForOpenAPIImport(openAPIImportConsumerQuerying)
 
 	this.True(verdict.Deployable)
-	this.Empty(verdict.Results["pets_api"].Endpoints)
+	this.Empty(verdict.Results["pets_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestOpenAPIImport_ADottedPropertyName_IsStoredQuoted_AndComparedByItsName() {
@@ -609,13 +596,13 @@ func (this *IntegrationSuite) TestOpenAPIImport_ADottedPropertyName_IsStoredQuot
 
 	verdict := this.consumerVerdictForOpenAPIImport(openAPIImportConsumerReadingTheDottedName)
 	this.True(verdict.Deployable)
-	this.Empty(verdict.Results["pets_api"].Endpoints)
+	this.Empty(verdict.Results["pets_api"].Breaks)
 
 	this.mustPostForOpenAPIImport("/api/contracts", this.publishBody("pets_web", "1.0.1", contractFragment{"web.yaml", openAPIImportConsumerReadingAnotherDottedName}))
 	verdict = this.canIDeployForOpenAPIImport("pets_web", "1.0.1")
 	this.False(verdict.Deployable)
-	this.Equal(map[string]map[string]map[string][]openAPIImportLeaf{
-		"/pets/*": {"get": {"200": {
+	this.Equal(breaksByPlace{
+		"GET /pets/*": {"response 200": {
 			{Reason: "property_missing_in_provider", Role: "consumer", Details: map[string]string{
 				"property":      `$["user.mail"]`,
 				"consumerField": `Pet["user.mail"]`,
@@ -623,8 +610,8 @@ func (this *IntegrationSuite) TestOpenAPIImport_ADottedPropertyName_IsStoredQuot
 				"providerName":  "pets_api",
 				"propertyType":  "string",
 			}},
-		}}},
-	}, verdict.Results["pets_api"].Endpoints)
+		}},
+	}, verdict.Results["pets_api"].Breaks)
 }
 
 func (this *IntegrationSuite) TestOpenAPIImport_ARecursiveInheritanceBase_IsReadAsAnObjectByItsProperties() {
@@ -633,5 +620,5 @@ func (this *IntegrationSuite) TestOpenAPIImport_ARecursiveInheritanceBase_IsRead
 	verdict := this.consumerVerdictForOpenAPIImport(openAPIImportConsumerReadingANode)
 
 	this.True(verdict.Deployable)
-	this.Empty(verdict.Results["pets_api"].Endpoints)
+	this.Empty(verdict.Results["pets_api"].Breaks)
 }

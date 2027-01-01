@@ -22,11 +22,6 @@ input ReviewFilter {
 }
 `
 
-type comparisonCheckResponse struct {
-	Deployable bool            `json:"deployable"`
-	Results    json.RawMessage `json:"results"`
-}
-
 func (this *IntegrationSuite) mustPostForComparison(path, body string) {
 	status, response := this.post(path, body)
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
@@ -45,7 +40,7 @@ func (this *IntegrationSuite) assertComparisonResults(consumer, contract string,
 	this.mustPostForComparison("/api/participants", `{"participant":"`+consumer+`"}`)
 	this.mustPostForComparison("/api/contracts", this.publishBody(consumer, "1.0.0", contracts...))
 
-	var canIDeploy, validate comparisonCheckResponse
+	var canIDeploy, validate checkAnswer
 
 	status, response := this.post("/api/can-i-deploy", `{"participant":"`+consumer+`","version":"1.0.0","environment":"production"}`)
 	this.Require().Equal(http.StatusOK, status, response)
@@ -64,8 +59,8 @@ func (this *IntegrationSuite) assertComparisonResults(consumer, contract string,
 
 	this.Equal(deployable, canIDeploy.Deployable, consumer)
 	this.Equal(deployable, validate.Deployable, consumer)
-	this.JSONEq(results, string(canIDeploy.Results), consumer)
-	this.JSONEq(results, string(validate.Results), consumer)
+	this.JSONEq(results, breaksJSON(canIDeploy.Results), consumer)
+	this.JSONEq(results, breaksJSON(validate.Results), consumer)
 }
 
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphQLConsumerSendingAnArgumentTheProviderLacks_BreaksUnderArguments() {
@@ -96,9 +91,9 @@ schemas:
 `, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"pet": {"arguments": [
+		"breaks": {"query pet": {"arguments": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_admin", "providerName": "petstore_api", "property": "$", "argument": "tag", "propertyType": "String!", "consumerField": "Query.pet(tag:)"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -147,9 +142,9 @@ schemas:
 `, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_admin", "providerName": "petstore_api", "property": "$.reviews", "argument": "filter.maxStars", "propertyType": "Int!", "consumerField": "ReviewFilter.maxStars"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -173,9 +168,9 @@ schemas:
 `, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_api", "property": "$.reviews", "argument": "first", "consumerPropertyType": "String!", "providerPropertyType": "Int", "consumerField": "ReviewsArgs.first", "providerField": "Pet.reviews(first:)"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -207,9 +202,9 @@ schemas:
 `, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_admin", "providerName": "petstore_api", "property": "$.bornAt", "consumerPropertyType": "Date!", "providerPropertyType": "DateTime!", "consumerField": "Pet.bornAt", "providerField": "Pet.bornAt"}}
-		]}}}
+		]}}
 	}}`)
 
 	this.assertComparisonResults("petstore_mobile", `contract: bidirekt
@@ -225,8 +220,8 @@ schemas:
 `, false, `{"petstore_api": {
 		"deployable": false,
 		"participantVersion": "1.0.0",
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_mobile", "providerName": "petstore_api", "property": "$.bornAt", "consumerPropertyType": "String!", "providerPropertyType": "DateTime!", "consumerField": "Pet.bornAt", "providerField": "Pet.bornAt"}}
-		]}}}
+		]}}
 	}}`)
 }

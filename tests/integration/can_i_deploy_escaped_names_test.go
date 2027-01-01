@@ -6,19 +6,6 @@ import (
 	"net/http"
 )
 
-type escapedNamesLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type escapedNamesResponse struct {
-	Deployable bool `json:"deployable"`
-	Results    map[string]struct {
-		Endpoints map[string]map[string]map[string][]escapedNamesLeaf `json:"endpoints"`
-	} `json:"results"`
-}
-
 const escapedNamesProviderV1 = `contract: bidirekt
 provides:
   rest:
@@ -81,12 +68,12 @@ func (this *IntegrationSuite) mustPostForEscapedNames(path, body string) {
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) canIDeployForEscapedNames(participant, version string) escapedNamesResponse {
+func (this *IntegrationSuite) canIDeployForEscapedNames(participant, version string) checkAnswer {
 	status, body := this.post("/api/can-i-deploy",
 		`{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy %s %s: %s", participant, version, body)
 
-	var parsed escapedNamesResponse
+	var parsed checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &parsed))
 
 	return parsed
@@ -107,11 +94,11 @@ func (this *IntegrationSuite) TestCanIDeploy_NamesWithADotOnBothSides_AreCompare
 
 	fromTheConsumer := this.canIDeployForEscapedNames("pets_web", "1.0.0")
 	this.True(fromTheConsumer.Deployable)
-	this.Empty(fromTheConsumer.Results["pets_api"].Endpoints)
+	this.Empty(fromTheConsumer.Results["pets_api"].Breaks)
 
 	fromTheProvider := this.canIDeployForEscapedNames("pets_api", "1.0.0")
 	this.True(fromTheProvider.Deployable)
-	this.Empty(fromTheProvider.Results["pets_web"].Endpoints)
+	this.Empty(fromTheProvider.Results["pets_web"].Breaks)
 }
 
 func (this *IntegrationSuite) TestCanIDeploy_ARemovedPropertyNamedWithADot_BreaksAtItsQuotedPath() {
@@ -121,15 +108,8 @@ func (this *IntegrationSuite) TestCanIDeploy_ARemovedPropertyNamedWithADot_Break
 	got := this.canIDeployForEscapedNames("pets_api", "2.0.0")
 
 	this.False(got.Deployable)
-	this.Equal(map[string]map[string]map[string][]escapedNamesLeaf{
-		"/pets": {"get": {"200": {
-			{Reason: "property_missing_in_provider", Role: "provider", Details: map[string]string{
-				"property":      `$.owner["first.name"]`,
-				"consumerField": `["com.acme.Owner"]["first.name"]`,
-				"consumerName":  "pets_web",
-				"providerName":  "pets_api",
-				"propertyType":  "string",
-			}},
+	this.Equal(breaksByPlace{
+		"GET /pets": {"response 200": {
 			{Reason: "property_missing_in_provider", Role: "provider", Details: map[string]string{
 				"property":      `$["user.name"]`,
 				"consumerField": `Pet["user.name"]`,
@@ -137,8 +117,15 @@ func (this *IntegrationSuite) TestCanIDeploy_ARemovedPropertyNamedWithADot_Break
 				"providerName":  "pets_api",
 				"propertyType":  "string",
 			}},
-		}}},
-	}, got.Results["pets_web"].Endpoints)
+			{Reason: "property_missing_in_provider", Role: "provider", Details: map[string]string{
+				"property":      `$.owner["first.name"]`,
+				"consumerField": `["com.acme.Owner"]["first.name"]`,
+				"consumerName":  "pets_web",
+				"providerName":  "pets_api",
+				"propertyType":  "string",
+			}},
+		}},
+	}, got.Results["pets_web"].Breaks)
 }
 
 func (this *IntegrationSuite) TestPublishContract_NamesWithADot_AreStoredAtTheirQuotedPaths() {

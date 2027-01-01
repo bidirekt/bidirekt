@@ -264,16 +264,12 @@ type OverviewNumbersBody struct {
 }
 
 type BlockedVersionBody struct {
-	Participant string       `json:"participant"`
-	Version     string       `json:"version"`
-	Environment string       `json:"environment"`
-	CheckID     int64        `json:"checkId"`
-	Breaking    BreakingBody `json:"breaking"`
-}
-
-type BreakingBody struct {
-	Breaks        []string `json:"breaks"`
-	NeedsDeployed []string `json:"needsDeployed"`
+	Participant string                   `json:"participant"`
+	Version     string                   `json:"version"`
+	Environment string                   `json:"environment"`
+	CheckID     int64                    `json:"checkId"`
+	Verdict     breakreport.Phrase       `json:"verdict"`
+	Breaking    breakreport.BreakingBody `json:"breaking"`
 }
 
 type FlowEnvironmentBody struct {
@@ -320,7 +316,8 @@ func toShowOverviewResponseBody(output ShowOverviewOutput) ShowOverviewResponseB
 			Version:     blocked.Version,
 			Environment: blocked.Environment,
 			CheckID:     blocked.CheckID,
-			Breaking:    toBreakingBody(blocked.Breaking),
+			Verdict:     breakreport.ToVerdict(blocked.Participant, blocked.Version, blocked.Environment, false),
+			Breaking:    breakreport.ToBreakingBody(blocked.Breaking),
 		})
 	}
 	for _, environment := range output.Flow {
@@ -336,11 +333,4 @@ func toShowOverviewResponseBody(output ShowOverviewOutput) ShowOverviewResponseB
 	}
 
 	return body
-}
-
-func toBreakingBody(breaking model.BlockingCounterparts) BreakingBody {
-	return BreakingBody{
-		Breaks:        append([]string{}, breaking.Breaks...),
-		NeedsDeployed: append([]string{}, breaking.NeedsDeployed...),
-	}
 }

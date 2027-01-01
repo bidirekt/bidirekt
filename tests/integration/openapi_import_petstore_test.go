@@ -148,31 +148,18 @@ schemas:
         type: integer
 `
 
-type petstoreLeaf struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type petstoreVerdict struct {
-	Deployable bool `json:"deployable"`
-	Results    map[string]struct {
-		Endpoints map[string]map[string]map[string][]petstoreLeaf `json:"endpoints"`
-	} `json:"results"`
-}
-
 func (this *IntegrationSuite) mustPostForPetstore(path, body string) {
 	status, response := this.post(path, body)
 	this.Require().Equalf(http.StatusOK, status, "POST %s: %s", path, response)
 }
 
-func (this *IntegrationSuite) petstoreProviderVerdict(version, openapi string) petstoreVerdict {
+func (this *IntegrationSuite) petstoreProviderVerdict(version, openapi string) checkAnswer {
 	this.mustPostForPetstore("/api/contracts", this.publishBody("petstore_api", version, contractFragment{"petstore_api.yaml", openapi}))
 
 	status, body := this.post("/api/can-i-deploy", `{"participant":"petstore_api","version":"`+version+`","environment":"production"}`)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy: %s", body)
 
-	var verdict petstoreVerdict
+	var verdict checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &verdict))
 
 	return verdict
@@ -187,12 +174,12 @@ func (this *IntegrationSuite) TestPetstore_TheOpenAPIProvider_V1CanBeDeployed_V2
 
 	v1 := this.petstoreProviderVerdict("1.0.0", petstoreOpenAPIV1)
 	this.True(v1.Deployable)
-	this.Empty(v1.Results["petstore_web"].Endpoints)
+	this.Empty(v1.Results["petstore_web"].Breaks)
 
 	v2 := this.petstoreProviderVerdict("2.0.0", petstoreOpenAPIV2)
 	this.False(v2.Deployable)
-	this.Equal(map[string]map[string]map[string][]petstoreLeaf{
-		"/pets/*": {"get": {"200": {
+	this.Equal(breaksByPlace{
+		"GET /pets/*": {"response 200": {
 			{Reason: "property_missing_in_provider", Role: "provider", Details: map[string]string{
 				"property":      "$.status",
 				"consumerField": "Pet.status",
@@ -200,6 +187,6 @@ func (this *IntegrationSuite) TestPetstore_TheOpenAPIProvider_V1CanBeDeployed_V2
 				"providerName":  "petstore_api",
 				"propertyType":  "string",
 			}},
-		}}},
-	}, v2.Results["petstore_web"].Endpoints)
+		}},
+	}, v2.Results["petstore_web"].Breaks)
 }

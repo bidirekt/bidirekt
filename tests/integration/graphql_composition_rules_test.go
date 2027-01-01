@@ -44,11 +44,6 @@ schemas:
   Pet: {type: object, properties: {id: {type: string}, name: {type: string}}}
 `
 
-type compositionRulesCheck struct {
-	Deployable bool            `json:"deployable"`
-	Results    json.RawMessage `json:"results"`
-}
-
 func compositionRulesGraphFile() contractFragment {
 	return contractFragment{"graph.yaml", "contract: bidirekt\nprovides:\n  graphql:\n    graph: petstore_graph\n"}
 }
@@ -94,10 +89,10 @@ func (this *IntegrationSuite) validateForCompositionRules(fragments []contractFr
 	return this.post("/api/contracts/validate", string(requestBody))
 }
 
-func (this *IntegrationSuite) checkForCompositionRules(status int, body string) compositionRulesCheck {
+func (this *IntegrationSuite) checkForCompositionRules(status int, body string) checkAnswer {
 	this.Require().Equal(http.StatusOK, status, body)
 
-	var check compositionRulesCheck
+	var check checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &check))
 
 	return check
@@ -109,9 +104,9 @@ func compositionRulesNotComposable(cause string) string {
 	return `{"petstore_web": {
 		"deployable": false,
 		"participantVersion": "3.0.0",
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"resource": [
 			{"reason": "provider_graph_not_composable", "role": "provider", "details": {"graph": "petstore_graph", "cause": ` + string(quoted) + `, "causes": ` + string(quoted) + `}}
-		]}}}
+		]}}
 	}}`
 }
 
@@ -124,11 +119,11 @@ func (this *IntegrationSuite) assertGraphRuleForCompositionRules(apiSDL string, 
 
 	canIDeploy := this.checkForCompositionRules(this.post("/api/can-i-deploy", `{"participant":"petstore_reviews","version":"2.1.0","environment":"production"}`))
 	this.False(canIDeploy.Deployable)
-	this.JSONEq(compositionRulesNotComposable(cause("2.1.0")), string(canIDeploy.Results))
+	this.JSONEq(compositionRulesNotComposable(cause("2.1.0")), breaksJSON(canIDeploy.Results))
 
 	validate := this.checkForCompositionRules(this.validateForCompositionRules(candidate))
 	this.False(validate.Deployable)
-	this.JSONEq(compositionRulesNotComposable(cause("(local candidate)")), string(validate.Results))
+	this.JSONEq(compositionRulesNotComposable(cause("(local candidate)")), breaksJSON(validate.Results))
 
 	this.deployForCompositionRules("petstore_reviews", "2.1.0")
 	status, _, page := this.getPage("/graphs/petstore_graph", this.signInAsAdmin())
@@ -184,20 +179,20 @@ func (this *IntegrationSuite) assertLeftOutForCompositionRules(leftOut compositi
 	this.mustPostForCompositionRules("/api/contracts", this.publishBody("petstore_reviews", "2.1.0", candidate...))
 
 	canIDeploy := this.checkForCompositionRules(this.post("/api/can-i-deploy", `{"participant":"petstore_reviews","version":"2.1.0","environment":"production"}`))
-	this.JSONEq(leftOut.reviewsResults, string(canIDeploy.Results))
+	this.JSONEq(leftOut.reviewsResults, breaksJSON(canIDeploy.Results))
 
 	validate := this.checkForCompositionRules(this.validateForCompositionRules(candidate))
 	this.Equal(canIDeploy.Deployable, validate.Deployable)
-	this.JSONEq(leftOut.reviewsResults, string(validate.Results))
+	this.JSONEq(leftOut.reviewsResults, breaksJSON(validate.Results))
 
 	this.deployForCompositionRules("petstore_reviews", "2.1.0")
 
 	app := this.checkForCompositionRules(this.post("/api/can-i-deploy", `{"participant":"petstore_app","version":"4.0.0","environment":"production"}`))
 	this.False(app.Deployable)
-	this.JSONEq(leftOut.appResults, string(app.Results))
+	this.JSONEq(leftOut.appResults, breaksJSON(app.Results))
 
 	web := this.checkForCompositionRules(this.post("/api/can-i-deploy", `{"participant":"petstore_web","version":"3.0.0","environment":"production"}`))
-	this.True(web.Deployable, string(web.Results))
+	this.True(web.Deployable, breaksJSON(web.Results))
 
 	status, _, page := this.getPage("/graphs/petstore_graph", this.signInAsAdmin())
 	this.Require().Equal(http.StatusOK, status, page)
@@ -235,7 +230,7 @@ func (this *IntegrationSuite) assertWebVerdictOfContractForCompositionRules(apiS
 
 	canIDeploy := this.checkForCompositionRules(this.post("/api/can-i-deploy", `{"participant":"petstore_web","version":"3.0.0","environment":"production"}`))
 	this.Equal(deployable, canIDeploy.Deployable)
-	this.JSONEq(results, string(canIDeploy.Results))
+	this.JSONEq(results, breaksJSON(canIDeploy.Results))
 
 	requestBody, err := json.Marshal(struct {
 		Participant string             `json:"participant"`
@@ -246,7 +241,7 @@ func (this *IntegrationSuite) assertWebVerdictOfContractForCompositionRules(apiS
 
 	validate := this.checkForCompositionRules(this.post("/api/contracts/validate", string(requestBody)))
 	this.Equal(deployable, validate.Deployable)
-	this.JSONEq(results, string(validate.Results))
+	this.JSONEq(results, breaksJSON(validate.Results))
 }
 
 func (this *IntegrationSuite) TestCompositionRules_ARequiresOfAFieldNoKeyLeadsTo_LeavesTheFieldOutOfThatRootField() {
@@ -280,9 +275,9 @@ type Pet @key(fields: "id") {
 	}, appResults: `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.1.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_app", "providerName": "petstore_graph", "property": "$.shippingCost", "propertyType": "Int", "consumerField": "Pet.shippingCost"}}
-		]}}}
+		]}}
 	}}`,
 		reviewsResults: `{"petstore_app": {"deployable": true, "participantVersion": "4.0.0"}, "petstore_web": {"deployable": true, "participantVersion": "3.0.0"}}`})
 }
@@ -337,9 +332,9 @@ type Pet @key(fields: "id") {
 	}, appResults: `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.1.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_app", "providerName": "petstore_graph", "property": "$.summary", "propertyType": "String", "consumerField": "Pet.summary"}}
-		]}}}
+		]}}
 	}}`,
 		reviewsResults: `{"petstore_app": {"deployable": true, "participantVersion": "4.0.0"}, "petstore_web": {"deployable": true, "participantVersion": "3.0.0"}}`})
 }
@@ -390,17 +385,17 @@ type Review {
 	}, appResults: `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.1.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_app", "providerName": "petstore_graph", "property": "$.review.summary", "propertyType": "String", "consumerField": "Review.summary"}}
-		]}}}
+		]}}
 	}}`,
 		reviewsResults: `{
 		"petstore_app": {
 			"deployable": false,
 			"participantVersion": "4.0.0",
-			"operations": {"query": {"pet": {"returns": [
+			"breaks": {"query pet": {"returns": [
 				{"reason": "property_missing_in_provider", "role": "provider", "details": {"consumerName": "petstore_app", "providerName": "petstore_graph", "property": "$.review.summary", "propertyType": "String", "consumerField": "Review.summary", "graph": "petstore_graph"}}
-			]}}}
+			]}}
 		},
 		"petstore_web": {"deployable": true, "participantVersion": "3.0.0"}
 	}`})
@@ -439,9 +434,9 @@ func (this *IntegrationSuite) TestCompositionRules_ALabelledOverrideToANonNullTy
 	this.assertWebVerdictForCompositionRules(compositionRulesNullableNameAPISDL, compositionRulesOverridingName(`@override(from: "petstore_api", label: "percent(50)")`), false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.1.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_nullable_in_provider_not_nullable_in_consumer", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.name", "propertyType": "String!", "consumerField": "Pet.name", "providerField": "Pet.name"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -465,17 +460,17 @@ type Pet @key(fields: "id", resolvable: false) {
 	}, appResults: `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.1.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_app", "providerName": "petstore_graph", "property": "$.name", "propertyType": "String", "consumerField": "Pet.name"}}
-		]}}}
+		]}}
 	}}`,
 		reviewsResults: `{
 		"petstore_app": {
 			"deployable": false,
 			"participantVersion": "4.0.0",
-			"operations": {"query": {"pet": {"returns": [
+			"breaks": {"query pet": {"returns": [
 				{"reason": "property_missing_in_provider", "role": "provider", "details": {"consumerName": "petstore_app", "providerName": "petstore_graph", "property": "$.name", "propertyType": "String", "consumerField": "Pet.name", "graph": "petstore_graph"}}
-			]}}}
+			]}}
 		},
 		"petstore_web": {"deployable": true, "participantVersion": "3.0.0"}
 	}`})
@@ -544,9 +539,9 @@ func (this *IntegrationSuite) TestCompositionRules_AnArgumentContextualInOneSubg
 		compositionRulesGreetingWebContract("{type: string, nullable: true, arguments: GreetingArgs}"), false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.1.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.greeting", "argument": "name", "propertyType": "String", "consumerField": "GreetingArgs.name"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -627,7 +622,7 @@ func (this *IntegrationSuite) deployGraphForCompositionRules(apiSDL, reviewsSDL 
 	}
 }
 
-func (this *IntegrationSuite) canIDeployForCompositionRules(participant string) compositionRulesCheck {
+func (this *IntegrationSuite) canIDeployForCompositionRules(participant string) checkAnswer {
 	return this.checkForCompositionRules(this.post("/api/can-i-deploy", `{"participant":"`+participant+`","version":"1.0.0","environment":"production"}`))
 }
 
@@ -643,7 +638,7 @@ func (this *IntegrationSuite) TestCompositionRules_AFieldOneRootFieldCannotReach
 	for _, consumer := range []string{"petstore_web", "petstore_feed"} {
 		check := this.canIDeployForCompositionRules(consumer)
 		this.True(check.Deployable, consumer)
-		this.JSONEq(compositionRulesDeployableGraph, string(check.Results), consumer)
+		this.JSONEq(compositionRulesDeployableGraph, breaksJSON(check.Results), consumer)
 	}
 
 	app := this.canIDeployForCompositionRules("petstore_app")
@@ -651,10 +646,10 @@ func (this *IntegrationSuite) TestCompositionRules_AFieldOneRootFieldCannotReach
 	this.JSONEq(`{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
-		"operations": {"query": {"reviews": {"returns": [
+		"breaks": {"query reviews": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_app", "providerName": "petstore_graph", "property": "$[].pet.name", "propertyType": "String!", "consumerField": "Pet.name"}}
-		]}}}
-	}}`, string(app.Results))
+		]}}
+	}}`, breaksJSON(app.Results))
 }
 
 func (this *IntegrationSuite) TestCompositionRules_AFieldServedAtOneReachOfItsTypeUnderARootField_BreaksOnlyWhereNoReachServesIt() {
@@ -693,7 +688,7 @@ schemas:
 	for _, consumer := range []string{"petstore_web", "petstore_feed"} {
 		check := this.canIDeployForCompositionRules(consumer)
 		this.True(check.Deployable, consumer)
-		this.JSONEq(compositionRulesDeployableGraph, string(check.Results), consumer)
+		this.JSONEq(compositionRulesDeployableGraph, breaksJSON(check.Results), consumer)
 	}
 
 	app := this.canIDeployForCompositionRules("petstore_app")
@@ -701,10 +696,10 @@ schemas:
 	this.JSONEq(`{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
-		"operations": {"query": {"reviews": {"returns": [
+		"breaks": {"query reviews": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_app", "providerName": "petstore_graph", "property": "$[].pet.name", "propertyType": "String!", "consumerField": "Pet.name"}}
-		]}}}
-	}}`, string(app.Results))
+		]}}
+	}}`, breaksJSON(app.Results))
 }
 
 func (this *IntegrationSuite) TestCompositionRules_ARootFieldReadingAContextNoTypeAboveSets_IsNotFoundInTheGraph() {
@@ -731,15 +726,15 @@ schemas:
 `,
 	})
 
-	this.JSONEq(compositionRulesDeployableGraph, string(this.canIDeployForCompositionRules("petstore_web").Results))
+	this.JSONEq(compositionRulesDeployableGraph, breaksJSON(this.canIDeployForCompositionRules("petstore_web").Results))
 
 	app := this.canIDeployForCompositionRules("petstore_app")
 	this.False(app.Deployable)
 	this.JSONEq(`{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
-		"operations": {"query": {"summary": {"returns": [
+		"breaks": {"query summary": {"resource": [
 			{"reason": "provider_resource_not_found", "role": "consumer"}
-		]}}}
-	}}`, string(app.Results))
+		]}}
+	}}`, breaksJSON(app.Results))
 }

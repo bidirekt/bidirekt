@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/bidirekt/bidirekt/internal/components"
+	"github.com/bidirekt/bidirekt/internal/components/breakreport"
 	"github.com/bidirekt/bidirekt/internal/components/violationreport"
 	"github.com/bidirekt/bidirekt/internal/contracts/compatibility_checker"
 	"github.com/bidirekt/bidirekt/internal/contracts/contractfiles"
@@ -16,6 +17,7 @@ func Register(
 	interpreter *contractfiles.Interpreter,
 	protocols repository.Protocols,
 	hooks []compatibility_checker.ProtocolHooks,
+	reportReader *breakreport.Reader,
 	violationReporter *violationreport.Reporter,
 ) {
 	contractRepository := repository.NewContractRepository(kernel.Databases, protocols)
@@ -31,6 +33,7 @@ func Register(
 		environmentRepository,
 		participantRepository,
 		compatibilityChecker,
+		reportReader,
 	)
 	apiHandler := NewValidateContractApiHandler(useCase, violationReporter)
 	kernel.Server.Post("/api/contracts/validate", apiHandler.Handle)

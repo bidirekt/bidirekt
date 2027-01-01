@@ -60,11 +60,6 @@ schemas:
   Pet: {type: object, properties: {age: {type: string, nullable: true}}}
 `
 
-type graphCheckResponse struct {
-	Deployable bool            `json:"deployable"`
-	Results    json.RawMessage `json:"results"`
-}
-
 type graphCheckRow struct {
 	CounterpartName          string
 	CounterpartParticipantID null.Int
@@ -101,17 +96,17 @@ func (this *IntegrationSuite) deployGraphCheckSubgraphs(environment string) {
 	this.deployForGraphCheck("petstore_reviews", "2.0.0", environment)
 }
 
-func (this *IntegrationSuite) canIDeployForGraphCheck(participant, version, environment string) graphCheckResponse {
+func (this *IntegrationSuite) canIDeployForGraphCheck(participant, version, environment string) checkAnswer {
 	status, body := this.post("/api/can-i-deploy", `{"participant":"`+participant+`","version":"`+version+`","environment":"`+environment+`"}`)
 	this.Require().Equal(http.StatusOK, status, body)
 
-	var response graphCheckResponse
+	var response checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &response))
 
 	return response
 }
 
-func (this *IntegrationSuite) validateForGraphCheck(participant, environment string, fragments ...contractFragment) graphCheckResponse {
+func (this *IntegrationSuite) validateForGraphCheck(participant, environment string, fragments ...contractFragment) checkAnswer {
 	requestBody, err := json.Marshal(struct {
 		Participant string             `json:"participant"`
 		Environment string             `json:"environment"`
@@ -122,7 +117,7 @@ func (this *IntegrationSuite) validateForGraphCheck(participant, environment str
 	status, body := this.post("/api/contracts/validate", string(requestBody))
 	this.Require().Equal(http.StatusOK, status, body)
 
-	var response graphCheckResponse
+	var response checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &response))
 
 	return response
@@ -133,11 +128,11 @@ func (this *IntegrationSuite) assertWebGraphCheck(webContract, environment strin
 
 	canIDeploy := this.canIDeployForGraphCheck("petstore_web", "3.0.0", environment)
 	this.Equal(deployable, canIDeploy.Deployable)
-	this.JSONEq(results, string(canIDeploy.Results))
+	this.JSONEq(results, breaksJSON(canIDeploy.Results))
 
 	validate := this.validateForGraphCheck("petstore_web", environment, contractFragment{"web.yaml", webContract})
 	this.Equal(deployable, validate.Deployable)
-	this.JSONEq(results, string(validate.Results))
+	this.JSONEq(results, breaksJSON(validate.Results))
 }
 
 func (this *IntegrationSuite) graphCheckRows() []graphCheckRow {
@@ -166,9 +161,9 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AConsumerOfAGraph_IsComp
 	this.assertWebGraphCheck(graphCheckWebReadingAgeAsText, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.age", "consumerPropertyType": "String", "providerPropertyType": "Int", "consumerField": "Pet.age", "providerField": "Pet.age"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -225,9 +220,9 @@ schemas:
 `, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0"},
-		"operations": {"query": {"search": {"returns": [
+		"breaks": {"query search": {"returns": [
 			{"reason": "property_member_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.__typename", "member": "Owner", "consumerField": "SearchResult.__typename", "providerField": "SearchResult.__typename"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -255,9 +250,9 @@ type Pet @key(fields: "id") {
 	this.assertWebGraphCheck(graphCheckWebReadingAgeAsText, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.age", "consumerPropertyType": "String", "providerPropertyType": "Int", "consumerField": "Pet.age", "providerField": "Pet.age"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -292,9 +287,9 @@ schemas:
 `, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
-		"operations": {"query": {"owner": {"returns": [
+		"breaks": {"query owner": {"resource": [
 			{"reason": "provider_resource_not_found", "role": "consumer"}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -305,9 +300,9 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphWithoutDeployedSub
 	this.assertWebGraphCheck(graphCheckWebReadingReviews, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"participantVersion": null,
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"resource": [
 			{"reason": "provider_resource_not_deployed_in_environment", "role": "consumer", "details": {"graph": "petstore_graph"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -325,9 +320,9 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AFieldOnlyAnEntitiesSubg
 	this.assertWebGraphCheck(graphCheckWebReadingReviews, "staging", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.reviews", "propertyType": "[String!]!", "consumerField": "Pet.reviews"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -366,14 +361,14 @@ type Pet @key(fields: "id") {
 	this.JSONEq(`{"petstore_graph": {
 		"deployable": true,
 		"members": {"petstore_api": "1.5.0", "petstore_reviews": "2.0.0"}
-	}}`, string(canIDeploy.Results))
+	}}`, breaksJSON(canIDeploy.Results))
 
 	validate := this.validateForGraphCheck("petstore_api", "production", candidate...)
 	this.True(validate.Deployable)
 	this.JSONEq(`{"petstore_graph": {
 		"deployable": true,
 		"members": {"petstore_api": "", "petstore_reviews": "2.0.0"}
-	}}`, string(validate.Results))
+	}}`, breaksJSON(validate.Results))
 }
 
 func (this *IntegrationSuite) TestCanIDeployAndValidate_AGraphThatDoesNotCompose_BreaksEveryFieldTheConsumerReadsWithEveryCause() {
@@ -432,10 +427,7 @@ schemas:
 `, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_orders": "1.0.0", "petstore_reviews": "2.0.0"},
-		"operations": {"query": {
-			"order": {"returns": [`+notComposable+`]},
-			"pet": {"returns": [`+notComposable+`]}
-		}}
+		"breaks": {"query order": {"resource": [`+notComposable+`]}, "query pet": {"resource": [`+notComposable+`]}}
 	}}`)
 }
 
@@ -490,10 +482,10 @@ type Money {
 	this.JSONEq(`{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "", "petstore_orders": "candidate"},
-		"operations": {"query": {"order": {"returns": [
+		"breaks": {"query order": {"resource": [
 			{"reason": "provider_graph_not_composable", "role": "consumer", "details": {"graph": "petstore_graph", "cause": "petstore_api (local candidate) resolves Money.amount as Int!, but petstore_orders candidate as String!", "causes": "petstore_api (local candidate) resolves Money.amount as Int!, but petstore_orders candidate as String!"}}
-		]}}}
-	}}`, string(validate.Results))
+		]}}
+	}}`, breaksJSON(validate.Results))
 }
 
 func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphWhoseRenamedQueryRootLeavesATypeNamedQuery_MakesTheGraphNotComposable() {
@@ -523,9 +515,9 @@ type Pet @key(fields: "id") {
 	this.assertWebGraphCheck(graphCheckWebReadingAgeAsText, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"resource": [
 			{"reason": "provider_graph_not_composable", "role": "consumer", "details": {"graph": "petstore_graph", "cause": "petstore_api 1.4.0 has a type named Query, but its query root is RootQuery", "causes": "petstore_api 1.4.0 has a type named Query, but its query root is RootQuery"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -785,7 +777,7 @@ func (this *IntegrationSuite) TestCanIDeploy_SubgraphsPrintedByFederationJVM_Com
 	canIDeploy := this.canIDeployForGraphCheck("petstore_web", "3.0.0", "production")
 
 	this.True(canIDeploy.Deployable)
-	this.JSONEq(`{"petstore_graph": {"deployable": true, "members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"}}}`, string(canIDeploy.Results))
+	this.JSONEq(`{"petstore_graph": {"deployable": true, "members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"}}}`, breaksJSON(canIDeploy.Results))
 }
 
 func (this *IntegrationSuite) TestCanIDeployAndValidate_ASharedFieldReturningAnInterfaceAndItsImplementation_ComposesAsTheInterface() {
@@ -861,9 +853,9 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_ASubgraphOverridingItsOw
 	this.assertWebGraphCheck(graphCheckWebReadingAgeAsText, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_type_mismatch", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.age", "consumerPropertyType": "String", "providerPropertyType": "Int", "consumerField": "Pet.age", "providerField": "Pet.age"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -875,9 +867,9 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_TwoSubgraphsOverridingAF
 	this.assertWebGraphCheck(graphCheckWebReadingAgeAsInteger, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_nullable_in_provider_not_nullable_in_consumer", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.age", "propertyType": "Int!", "consumerField": "Pet.age", "providerField": "Pet.age"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -901,9 +893,9 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AFieldOnlyExternalWherev
 	this.assertWebGraphCheck(graphCheckWebReadingAgeAsInteger, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.age", "propertyType": "Int!", "consumerField": "Pet.age"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -939,9 +931,9 @@ schemas:
 `, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.audit", "propertyType": "Audit", "consumerField": "Pet.audit"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -978,14 +970,11 @@ schemas:
 `, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0"},
-		"operations": {"query": {
-			"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 				{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.audit", "propertyType": "Audit", "consumerField": "Pet.audit"}}
-			]},
-			"report": {"returns": [
+			]}, "query report": {"resource": [
 				{"reason": "provider_resource_not_found", "role": "consumer"}
-			]}
-		}}
+			]}}
 	}}`)
 }
 
@@ -1017,9 +1006,9 @@ schemas:
 `, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0"},
-		"operations": {"query": {"search": {"returns": [
+		"breaks": {"query search": {"resource": [
 			{"reason": "provider_resource_not_found", "role": "consumer"}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -1057,9 +1046,9 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AnOptionalArgumentWhoseT
 	this.assertWebGraphCheck(graphCheckWebReadingPets("arguments: PetsArgs, "), "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0"},
-		"operations": {"query": {"pets": {"arguments": [
+		"breaks": {"query pets": {"arguments": [
 			{"reason": "property_missing_in_provider", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$", "argument": "filter", "propertyType": "PetFilter", "consumerField": "Query.pets(filter:)"}}
-		]}}}
+		]}}
 	}}`)
 }
 
@@ -1081,9 +1070,9 @@ func (this *IntegrationSuite) TestCanIDeployAndValidate_AFieldTwoSubgraphsResolv
 	this.assertWebGraphCheck(graphCheckWebReadingAgeAsInteger, "production", false, `{"petstore_graph": {
 		"deployable": false,
 		"members": {"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
-		"operations": {"query": {"pet": {"returns": [
+		"breaks": {"query pet": {"returns": [
 			{"reason": "property_nullable_in_provider_not_nullable_in_consumer", "role": "consumer", "details": {"consumerName": "petstore_web", "providerName": "petstore_graph", "property": "$.age", "propertyType": "Int!", "consumerField": "Pet.age", "providerField": "Pet.age"}}
-		]}}}
+		]}}
 	}}`)
 }
 

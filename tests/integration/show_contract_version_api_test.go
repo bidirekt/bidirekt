@@ -96,6 +96,7 @@ func (this *IntegrationSuite) TestShowContractVersionApi_AnswersWhatThePageShows
         "name": "staging"
       },
       "state": "ready",
+      "label": "Can deploy",
       "runningVersion": "",
       "deployedAt": null,
       "latestCheck": {
@@ -105,7 +106,8 @@ func (this *IntegrationSuite) TestShowContractVersionApi_AnswersWhatThePageShows
       },
       "breaking": {
         "breaks": [],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": []
       }
     },
     {
@@ -114,6 +116,7 @@ func (this *IntegrationSuite) TestShowContractVersionApi_AnswersWhatThePageShows
         "name": "production"
       },
       "state": "blocked",
+      "label": "Blocked",
       "runningVersion": "1.0.0",
       "deployedAt": null,
       "latestCheck": {
@@ -125,7 +128,8 @@ func (this *IntegrationSuite) TestShowContractVersionApi_AnswersWhatThePageShows
         "breaks": [
           "petstore_web"
         ],
-        "needsDeployed": []
+        "needsDeployed": [],
+        "text": [{"plain": "breaks "}, {"name": "petstore_web"}]
       }
     }
   ]

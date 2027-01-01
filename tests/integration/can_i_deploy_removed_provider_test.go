@@ -6,23 +6,6 @@ import (
 	"net/http"
 )
 
-type removalBreakJSON struct {
-	Reason  string            `json:"reason"`
-	Role    string            `json:"role"`
-	Details map[string]string `json:"details"`
-}
-
-type removalResultJSON struct {
-	Deployable         bool                                                `json:"deployable"`
-	ParticipantVersion *string                                             `json:"participantVersion"`
-	Endpoints          map[string]map[string]map[string][]removalBreakJSON `json:"endpoints"`
-}
-
-type removalCanIDeployJSON struct {
-	Deployable bool                         `json:"deployable"`
-	Results    map[string]removalResultJSON `json:"results"`
-}
-
 type removalVerdictBreakJSON struct {
 	Rest    removalVerdictLocationJSON `json:"rest"`
 	Reason  string                     `json:"reason"`
@@ -156,14 +139,14 @@ func (this *IntegrationSuite) removalSetup(consumerContract string) {
 	this.mustPostForRemoval("/api/deployments", `{"participant":"web","version":"v1","environment":"production"}`)
 }
 
-func (this *IntegrationSuite) canIDeployForRemoval(participant, version string) (removalCanIDeployJSON, string) {
+func (this *IntegrationSuite) canIDeployForRemoval(participant, version string) (checkAnswer, string) {
 	status, body := this.post(
 		"/api/can-i-deploy",
 		`{"participant":"`+participant+`","version":"`+version+`","environment":"production"}`,
 	)
 	this.Require().Equalf(http.StatusOK, status, "can-i-deploy %s %s: %s", participant, version, body)
 
-	var response removalCanIDeployJSON
+	var response checkAnswer
 	this.Require().NoError(json.Unmarshal([]byte(body), &response))
 
 	return response, body
@@ -203,8 +186,8 @@ func (this *IntegrationSuite) TestRemovedProvider_BlocksWhileTheConsumerIsDeploy
 	this.Require().NotNil(web.ParticipantVersion)
 	this.Equal("v1", *web.ParticipantVersion)
 
-	this.Require().Len(web.Endpoints, 1)
-	breaks := web.Endpoints["/items"]["get"]["200"]
+	this.Require().Len(web.Breaks, 1)
+	breaks := web.Breaks["GET /items"][wholeResource]
 	this.Require().Len(breaks, 1)
 	this.Equal(removedProviderReason, breaks[0].Reason)
 	this.Equal("provider", breaks[0].Role)
@@ -223,7 +206,7 @@ func (this *IntegrationSuite) TestRemovedProvider_IsAllowedOnceTheConsumerStopsC
 	this.True(response.Deployable)
 	this.Require().Len(response.Results, 1)
 	this.True(response.Results["web"].Deployable)
-	this.Empty(response.Results["web"].Endpoints)
+	this.Empty(response.Results["web"].Breaks)
 }
 
 func (this *IntegrationSuite) TestRemovedProvider_KeepsBlockingOnLaterVersions() {
@@ -234,7 +217,7 @@ func (this *IntegrationSuite) TestRemovedProvider_KeepsBlockingOnLaterVersions()
 	response, _ := this.canIDeployForRemoval("catalog", "v3")
 
 	this.False(response.Deployable)
-	breaks := response.Results["web"].Endpoints["/items"]["get"]["200"]
+	breaks := response.Results["web"].Breaks["GET /items"][wholeResource]
 	this.Require().Len(breaks, 1)
 	this.Equal(removedProviderReason, breaks[0].Reason)
 }
@@ -254,12 +237,10 @@ func (this *IntegrationSuite) TestRemovedProvider_IsNeverStoredAsAVerdict() {
 		this.False(response.Deployable)
 
 		reasons := make([]string, 0)
-		for _, methods := range response.Results["web"].Endpoints {
-			for _, interactions := range methods {
-				for _, breaks := range interactions {
-					for _, breakChange := range breaks {
-						reasons = append(reasons, breakChange.Reason)
-					}
+		for _, interactions := range response.Results["web"].Breaks {
+			for _, breaks := range interactions {
+				for _, breakChange := range breaks {
+					reasons = append(reasons, breakChange.Reason)
 				}
 			}
 		}
@@ -284,5 +265,5 @@ func (this *IntegrationSuite) TestRemovedProvider_ConsumerCheckIgnoresItsOwnRemo
 	this.True(response.Deployable)
 	this.Require().Len(response.Results, 1)
 	this.True(response.Results["catalog"].Deployable)
-	this.Empty(response.Results["catalog"].Endpoints)
+	this.Empty(response.Results["catalog"].Breaks)
 }
