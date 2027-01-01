@@ -1,6 +1,7 @@
 package integration_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"regexp"
 
@@ -162,6 +163,36 @@ func (this *IntegrationSuite) TestShowCompatibilityApi_AnswersWhatThePageShowsTo
   "pageCount": 1,
   "total": 1
 }`, body)
+}
+
+func (this *IntegrationSuite) TestShowCompatibilityApi_ADeployedVersionWhoseLatestCheckFailedSaysWhomItBreaks() {
+	this.showCompatibilityApiSeed()
+	this.showCompatibilityApiPost("/api/deployments", `{"participant":"petstore_api","version":"2.0.0","environment":"production"}`)
+
+	status, body := this.showCompatibilityApiRead("/api/show-compatibility?tab=all&environment=2&name=petstore_api")
+
+	this.Equal(http.StatusOK, status)
+	var shown struct {
+		Rows []struct {
+			Cells []struct {
+				State       string `json:"state"`
+				LatestCheck struct {
+					Deployable bool `json:"deployable"`
+				} `json:"latestCheck"`
+				Breaking struct {
+					Breaks        []string `json:"breaks"`
+					NeedsDeployed []string `json:"needsDeployed"`
+				} `json:"breaking"`
+			} `json:"cells"`
+		} `json:"rows"`
+	}
+	this.Require().NoError(json.Unmarshal([]byte(body), &shown))
+	this.Require().Len(shown.Rows, 1)
+	cell := shown.Rows[0].Cells[0]
+	this.Equal("up-to-date", cell.State)
+	this.False(cell.LatestCheck.Deployable)
+	this.Equal([]string{"petstore_web"}, cell.Breaking.Breaks)
+	this.Empty(cell.Breaking.NeedsDeployed)
 }
 
 func (this *IntegrationSuite) TestShowCompatibilityApi_OpenCarriesTheReportsOfThatParticipant() {
