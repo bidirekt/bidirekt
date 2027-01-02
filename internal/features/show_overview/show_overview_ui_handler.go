@@ -14,6 +14,8 @@ import (
 //go:embed show_overview.html
 var pageFiles embed.FS
 
+const pageDays = 14
+
 type ShowOverviewUiHandler struct {
 	useCase *ShowOverviewUseCase
 }
@@ -27,7 +29,7 @@ func (this *ShowOverviewUiHandler) Handle(ctx fiber.Ctx) error {
 		return respond.Problem(ctx, fiber.StatusForbidden, access.NoAccessMessage)
 	}
 
-	output := this.useCase.Execute(ctx.Context(), ShowOverviewInput{Now: time.Now()})
+	output := this.useCase.Execute(ctx.Context(), ShowOverviewInput{Now: time.Now(), Days: pageDays})
 
 	return pages.Render(ctx, fiber.StatusOK, pageFiles, showOverviewTemplate, newShowOverviewPage(output))
 }

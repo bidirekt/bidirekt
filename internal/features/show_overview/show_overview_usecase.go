@@ -8,10 +8,7 @@ import (
 	"github.com/bidirekt/bidirekt/internal/repository"
 )
 
-const (
-	day       = 24 * time.Hour
-	chartDays = 14
-)
+const day = 24 * time.Hour
 
 type ShowOverviewStatus int
 
@@ -21,7 +18,8 @@ const (
 )
 
 type ShowOverviewInput struct {
-	Now time.Time
+	Now  time.Time
+	Days int
 }
 
 type FlowEnvironment struct {
@@ -42,6 +40,7 @@ type ShowOverviewOutput struct {
 	Status        ShowOverviewStatus
 	Numbers       model.OverviewNumbers
 	HasHistory    bool
+	Recorded      model.OverviewRecorded
 	Published     bool
 	Stuck         int
 	Blocked       []BlockedVersion
@@ -69,10 +68,10 @@ func NewShowOverviewUseCase(
 }
 
 func (this *ShowOverviewUseCase) Execute(ctx context.Context, input ShowOverviewInput) ShowOverviewOutput {
-	firstDay := input.Now.UTC().Truncate(day).Add(-(chartDays - 1) * day)
+	firstDay := input.Now.UTC().Truncate(day).Add(-time.Duration(input.Days-1) * day)
 	overview := this.overviewRepository.Read(ctx, firstDay)
 	if overview.Numbers.Participants == 0 || overview.Numbers.Environments == 0 {
-		return ShowOverviewOutput{Status: BrokerEmpty, Numbers: overview.Numbers, HasHistory: overview.HasHistory}
+		return ShowOverviewOutput{Status: BrokerEmpty, Numbers: overview.Numbers, HasHistory: overview.HasHistory, Recorded: overview.Recorded}
 	}
 
 	states := this.versionStateRepository.ListNewestVersionStates(ctx)
@@ -116,11 +115,12 @@ func (this *ShowOverviewUseCase) Execute(ctx context.Context, input ShowOverview
 		Status:        BrokerFilled,
 		Numbers:       overview.Numbers,
 		HasHistory:    overview.HasHistory,
+		Recorded:      overview.Recorded,
 		Published:     len(states) > 0,
 		Stuck:         len(stuck),
 		Blocked:       blocked,
 		Flow:          flow,
-		Days:          toChartDays(overview.Days, firstDay),
+		Days:          toChartDays(overview.Days, firstDay, input.Days),
 		WouldBeBroken: countWouldBeBroken(results),
 	}
 }
@@ -146,14 +146,14 @@ func countWouldBeBroken(resultsOfChecks map[int64][]model.CompatibilityCheckResu
 	return len(broken)
 }
 
-func toChartDays(stored []model.OverviewDay, firstDay time.Time) []model.OverviewDay {
+func toChartDays(stored []model.OverviewDay, firstDay time.Time, count int) []model.OverviewDay {
 	byDay := make(map[int64]model.OverviewDay, len(stored))
 	for _, storedDay := range stored {
 		byDay[storedDay.Day.Unix()] = storedDay
 	}
 
-	days := make([]model.OverviewDay, 0, chartDays)
-	for index := range chartDays {
+	days := make([]model.OverviewDay, 0, count)
+	for index := range count {
 		at := firstDay.Add(time.Duration(index) * day)
 		chartDay := byDay[at.Unix()]
 		chartDay.Day = at
